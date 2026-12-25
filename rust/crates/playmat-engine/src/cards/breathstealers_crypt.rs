@@ -20,7 +20,10 @@ fn replace_d(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut Event
         return Some(true);
     };
     let before = game.player(seat).drawn;
-    draw_applied(game, seat, 1, &ev.applied);
+    draw_one_d(game, Some(d), seat, &ev.applied);
+    if d.stopped() {
+        return None;
+    }
     if game.player(seat).drawn == before {
         return Some(true);
     }

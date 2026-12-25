@@ -14,11 +14,7 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 fn is_card_spell(game: &Game, item: &StackItem) -> bool {
-    if game
-        .resolving_item
-        .as_ref()
-        .is_some_and(|r| r.card == item.card && r.ability == item.ability)
-    {
+    if game.resolving_item.as_ref().is_some_and(|r| r.card == item.card && r.ability == item.ability) {
         return true;
     }
     let Some(Target::Obj(spell)) = item.targets.iter().flatten().find_map(|t| match *t {
@@ -40,55 +36,54 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .find(|i| i.card == spell && i.ability.is_none())
         .map(|i| i.controller)
         .unwrap_or_else(|| game.obj(spell).controller);
-    if game.obj(spell).zone == Zone::Stack && !game.obj(spell).token {
-        game.move_to(spell, Zone::Exile);
+    if !game.obj(spell).token {
+        if game.obj(spell).zone == Zone::Stack {
+            game.move_to(spell, Zone::Exile);
+        }
         if game.obj(spell).zone == Zone::Exile {
             game.obj_mut(spell).exiled_with = Some(cx.source);
-            game.exiled_for_source.push((cx.source.0, cx.source.1, spell));
+            if !game.exiled_for_source.contains(&(cx.source.0, cx.source.1, spell)) {
+                game.exiled_for_source.push((cx.source.0, cx.source.1, spell));
+            }
         }
     }
     let mut remaining: Vec<ObjId> = game
         .exile
         .iter()
         .copied()
-        .filter(|&id| game.obj(id).exiled_with == Some(cx.source))
+        .filter(|&id| {
+            game.obj(id).exiled_with == Some(cx.source)
+                || game.exiled_for_source.contains(&(cx.source.0, cx.source.1, id))
+        })
         .collect();
-    while !remaining.is_empty() {
+    // Matches `EyeOfTheStorm.java`: prompt to continue casting when 2+ cards remain, copy into exile (leaving uncast
+    // copies in exile via `GameState.copyCard`), then prompt to cast each copy directly without `MayCastTargetCardEffect`.
+    let mut continue_casting = true;
+    while !remaining.is_empty() && continue_casting {
+        continue_casting = remaining.len() > 1
+            && choose_use(game, d, spell_controller, "Cast one of the copied cards without paying its mana cost?")?;
         let card = if remaining.len() == 1 {
             remaining.remove(0)
         } else {
-            let chosen = choose_cards(
-                game,
-                d,
-                spell_controller,
-                &remaining,
-                &remaining,
-                1,
-                1,
-                "an exiled instant or sorcery card to copy",
-            )?;
+            let chosen = choose_cards(game, d, spell_controller, &remaining, &remaining, 1, 1, "card to copy")?;
             let Some(&c) = chosen.first() else {
                 break;
             };
             remaining.retain(|&x| x != c);
             c
         };
-        if !choose_use(
-            game,
-            d,
-            spell_controller,
-            &format!("Cast a copy of {} without paying its mana cost?", game.obj(card).def.name),
-        )? {
-            continue;
-        }
         let def = game.obj(card).def.clone();
-        let copy_id = game.create_obj(def, spell_controller, Zone::Exile);
-        game.obj_mut(copy_id).token = true;
-        let e = EffectDef::MayCastTargetCardEffect { any_mana: false, free: true, then_exile: true };
-        let item = StackItem { controller: spell_controller, ..cx.item.clone() };
-        apply_each_effect(game, d, &item, &[e], &[vec![Target::Obj(copy_id)]], cx.source);
-        if d.stopped() {
-            return None;
+        let copy_id = game.create_obj(def, cx.controller(), Zone::Exile);
+        Arc::make_mut(&mut game.exile).push(copy_id);
+        let copy_name = game.obj(copy_id).def.name.clone();
+        if choose_use(game, d, spell_controller, &format!("Cast {copy_name} without paying mana cost?"))? {
+            let cast = cast_free(game, d, spell_controller, copy_id);
+            if d.stopped() {
+                return None;
+            }
+            if cast {
+                game.obj_mut(copy_id).token = true;
+            }
         }
     }
     Some(())

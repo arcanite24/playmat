@@ -46,6 +46,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                            matched: &[ObjId],
                            prompt: &str|
      -> Option<Vec<ObjId>> {
+        if shown.is_empty() {
+            return Some(Vec::new());
+        }
         if !matched.is_empty() {
             return choose_cards(game, d, you, shown, matched, 0, matched.len(), prompt);
         }

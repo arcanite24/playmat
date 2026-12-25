@@ -27,7 +27,10 @@ fn may_pay_draw(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<(
     }
     if choose_use(game, d, p, "Pay 1 life and draw a card?")? {
         lose_life(game, p, 1);
-        draw(game, p, 1);
+        dredge_or_draw(game, d, p, 1);
+        if d.stopped() {
+            return None;
+        }
     }
     Some(())
 }

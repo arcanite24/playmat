@@ -8,7 +8,11 @@ fn exiled_creature_power(game: &Game, _you: Seat, source: ObjId, _x: i32) -> i32
     let source_zcc = game.obj(source).zcc;
     game.exile
         .iter()
-        .filter(|id| game.obj(**id).exiled_with == Some((source, source_zcc)))
-        .map(|id| game.obj(*id).def.power)
+        .copied()
+        .filter(|&id| {
+            game.obj(id).exiled_with == Some((source, source_zcc))
+                || game.exiled_for_source.contains(&(source, source_zcc, id))
+        })
+        .map(|id| game.obj(id).def.power)
         .sum()
 }

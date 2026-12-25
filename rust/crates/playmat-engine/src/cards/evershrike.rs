@@ -39,6 +39,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
         return Some(());
     }
+    let mut exile_source = true;
     let hand = game.player(you).hand.clone();
     let auras: Vec<ObjId> = hand
         .iter()
@@ -67,11 +68,12 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 if d.stopped() {
                     return None;
                 }
+                exile_source = false;
             }
         }
     }
-    // XMage's `Evershrike.java:117` calls `controller.moveCards(evershrikeCard, Zone.EXILED, ...)` on the `Card`
-    // object rather than the `Permanent`; `CardImpl.removeFromZone` does not handle `Zone.BATTLEFIELD`, so Evershrike
-    // remains on the battlefield when no Aura is attached.
+    if exile_source && game.obj(src).zone == Zone::Battlefield {
+        game.move_to(src, Zone::Exile);
+    }
     Some(())
 }
