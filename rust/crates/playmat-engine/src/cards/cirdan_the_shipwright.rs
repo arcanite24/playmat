@@ -36,7 +36,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     for &p in &players {
         let count = votes.iter().filter(|&&(_, target)| target == p).count();
         if count > 0 {
-            draw(game, p, count);
+            dredge_or_draw(game, d, p, count);
+            if d.stopped() {
+                return None;
+            }
         }
     }
     let mut to_put: Vec<(Seat, ObjId)> = Vec::new();

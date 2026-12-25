@@ -15,12 +15,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if !choose_use(game, d, you, &msg)? {
         return Some(());
     }
-    let o = game.obj(src);
-    // XMage's `ExileSourceEffect` uses `getSourceCardIfItStillExists` (`stackMomentSourceZCC == currentZCC`), so it
-    // does not exile Iname after its ZCC incremented from battlefield to graveyard.
-    if !o.token && o.zone == Zone::Graveyard && o.zcc == cx.source.1 {
-        game.move_to(src, Zone::Exile);
-    }
+    // XMage's ExileSourceEffect uses getSourceCardIfItStillExists (stackMomentSourceZCC == currentZCC), which is
+    // always false for DiesSourceTriggeredAbility because Iname's ZCC incremented on moving from battlefield to
+    // graveyard, so Iname stays in the graveyard and can even be returned to hand as one of its own targets.
     for c in targets {
         if game.obj(c).zone == Zone::Graveyard {
             game.move_to(c, Zone::Hand);
