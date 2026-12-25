@@ -23,7 +23,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if !choose_use(game, d, p, &message)? {
             continue;
         }
-        let chosen = choose_cards(game, d, p, &hand, &hand, 3, 3, "three cards")?;
+        let chosen = choose_cards_rounds_rule(game, d, p, &hand, 3, 3, "discard")?;
         if chosen.len() == 3 {
             for c in chosen {
                 if game.obj(c).zone == Zone::Hand {

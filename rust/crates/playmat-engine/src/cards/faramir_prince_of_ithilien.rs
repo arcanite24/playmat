@@ -12,20 +12,16 @@ pub const HANDLERS: &[Handler] = &[
 
 fn schedule_choice(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
-    let opps: Vec<Seat> = (0..game.seats()).filter(|&s| s != you).collect();
-    if opps.is_empty() {
-        return Some(());
-    }
-    let chosen = if opps.len() == 1 {
-        opps[0]
+    let chosen = if target_possible(game, you, &crate::card::TargetDef::TargetOpponent, Some(cx.source_id())) {
+        choose_target(game, d, you, &crate::card::TargetDef::TargetOpponent, Some(cx.source_id()), "", false)
     } else {
-        loop {
-            match ask(game, d, you, &Query::Target { players: opps.clone(), objs: Vec::new(), required: true }) {
-                Answer::Player(p) if opps.contains(&p) => break p,
-                Answer::Stop => return None,
-                _ => {}
-            }
-        }
+        None
+    };
+    if d.stopped() {
+        return None;
+    }
+    let Some(Target::Player(chosen)) = chosen.as_ref().and_then(|c| c.first()).copied() else {
+        return Some(());
     };
     let Ok(handler) = serde_json::from_value::<EffectHandler>(serde_json::json!(
         "FaramirPrinceOfIthilien.FaramirPrinceOfIthilienDelayedEffect"
@@ -68,7 +64,7 @@ fn resolve_delayed(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
         .any(|&(a, _, defender)| defender == you && game.obj(a).controller == opp);
     if attacked_you {
         if let Ok(soldier) = serde_json::from_value::<TokenDef>(serde_json::json!({
-            "name": "Human Soldier",
+            "name": "Human Soldier Token",
             "types": ["CREATURE"],
             "colors": ["W"],
             "subtypes": ["Human", "Soldier"],

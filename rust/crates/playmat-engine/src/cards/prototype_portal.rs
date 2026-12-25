@@ -18,7 +18,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if artifacts.is_empty() {
         return Some(());
     }
-    let chosen = choose_cards(game, d, you, &hand, &artifacts, 1, 1, "artifact card")?;
+    let chosen = choose_cards(game, d, you, &hand, &artifacts, 1, 1, "exile an artifact card")?;
     let Some(&card) = chosen.first() else {
         return Some(());
     };

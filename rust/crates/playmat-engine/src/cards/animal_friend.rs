@@ -19,7 +19,7 @@ fn affects(game: &Game, cx: &StaticCx, id: ObjId) -> bool {
 }
 
 fn grant_ability(_game: &Game, cx: &StaticCx, _id: ObjId) -> Vec<AbilityDef> {
-    let rule = "Whenever this creature attacks, create a 1/1 green Squirrel creature token. Put a +1/+1 counter on \
+    let rule = "Whenever {this} attacks, create a 1/1 green Squirrel creature token. Put a +1/+1 counter on \
                 that token for each Aura and Equipment attached to this creature other than Animal Friend.";
     let Ok(ability) = serde_json::from_value::<AbilityDef>(serde_json::json!({
         "class": "TriggeredAbility",
@@ -41,7 +41,7 @@ fn create_squirrel(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
     let creature = cx.source_id();
     let aura_id: Option<u32> = cx.args.first().and_then(|s| s.parse().ok());
     let token = TokenDef {
-        name: "Squirrel".into(),
+        name: "Squirrel Token".into(),
         class: "SquirrelToken".into(),
         types: vec![CardType::Creature],
         colors: vec![Color::G],
