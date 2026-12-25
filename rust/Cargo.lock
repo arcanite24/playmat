@@ -1743,6 +1743,7 @@ dependencies = [
  "bytes",
  "futures-util",
  "http",
+ "playmat-ai",
  "playmat-engine",
  "playmat-host",
  "playmat-platform",
