@@ -507,6 +507,8 @@ pub struct Obj {
     pub enter_p1p1: i32,
     /// Laquatus's Champion / Soul Scourge: target player remembered by ETB trigger for LTB trigger
     pub linked_player: Option<Seat>,
+    /// Ravenous Wampa: toughness of creature sacrificed to pay monstrous cost
+    pub sacrificed_toughness: i32,
     /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
     pub snow_spent: u32,
     /// of it, the snow mana spent by color WUBRG (`ManaPaidSourceWatcher.checkSnowColor`)
@@ -777,6 +779,8 @@ pub struct Player {
     pub combat_damaged_since_last_turn: bool,
     /// `BlockedOrBeenBlockedSinceYourLastUpkeepWatcher`: permanents (id, zcc) that blocked or were blocked since this player's last upkeep
     pub blocked_or_been_blocked_since_upkeep: Vec<(ObjId, u32)>,
+    /// `PerchProtectionEffect`: this player's life total can't change until their next turn
+    pub life_cant_change_until_next_turn: bool,
     /// lands that entered under their control this turn (`LandfallWatcher`)
     pub lands_entered: u32,
     /// can't cast noncreature spells during this turn (an opponent's Ranger-Captain of Eos)
@@ -3075,6 +3079,7 @@ impl Game {
             web_slung_mv: 0,
             enter_p1p1: 0,
             linked_player: None,
+            sacrificed_toughness: 0,
             snow_spent: 0,
             snow_spent_colors: [0; 5],
             entered_turn: 0,
@@ -3717,6 +3722,7 @@ impl Game {
                     .map_or(o.controller, |i| i.controller);
                 self.player(caster).spells_cast == 1
             }
+            Pred::NotAttachedToSource => source.and_then(|s| self.attached(s)) != Some(id),
         }
     }
 

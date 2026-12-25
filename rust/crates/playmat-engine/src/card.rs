@@ -939,6 +939,8 @@ pub enum Pred {
     DiscardedOrMilledThisTurn,
     /// `TheLordOfPainPredicate`: spell is the first spell its controller cast this turn
     FirstSpellCastThisTurn,
+    /// `VeteransVoiceAdjuster`: permanent is not attached by `source`
+    NotAttachedToSource,
 }
 
 /// A die-roll table's row: results `min` to `max`, and what's done on one (`RollDieWithResultTableEffect.TableEntry`)
@@ -2155,6 +2157,12 @@ pub enum Trigger {
     DiscardedByOpponentSpellOrAbility,
     /// `WidespreadPanicTriggeredAbility`: a spell or ability causes its controller to shuffle their library
     LibraryShuffledByController,
+    /// `TheGirlInTheFireplaceTriggeredAbility`: a creature you control deals combat damage to a player
+    ControlledCreatureDealsCombatDamageToPlayer,
+    /// `DelifsCubeTriggeredAbility` / `DelifsConeTriggeredAbility`: the delayed trigger's target creature attacks and isn't blocked
+    DelayedTargetUnblocked,
+    /// `AgentMariaHillTriggeredAbility`: this creature becomes tapped to pay a teamwork cost
+    TappedForTeamwork,
 }
 
 /// Mana abilities as `ManaUtil.tryToAutoPay` tells them apart: a basic one (`{T}: Add {G}`, pain lands too), one of
@@ -3167,6 +3175,18 @@ pub enum CostDef {
     },
     /// mana source filter attached to an alternative mana cost (`cost.setSourceFilter(filter)`: Security Rhox)
     ManaSourceFilterCost {
+        filter: Filter,
+    },
+    /// teamwork `value`: tap creatures with total power >= `value`, firing `Trigger::TappedForTeamwork`
+    TeamworkCost {
+        value: i32,
+    },
+    /// `PhantasmalSphere`: pay `{1}` for each `counter` on source permanent
+    DynamicGenericPerCounterCost {
+        counter: String,
+    },
+    /// `RavenousWampaSacrificeTargetCost`: sacrifice a permanent matching `filter` and record its toughness on source
+    SacrificeAndRememberToughnessCost {
         filter: Filter,
     },
     /// `CallerOfTheHuntAdjuster`: as an additional cost to cast, choose a creature type (stored in `chosen_type`)
@@ -7688,6 +7708,24 @@ pub enum EffectDef {
     PutCardFromHandOnTopTargetPlayerEffect,
     /// `PsychicSurgeryEffect`: look at top 2 cards of target player's library, may exile 1, put rest on top in any order
     PsychicSurgeryEffect,
+    /// `GloriousPurposeEffect`: exile top `count` cards of library, may cast any number free, put rest into hand
+    ExileTopMayCastFreeRestHandEffect {
+        count: usize,
+    },
+    /// `PerchProtectionEffect`: if gift promised, phase out controlled permanents, life total can't change and protection from everything until next turn
+    PerchProtectionEffect,
+    /// `FleshwritherEffect`: search library for a creature card with the same mana value as source, put onto battlefield, shuffle
+    SearchLibrarySameMvToBattlefieldEffect,
+    /// `DelifsConeLifeEffect`: controller gains life equal to target creature's power
+    GainLifeTargetPowerEffect,
+    /// `PhantasmalSphereEffect`: target opponent creates an X/X blue Orb creature token with flying where X = +1/+1 counters on source
+    PhantasmalSphereEffect {
+        token: TokenDef,
+    },
+    /// `RavenousWampaEffect`: controller gains life equal to source's `sacrificed_toughness`
+    GainLifeSacrificedToughnessEffect,
+    /// `CosmiumCatalystEffect`: choose a random exiled card used to craft source and may cast it free
+    CosmiumCatalystEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -8255,6 +8293,9 @@ pub enum AbilityDef {
         /// the token enters untapped (a Food; the Fish enters tapped)
         #[serde(default)]
         untapped: bool,
+        /// `GiftType.EXTRA_TURN` (Perch Protection): opponent takes an extra turn after this one
+        #[serde(default)]
+        extra_turn: bool,
         rule: String,
     },
     /// spree: the spell's modes each cost more, and one or more are chosen (the modes carry the costs)
@@ -8801,6 +8842,8 @@ pub enum AbilityDef {
         once: bool,
         #[serde(default)]
         condition: Option<Condition>,
+        #[serde(default)]
+        modes: Vec<ModeDef>,
     },
     /// read ahead: a Saga's chapters skipped as it enters don't trigger (`ReadAheadAbility`)
     ReadAheadAbility,
@@ -9746,6 +9789,7 @@ impl AbilityDef {
             | AbilityDef::SimpleActivatedAbility { effects, targets, modes, .. }
             | AbilityDef::ModalSorceryActivatedAbility { effects, targets, modes, .. }
             | AbilityDef::ModalLimitedActivatedAbility { effects, targets, modes, .. }
+            | AbilityDef::ExhaustAbility { effects, targets, modes, .. }
                 if !modes.is_empty() =>
             {
                 let mut all: Vec<(&[EffectDef], &[TargetDef])> = vec![(effects, targets)];

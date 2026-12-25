@@ -598,6 +598,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             let started_untapped: Vec<ObjId> =
                 game.battlefield.iter().copied().filter(|&id| !game.obj(id).tapped).collect();
             game.player_mut(active).combat_damaged_since_last_turn = false;
+            game.player_mut(active).life_cant_change_until_next_turn = false;
             let last = std::mem::take(&mut game.watch);
             game.watch = crate::state::TurnWatch {
                 entered_last_turn: last
@@ -3840,7 +3841,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
         | CostDef::DiscardXTargetCost { .. } => true,
         // `CrewCost.canPay` looks without a source, so "another" doesn't leave out the vehicle itself (crewed, it
         // counts its own power)
-        CostDef::CrewCost { value } | CostDef::SaddleCost { value } => {
+        CostDef::CrewCost { value } | CostDef::SaddleCost { value } | CostDef::TeamworkCost { value } => {
             let saddle = matches!(c, CostDef::SaddleCost { .. });
             let mut sum: i32 =
                 crew_candidates(game, seat, id).iter().map(|c| crew_power(game, *c, saddle).max(0)).sum();
@@ -3932,6 +3933,10 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             } else {
                 false
             }
+        }
+        CostDef::DynamicGenericPerCounterCost { .. } => true,
+        CostDef::SacrificeAndRememberToughnessCost { filter } => {
+            matching(game, filter, seat, id).iter().any(|p| game.obj(*p).controller == seat)
         }
         CostDef::SacrificeAttachedCost => game.attached(id).is_some_and(|target| {
             game.obj(target).zone == Zone::Battlefield
@@ -8588,7 +8593,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     let mut teamwork = None;
     for a in &def.abilities {
         if let AbilityDef::TeamworkAbility { n, .. } = a {
-            let c = CostDef::CrewCost { value: *n };
+            let c = CostDef::TeamworkCost { value: *n };
             if !can_pay_cost(game, seat, id, &c) {
                 continue;
             }
@@ -12629,6 +12634,30 @@ fn pay_cost_att(
             }
             tap(game, target);
         }
+        CostDef::DynamicGenericPerCounterCost { counter } => {
+            let n = game.obj(id).counter(counter).max(0) as u32;
+            if n > 0 {
+                let mc = ManaCost { generic: n, ..ManaCost::default() };
+                if !pay_mana(game, d, seat, &mc) {
+                    return false;
+                }
+            }
+        }
+        CostDef::SacrificeAndRememberToughnessCost { filter } => {
+            let possible: Vec<ObjId> =
+                matching(game, filter, seat, id).into_iter().filter(|p| game.obj(*p).controller == seat).collect();
+            if possible.is_empty() {
+                return false;
+            }
+            let rule = cost_source_rule(game, id);
+            let Some(chosen) = choose_cards_with(game, d, seat, &possible, &possible, 1, 1, &rule, true) else {
+                return false;
+            };
+            let Some(&sac) = chosen.first() else { return false };
+            let tough = game.power_toughness(sac).1;
+            game.obj_mut(id).sacrificed_toughness = tough;
+            sacrifice(game, seat, sac);
+        }
         CostDef::SacrificeAttachedCost => {
             let Some(target) = game.attached(id) else { return false };
             if game.obj(target).zone != Zone::Battlefield
@@ -13037,8 +13066,9 @@ fn pay_cost_att(
                 return false;
             }
         }
-        CostDef::CrewCost { value } | CostDef::SaddleCost { value } => {
+        CostDef::CrewCost { value } | CostDef::SaddleCost { value } | CostDef::TeamworkCost { value } => {
             let saddle = matches!(c, CostDef::SaddleCost { .. });
+            let is_teamwork = matches!(c, CostDef::TeamworkCost { .. });
             let possible = crew_candidates(game, seat, id);
             let Some(chosen) = choose_crew(game, d, seat, &possible, *value, saddle) else {
                 return false;
@@ -13047,7 +13077,7 @@ fn pay_cost_att(
             let mut crew = Vec::new();
             for o in chosen {
                 // (`CREW_VEHICLE` replaced: not tapped, no power)
-                if !game.obj(o).tapped && (saddle || !cards::cant_crew(game, o)) {
+                if !game.obj(o).tapped && (saddle || is_teamwork || !cards::cant_crew(game, o)) {
                     tap(game, o);
                     power += crew_power(game, o, saddle);
                     crew.push(o);
@@ -13055,6 +13085,11 @@ fn pay_cost_att(
             }
             if power < *value {
                 return false;
+            }
+            if is_teamwork {
+                let fired = game.triggers(crew, |_, _, _, t| matches!(t, Trigger::TappedForTeamwork));
+                game.pending.extend(fired);
+                return true;
             }
             if saddle {
                 // `SADDLED_MOUNT` (`SaddledMountWatcher.saddleMap`): which creatures saddled this Mount this turn
@@ -14264,6 +14299,11 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::CollectEvidenceCost { amount } => format!("collect evidence {amount}"),
         CostDef::TapSourceCost => "tap it".into(),
         CostDef::TapAttachedCost => "tap enchanted creature".into(),
+        CostDef::TeamworkCost { value } => format!("teamwork {value}"),
+        CostDef::DynamicGenericPerCounterCost { counter } => format!("pay {{1}} for each {counter} counter"),
+        CostDef::SacrificeAndRememberToughnessCost { filter } => {
+            format!("sacrifice {}", filter_phrase(filter, 1, false))
+        }
         CostDef::SacrificeAttachedCost => "sacrifice attached permanent".into(),
         CostDef::TapVariableTargetCost { filter } => format!("tap X {}", filter_phrase(filter, 2, false)),
         CostDef::SacrificeAnyNumberCost { filter } => {
@@ -20272,7 +20312,12 @@ fn token_copy_with(
 fn give_gift(game: &mut Game, d: &mut dyn Decider, def: &CardDef, to: Seat, source: ObjId) -> bool {
     let mut given = false;
     for a in &def.abilities {
-        if let AbilityDef::GiftAbility { token, untapped, .. } = a {
+        if let AbilityDef::GiftAbility { token, untapped, extra_turn, .. } = a {
+            if *extra_turn {
+                game.extra_turns.push(to);
+                given = true;
+                continue;
+            }
             match token {
                 Some(token) => {
                     let tdef = Arc::new(token.card());
@@ -34350,6 +34395,136 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::ExileTopMayCastFreeRestHandEffect { count } => {
+                let top: Vec<ObjId> = game.player(controller).library.iter().take(*count).copied().collect();
+                for &c in &top {
+                    game.move_to(c, Zone::Exile);
+                }
+                let mut remaining: Vec<ObjId> =
+                    top.into_iter().filter(|&c| game.obj(c).zone == Zone::Exile).collect();
+                for c in remaining.clone() {
+                    if game.obj(c).zone != Zone::Exile || game.obj(c).def.is(CardType::Land) {
+                        continue;
+                    }
+                    let q =
+                        Query::YesNo { message: format!("Cast {} without paying its mana cost?", game.obj(c).def.name) };
+                    let yes = loop {
+                        match ask(game, d, controller, &q) {
+                            Answer::Bool(b) => break b,
+                            Answer::Stop => return,
+                            _ => {}
+                        }
+                    };
+                    if yes {
+                        cast_allowed_with(game, d, controller, c, true);
+                        if d.stopped() {
+                            return;
+                        }
+                        if game.obj(c).zone != Zone::Exile {
+                            remaining.retain(|&x| x != c);
+                        }
+                    }
+                }
+                for c in remaining {
+                    if game.obj(c).zone == Zone::Exile {
+                        game.move_to(c, Zone::Hand);
+                    }
+                }
+            }
+            EffectDef::PerchProtectionEffect => {
+                if item.gift_promised {
+                    let perms: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|&o| game.obj(o).controller == controller)
+                        .collect();
+                    for o in perms {
+                        phase_out(game, o);
+                    }
+                    game.player_mut(controller).life_cant_change_until_next_turn = true;
+                    game.player_abilities_until_next_turn.push((
+                        controller,
+                        AbilityDef::ProtectionAbility {
+                            filter: crate::card::Filter(Vec::new()),
+                            permanent_only: false,
+                        },
+                        source.0,
+                    ));
+                }
+            }
+            EffectDef::SearchLibrarySameMvToBattlefieldEffect => {
+                let mv = game.obj(source.0).def.mana_value() as i32;
+                let filter = crate::card::Filter(vec![
+                    crate::card::Pred::Type { t: CardType::Creature },
+                    crate::card::Pred::Mv { cmp: crate::card::Cmp::EqualTo, n: mv },
+                ]);
+                let Some(found) = search_library(game, d, controller, &filter, 0, 1, source.0) else {
+                    return;
+                };
+                if let Some(&card) = found.first() {
+                    enter_battlefield(game, d, card, controller, false);
+                }
+                shuffle_library(game, controller);
+            }
+            EffectDef::GainLifeTargetPowerEffect => {
+                if let Some(&o) = objs.first() {
+                    let power = game.power_toughness(o).0;
+                    if power > 0 {
+                        gain_life(game, controller, power);
+                    }
+                }
+            }
+            EffectDef::PhantasmalSphereEffect { token } => {
+                if let Some(Target::Player(opp)) = target {
+                    let x = game.obj(source.0).counter("+1/+1").max(0);
+                    let mut def = token.card();
+                    def.power = x;
+                    def.toughness = x;
+                    let tdef = Arc::new(def);
+                    for _ in 0..token_copies(game, opp, &tdef) {
+                        let token_def = made_token(game, opp, tdef.clone());
+                        let id = game.create_obj(token_def, opp, Zone::Library);
+                        let o = game.obj_mut(id);
+                        o.token = true;
+                        o.trigger_order = (1 << 32) + id.0 as u64;
+                        enter_battlefield(game, d, id, opp, false);
+                    }
+                }
+            }
+            EffectDef::GainLifeSacrificedToughnessEffect => {
+                let n = game.obj(source.0).sacrificed_toughness;
+                if n > 0 {
+                    gain_life(game, controller, n);
+                }
+            }
+            EffectDef::CosmiumCatalystEffect => {
+                let candidates: Vec<ObjId> =
+                    game.exile.iter().copied().filter(|&c| game.obj(c).exiled_with == Some(source)).collect();
+                if candidates.is_empty() {
+                    continue;
+                }
+                let pick_idx = game.rng.next_int_bound(candidates.len() as i32) as usize;
+                let card = candidates[pick_idx];
+                if game.obj(card).def.is(CardType::Land) {
+                    continue;
+                }
+                let q =
+                    Query::YesNo { message: format!("Cast {} without paying its mana cost?", game.obj(card).def.name) };
+                let yes = loop {
+                    match ask(game, d, controller, &q) {
+                        Answer::Bool(b) => break b,
+                        Answer::Stop => return,
+                        _ => {}
+                    }
+                };
+                if yes {
+                    cast_allowed_with(game, d, controller, card, true);
+                    if d.stopped() {
+                        return;
+                    }
+                }
+            }
         }
     }
 }
@@ -39836,6 +40011,10 @@ fn deal_damage_with<'a>(
                     t,
                     Trigger::DealsDamageToYouAll { filter, only_combat }
                         if p == you && (combat || !*only_combat) && g.filter_matches(filter, you, Some(src), source)
+                ) || matches!(
+                    t,
+                    Trigger::ControlledCreatureDealsCombatDamageToPlayer
+                        if combat && g.has_type(source, CardType::Creature) && g.obj(source).controller == you
                 )
             });
             for mut t in you_fired {
@@ -40232,6 +40411,9 @@ pub fn lose_life(game: &mut Game, seat: Seat, amount: i32) {
 
 /// Loses life to `source` (`PlayerImpl.loseLife`; `combat`: to combat damage)
 fn lose_life_by(game: &mut Game, seat: Seat, amount: i32, source: Option<ObjId>, combat: bool) {
+    if game.player(seat).life_cant_change_until_next_turn {
+        return;
+    }
     // `LOSE_LIFE` replaced: Bloodletter of Aclazotz doubles what an opponent of its controller loses during their
     // turn (each one again)
     let mut amount = amount;
@@ -40308,6 +40490,7 @@ fn lose_life_by(game: &mut Game, seat: Seat, amount: i32, source: Option<ObjId>,
 pub fn gain_life(game: &mut Game, seat: Seat, amount: i32) {
     if amount <= 0
         || game.player(seat).cant_gain_life
+        || game.player(seat).life_cant_change_until_next_turn
         || game.no_lifegain_turn == Some(game.turn)
         || game.any_static(|g, src, e| {
             matches!(e, EffectDef::CantGainLifeAllEffect)
@@ -41959,6 +42142,10 @@ fn unblocked_triggers(game: &mut Game) {
         let fired = game.triggers(sources, |g, src, you, t| match t {
             Trigger::AttacksUnblocked => src == a,
             Trigger::AttacksUnblockedAll { filter, exiled: false } => g.filter_matches(filter, you, Some(src), a),
+            Trigger::DelayedTargetUnblocked => g
+                .delayed_triggers
+                .iter()
+                .any(|dt| dt.holder == src && dt.targets.first().and_then(|v| v.first()) == Some(&Target::Obj(a))),
             _ => false,
         });
         for mut t in fired {
