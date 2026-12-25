@@ -1819,6 +1819,11 @@ pub enum Condition {
     ProwlCostWasPaid,
     /// `SourceOnBattlefieldCondition`: the source permanent is still on the battlefield
     SourceOnBattlefield,
+    /// `DevouredCreaturesCondition`: source devoured `cmp n` creatures
+    DevouredCreatures {
+        cmp: Cmp,
+        n: i32,
+    },
     /// `TwoOfManaColorSpentCondition`: at least `n` mana of the color was spent to cast it
     ManaColorSpent {
         color: Color,
@@ -4776,6 +4781,34 @@ pub enum EffectDef {
     PlayerCanOnlyAttackInDirectionRestrictionEffect,
     /// controller skips their next draw step (`SkipNextDrawStepControllerEffect`)
     SkipNextDrawStepControllerEffect,
+    /// target player skips their next draw step (`SkipNextDrawStepTargetEffect`)
+    SkipNextDrawStepTargetEffect,
+    /// static: players skip their untap steps (`SkipUntapStepEffect`)
+    SkipUntapStepEffect,
+    /// static: planeswalkers matching `filter` don't die from 0 loyalty (`ZeroLoyaltyRuleDoesntApplyEffect`)
+    ZeroLoyaltyRuleDoesntApplyEffect {
+        filter: Filter,
+    },
+    /// static on Aura: enchanted creature can only attack alone (`CanAttackOnlyAloneEffect`)
+    CanAttackOnlyAloneEffect,
+    /// matching creatures can't attack this turn (`CantAttackAllEffect(Duration.EndOfTurn, filter)`)
+    CantAttackAllThisTurnEffect {
+        filter: Filter,
+    },
+    /// matching creatures can't attack you until your next turn (`CantAttackYouAllEffect(Duration.UntilYourNextTurn, filter)`)
+    CantAttackYouAllUntilNextTurnEffect {
+        filter: Filter,
+    },
+    /// source can't be blocked by matching creatures this combat (`CantBeBlockedByAllSourceEffect(filter, Duration.EndOfCombat)`)
+    CantBeBlockedByAllSourceThisCombatEffect {
+        filter: Filter,
+    },
+    /// target creature can't attack or block for as long as you control source (`CantAttackBlockTargetEffect(Duration.WhileControlled)`)
+    CantAttackBlockTargetWhileControlledEffect,
+    /// prevent the next `amount` damage that would be dealt to attached creature this turn (`PreventDamageToAttachedEffect`)
+    PreventDamageToAttachedThisTurnEffect {
+        amount: i32,
+    },
     /// source can't be regenerated this turn (`CantBeRegeneratedSourceEffect(Duration.EndOfTurn)`)
     CantBeRegeneratedSourceEffect,
     /// a static ability's effect: players can't gain life

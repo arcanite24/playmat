@@ -365,7 +365,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             note(game, EventKind::Turn, Some(active), None, None, 0);
             // 726.2: the previous turn's active player cast no spells: day becomes night; two or more: night
             // becomes day (`UntapStep.handleDayNight`, before untapping)
-            if game.day.is_some() && game.turn > 1 && !game.skip_untap_steps.contains(&active) {
+            let static_skip_untap = game.any_static(|_, _, e| matches!(e, EffectDef::SkipUntapStepEffect));
+            if game.day.is_some() && game.turn > 1 && !static_skip_untap && !game.skip_untap_steps.contains(&active) {
                 let previous = game.player((active + game.seats() - 1) % game.seats()).spells_cast;
                 let change = match game.day {
                     Some(true) => previous == 0,
@@ -420,6 +421,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             game.attack_taxes_until_your_next_turn.retain(|(s, ..)| *s != active);
             game.max_hand_mods.retain(|(_, _, _, s)| *s != active);
             game.enter_tapped_until_turn.retain(|(s, ..)| *s != active);
+            game.cant_attack_you_until_turn.retain(|(s, ..)| *s != active);
             game.player_abilities_until_next_turn.retain(|(s, _, _)| *s != active);
             game.goaded.retain(|(_, _, goader)| *goader != active);
             game.attacks_if_able_next.retain(|(s, _, _)| *s != active);
@@ -466,6 +468,14 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             // checked, nothing phases in or untaps; the turn's own resets above still happen); its permanents are no longer summoning sick all the same
             if let Some(at) = game.skip_untap_steps.iter().position(|s| *s == active) {
                 game.skip_untap_steps.remove(at);
+                for id in Arc::clone(&game.battlefield).iter().copied() {
+                    if game.obj(id).controller == active {
+                        game.obj_mut(id).sick = false;
+                    }
+                }
+                return;
+            }
+            if static_skip_untap {
                 for id in Arc::clone(&game.battlefield).iter().copied() {
                     if game.obj(id).controller == active {
                         game.obj_mut(id).sick = false;
@@ -21255,6 +21265,9 @@ fn apply_each_effect(
             | EffectDef::ReduceCostEquipTargetSourceEffect { .. }
             | EffectDef::PermanentsEnterBattlefieldTappedEffect { .. }
             | EffectDef::ChangeMaxNumberThatCanAttackSourceEffect { .. }
+            | EffectDef::SkipUntapStepEffect
+            | EffectDef::ZeroLoyaltyRuleDoesntApplyEffect { .. }
+            | EffectDef::CanAttackOnlyAloneEffect
             | EffectDef::PlayerCanOnlyAttackInDirectionRestrictionEffect
             | EffectDef::MustBeBlockedByFilterAttachedEffect { .. }
             | EffectDef::AddForetellToHandEffect
@@ -24036,6 +24049,40 @@ fn apply_each_effect(
             }
             EffectDef::SkipNextDrawStepControllerEffect => {
                 game.player_mut(controller).skip_next_draws += 1;
+            }
+            EffectDef::SkipNextDrawStepTargetEffect => {
+                if let Some(Target::Player(p)) = legal.first().and_then(|ts| ts.first()).copied() {
+                    game.player_mut(p).skip_next_draws += 1;
+                }
+            }
+            EffectDef::CantAttackAllThisTurnEffect { filter } => {
+                game.eot_effects.push((
+                    EffectDef::CantAttackAllThisTurnEffect { filter: filter.clone() },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::CantAttackYouAllUntilNextTurnEffect { filter } => {
+                game.cant_attack_you_until_turn.push((controller, filter.clone(), source.0));
+            }
+            EffectDef::CantBeBlockedByAllSourceThisCombatEffect { filter } => {
+                game.eot_effects.push((
+                    EffectDef::CantBeBlockedByAllSourceThisCombatEffect { filter: filter.clone() },
+                    controller,
+                    source.0,
+                ));
+            }
+            EffectDef::CantAttackBlockTargetWhileControlledEffect => {
+                for &o in &objs {
+                    let oz = game.obj(o).zcc;
+                    game.cant_attack_block_while_controlled.push((o, oz, source.0, source.1, controller));
+                }
+            }
+            EffectDef::PreventDamageToAttachedThisTurnEffect { amount } => {
+                if let Some(att) = game.attached(source.0) {
+                    let zcc = game.obj(att).zcc;
+                    game.prevent_to_target.push((Target::Obj(att), zcc, *amount, false, source.0));
+                }
             }
             EffectDef::CantBeRegeneratedSourceEffect => {
                 game.eot_effects.push((
@@ -33022,6 +33069,13 @@ fn can_attach_to(game: &Game, attachment: ObjId, target: ObjId) -> bool {
 }
 
 fn cant_attack_defender(game: &Game, attacker: ObjId, defender: Seat) -> bool {
+    if game
+        .cant_attack_you_until_turn
+        .iter()
+        .any(|(c, filter, src)| *c == defender && game.filter_matches(filter, *c, Some(*src), attacker))
+    {
+        return true;
+    }
     if game.any_static(|g, src, e| match e {
         EffectDef::ChangeMaxNumberThatCanAttackSourceEffect { max } if g.obj(src).controller == defender => {
             let cur = g
@@ -33061,6 +33115,24 @@ pub fn can_attack(game: &Game, seat: Seat, id: ObjId) -> bool {
         && {
             let opps = game.attackable_opponents(seat);
             opps.is_empty() || !opps.iter().all(|&opp| cant_attack_defender(game, id, opp))
+        }
+        && !game.eot_effects.iter().any(|(e, c, src)| match e {
+            EffectDef::CantAttackAllThisTurnEffect { filter } => game.filter_matches(filter, *c, Some(*src), id),
+            _ => false,
+        })
+        && {
+            let only_alone = |cid: ObjId| {
+                game.battlefield.iter().any(|src| {
+                    game.attached(*src) == Some(cid)
+                        && game.obj(*src).def.abilities.iter().any(|a| {
+                            matches!(a, AbilityDef::SimpleStaticAbility { effects, .. }
+                                if effects.iter().any(|e| matches!(e, EffectDef::CanAttackOnlyAloneEffect)))
+                        })
+                })
+            };
+            let current: Vec<ObjId> =
+                game.battlefield.iter().copied().filter(|c| game.obj(*c).attacking.is_some()).collect();
+            current.is_empty() || (!only_alone(id) && !current.iter().any(|c| only_alone(*c)))
         }
         && !game.battlefield.iter().any(|src| {
             game.attached(*src) == Some(id)
@@ -33780,6 +33852,12 @@ pub fn can_block(game: &Game, blocker: ObjId, attacker: ObjId) -> bool {
         }
     }
     if game.has_ability(attacker, &AbilityDef::CantBeBlockedSourceAbility)
+        || game.eot_effects.iter().any(|(e, c, src)| match e {
+            EffectDef::CantBeBlockedByAllSourceThisCombatEffect { filter } => {
+                *src == attacker && game.filter_matches(filter, *c, Some(*src), blocker)
+            }
+            _ => false,
+        })
         || game.cant_attack_or_block(blocker)
         || game.has_ability(blocker, &AbilityDef::CantBlockAbility)
         || (game.has_ability(attacker, &AbilityDef::DauntAbility) && game.power_toughness(blocker).0 <= 2)
@@ -36697,7 +36775,15 @@ pub fn state_based_actions(game: &mut Game) -> bool {
             .copied()
             .filter(|id| {
                 let o = game.obj(*id);
-                if game.has_type(*id, CardType::Planeswalker) && o.counter("loyalty") <= 0 {
+                if game.has_type(*id, CardType::Planeswalker)
+                    && o.counter("loyalty") <= 0
+                    && !game.any_static(|g, src, e| match e {
+                        EffectDef::ZeroLoyaltyRuleDoesntApplyEffect { filter } => {
+                            g.filter_matches(filter, g.obj(src).controller, Some(src), *id)
+                        }
+                        _ => false,
+                    })
+                {
                     return true;
                 }
                 // 704.5v: a battle with no defense, unless an ability it triggered is waiting or on the stack

@@ -1509,6 +1509,10 @@ pub struct Game {
     pub flash_eot: Vec<(Seat, Filter, ObjId)>,
     /// `PermanentsEnterBattlefieldTappedEffect(Duration.UntilYourNextTurn)`: `(controller, filter, source)`
     pub enter_tapped_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// `CantAttackYouAllEffect(Duration.UntilYourNextTurn)`: `(defender, filter, source)`
+    pub cant_attack_you_until_turn: Vec<(Seat, crate::card::Filter, ObjId)>,
+    /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
+    pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// counters to remove at end of turn (`DistributeCountersEffect.withRemoveAtEndOfTurn`): `(obj, zcc, counter, n)`
     pub remove_counters_at_eot: Vec<(ObjId, u32, String, i32)>,
     /// delayed triggers waiting for a player's next draw step (`UnlessPaysDelayedEffect`)
@@ -2167,6 +2171,8 @@ impl Game {
             skip_combat: Vec::new(),
             flash_eot: Vec::new(),
             enter_tapped_until_turn: Vec::new(),
+            cant_attack_you_until_turn: Vec::new(),
+            cant_attack_block_while_controlled: Vec::new(),
             remove_counters_at_eot: Vec::new(),
             at_next_draw: Vec::new(),
             max_hand_mods: Vec::new(),
@@ -4529,6 +4535,15 @@ impl Game {
         }) {
             return true;
         }
+        if self.cant_attack_block_while_controlled.iter().any(|(t, tz, src, sz, ctrl)| {
+            *t == id
+                && *tz == o.zcc
+                && self.obj(*src).zone == Zone::Battlefield
+                && self.obj(*src).zcc == *sz
+                && self.obj(*src).controller == *ctrl
+        }) {
+            return true;
+        }
         if o.def.abilities.iter().any(|a| match a {
             AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| match e {
                 EffectDef::CantAttackBlockUnlessConditionSourceEffect { condition } => {
@@ -5423,6 +5438,7 @@ impl Game {
             Condition::Evoked => self.obj(source).evoked,
             Condition::ProwlCostWasPaid => self.obj(source).prowled,
             Condition::SourceOnBattlefield => self.obj(source).zone == Zone::Battlefield,
+            Condition::DevouredCreatures { cmp, n } => cmp.holds(self.obj(source).devoured, *n),
             Condition::Impending => self.obj(source).impending,
             Condition::ManaColorSpent { color, n } => {
                 let o = self.obj(source);
@@ -6103,6 +6119,7 @@ impl Game {
                 - 2 * o.counter("-2/-1");
             t += counters + o.counter("+0/+1") + 2 * o.counter("+0/+2") + 2 * o.counter("+1/+2")
                 - o.counter("-0/-1")
+                - 2 * o.counter("-0/-2")
                 - o.counter("-2/-1");
         }
         // hone counters: each Equipment's give the creature it equips +1/+0 apiece (`ApplyStatusEffect`, layer 7c)
