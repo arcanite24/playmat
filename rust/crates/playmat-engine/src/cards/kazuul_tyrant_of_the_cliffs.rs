@@ -2,7 +2,7 @@
 //! create a 3/3 red Ogre creature token unless that creature's controller pays {3}."
 
 use super::*;
-use crate::card::CostDef;
+use crate::card::ManaCost;
 
 pub const HANDLERS: &[Handler] = &[
     Handler::trigger(
@@ -15,8 +15,16 @@ pub const HANDLERS: &[Handler] = &[
 
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let Some(payer) = cx.player(0) else { return Some(()) };
-    let cost = [CostDef::ManaCost { cost: "{3}".into() }];
-    let paid = pay_unless(game, d, payer, cx.source_id(), &cost, Some("Pay {3}?"))?;
+    let cost = ManaCost { generic: 3, text: "{3}".into(), ..ManaCost::default() };
+    let paid = if can_pay(game, payer, &cost) {
+        let p = pay_mana(game, d, payer, &cost);
+        if d.stopped() {
+            return None;
+        }
+        p
+    } else {
+        false
+    };
     if !paid {
         cx.create_tokens(game, d, &cx.tokens[0], 1);
     }

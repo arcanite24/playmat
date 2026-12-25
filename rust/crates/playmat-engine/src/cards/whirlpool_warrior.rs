@@ -12,11 +12,11 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let mut counts = Vec::with_capacity(seats);
     for offset in 0..seats {
         let p = (you + offset) % seats;
-        let hand = std::mem::take(&mut game.player_mut(p).hand);
+        let hand = game.player(p).hand.clone();
         let n = hand.len();
         if n > 0 {
             for c in hand {
-                game.move_to(c, Zone::Library);
+                to_library(game, c, true);
             }
             let mut lib = std::mem::take(&mut game.player_mut(p).library);
             game.rng.shuffle(&mut lib);

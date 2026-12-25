@@ -17,6 +17,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             let obj = game.obj(*o);
             obj.controller == cursed
                 && !obj.phased_out
+                && !cant_be_sacrificed(game, *o)
                 && (game.has_type(*o, CardType::Creature) || game.has_type(*o, CardType::Planeswalker))
         })
         .collect();

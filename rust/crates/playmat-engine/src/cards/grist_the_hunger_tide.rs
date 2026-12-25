@@ -47,7 +47,9 @@ fn token_and_mill(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
         let Some(card) = milled else {
             break;
         };
-        if game.obj(card).zone == Zone::Library || !game.has_subtype(card, "Insect") {
+        let is_insect = game.has_subtype(card, "Insect")
+            || (game.obj(card).zone != Zone::Battlefield && game.obj(card).def.name == "Grist, the Hunger Tide");
+        if game.obj(card).zone == Zone::Library || !is_insect {
             break;
         }
         if cx.source_on_battlefield(game) {
