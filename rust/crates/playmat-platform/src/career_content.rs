@@ -1,0 +1,929 @@
+//! Pure-Rust Career content loader reading `data/career/` (with fallback to
+//! `Mage.Server/src/main/resources/career/`) and optional uploaded `.zip` content packs.
+//! Builds all Career mode specs and in-memory `career-views` without requiring Java or
+//! `career-views.json`.
+
+use flate2::read::DeflateDecoder;
+use serde_json::{json, Map, Value};
+use std::collections::HashMap;
+use std::io::Read;
+use std::path::{Path, PathBuf};
+use tracing::warn;
+
+const BASIC_NAMES: [&str; 12] = [
+    "Plains",
+    "Island",
+    "Swamp",
+    "Mountain",
+    "Forest",
+    "Wastes",
+    "Snow-Covered Plains",
+    "Snow-Covered Island",
+    "Snow-Covered Swamp",
+    "Snow-Covered Mountain",
+    "Snow-Covered Forest",
+    "Snow-Covered Wastes",
+];
+
+/// Resolves the Career content directory:
+/// 1. `XMAGE_PLATFORM_CAREER_CONTENT` env var (when set and existing)
+/// 2. `data/career` (walking up from CWD for tests run inside `rust/`)
+/// 3. `Mage.Server/src/main/resources/career` (fallback before asset relocation)
+pub fn resolve_career_dir() -> Option<PathBuf> {
+    if let Ok(env_dir) = std::env::var("XMAGE_PLATFORM_CAREER_CONTENT") {
+        let trimmed = env_dir.trim();
+        if !trimmed.is_empty() {
+            let p = PathBuf::from(trimmed);
+            if p.is_dir() {
+                return Some(p);
+            }
+        }
+    }
+    let candidates = ["data/career", "Mage.Server/src/main/resources/career"];
+    let cwd = std::env::current_dir().ok()?;
+    for rel in candidates {
+        let mut dir = Some(cwd.as_path());
+        for _ in 0..5 {
+            let Some(base) = dir else { break };
+            let candidate = base.join(rel);
+            if candidate.join("opponents.json").is_file() || candidate.join("levels.json").is_file() {
+                return Some(candidate);
+            }
+            dir = base.parent();
+        }
+    }
+    None
+}
+
+/// Parses an XMage `.dck` deck file into `DeckCardLists` JSON (`name`, `cards`, `sideboard`).
+pub fn parse_dck(text: &str, fallback_name: &str) -> Value {
+    let mut name = fallback_name.to_string();
+    let mut cards: Vec<Value> = Vec::new();
+    let mut sideboard: Vec<Value> = Vec::new();
+
+    for raw_line in text.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() || line.starts_with("//") || line.starts_with('#') || line.starts_with("LAYOUT ") {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("NAME:") {
+            let trimmed = rest.trim();
+            if !trimmed.is_empty() {
+                name = trimmed.to_string();
+            }
+            continue;
+        }
+        let (is_sb, body) = match line.strip_prefix("SB:") {
+            Some(rest) => (true, rest.trim()),
+            None => (false, line),
+        };
+        let Some((count_str, rest)) = body.split_once(char::is_whitespace) else {
+            continue;
+        };
+        let Ok(amount) = count_str.trim().trim_end_matches('x').parse::<i64>() else {
+            continue;
+        };
+        if amount <= 0 {
+            continue;
+        }
+        let rest = rest.trim();
+        let (set_code, card_number, card_name) = if let Some(inner) = rest.strip_prefix('[') {
+            if let Some((bracket, after)) = inner.split_once(']') {
+                let (sc, cn) = bracket.split_once(':').unwrap_or((bracket, ""));
+                (sc.trim().to_string(), cn.trim().to_string(), after.trim().to_string())
+            } else {
+                (String::new(), String::new(), rest.to_string())
+            }
+        } else {
+            (String::new(), String::new(), rest.to_string())
+        };
+        if card_name.is_empty() {
+            continue;
+        }
+        let mut entry = Map::new();
+        entry.insert("cardName".into(), json!(card_name));
+        if !set_code.is_empty() {
+            entry.insert("setCode".into(), json!(set_code));
+        }
+        if !card_number.is_empty() {
+            entry.insert("cardNumber".into(), json!(card_number));
+        }
+        entry.insert("amount".into(), json!(amount));
+        if is_sb {
+            sideboard.push(Value::Object(entry));
+        } else {
+            cards.push(Value::Object(entry));
+        }
+    }
+
+    json!({
+        "name": name,
+        "cards": cards,
+        "sideboard": sideboard,
+    })
+}
+
+/// Parses `jumpstart.txt` themed 20-card packs (`# Theme Name` followed by `<count> <SET> <NUM> <Card Name>`).
+pub fn parse_jumpstart(text: &str) -> Vec<(String, Value)> {
+    let mut packs = Vec::new();
+    let mut current_name: Option<String> = None;
+    let mut current_cards: Vec<Value> = Vec::new();
+
+    let flush = |packs: &mut Vec<(String, Value)>, name: &mut Option<String>, cards: &mut Vec<Value>| {
+        if let Some(pack_name) = name.take() {
+            if !cards.is_empty() {
+                let deck = json!({
+                    "name": pack_name,
+                    "cards": std::mem::take(cards),
+                    "sideboard": [],
+                });
+                packs.push((pack_name, deck));
+            }
+        }
+        cards.clear();
+    };
+
+    for raw_line in text.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(header) = line.strip_prefix('#') {
+            flush(&mut packs, &mut current_name, &mut current_cards);
+            let title = header.trim();
+            if !title.is_empty() {
+                current_name = Some(title.to_string());
+            }
+            continue;
+        }
+        let mut parts = line.splitn(4, char::is_whitespace);
+        let (Some(count_s), Some(set_s), Some(num_s), Some(card_s)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        let Ok(amount) = count_s.parse::<i64>() else {
+            continue;
+        };
+        let card_name = card_s.trim();
+        if amount <= 0 || card_name.is_empty() {
+            continue;
+        }
+        current_cards.push(json!({
+            "cardName": card_name,
+            "setCode": set_s.trim(),
+            "cardNumber": num_s.trim(),
+            "amount": amount,
+        }));
+    }
+    flush(&mut packs, &mut current_name, &mut current_cards);
+    packs
+}
+
+/// Minimal safe ZIP archive reader (supports compression methods 0 = store and 8 = deflate).
+pub fn load_zip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String> {
+    const EOCD_SIG: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
+    const CD_SIG: [u8; 4] = [0x50, 0x4b, 0x01, 0x02];
+    const LFH_SIG: [u8; 4] = [0x50, 0x4b, 0x03, 0x04];
+
+    if bytes.len() < 22 {
+        return Err("ZIP archive is too short".into());
+    }
+    let search_start = bytes.len().saturating_sub(65_557);
+    let eocd_pos = (search_start..=bytes.len() - 22)
+        .rev()
+        .find(|&i| bytes[i..i + 4] == EOCD_SIG)
+        .ok_or_else(|| "ZIP end-of-central-directory signature not found".to_string())?;
+
+    let read_u16 = |off: usize| -> Result<u16, String> {
+        let s = bytes.get(off..off + 2).ok_or_else(|| "truncated ZIP header".to_string())?;
+        Ok(u16::from_le_bytes([s[0], s[1]]))
+    };
+    let read_u32 = |off: usize| -> Result<u32, String> {
+        let s = bytes.get(off..off + 4).ok_or_else(|| "truncated ZIP header".to_string())?;
+        Ok(u32::from_le_bytes([s[0], s[1], s[2], s[3]]))
+    };
+
+    let cd_entries = read_u16(eocd_pos + 10)? as usize;
+    let cd_offset = read_u32(eocd_pos + 16)? as usize;
+    let mut pos = cd_offset;
+    let mut entries = HashMap::new();
+
+    for _ in 0..cd_entries {
+        if bytes.get(pos..pos + 4) != Some(&CD_SIG) {
+            return Err("invalid ZIP central directory entry".into());
+        }
+        let method = read_u16(pos + 10)?;
+        let comp_size = read_u32(pos + 20)? as usize;
+        let uncomp_size = read_u32(pos + 24)? as usize;
+        let name_len = read_u16(pos + 28)? as usize;
+        let extra_len = read_u16(pos + 30)? as usize;
+        let comment_len = read_u16(pos + 32)? as usize;
+        let local_offset = read_u32(pos + 42)? as usize;
+
+        let name_bytes = bytes.get(pos + 46..pos + 46 + name_len).ok_or_else(|| "truncated entry name".to_string())?;
+        let raw_name = String::from_utf8_lossy(name_bytes).replace('\\', "/");
+        pos = pos + 46 + name_len + extra_len + comment_len;
+
+        if raw_name.ends_with('/') || raw_name.contains("..") || uncomp_size > 16 * 1024 * 1024 {
+            continue;
+        }
+        if bytes.get(local_offset..local_offset + 4) != Some(&LFH_SIG) {
+            return Err(format!("invalid local header for {raw_name}"));
+        }
+        let lfh_name_len = read_u16(local_offset + 26)? as usize;
+        let lfh_extra_len = read_u16(local_offset + 28)? as usize;
+        let data_start = local_offset + 30 + lfh_name_len + lfh_extra_len;
+        let data_end = data_start.checked_add(comp_size).ok_or_else(|| "ZIP entry size overflow".to_string())?;
+        let comp = bytes.get(data_start..data_end).ok_or_else(|| format!("truncated data for {raw_name}"))?;
+
+        let decoded = match method {
+            0 => comp.to_vec(),
+            8 => {
+                let mut dec = DeflateDecoder::new(comp);
+                let mut out = Vec::with_capacity(uncomp_size.min(1024 * 1024));
+                dec.read_to_end(&mut out).map_err(|e| format!("deflate error in {raw_name}: {e}"))?;
+                out
+            }
+            other => return Err(format!("unsupported ZIP compression method {other} in {raw_name}")),
+        };
+        entries.insert(raw_name.trim_start_matches('/').to_string(), decoded);
+    }
+    Ok(entries)
+}
+
+/// Validation report for one uploaded content pack.
+#[derive(Clone, Debug)]
+pub struct ContentPackReport {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub loaded: bool,
+    pub problems: Vec<String>,
+}
+
+/// Loaded Career assets from `data/career/` (or `Mage.Server/src/main/resources/career/`)
+/// merged with any valid content packs from `packs_dir`.
+#[derive(Clone, Debug, Default)]
+pub struct CareerData {
+    pub dir: Option<PathBuf>,
+    pub tiers: Vec<Value>,
+    pub opponents: Vec<Value>,
+    pub commander_tiers: Vec<Value>,
+    pub commander_opponents: Vec<Value>,
+    pub campaigns: Vec<Value>,
+    pub puzzles: Vec<Value>,
+    pub hordes: Vec<Value>,
+    pub schemes: Vec<Value>,
+    pub archenemy_encounters: Vec<Value>,
+    pub thg_partners: Vec<Value>,
+    pub thg_pairs: Vec<Value>,
+    pub challenges: Vec<Value>,
+    pub gauntlet: Value,
+    pub jumpstart_packs: Vec<(String, Value)>,
+    pub meta_library: Vec<Value>,
+    pub starters: Vec<Value>,
+    pub starter_cards: Map<String, Value>,
+    pub cosmetics: Vec<Value>,
+    pub achievements: Vec<Value>,
+    pub quests: Vec<Value>,
+    pub machines: Vec<Value>,
+    pub styles: Map<String, Value>,
+    pub decks: HashMap<String, Value>,
+    pub pack_reports: Vec<ContentPackReport>,
+}
+
+impl CareerData {
+    pub fn load_default(packs_dir: Option<&Path>) -> Self {
+        let dir = resolve_career_dir();
+        Self::load(dir.as_deref(), packs_dir)
+    }
+
+    pub fn load(dir: Option<&Path>, packs_dir: Option<&Path>) -> Self {
+        let mut data = CareerData { dir: dir.map(Path::to_path_buf), ..CareerData::default() };
+        let Some(root) = dir.filter(|d| d.is_dir()) else {
+            return data;
+        };
+
+        let read_str = |rel: &str| -> Option<String> { std::fs::read_to_string(root.join(rel)).ok() };
+        let read_json = |rel: &str| -> Option<Value> {
+            let text = read_str(rel)?;
+            serde_json::from_str(&text).ok()
+        };
+
+        // Load all .dck files into deck cache keyed by normalized relative path and basename
+        collect_dck_files(root, root, &mut data.decks);
+
+        // 1. Opponents (opponents.json)
+        if let Some(opp_doc) = read_json("opponents.json") {
+            if let Some(arr) = opp_doc.get("tiers").and_then(Value::as_array) {
+                data.tiers = arr.clone();
+            }
+            if let Some(arr) = opp_doc.get("opponents").and_then(Value::as_array) {
+                data.opponents = arr.clone();
+            }
+        }
+
+        // 2. Commander opponents (commander-opponents.json)
+        if let Some(cmd_doc) = read_json("commander-opponents.json") {
+            if let Some(arr) = cmd_doc.get("tiers").and_then(Value::as_array) {
+                data.commander_tiers = arr.clone();
+            }
+            if let Some(arr) = cmd_doc.get("opponents").and_then(Value::as_array) {
+                data.commander_opponents = arr.clone();
+            }
+        }
+
+        // 3. Campaigns (campaigns/index.json + campaigns/*.json)
+        if let Some(Value::Array(index)) = read_json("campaigns/index.json") {
+            for item in index {
+                if let Some(cid) = item.as_str() {
+                    if let Some(camp) = read_json(&format!("campaigns/{cid}.json")) {
+                        data.campaigns.push(camp);
+                    }
+                }
+            }
+        }
+
+        // 4. Puzzles (puzzles.json)
+        if let Some(Value::Array(arr)) = read_json("puzzles.json") {
+            data.puzzles = arr;
+        }
+
+        // 5. Hordes (hordes.json)
+        if let Some(Value::Array(arr)) = read_json("hordes.json") {
+            data.hordes = arr;
+        }
+
+        // 6. Archenemy (schemes.json)
+        if let Some(scheme_doc) = read_json("schemes.json") {
+            if let Some(arr) = scheme_doc.get("schemes").and_then(Value::as_array) {
+                data.schemes = arr.clone();
+            }
+            if let Some(arr) = scheme_doc.get("encounters").and_then(Value::as_array) {
+                data.archenemy_encounters = arr.clone();
+            }
+        }
+
+        // 7. Two-Headed Giant (two-headed-giant.json)
+        if let Some(thg_doc) = read_json("two-headed-giant.json") {
+            if let Some(arr) = thg_doc.get("partners").and_then(Value::as_array) {
+                data.thg_partners = arr.clone();
+            }
+            if let Some(arr) = thg_doc.get("pairs").and_then(Value::as_array) {
+                data.thg_pairs = arr.clone();
+            }
+        }
+
+        // 8. Weekly challenges (challenges.json)
+        if let Some(Value::Array(arr)) = read_json("challenges.json") {
+            data.challenges = arr;
+        }
+
+        // 9. Gauntlet (gauntlet.json + jumpstart.txt)
+        if let Some(g) = read_json("gauntlet.json") {
+            data.gauntlet = g;
+        }
+        if let Some(js) = read_str("jumpstart.txt") {
+            data.jumpstart_packs = parse_jumpstart(&js);
+        }
+
+        // 10. Starters (starters/index.json + starters/*.dck)
+        if let Some(Value::Array(arr)) = read_json("starters/index.json") {
+            for entry in arr {
+                let mut item = entry.clone();
+                let file = entry.get("file").and_then(Value::as_str).unwrap_or("");
+                let stem = Path::new(file).file_stem().and_then(|s| s.to_str()).unwrap_or(file);
+                let id = entry.get("id").and_then(Value::as_str).unwrap_or(stem).to_string();
+                if let Some(obj) = item.as_object_mut() {
+                    obj.entry("id".to_string()).or_insert_with(|| json!(id));
+                }
+                if let Some(deck) = data.resolve_deck(&format!("starters/{file}")).or_else(|| data.resolve_deck(file)) {
+                    let mut starter_entries = Vec::new();
+                    for section in ["cards", "sideboard"] {
+                        if let Some(cards) = deck.get(section).and_then(Value::as_array) {
+                            for c in cards {
+                                let cname = c.get("cardName").and_then(Value::as_str).unwrap_or("");
+                                if cname.is_empty() {
+                                    continue;
+                                }
+                                let rarity = if BASIC_NAMES.contains(&cname) { "land" } else { "common" };
+                                starter_entries.push(json!({
+                                    "setCode": c.get("setCode").and_then(Value::as_str).unwrap_or("FDN"),
+                                    "cardNumber": c.get("cardNumber").and_then(Value::as_str).unwrap_or("1"),
+                                    "name": cname,
+                                    "rarity": rarity,
+                                    "amount": c.get("amount").and_then(Value::as_i64).unwrap_or(1),
+                                }));
+                            }
+                        }
+                    }
+                    data.starter_cards.insert(id.clone(), Value::Array(starter_entries));
+                }
+                data.starters.push(item);
+            }
+        }
+
+        // 11. Cosmetics, Achievements, Quests
+        if let Some(Value::Array(arr)) = read_json("cosmetics.json") {
+            data.cosmetics = arr;
+        }
+        if let Some(Value::Array(arr)) = read_json("achievements.json") {
+            data.achievements = arr;
+        }
+        if let Some(Value::Array(arr)) = read_json("quests.json") {
+            data.quests = arr;
+        }
+
+        // 12. Capsule machines (machines/index.json + machines/*.json)
+        if let Some(Value::Array(index)) = read_json("machines/index.json") {
+            for idx_entry in index {
+                let Some(mid) = idx_entry.get("id").and_then(Value::as_str) else { continue };
+                if let Some(mut machine) = read_json(&format!("machines/{mid}.json")) {
+                    if let Some(archived) = idx_entry.get("archived").and_then(Value::as_bool) {
+                        if let Some(obj) = machine.as_object_mut() {
+                            obj.entry("archived".to_string()).or_insert_with(|| json!(archived));
+                        }
+                    }
+                    index_machine_styles(&machine, &mut data.styles);
+                    data.machines.push(machine);
+                }
+            }
+            // Newest wave first (matching CareerViewsExport)
+            data.machines.sort_by(|a, b| {
+                let wa = a.get("wave").and_then(Value::as_i64).unwrap_or(0);
+                let wb = b.get("wave").and_then(Value::as_i64).unwrap_or(0);
+                wb.cmp(&wa)
+            });
+        }
+
+        // 13. Meta library (meta.json + campaigns/decks/<format>/*.dck)
+        if let Some(meta_doc) = read_json("meta.json") {
+            let formats: Vec<String> = meta_doc
+                .get("formats")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                .unwrap_or_default();
+            for fmt in formats {
+                let fmt_dir = root.join("campaigns").join("decks").join(&fmt);
+                let mut decks_list = Vec::new();
+                if let Ok(entries) = std::fs::read_dir(&fmt_dir) {
+                    let mut paths: Vec<PathBuf> = entries
+                        .flatten()
+                        .map(|e| e.path())
+                        .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dck")))
+                        .collect();
+                    paths.sort();
+                    for p in paths {
+                        let fname = p.file_name().and_then(|s| s.to_str()).unwrap_or("").to_string();
+                        let stem = p.file_stem().and_then(|s| s.to_str()).unwrap_or(&fname);
+                        let rel = format!("{fmt}/{fname}");
+                        let display = data
+                            .resolve_deck(&rel)
+                            .and_then(|d| d.get("name").and_then(Value::as_str).map(str::to_string))
+                            .unwrap_or_else(|| stem.replace('-', " "));
+                        decks_list.push(json!({
+                            "file": rel,
+                            "name": display,
+                            "format": fmt,
+                        }));
+                    }
+                }
+                data.meta_library.push(json!({
+                    "format": fmt,
+                    "decks": decks_list,
+                }));
+            }
+        }
+
+        // 14. Apply uploaded content packs (.zip) from packs_dir
+        if let Some(pdir) = packs_dir.filter(|d| d.is_dir()) {
+            data.apply_content_packs(pdir);
+        }
+
+        data
+    }
+
+    fn apply_content_packs(&mut self, packs_dir: &Path) {
+        let Ok(read_dir) = std::fs::read_dir(packs_dir) else { return };
+        let mut zips: Vec<PathBuf> = read_dir
+            .flatten()
+            .map(|e| e.path())
+            .filter(|p| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("zip")))
+            .collect();
+        zips.sort();
+
+        for zip_path in zips {
+            let id = zip_path.file_stem().and_then(|s| s.to_str()).unwrap_or("pack").to_string();
+            let mut report = ContentPackReport {
+                id: id.clone(),
+                name: id.clone(),
+                version: "1.0".into(),
+                loaded: false,
+                problems: Vec::new(),
+            };
+            let bytes = match std::fs::read(&zip_path) {
+                Ok(b) => b,
+                Err(e) => {
+                    report.problems.push(format!("Could not read pack: {e}"));
+                    self.pack_reports.push(report);
+                    continue;
+                }
+            };
+            let entries = match load_zip_entries(&bytes) {
+                Ok(e) => e,
+                Err(e) => {
+                    report.problems.push(e);
+                    self.pack_reports.push(report);
+                    continue;
+                }
+            };
+            if let Some(manifest_bytes) = entries.get("pack.json").or_else(|| entries.get("manifest.json")) {
+                if let Ok(m) = serde_json::from_slice::<Value>(manifest_bytes) {
+                    if let Some(n) = m.get("name").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
+                        report.name = n.trim().to_string();
+                    }
+                    if let Some(v) = m.get("version").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
+                        report.version = v.trim().to_string();
+                    }
+                }
+            }
+            // Register .dck files from pack
+            for (path, content) in &entries {
+                if path.to_ascii_lowercase().ends_with(".dck") {
+                    if let Ok(text) = std::str::from_utf8(content) {
+                        let stem = Path::new(path).file_stem().and_then(|s| s.to_str()).unwrap_or("Pack Deck");
+                        let deck = parse_dck(text, stem);
+                        self.decks.insert(path.clone(), deck.clone());
+                        if let Some(fname) = Path::new(path).file_name().and_then(|s| s.to_str()) {
+                            self.decks.insert(fname.to_string(), deck);
+                        }
+                    }
+                }
+            }
+            // Merge JSON arrays from content pack (puzzles, opponents, hordes, challenges, campaigns, cosmetics)
+            let merge_array =
+                |entries: &HashMap<String, Vec<u8>>, key: &str, target: &mut Vec<Value>, problems: &mut Vec<String>| {
+                    if let Some(raw) = entries.get(key) {
+                        match serde_json::from_slice::<Value>(raw) {
+                            Ok(Value::Array(items)) => {
+                                for item in items {
+                                    let item_id = item.get("id").and_then(Value::as_str);
+                                    if let Some(iid) = item_id {
+                                        if let Some(slot) =
+                                            target.iter_mut().find(|x| x.get("id").and_then(Value::as_str) == Some(iid))
+                                        {
+                                            *slot = item;
+                                            continue;
+                                        }
+                                    }
+                                    target.push(item);
+                                }
+                            }
+                            Ok(_) => problems.push(format!("{key} must be a JSON array")),
+                            Err(e) => problems.push(format!("Invalid JSON in {key}: {e}")),
+                        }
+                    }
+                };
+            merge_array(&entries, "puzzles.json", &mut self.puzzles, &mut report.problems);
+            merge_array(&entries, "hordes.json", &mut self.hordes, &mut report.problems);
+            merge_array(&entries, "challenges.json", &mut self.challenges, &mut report.problems);
+            merge_array(&entries, "cosmetics.json", &mut self.cosmetics, &mut report.problems);
+            merge_array(&entries, "achievements.json", &mut self.achievements, &mut report.problems);
+            merge_array(&entries, "quests.json", &mut self.quests, &mut report.problems);
+            if let Some(raw) = entries.get("opponents.json") {
+                match serde_json::from_slice::<Value>(raw) {
+                    Ok(doc) => {
+                        if let Some(arr) = doc.get("opponents").and_then(Value::as_array) {
+                            for item in arr {
+                                let iid = item.get("id").and_then(Value::as_str);
+                                if let Some(slot) = iid.and_then(|id| {
+                                    self.opponents.iter_mut().find(|x| x.get("id").and_then(Value::as_str) == Some(id))
+                                }) {
+                                    *slot = item.clone();
+                                } else {
+                                    self.opponents.push(item.clone());
+                                }
+                            }
+                        }
+                    }
+                    Err(e) => report.problems.push(format!("Invalid JSON in opponents.json: {e}")),
+                }
+            }
+            for (path, raw) in &entries {
+                if path.starts_with("campaigns/") && path.ends_with(".json") && !path.ends_with("index.json") {
+                    match serde_json::from_slice::<Value>(raw) {
+                        Ok(camp) => {
+                            let cid = camp.get("id").and_then(Value::as_str);
+                            if let Some(slot) = cid.and_then(|id| {
+                                self.campaigns.iter_mut().find(|x| x.get("id").and_then(Value::as_str) == Some(id))
+                            }) {
+                                *slot = camp;
+                            } else {
+                                self.campaigns.push(camp);
+                            }
+                        }
+                        Err(e) => report.problems.push(format!("Invalid JSON in {path}: {e}")),
+                    }
+                }
+            }
+            report.loaded = report.problems.is_empty();
+            if !report.problems.is_empty() {
+                warn!("Content pack {} had problems: {:?}", report.id, report.problems);
+            }
+            self.pack_reports.push(report);
+        }
+    }
+
+    /// Resolves a deck file reference (e.g. `anthousas-army.dck`, `meta:commander/starter.dck`,
+    /// `pioneer/act1-boros-aggro.dck`, `white-1.dck`, `starters/ajani-valiant-protector.dck`).
+    pub fn resolve_deck(&self, spec: &str) -> Option<Value> {
+        let cleaned = spec.trim().trim_start_matches("meta:").trim_start_matches('/');
+        if cleaned.is_empty() {
+            return None;
+        }
+        let candidates = [
+            cleaned.to_string(),
+            format!("opponents/{cleaned}"),
+            format!("campaigns/decks/{cleaned}"),
+            format!("starters/{cleaned}"),
+        ];
+        for key in &candidates {
+            if let Some(d) = self.decks.get(key) {
+                return Some(d.clone());
+            }
+        }
+        if let Some(fname) = Path::new(cleaned).file_name().and_then(|s| s.to_str()) {
+            if let Some(d) = self.decks.get(fname) {
+                return Some(d.clone());
+            }
+        }
+        None
+    }
+
+    pub fn tier_info(&self, tier: i64) -> Option<&Value> {
+        self.tiers.iter().find(|t| t.get("tier").and_then(Value::as_i64) == Some(tier))
+    }
+
+    pub fn commander_tier_info(&self, tier: i64) -> Option<&Value> {
+        self.commander_tiers.iter().find(|t| t.get("tier").and_then(Value::as_i64) == Some(tier))
+    }
+
+    pub fn find_opponent(&self, id: &str) -> Option<&Value> {
+        self.opponents.iter().find(|o| o.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn find_commander_opponent(&self, id: &str) -> Option<&Value> {
+        self.commander_opponents.iter().find(|o| o.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn find_campaign(&self, id: &str) -> Option<&Value> {
+        self.campaigns.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn find_campaign_node(&self, campaign_id: &str, node_id: &str) -> Option<(&Value, &Value, &Value)> {
+        let camp = self.find_campaign(campaign_id)?;
+        for chapter in camp.get("chapters").and_then(Value::as_array)? {
+            for node in chapter.get("nodes").and_then(Value::as_array)? {
+                if node.get("id").and_then(Value::as_str) == Some(node_id) {
+                    return Some((camp, chapter, node));
+                }
+            }
+        }
+        None
+    }
+
+    pub fn find_puzzle(&self, id: &str) -> Option<&Value> {
+        self.puzzles.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn daily_puzzle(&self, day: &str) -> Option<&Value> {
+        if self.puzzles.is_empty() {
+            return None;
+        }
+        let idx = day.bytes().fold(0usize, |acc, b| acc.wrapping_mul(31).wrapping_add(b as usize)) % self.puzzles.len();
+        self.puzzles.get(idx)
+    }
+
+    pub fn find_horde(&self, id: &str) -> Option<&Value> {
+        self.hordes.iter().find(|h| h.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn find_archenemy_encounter(&self, id: &str) -> Option<&Value> {
+        self.archenemy_encounters.iter().find(|e| e.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn find_thg_pair(&self, id: &str) -> Option<&Value> {
+        self.thg_pairs.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn find_thg_partner(&self, id: &str) -> Option<&Value> {
+        self.thg_partners.iter().find(|p| p.get("id").and_then(Value::as_str) == Some(id))
+    }
+
+    pub fn weekly_challenge(&self, week: &str) -> Option<&Value> {
+        if self.challenges.is_empty() {
+            return None;
+        }
+        let idx =
+            week.bytes().fold(0usize, |acc, b| acc.wrapping_mul(31).wrapping_add(b as usize)) % self.challenges.len();
+        self.challenges.get(idx)
+    }
+
+    pub fn gauntlet_boss(&self, floor: usize, commander: bool) -> Option<&Value> {
+        let key = if commander {
+            "commanderBosses"
+        } else if floor >= self.gauntlet.get("maxWins").and_then(Value::as_u64).unwrap_or(8) as usize {
+            "finalBosses"
+        } else {
+            "bosses"
+        };
+        let list = self.gauntlet.get(key).and_then(Value::as_array).filter(|a| !a.is_empty())?;
+        list.get(floor.saturating_sub(1) % list.len())
+    }
+
+    /// Builds the in-memory `career-views` object matching `CareerViewsExport.java`
+    /// (`starters`, `cosmetics`, `opponents`, `achievements`, `starterCards`, `styles`, `quests`, `machines`).
+    pub fn build_views(&self) -> Value {
+        // Order opponents by tier, then measured rating, then id (matching CareerService.ordered)
+        let mut ordered: Vec<&Value> = self.opponents.iter().collect();
+        ordered.sort_by(|a, b| {
+            let ta = a.get("tier").and_then(Value::as_i64).unwrap_or(1);
+            let tb = b.get("tier").and_then(Value::as_i64).unwrap_or(1);
+            let ma = a.get("measured").and_then(Value::as_i64).unwrap_or(50);
+            let mb = b.get("measured").and_then(Value::as_i64).unwrap_or(50);
+            let ia = a.get("id").and_then(Value::as_str).unwrap_or("");
+            let ib = b.get("id").and_then(Value::as_str).unwrap_or("");
+            ta.cmp(&tb).then_with(|| ma.cmp(&mb)).then_with(|| ia.cmp(ib))
+        });
+
+        let mut roster = Vec::with_capacity(ordered.len());
+        for opp in &ordered {
+            let tier = opp.get("tier").and_then(Value::as_i64).unwrap_or(1);
+            let tinfo = self.tier_info(tier);
+            let tier_name = tinfo.and_then(|t| t.get("name").and_then(Value::as_str)).unwrap_or("Apprentice");
+            let skill = opp
+                .get("skill")
+                .and_then(Value::as_i64)
+                .or_else(|| tinfo.and_then(|t| t.get("skill").and_then(Value::as_i64)))
+                .unwrap_or(2);
+            let badge = tinfo.and_then(|t| t.get("badge").and_then(Value::as_str));
+
+            let build_view = |nemesis: bool| -> Value {
+                let mut v = Map::new();
+                for field in ["id", "name", "colors", "tagline", "cover", "lines", "deck", "measured"] {
+                    if let Some(val) = opp.get(field) {
+                        v.insert(field.into(), val.clone());
+                    }
+                }
+                v.insert("tier".into(), json!(tier));
+                v.insert("tierName".into(), json!(tier_name));
+                v.insert("skill".into(), json!(if nemesis { (skill + 1).min(10) } else { skill }));
+                if let Some(b) = badge {
+                    v.insert("badge".into(), json!(b));
+                }
+                v.insert("wins".into(), json!(0));
+                v.insert("unlocked".into(), json!(tier == 1));
+                v.insert("nemesis".into(), json!(nemesis));
+                if let Some(rival) = opp.get("rival").filter(|r| r.is_object()) {
+                    v.insert("rival".into(), json!(true));
+                    if let Some(ch) = rival.get("chapter") {
+                        v.insert("chapter".into(), ch.clone());
+                    }
+                }
+                Value::Object(v)
+            };
+
+            let mut entry = Map::new();
+            entry.insert("view".into(), build_view(false));
+            entry.insert("nemesis".into(), build_view(true));
+            if let Some(rival) = opp.get("rival").filter(|r| r.is_object()) {
+                if let Some(after_line) = rival.get("after") {
+                    entry.insert("rivalAfter".into(), after_line.clone());
+                }
+                if let Some(ch) = rival.get("chapter").and_then(Value::as_i64) {
+                    if ch > 1 {
+                        if let Some(prev) = self.opponents.iter().find(|other| {
+                            other.get("rival").and_then(|r| r.get("chapter")).and_then(Value::as_i64) == Some(ch - 1)
+                        }) {
+                            if let Some(pid) = prev.get("id").and_then(Value::as_str) {
+                                entry.insert("after".into(), json!(pid));
+                            }
+                        }
+                    }
+                }
+            }
+            roster.push(Value::Object(entry));
+        }
+
+        json!({
+            "starters": self.starters,
+            "cosmetics": self.cosmetics,
+            "opponents": roster,
+            "achievements": self.achievements,
+            "starterCards": Value::Object(self.starter_cards.clone()),
+            "styles": Value::Object(self.styles.clone()),
+            "quests": self.quests,
+            "machines": self.machines,
+        })
+    }
+}
+
+fn collect_dck_files(root: &Path, dir: &Path, out: &mut HashMap<String, Value>) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_dck_files(root, &path, out);
+        } else if path.extension().is_some_and(|e| e.eq_ignore_ascii_case("dck")) {
+            let Ok(text) = std::fs::read_to_string(&path) else { continue };
+            let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Deck");
+            let deck = parse_dck(&text, stem);
+            if let Ok(rel) = path.strip_prefix(root) {
+                let rel_key = rel.to_string_lossy().replace('\\', "/");
+                out.insert(rel_key.clone(), deck.clone());
+                if let Some(sub) = rel_key.strip_prefix("campaigns/decks/") {
+                    out.insert(sub.to_string(), deck.clone());
+                }
+                if let Some(sub) = rel_key.strip_prefix("opponents/") {
+                    out.insert(sub.to_string(), deck.clone());
+                }
+            }
+            if let Some(fname) = path.file_name().and_then(|s| s.to_str()) {
+                out.entry(fname.to_string()).or_insert(deck);
+            }
+        }
+    }
+}
+
+fn index_machine_styles(machine: &Value, styles: &mut Map<String, Value>) {
+    let machine_kind = machine.get("kind").and_then(Value::as_str).unwrap_or("cardstyle");
+    let Some(sets) = machine.get("sets").and_then(Value::as_array) else { return };
+    for set in sets {
+        let Some(items) = set.get("items").and_then(Value::as_array) else { continue };
+        for item in items {
+            let Some(id) = item.get("id").and_then(Value::as_str) else { continue };
+            let kind = item.get("kind").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(machine_kind);
+            if let Some(card) = item.get("card").and_then(Value::as_str) {
+                styles.insert(
+                    id.to_string(),
+                    json!({
+                        "id": id,
+                        "card": card,
+                        "kind": kind,
+                    }),
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loads_real_career_assets_and_builds_views() {
+        let dir = resolve_career_dir().expect("career dir should resolve in repo");
+        let data = CareerData::load(Some(&dir), None);
+        assert!(!data.opponents.is_empty(), "opponents.json should load");
+        assert!(!data.commander_opponents.is_empty(), "commander-opponents.json should load");
+        assert!(!data.campaigns.is_empty(), "campaigns should load");
+        assert!(data.puzzles.len() >= 30, "puzzles.json should load");
+        assert!(data.hordes.len() >= 5, "hordes.json should load");
+        assert!(!data.schemes.is_empty(), "schemes.json should load");
+        assert!(!data.archenemy_encounters.is_empty(), "archenemy encounters should load");
+        assert!(!data.thg_partners.is_empty(), "2HG partners should load");
+        assert!(!data.thg_pairs.is_empty(), "2HG pairs should load");
+        assert!(!data.challenges.is_empty(), "challenges.json should load");
+        assert!(!data.jumpstart_packs.is_empty(), "jumpstart.txt should load");
+        assert!(!data.starters.is_empty(), "starters should load");
+        assert!(!data.machines.is_empty(), "capsule machines should load");
+
+        let views = data.build_views();
+        assert!(views["starters"].as_array().is_some_and(|a| !a.is_empty()));
+        assert!(views["cosmetics"].as_array().is_some_and(|a| !a.is_empty()));
+        assert!(views["opponents"].as_array().is_some_and(|a| !a.is_empty()));
+        assert!(views["achievements"].as_array().is_some_and(|a| !a.is_empty()));
+        assert!(views["quests"].as_array().is_some_and(|a| !a.is_empty()));
+        assert!(views["machines"].as_array().is_some_and(|a| !a.is_empty()));
+        assert!(views["starterCards"].as_object().is_some_and(|m| !m.is_empty()));
+        assert!(views["styles"].as_object().is_some_and(|m| !m.is_empty()));
+
+        // Opponent deck resolution works for both plain and meta: paths
+        assert!(data.resolve_deck("anthousas-army.dck").is_some());
+        assert!(data.resolve_deck("meta:commander/starter.dck").is_some());
+    }
+
+    #[test]
+    fn parses_xmage_dck_with_sideboard() {
+        let dck = "NAME:Test Burn\n4 [M15:155] Lightning Strike\n20 Mountain\nSB: 2 [RTR:101] Mizzium Mortars\n";
+        let parsed = parse_dck(dck, "fallback");
+        assert_eq!(parsed["name"], json!("Test Burn"));
+        assert_eq!(parsed["cards"].as_array().unwrap().len(), 2);
+        assert_eq!(parsed["sideboard"].as_array().unwrap().len(), 1);
+        assert_eq!(parsed["cards"][0]["cardName"], json!("Lightning Strike"));
+        assert_eq!(parsed["cards"][0]["setCode"], json!("M15"));
+        assert_eq!(parsed["cards"][0]["cardNumber"], json!("155"));
+    }
+}

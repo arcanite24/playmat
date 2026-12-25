@@ -127,8 +127,8 @@ pub struct AdminStores {
     career_read: Option<SqlitePool>,
     /// the Career's content, for the calls that need it
     pub(crate) career_content: Option<crate::career::CareerContent>,
-    /// the content views Java writes
-    pub(crate) career_views: Option<crate::career::CareerViews>,
+    /// the content views (in-memory from `data/career/` or file-backed via `XMAGE_CAREER_EXPORT`)
+    pub(crate) career_views: Option<std::sync::Arc<crate::career::CareerViews>>,
     /// Java's db/solo.db, next to career.db: the nemesis
     pub(crate) solo: Option<PathBuf>,
     /// the card catalog, as the platform service has it loaded (`Platform::watch` sets it)
@@ -188,7 +188,17 @@ impl AdminStores {
     }
 
     pub fn add_career_views(&mut self, views: &Path) {
-        self.career_views = Some(crate::career::CareerViews::new(views));
+        self.career_views = Some(std::sync::Arc::new(crate::career::CareerViews::new(views)));
+    }
+
+    pub fn career_views(&self) -> Option<std::sync::Arc<crate::career::CareerViews>> {
+        self.career_views.clone()
+    }
+
+    pub fn reload_career_views(&self) {
+        if let Some(views) = &self.career_views {
+            views.reload();
+        }
     }
 
     pub async fn add_career(&mut self, career: &Path, content: Option<&Path>) -> anyhow::Result<()> {
@@ -198,10 +208,17 @@ impl AdminStores {
             SqliteConnectOptions::new().filename(career).read_only(true).busy_timeout(Duration::from_secs(10));
         self.career_read = SqlitePoolOptions::new().max_connections(4).connect_with(read_options).await.ok();
         self.solo = Some(career.with_file_name("solo.db"));
-        self.career_content = match content {
+        let resolved_dir = content.map(Path::to_path_buf).or_else(crate::career_content::resolve_career_dir);
+        self.career_content = match resolved_dir.as_deref() {
             Some(dir) => Some(crate::career::CareerContent::load(dir)?),
             None => None,
         };
+        if self.career_views.is_none() {
+            if let Some(dir) = resolved_dir {
+                self.career_views =
+                    Some(std::sync::Arc::new(crate::career::CareerViews::from_content_dir(Some(dir), None)));
+            }
+        }
         Ok(())
     }
 

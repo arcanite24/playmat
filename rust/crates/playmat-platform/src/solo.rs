@@ -274,6 +274,7 @@ pub struct SoloManager {
     runtime: Arc<Mutex<SoloRuntime>>,
     games_in_flight: Arc<AtomicUsize>,
     host_runtime: RwLock<Option<Arc<dyn HostRuntime>>>,
+    reload_hooks: Mutex<Vec<Arc<dyn Fn() -> Vec<crate::career_content::ContentPackReport> + Send + Sync>>>,
 }
 
 impl SoloManager {
@@ -309,7 +310,19 @@ impl SoloManager {
             runtime: Arc::new(Mutex::new(SoloRuntime::default())),
             games_in_flight: Arc::new(AtomicUsize::new(0)),
             host_runtime: RwLock::new(None),
+            reload_hooks: Mutex::new(Vec::new()),
         }))
+    }
+
+    pub fn packs_dir(&self) -> &Path {
+        &self.packs_dir
+    }
+
+    pub fn add_content_reload_hook(
+        &self,
+        hook: Arc<dyn Fn() -> Vec<crate::career_content::ContentPackReport> + Send + Sync>,
+    ) {
+        self.reload_hooks.lock().unwrap().push(hook);
     }
 
     pub fn set_host_runtime(&self, runtime: Arc<dyn HostRuntime>) {
@@ -1272,6 +1285,17 @@ impl SoloManager {
         .bind(now)
         .execute(&self.pool)
         .await;
+        let reports = self.run_content_reload_hooks().await;
+        if let Some(rep) = reports.into_iter().find(|r| r.id == id) {
+            return Outcome::Result(json!({
+                "id": rep.id,
+                "name": rep.name,
+                "version": rep.version,
+                "loaded": rep.loaded,
+                "problems": rep.problems,
+                "uploadedAt": now,
+            }));
+        }
         Outcome::Result(json!({
             "id": id,
             "name": id,
@@ -1297,6 +1321,7 @@ impl SoloManager {
             return Outcome::error(INVALID_PARAMS, format!("There's no pack {pack_id}."));
         }
         let _ = std::fs::remove_file(self.packs_dir.join(format!("{pack_id}.zip")));
+        let _ = self.run_content_reload_hooks().await;
         Outcome::Result(Value::Array(self.list_packs().await))
     }
 
@@ -1304,7 +1329,53 @@ impl SoloManager {
         if let Err(o) = self.sessions.require_staff(caller, 2).await {
             return o;
         }
+        let _ = self.run_content_reload_hooks().await;
         Outcome::Result(Value::Array(self.list_packs().await))
+    }
+
+    async fn run_content_reload_hooks(&self) -> Vec<crate::career_content::ContentPackReport> {
+        let hooks = self.reload_hooks.lock().unwrap().clone();
+        let mut merged: Vec<crate::career_content::ContentPackReport> = Vec::new();
+        for hook in hooks {
+            for rep in hook() {
+                if let Some(slot) = merged.iter_mut().find(|r| r.id == rep.id) {
+                    *slot = rep;
+                } else {
+                    merged.push(rep);
+                }
+            }
+        }
+        let now = now_ms();
+        for rep in &merged {
+            let probs = json!(rep.problems).to_string();
+            let updated = sqlx::query(
+                "UPDATE `content_packs` SET `name` = ?, `version` = ?, `loaded` = ?, `problems` = ? WHERE `id` = ?",
+            )
+            .bind(&rep.name)
+            .bind(&rep.version)
+            .bind(i64::from(rep.loaded))
+            .bind(&probs)
+            .bind(&rep.id)
+            .execute(&self.pool)
+            .await
+            .map(|r| r.rows_affected() > 0)
+            .unwrap_or(false);
+            if !updated {
+                let _ = sqlx::query(
+                    "INSERT OR REPLACE INTO `content_packs` (`id`, `name`, `version`, `loaded`, `problems`, `uploadedAt`) \
+                     VALUES (?, ?, ?, ?, ?, ?)",
+                )
+                .bind(&rep.id)
+                .bind(&rep.name)
+                .bind(&rep.version)
+                .bind(i64::from(rep.loaded))
+                .bind(&probs)
+                .bind(now)
+                .execute(&self.pool)
+                .await;
+            }
+        }
+        merged
     }
 
     async fn list_packs(&self) -> Vec<Value> {
@@ -1335,6 +1406,10 @@ impl SoloManager {
         let file = params.first().and_then(Value::as_str).unwrap_or("").trim();
         if file.is_empty() {
             return Outcome::error(INVALID_PARAMS, "file is required");
+        }
+        let data = crate::career_content::CareerData::load_default(Some(&self.packs_dir));
+        if let Some(deck) = data.resolve_deck(file) {
+            return Outcome::Result(deck);
         }
         Outcome::Result(json!({
             "name": file,

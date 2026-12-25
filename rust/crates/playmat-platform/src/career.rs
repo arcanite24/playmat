@@ -69,27 +69,92 @@ fn career_rarity(rarity: &str, name: &str, basic: bool) -> &'static str {
 /// `CareerRules.WINS_TO_UNLOCK_NEXT_TIER`
 pub(crate) const WINS_TO_UNLOCK_NEXT_TIER: i64 = 3;
 
-/// The content views Java writes (`CareerViewsExport`, `XMAGE_CAREER_EXPORT`): read again when the file changes,
-/// as it does when staff reload the content packs.
+/// The Career content views (`starters`, `cosmetics`, `opponents`, `achievements`, `starterCards`,
+/// `styles`, `quests`, `machines`).
+///
+/// When constructed with a `career-views.json` path (`CareerViews::new`), reads and hot-reloads
+/// that file when it changes. When constructed from a content directory (`CareerViews::from_content_dir`),
+/// computes all views in-memory directly from `data/career/` (or `Mage.Server/src/main/resources/career/`)
+/// plus any uploaded content packs without requiring `career-views.json`.
 pub struct CareerViews {
-    path: std::path::PathBuf,
+    path: Option<std::path::PathBuf>,
+    content_dir: Option<std::path::PathBuf>,
+    packs_dir: std::sync::RwLock<Option<std::path::PathBuf>>,
     loaded: std::sync::Mutex<Option<(std::time::SystemTime, std::sync::Arc<Value>)>>,
+    computed: std::sync::RwLock<Option<std::sync::Arc<Value>>>,
 }
 
 impl CareerViews {
     pub fn new(path: &std::path::Path) -> CareerViews {
-        CareerViews { path: path.to_path_buf(), loaded: std::sync::Mutex::new(None) }
+        CareerViews {
+            path: Some(path.to_path_buf()),
+            content_dir: None,
+            packs_dir: std::sync::RwLock::new(None),
+            loaded: std::sync::Mutex::new(None),
+            computed: std::sync::RwLock::new(None),
+        }
     }
 
-    /// one view, or None while Java hasn't written the file (Java answers then)
-    pub(crate) fn view(&self, name: &str) -> Option<Value> {
-        let modified = std::fs::metadata(&self.path).and_then(|m| m.modified()).ok()?;
-        let mut loaded = self.loaded.lock().unwrap();
-        if loaded.as_ref().is_none_or(|(at, _)| *at != modified) {
-            let views: Value = serde_json::from_str(&std::fs::read_to_string(&self.path).ok()?).ok()?;
-            *loaded = Some((modified, std::sync::Arc::new(views)));
+    pub fn from_content_dir(
+        content_dir: Option<std::path::PathBuf>,
+        packs_dir: Option<std::path::PathBuf>,
+    ) -> CareerViews {
+        let initial = content_dir.as_deref().map(|d| {
+            std::sync::Arc::new(crate::career_content::CareerData::load(Some(d), packs_dir.as_deref()).build_views())
+        });
+        CareerViews {
+            path: None,
+            content_dir,
+            packs_dir: std::sync::RwLock::new(packs_dir),
+            loaded: std::sync::Mutex::new(None),
+            computed: std::sync::RwLock::new(initial),
         }
-        loaded.as_ref().and_then(|(_, views)| views.get(name).cloned())
+    }
+
+    pub fn set_packs_dir(&self, packs_dir: std::path::PathBuf) {
+        *self.packs_dir.write().unwrap() = Some(packs_dir);
+        self.reload();
+    }
+
+    /// Recomputes in-memory Career views from `content_dir` + uploaded content packs.
+    pub fn reload(&self) {
+        let dir = self.content_dir.clone().or_else(crate::career_content::resolve_career_dir);
+        if let Some(d) = dir {
+            let packs = self.packs_dir.read().unwrap().clone();
+            let views = crate::career_content::CareerData::load(Some(&d), packs.as_deref()).build_views();
+            *self.computed.write().unwrap() = Some(std::sync::Arc::new(views));
+        }
+        *self.loaded.lock().unwrap() = None;
+    }
+
+    /// One view by key, preferring `career-views.json` when explicitly configured and present on disk,
+    /// otherwise serving the in-memory computed views.
+    pub(crate) fn view(&self, name: &str) -> Option<Value> {
+        if let Some(path) = &self.path {
+            if let Ok(modified) = std::fs::metadata(path).and_then(|m| m.modified()) {
+                let mut loaded = self.loaded.lock().unwrap();
+                if loaded.as_ref().is_none_or(|(at, _)| *at != modified) {
+                    if let Ok(raw) = std::fs::read_to_string(path) {
+                        if let Ok(views) = serde_json::from_str::<Value>(&raw) {
+                            *loaded = Some((modified, std::sync::Arc::new(views)));
+                        }
+                    }
+                }
+                if let Some((_, views)) = loaded.as_ref() {
+                    return views.get(name).cloned();
+                }
+            }
+            if self.content_dir.is_none() {
+                return None;
+            }
+        }
+        let guard = self.computed.read().unwrap();
+        if let Some(views) = guard.as_ref() {
+            return views.get(name).cloned();
+        }
+        drop(guard);
+        self.reload();
+        self.computed.read().unwrap().as_ref().and_then(|views| views.get(name).cloned())
     }
 }
 

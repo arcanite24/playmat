@@ -11,6 +11,7 @@ pub mod admin;
 pub mod admin_live;
 pub mod capsules;
 pub mod career;
+pub mod career_content;
 pub mod career_modes;
 pub mod catalog;
 pub mod deckimport;
@@ -137,6 +138,24 @@ impl Platform {
         }
         if let (Some(lad), Some(cm)) = (&ladder, &career_modes) {
             lad.set_career(cm.pool().clone());
+        }
+        if let Some(s) = &solo {
+            let packs_dir = s.packs_dir().to_path_buf();
+            if let Some(cm) = &career_modes {
+                cm.set_packs_dir(packs_dir.clone());
+                let cm_clone = cm.clone();
+                s.add_content_reload_hook(Arc::new(move || cm_clone.reload_content()));
+            }
+            if let Some(adm) = &admin {
+                if let Some(views) = adm.career_views() {
+                    views.set_packs_dir(packs_dir);
+                    let views_clone = views.clone();
+                    s.add_content_reload_hook(Arc::new(move || {
+                        views_clone.reload();
+                        Vec::new()
+                    }));
+                }
+            }
         }
         Arc::new(Platform {
             catalog_path: catalog,

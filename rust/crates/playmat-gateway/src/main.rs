@@ -232,10 +232,11 @@ async fn app_admin() -> Option<playmat_platform::admin::AdminStores> {
                     Err(e) => warn!("Support {} can't be opened, support stays with Java: {e}", support.display()),
                 }
             }
-            // `XMAGE_PLATFORM_CAREER`: db/career.db; `XMAGE_PLATFORM_CAREER_CONTENT`: the copy of Java's resources/career
+            // `XMAGE_PLATFORM_CAREER`: db/career.db; `XMAGE_PLATFORM_CAREER_CONTENT`: data/career/ (or resources/career)
             if let Some(career) = set("XMAGE_PLATFORM_CAREER") {
-                let content = set("XMAGE_PLATFORM_CAREER_CONTENT");
-                // `XMAGE_CAREER_EXPORT`: the content views Java writes
+                let content =
+                    set("XMAGE_PLATFORM_CAREER_CONTENT").or_else(playmat_platform::career_content::resolve_career_dir);
+                // `XMAGE_CAREER_EXPORT`: optional career-views.json written by Java; when absent, views compute in-memory
                 if let Some(views) = set("XMAGE_CAREER_EXPORT") {
                     stores.add_career_views(&views);
                 }
