@@ -50,7 +50,7 @@ fn pay(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {
     ob.add_counters("time", -1);
     ob.counters.retain(|(_, n)| *n > 0);
     if was_perm {
-        time_counter_removed_trigger(game, target);
+        time_counter_removed_trigger(game);
     }
     Some(true)
 }

@@ -17,7 +17,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
                 o.add_counters("time", -1);
                 o.counters.retain(|(_, k)| *k > 0);
                 if game.obj(target).counter("time") == 0 {
-                    time_counter_removed_trigger(game, target);
+                    time_counter_removed_trigger(game);
                 }
             }
         }
