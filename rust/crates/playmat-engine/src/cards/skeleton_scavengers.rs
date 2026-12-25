@@ -3,20 +3,16 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[Handler::pay_cost(
-    "SkeletonScavengers.DynamicValueGenericManaCost",
-    can_pay_cost_fn,
-    pay_cost_fn,
-)];
+pub const HANDLERS: &[Handler] =
+    &[Handler::pay_cost("SkeletonScavengers.DynamicValueGenericManaCost", can_pay_cost_fn, pay_cost_fn)];
 
 fn dynamic_cost(game: &Game, source: ObjId) -> ManaCost {
     let n = game.obj(source).counter("+1/+1").max(0);
     ManaCost::parse(&format!("{{{n}}}")).unwrap_or_default()
 }
 
-fn can_pay_cost_fn(game: &Game, cx: &PayCostCx) -> bool {
-    let cost = dynamic_cost(game, cx.source);
-    cost.mana_value() == 0 || can_pay(game, cx.seat, &cost)
+fn can_pay_cost_fn(_game: &Game, _cx: &PayCostCx) -> bool {
+    true
 }
 
 fn pay_cost_fn(game: &mut Game, d: &mut dyn Decider, cx: &PayCostCx) -> Option<bool> {

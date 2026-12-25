@@ -32,21 +32,28 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
 }
 
 fn delay(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let you = cx.player(0).unwrap_or_else(|| cx.controller());
+    let Some(active) = game.active else {
+        return Some(());
+    };
     let permanents: Vec<ObjId> = game
         .battlefield
         .iter()
         .copied()
-        .filter(|id| game.obj(*id).controller == you && !game.obj(*id).phased_out)
+        .filter(|id| game.obj(*id).controller == active && !game.obj(*id).phased_out && !cant_be_sacrificed(game, *id))
         .collect();
     if permanents.is_empty() {
         return Some(());
     }
+    if !choose_use(game, d, active, "Sacrifice a permanent to delay Curse of the Cabal?")? {
+        return Some(());
+    }
     let rule = item_rule(game, cx.item);
-    let chosen = choose_cards(game, d, you, &permanents, &permanents, 0, 1, &rule)?;
+    let chosen = choose_cards(game, d, active, &permanents, &permanents, 1, 1, &rule)?;
     if let Some(permanent) = chosen.first().copied() {
-        sacrifice(game, permanent);
-        add_counters_by(game, cx.source_id(), "time", 2, Some(you));
+        if game.obj(permanent).zone == Zone::Battlefield {
+            sacrifice(game, permanent);
+            add_counters_by(game, cx.source_id(), "time", 2, Some(active));
+        }
     }
     Some(())
 }

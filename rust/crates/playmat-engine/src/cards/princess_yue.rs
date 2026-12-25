@@ -34,22 +34,22 @@ fn return_as_moon(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option
     }
     let effect: EffectDef =
         serde_json::from_value(serde_json::json!({"class": "CardStatic", "handler": MOON_HANDLER})).ok()?;
-    game.entering_tapped = true;
-    enter_battlefield(game, d, card, cx.controller(), false);
-    if game.obj(card).zone != Zone::Battlefield {
-        return Some(());
-    }
-    let zcc = game.obj(card).zcc;
+    let next_zcc = game.obj(card).zcc + 1;
     let timestamp = game.timestamp();
     game.card_statics.push(ResolvedStatic {
         effect,
         source: cx.source_id(),
         controller: cx.controller(),
         timestamp,
-        targets: vec![(Target::Obj(card), zcc)],
+        targets: vec![(Target::Obj(card), next_zcc)],
         until_turn_of: None,
         lasting: true,
     });
+    game.entering_tapped = true;
+    enter_battlefield(game, d, card, cx.controller(), false);
+    if d.stopped() {
+        return None;
+    }
     Some(())
 }
 

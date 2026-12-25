@@ -16,36 +16,64 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     for c in &top {
         game.move_to(*c, Zone::Graveyard);
     }
-    let mut cards: Vec<ObjId> = top.into_iter().filter(|c| is_public(game.obj(*c).zone)).collect();
+    let cards: Vec<ObjId> = top.into_iter().filter(|c| is_public(game.obj(*c).zone)).collect();
     if cards.is_empty() {
         return Some(());
     }
-    let possible: Vec<ObjId> = cards
-        .iter()
-        .copied()
-        .filter(|c| game.has_type(*c, CardType::Creature) || game.has_type(*c, CardType::Land))
-        .collect();
-    if possible.is_empty() {
-        return Some(());
-    }
-    let rule = item_rule(game, cx.item);
-    let mut chosen = choose_cards(game, d, you, &cards, &possible, 0, 1, &rule)?;
-    if let Some(&first) = chosen.first() {
-        let is_creature = game.has_type(first, CardType::Creature);
-        let is_land = game.has_type(first, CardType::Land);
-        cards.retain(|c| *c != first);
-        let rest: Vec<ObjId> = cards
+    let mut chosen: Vec<ObjId> = Vec::new();
+    while chosen.len() < 2 {
+        let left: Vec<ObjId> = cards
             .iter()
             .copied()
-            .filter(|c| {
-                let c_cr = game.has_type(*c, CardType::Creature);
-                let c_ln = game.has_type(*c, CardType::Land);
-                (is_creature && c_ln) || (is_land && c_cr)
+            .filter(|&c| {
+                if chosen.contains(&c) {
+                    return false;
+                }
+                let is_cr = game.has_type(c, CardType::Creature);
+                let is_ln = game.has_type(c, CardType::Land);
+                if chosen.is_empty() {
+                    is_cr || is_ln
+                } else {
+                    let f = chosen[0];
+                    let f_cr = game.has_type(f, CardType::Creature);
+                    let f_ln = game.has_type(f, CardType::Land);
+                    (f_cr && is_ln) || (f_ln && is_cr)
+                }
             })
             .collect();
-        if !rest.is_empty() {
-            let second = choose_cards(game, d, you, &cards, &rest, 0, 1, &rule)?;
-            chosen.extend(second);
+        let prev = game.target_progress.take();
+        game.target_progress = Some(crate::state::TargetProgress {
+            chosen_players: Vec::new(),
+            chosen_objs: chosen.clone(),
+            can_done: true,
+        });
+        let answer = ask(game, d, you, &Query::Cards { objs: left.clone(), required: false });
+        game.target_progress = prev;
+        match answer {
+            Answer::Obj(o) if chosen.contains(&o) => chosen.retain(|c| *c != o),
+            Answer::Obj(o) if left.contains(&o) => {
+                chosen.push(o);
+                if chosen.len() >= 2 {
+                    break;
+                }
+                let f = chosen[0];
+                let f_cr = game.has_type(f, CardType::Creature);
+                let f_ln = game.has_type(f, CardType::Land);
+                let any_left = cards.iter().any(|&c| {
+                    !chosen.contains(&c)
+                        && ((f_cr && game.has_type(c, CardType::Land))
+                            || (f_ln && game.has_type(c, CardType::Creature)))
+                });
+                if !any_left {
+                    break;
+                }
+            }
+            Answer::Stop => return None,
+            Answer::Obj(_) | Answer::Player(_) | Answer::Unknown => {}
+            _ => break,
+        }
+        if d.stopped() {
+            return None;
         }
     }
     for c in chosen {

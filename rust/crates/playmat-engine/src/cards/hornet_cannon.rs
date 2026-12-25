@@ -47,7 +47,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     for (id, zcc) in created {
         let delayed = crate::state::Delayed {
-            rule: "At the beginning of the next end step, destroy target permanent.".into(),
+            rule: "At the beginning of the next end step, destroy that creature.".into(),
             sacrifice: Vec::new(),
             warp_exile: Vec::new(),
             effects: vec![EffectDef::DestroyTargetEffect],

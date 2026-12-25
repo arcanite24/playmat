@@ -19,7 +19,10 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         .exile
         .iter()
         .copied()
-        .filter(|&id| game.obj(id).exiled_with.is_some_and(|(s, z)| s == src && (z == bf_zcc || z == zcc)))
+        .filter(|&id| {
+            game.obj(id).exiled_with.is_some_and(|(s, z)| s == src && (z == bf_zcc || z == zcc))
+                || game.exiled_for_source.iter().any(|&(s, z, c)| c == id && s == src && (z == bf_zcc || z == zcc))
+        })
         .collect();
     let chosen = choose_cards(game, d, you, &exiled, &exiled, 0, result as usize, "to return to hand")?;
     for card in chosen {
