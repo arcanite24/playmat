@@ -6996,6 +6996,16 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `AlternativeCostSourceAbility` with attached static effects (e.g. `Qasali Ambusher` granting flash)
+    AlternativeCostFlashAbility {
+        costs: Vec<CostDef>,
+        #[serde(default)]
+        condition: Option<Condition>,
+        #[serde(default)]
+        effects: Vec<EffectDef>,
+        #[serde(default)]
+        rule: String,
+    },
     /// evoke: cast for this cost instead (an alternative cost); its sacrifice trigger is the next ability
     EvokeAbility {
         cost: String,
@@ -7249,6 +7259,21 @@ pub enum AbilityDef {
         rule: String,
         #[serde(default)]
         may_activate: Option<String>,
+    },
+    /// modal sorcery-speed activated ability (`SimpleActivatedAbility.setTiming(TimingRule.SORCERY)` with `addMode`:
+    /// Aetheric Amplifier, Moxite Refinery)
+    ModalSorceryActivatedAbility {
+        effects: Vec<EffectDef>,
+        cost: Vec<CostDef>,
+        #[serde(default)]
+        targets: Vec<TargetDef>,
+        rule: String,
+        #[serde(default)]
+        may_activate: Option<String>,
+        #[serde(default)]
+        modes: Vec<ModeDef>,
+        #[serde(default)]
+        mode_count: Option<Box<ModeCount>>,
     },
     /// a planeswalker's `+N:`/`-N:` ability: sorcery speed, one loyalty ability per permanent each turn; its cost
     /// is a `PayLoyaltyCost`
@@ -8086,6 +8111,7 @@ impl AbilityDef {
     pub fn activated(&self) -> Option<Activated<'_>> {
         match self {
             AbilityDef::ActivateAsSorceryActivatedAbility { effects, cost, targets, rule, .. }
+            | AbilityDef::ModalSorceryActivatedAbility { effects, cost, targets, rule, .. }
             | AbilityDef::ClassLevelAbility { effects, cost, targets, rule, .. } => {
                 Some((rule, effects, targets, cost, true))
             }
@@ -8124,6 +8150,7 @@ impl AbilityDef {
         match self {
             AbilityDef::SimpleActivatedAbility { may_activate, .. }
             | AbilityDef::ActivateAsSorceryActivatedAbility { may_activate, .. }
+            | AbilityDef::ModalSorceryActivatedAbility { may_activate, .. }
             | AbilityDef::LimitedTimesPerTurnActivatedAbility { may_activate, .. } => may_activate.as_deref(),
             _ => None,
         }
@@ -8175,6 +8202,7 @@ impl AbilityDef {
             AbilityDef::TriggeredAbility { effects, targets, modes, .. }
             | AbilityDef::HauntAbility { effects, targets, modes, .. }
             | AbilityDef::SimpleActivatedAbility { effects, targets, modes, .. }
+            | AbilityDef::ModalSorceryActivatedAbility { effects, targets, modes, .. }
                 if !modes.is_empty() =>
             {
                 let mut all: Vec<(&[EffectDef], &[TargetDef])> = vec![(effects, targets)];
@@ -8189,7 +8217,8 @@ impl AbilityDef {
     pub fn mode_count(&self) -> ModeCount {
         match self {
             AbilityDef::TriggeredAbility { mode_count: Some(c), .. }
-            | AbilityDef::SimpleActivatedAbility { mode_count: Some(c), .. } => c.as_ref().clone(),
+            | AbilityDef::SimpleActivatedAbility { mode_count: Some(c), .. }
+            | AbilityDef::ModalSorceryActivatedAbility { mode_count: Some(c), .. } => c.as_ref().clone(),
             _ => ModeCount::default(),
         }
     }

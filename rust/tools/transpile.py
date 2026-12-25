@@ -13101,10 +13101,12 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.addMode\((.*)\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') in (
             'TriggeredAbility', 'SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
-            'ReflexiveTriggeredAbility', 'HauntAbility'):
+            'ModalSorceryActivatedAbility', 'ReflexiveTriggeredAbility', 'HauntAbility'):
         mode = mode_expr(t, m.group(2))
         if 'cost' in mode:
             raise Unsupported('statement ' + st)
+        if t.vars[m.group(1)].get('class') == 'ActivateAsSorceryActivatedAbility':
+            t.vars[m.group(1)]['class'] = 'ModalSorceryActivatedAbility'
         t.vars[m.group(1)].setdefault('modes', []).append(mode)
         return True
     # how many modes a modal triggered or activated ability chooses ("choose up to one", "choose two"), and "choose
@@ -13112,7 +13114,9 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.getModes\(\)\.(setMinModes|setMaxModes|setLimitUsageByOnce|setMayChooseNone)\((\d+|Integer\.MAX_VALUE|true|false)\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') in (
             'TriggeredAbility', 'SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
-            'ReflexiveTriggeredAbility'):
+            'ModalSorceryActivatedAbility', 'ReflexiveTriggeredAbility'):
+        if t.vars[m.group(1)].get('class') == 'ActivateAsSorceryActivatedAbility':
+            t.vars[m.group(1)]['class'] = 'ModalSorceryActivatedAbility'
         count = t.vars[m.group(1)].setdefault('mode_count', {'min': 1, 'max': 1})
         key, v = m.group(2), m.group(3)
         if key == 'setMinModes':
@@ -13128,7 +13132,7 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.getModes\(\)\.setChooseText\((?:"[^"]*"\s*\+?\s*)+\)', st)
     if m and m.group(1) in t.vars and t.vars[m.group(1)].get('class') in (
             'TriggeredAbility', 'SimpleActivatedAbility', 'ActivateAsSorceryActivatedAbility',
-            'ReflexiveTriggeredAbility'):
+            'ModalSorceryActivatedAbility', 'ReflexiveTriggeredAbility'):
         return True
     m = re.fullmatch(r'(\w+)\.setModeTag\("[^"]*"\)', st)
     if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') in (
@@ -13246,6 +13250,8 @@ def ability_statement(t, st, added):
             if holder.get('class') == 'DoIfCostPaid':
                 holder.setdefault('also', []).append(t.effect(m.group(3)))
             else:
+                if holder.get('class') == 'AlternativeCostSourceAbility':
+                    holder['class'] = 'AlternativeCostFlashAbility'
                 holder.setdefault('effects', []).extend(t.expand_effects(m.group(3)))
                 if holder.get('class') == 'EndOfCombatDelayed':
                     tm = re.search(r'\.setText\("([^"]*)"\)', m.group(3))
@@ -14036,7 +14042,7 @@ def in_java_order(java_abilities, added):
         if match is None:
             raise Unsupported('ability ' + fact['class'] + ' (added by another ability)')
         added.remove(match)
-        if match.pop('java', None) or match['class'] in ABILITIES:
+        if (match.pop('java', None) or match['class'] in ABILITIES) and match['class'] != 'ProtectionAbility':
             match['rule'] = fact['rule']
         # an anchor word's ability: the gained ability's own rule ("&bull Khans &mdash; " + its rule)
         if match.pop('anchor', None):
@@ -14163,8 +14169,8 @@ def token(cls):
         body = re.sub(r'MageInt\(\s*' + m.group(1) + r'\s*\)', 'MageInt(' + n.group(1) + ')', m.group(3))
         m = re.match(r'(.*)', re.sub(r'MageInt\(\s*' + m.group(2) + r'\s*\)', 'MageInt(' + n.group(2) + ')', body),
                      re.S)
-    # `this((String) null)`: the set-code constructor, whose code is only the image
-    if re.fullmatch(r'\s*this\(\(String\)\s*null\);\s*', m.group(1)):
+    # `this((String) null)` or `this("DDE")`: the set-code constructor, whose code is only the image
+    if re.fullmatch(r'\s*this\((?:\(String\)\s*null|"[A-Z0-9]+")\);\s*', m.group(1)):
         m = re.search(r'public ' + cls + r'\(String \w+\)\s*\{(.*?)\n    \}', source, re.S)
         if not m:
             raise Unsupported('token constructor ' + cls)
@@ -14219,8 +14225,6 @@ def token(cls):
             added.append({'class': 'ChangelingAbility'})
         elif (n := re.fullmatch(r'(?:this\.)?abilities\.add\((\w+)\.getInstance\(\)\)', st)) and n.group(1) in KEYWORDS:
             added.append({'class': n.group(1)})
-        elif re.fullmatch(r'this\("[A-Z0-9]+"\)', st):
-            continue
         elif not ability_statement(t, st, added):
             raise Unsupported('token statement ' + st)
     if added:

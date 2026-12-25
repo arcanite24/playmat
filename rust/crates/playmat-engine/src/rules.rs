@@ -3565,7 +3565,8 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
         }
         // the card's own "as though it had flash" (always, or while a condition holds: Swift Reckoning)
         || def.abilities.iter().any(|a| match a {
-            AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| {
+            AbilityDef::SimpleStaticAbility { effects, .. }
+            | AbilityDef::AlternativeCostFlashAbility { effects, .. } => effects.iter().any(|e| {
                 matches!(e, EffectDef::CastAsThoughItHadFlashSourceEffect)
                     || matches!(e, EffectDef::ConditionalAsThoughEffect { effect, condition }
                         if matches!(**effect, EffectDef::CastAsThoughItHadFlashSourceEffect)
@@ -3721,7 +3722,8 @@ fn free_cast_playable(game: &Game, seat: Seat, id: ObjId, face: &CardDef, from: 
 /// paid
 fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option<(Vec<CostDef>, String)> {
     def.abilities.iter().find_map(|a| match a {
-        AbilityDef::AlternativeCostSourceAbility { costs, condition, rule } => {
+        AbilityDef::AlternativeCostSourceAbility { costs, condition, rule }
+        | AbilityDef::AlternativeCostFlashAbility { costs, condition, rule, .. } => {
             // (a mana cost can always be paid, `ManaCostImpl.canPay`)
             (game.condition_holds(condition.as_ref(), seat, id)
                 && costs.iter().all(|c| matches!(c, CostDef::ManaCost { .. }) || can_pay_cost(game, seat, id, c)))
