@@ -817,14 +817,14 @@ impl CareerData {
         }
 
         json!({
-            "starters": self.starters,
-            "cosmetics": self.cosmetics,
+            "starters": &self.starters,
+            "cosmetics": &self.cosmetics,
             "opponents": roster,
-            "achievements": self.achievements,
+            "achievements": &self.achievements,
             "starterCards": Value::Object(self.starter_cards.clone()),
             "styles": Value::Object(self.styles.clone()),
-            "quests": self.quests,
-            "machines": self.machines,
+            "quests": &self.quests,
+            "machines": &self.machines,
         })
     }
 }

@@ -1756,43 +1756,44 @@ fn spawn_batch_worker(
 
         let sem = Arc::new(tokio::sync::Semaphore::new(concurrency.max(1)));
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<(usize, i64, SimGameResult)>();
-        let mut spawned = 0usize;
-
-        for n in 0..total {
-            if cancel.load(Ordering::Relaxed) {
-                break;
+        let producer_cancel = cancel.clone();
+        let producer_in_flight = games_in_flight.clone();
+        tokio::spawn(async move {
+            for n in 0..total {
+                if producer_cancel.load(Ordering::Relaxed) {
+                    break;
+                }
+                let Ok(permit) = sem.clone().acquire_owned().await else {
+                    break;
+                };
+                if producer_cancel.load(Ordering::Relaxed) {
+                    drop(permit);
+                    break;
+                }
+                let game_seed = base_seed.wrapping_add(n as i64);
+                let req =
+                    SimGameRequest { game_type: game_type.clone(), seats: seats.clone(), seed: game_seed, max_turns };
+                let rt_clone = host_rt.clone();
+                let cancel_clone = producer_cancel.clone();
+                let in_flight_clone = producer_in_flight.clone();
+                let tx_clone = tx.clone();
+                tokio::spawn(async move {
+                    in_flight_clone.fetch_add(1, Ordering::Relaxed);
+                    let res = tokio::task::spawn_blocking(move || rt_clone.simulate_game(req, cancel_clone))
+                        .await
+                        .unwrap_or_else(|e| SimGameResult {
+                            winner: None,
+                            first: 0,
+                            turns: 0,
+                            life_by_seat: vec![0; seat_count],
+                            error: Some(format!("worker panicked: {e}")),
+                        });
+                    in_flight_clone.fetch_sub(1, Ordering::Relaxed);
+                    drop(permit);
+                    let _ = tx_clone.send((n, game_seed, res));
+                });
             }
-            let Ok(permit) = sem.clone().acquire_owned().await else {
-                break;
-            };
-            if cancel.load(Ordering::Relaxed) {
-                drop(permit);
-                break;
-            }
-            spawned += 1;
-            let game_seed = base_seed.wrapping_add(n as i64);
-            let req = SimGameRequest { game_type: game_type.clone(), seats: seats.clone(), seed: game_seed, max_turns };
-            let rt_clone = host_rt.clone();
-            let cancel_clone = cancel.clone();
-            let in_flight_clone = games_in_flight.clone();
-            let tx_clone = tx.clone();
-            tokio::spawn(async move {
-                in_flight_clone.fetch_add(1, Ordering::Relaxed);
-                let res = tokio::task::spawn_blocking(move || rt_clone.simulate_game(req, cancel_clone))
-                    .await
-                    .unwrap_or_else(|e| SimGameResult {
-                        winner: None,
-                        first: 0,
-                        turns: 0,
-                        life_by_seat: vec![0; seat_count],
-                        error: Some(format!("worker panicked: {e}")),
-                    });
-                in_flight_clone.fetch_sub(1, Ordering::Relaxed);
-                drop(permit);
-                let _ = tx_clone.send((n, game_seed, res));
-            });
-        }
-        drop(tx);
+        });
 
         let mut done: i64 = 0;
         let mut wins_a: i64 = 0;
@@ -1803,7 +1804,7 @@ fn spawn_batch_worker(
         let mut turns_sum: i64 = 0;
         let mut a_first: i64 = 0;
         let mut a_first_wins: i64 = 0;
-        let mut games_out: Vec<Value> = Vec::with_capacity(spawned);
+        let mut games_out: Vec<Value> = Vec::with_capacity(total);
         let mut last_error: Option<String> = None;
 
         while let Some((n, game_seed, res)) = rx.recv().await {
@@ -1881,9 +1882,9 @@ fn spawn_batch_worker(
                 "mined": 0,
                 "started": started,
                 "finished": Value::Null,
-                "error": last_error,
-                "games": games_out,
-                "closest": closest,
+                "error": &last_error,
+                "games": &games_out,
+                "closest": &closest,
             });
             if let Some(by) = &wins_by_seat {
                 res_obj["winsBySeat"] = json!(by);
