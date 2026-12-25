@@ -3078,6 +3078,14 @@ impl Game {
                     Some(_) => false,
                 }
             }
+            Pred::PowerCompareAmount { cmp, amount } => {
+                let threshold = source.map_or(0, |s| self.value(amount, you, s, 0));
+                cmp.holds(self.power_toughness(id).0, threshold)
+            }
+            Pred::ManaValueCompareAmount { cmp, amount } => {
+                let threshold = source.map_or(0, |s| self.value(amount, you, s, 0));
+                cmp.holds(o.def.mana_value() as i32, threshold)
+            }
             Pred::ToGraveyardThisTurn { battlefield } => {
                 o.zone == Zone::Graveyard
                     && self
@@ -5120,6 +5128,12 @@ impl Game {
                         _ => 0,
                     }
                 }
+                Value::TargetToughness => {
+                    match self.resolving_item.as_ref().and_then(|i| i.targets.first()?.first().copied()) {
+                        Some(Target::Obj(o)) => self.power_toughness(o).1,
+                        _ => 0,
+                    }
+                }
                 Value::CardsInHand => self.player(you).hand.len() as i32,
                 Value::ActivePlayerCardsInHand => self.active.map_or(0, |a| self.player(a).hand.len() as i32),
                 Value::CardsInAllHands => self.players.iter().map(|p| p.hand.len() as i32).sum(),
@@ -5841,6 +5855,12 @@ impl Game {
             Condition::MyTurn => self.active == Some(you),
             Condition::MyMainPhase => {
                 self.active == Some(you) && matches!(self.step, Some(Step::PrecombatMain | Step::PostcombatMain))
+            }
+            Condition::SorcerySpeed => {
+                self.active == Some(you)
+                    && matches!(self.step, Some(Step::PrecombatMain | Step::PostcombatMain))
+                    && self.stack.is_empty()
+                    && !self.paying_mana
             }
             Condition::FirstCombatPhase => !self.combat_phase_done,
             Condition::AfterBlockersAreDeclared => {

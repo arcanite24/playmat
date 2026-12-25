@@ -1870,7 +1870,8 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'CompletedDungeonWatcher', 'LandfallWatcher', 'BlockedThisTurnWatcher', 'NoncombatDamageToPlayersWatcher',
                  'CreatureLeftBattlefieldWatcher', 'CreaturePutIntoGraveyardWatcher',
                  'PlayerAttackedStepWatcher', 'PlayersAttackedThisTurnWatcher', 'DamagedByWatcher',
-                 'CardsAmountDrawnThisTurnWatcher', 'WasBlockedThisTurnWatcher', 'EnergySpentOrLostWatcher'}
+                 'CardsAmountDrawnThisTurnWatcher', 'WasBlockedThisTurnWatcher', 'EnergySpentOrLostWatcher',
+                 'PermanentWasCastWatcher', 'CreatureAttackedWhichPlayerWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -2165,6 +2166,8 @@ class Translator:
             return {'v': 'energy_spent_or_lost_this_turn'}
         if arg == 'TargetPermanentToughnessMinus1Value.instance':
             return {'v': 'target_toughness_minus_one'}
+        if arg == 'TargetPermanentToughnessCount.instance':
+            return {'v': 'target_toughness'}
         if arg == 'ControllerLifeCount.instance':
             return {'v': 'controller_life'}
         if (m := re.fullmatch(r'new ControllerLifeDividedValue\((\d+)\)', arg)) and int(m.group(1)) > 0:
@@ -3275,6 +3278,9 @@ class Translator:
         elif cls == 'ConditionalColorlessManaAbility' and len(args) in (2, 3) and args[-2].isdigit():
             cost = args[0] if len(args) == 3 else tap
             mana, amount, builder = {'colored': [0] * 5, 'colorless': int(args[-2])}, None, args[-1]
+        elif cls == 'ConditionalColorlessManaAbility' and len(args) == 4 and args[1].isdigit():
+            cost = args[0]
+            mana, amount, builder = {'colored': [0] * 5, 'colorless': int(args[1])}, None, args[2]
         elif cls == 'ConditionalAnyColorManaAbility' and len(args) in (2, 3, 4) and args[-1] not in ('true', 'false') \
                 or cls == 'ConditionalAnyColorManaAbility' and len(args) == 4 and args[3] in ('true', 'false'):
             if len(args) == 4:
@@ -3492,6 +3498,12 @@ class Translator:
             cost, no_tap = self.mana_cost_part(args[1])
             return {'class': 'ManaAbility', 'make': k, 'cost': cost, 'no_tap': no_tap,
                     'condition': self.condition(args[2])}
+        # "{R}, Return {this} to its owner's hand: Add {C}{C}{R}. Activate only as a sorcery." (Grinning Ignus)
+        if cls == 'ActivateAsSorceryManaAbility' and len(args) == 3 and args[0] == 'Zone.BATTLEFIELD' \
+                and (mana := self.java_mana(args[1])) is not None:
+            cost, no_tap = self.mana_cost_part(args[2])
+            return {'class': 'ManaAbility', 'make': {'k': 'fixed', 'mana': mana}, 'cost': cost, 'no_tap': no_tap,
+                    'condition': {'c': 'sorcery_speed'}}
         # "{T}: Add X mana of any one color" / "in any combination of colors"
         # (`new Mana(0, 0, 0, 0, 0, 0, 1, 0)` is one mana of any color too: Azor's Gateway's Sanctum of the Sun)
         if cls == 'DynamicManaAbility' and 3 <= len(args) <= 5 \
@@ -3976,7 +3988,7 @@ class Translator:
         # damage to each of the ability's targets (Dragonspark Reactor's player and creature), or each destroyed
         # (Spiteful Blow's creature and land, Diaochan's two creatures), or counters / exile across multiple target groups
         m = re.fullmatch(r'(new (?:Damage|Destroy)TargetEffect\((?:[^()]|\([^()]*\))*\))((?:\.setText\(.*\))?)'
-                         r'\.setTargetPointer\(new EachTargetPointer\(\)\)((?:\.setText\(.*\))?)',
+                         r'\.setTargetPointer\(new EachTargetPointer\(\)\)((?:\.setText\("[^"]*then destroy[^"]*"\))?)',
                          canonical(expr.strip()), re.S)
         if m:
             e = self.effect(m.group(1) + m.group(2) + m.group(3))
@@ -5777,6 +5789,7 @@ class Translator:
                     'new PhaseOutTargetEffect()': 'it phases out',
                     'new AddCountersSourceEffect(CounterType.P1P1.createInstance())': 'put a +1/+1 counter on {this}',
                     'new AddCountersSourceEffect(CounterType.M1M1.createInstance())': 'put a -1/-1 counter on {this}',
+                    'new TransformSourceEffect()': 'transform {this}',
                 }
                 t = re.fullmatch(r'(new \w+\(.*\))\.setText\("([^"]*)"\)', inner, re.S)
                 if t and balanced(t.group(1)):
@@ -6656,6 +6669,10 @@ class Translator:
                 and not re.fullmatch(pt, args[0].strip()):
             a = self.amount(args[0])
             return {'class': 'SetBasePtEffect', 'power': a, 'toughness': a, 'duration': durs[args[1].strip()]}
+        if cls == 'SetBasePowerToughnessSourceEffect' and len(args) == 4 and args[2].strip() in durs \
+                and args[3].strip().startswith('"'):
+            return {'class': 'SetBasePtEffect', 'power': self.amount(args[0]), 'toughness': self.amount(args[1]),
+                    'duration': durs[args[2].strip()]}
         if cls == 'SetBasePowerToughnessTargetEffect' and len(args) == 3 and args[2].strip() in durs \
                 and 'null' in (args[0].strip(), args[1].strip()) and args[0].strip() != args[1].strip():
             out = {'class': 'SetBasePtEffect', 'target': True, 'duration': durs[args[2].strip()]}
@@ -7092,7 +7109,7 @@ class Translator:
                         kind = 'not_owner'
                     elif p0 == 'new KeeperOfTheFlamePredicate()' and is_opp:
                         kind = 'more_life_opponent'
-                    elif re.fullmatch(r'new AnotherTargetPredicate\(\d+\)', p0):
+                    elif re.fullmatch(r'new AnotherTargetPredicate\(\d+(?:,(?:true|false))?\)', p0) and not is_opp:
                         kind = 'another_player'
                     if kind is not None:
                         if kind == 'opponent' and (lo, hi) == (1, 1):
@@ -10659,7 +10676,7 @@ class Translator:
         # "whenever a creature you control deals (combat) damage": the permanent or its controller is the pointer
         if cls == 'DealsDamageToAnyTriggeredAbility' and n == 6 and args[0] == 'Zone.BATTLEFIELD':
             pointer = args[3]
-            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER', 'null'):
                 raise Unsupported(cls + ' ' + pointer)
             a = out({'e': 'deals_damage', 'filter': self.filter(args[2]), 'only_combat': flag(args[4])}, args[1],
                     flag(args[5]), pointer == 'SetTargetPointer.PERMANENT')
@@ -10777,7 +10794,7 @@ class Translator:
             who = 'opponent' if n == 7 and args[6] == 'TargetController.OPPONENT' else ''
             if n == 7 and args[6] not in ('TargetController.OPPONENT', 'TargetController.ANY'):
                 raise Unsupported(cls + ' ' + args[6])
-            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER', 'null'):
                 raise Unsupported(cls + ' ' + pointer)
             on = {'e': 'combat_damage_to_player_all', 'filter': self.filter(args[1])}
             if who:
@@ -10975,7 +10992,7 @@ class Translator:
             elif n >= 5:
                 filt, pointer, you = self.filter(args[2]), args[3], flag(args[4])
                 controller = n == 6 and flag(args[5])
-            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER', 'null'):
                 raise Unsupported(cls + ' ' + pointer)
             on = {'e': 'attacks_all', 'filter': filt + ([OPPONENT] if you else [])}
             if controller and pointer == 'SetTargetPointer.PLAYER':
@@ -11013,7 +11030,7 @@ class Translator:
                 raise Unsupported(cls + ' ' + args[1])
             optional = (n == 2 and flag(args[1])) or (n >= 3 and flag(args[2]))
             pointer = args[3] if n == 4 else 'SetTargetPointer.NONE'
-            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER', 'null'):
                 raise Unsupported(cls + ' ' + pointer)
             a = out({'e': 'attacks_attached'}, args[0], optional, pointer == 'SetTargetPointer.PERMANENT')
             if pointer == 'SetTargetPointer.PLAYER':
@@ -11131,7 +11148,7 @@ class Translator:
             return out({'e': 'blocks_or_becomes_blocked'}, args[0], n == 2 and flag(args[1]))
         if cls == 'BlocksAllTriggeredAbility' and 1 <= n <= 4:
             pointer = args[3] if n == 4 else 'SetTargetPointer.NONE'
-            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER'):
+            if pointer not in ('SetTargetPointer.NONE', 'SetTargetPointer.PERMANENT', 'SetTargetPointer.PLAYER', 'null'):
                 raise Unsupported(cls + ' ' + pointer)
             a = out({'e': 'blocks_all', 'filter': self.filter(args[2]) if n >= 3 else [CREATURE]}, args[0],
                     n >= 2 and flag(args[1]), pointer == 'SetTargetPointer.PERMANENT')
@@ -12551,12 +12568,20 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                     md['targets'][-1]['x_count'] = True
             return
         # "that many target creatures" (`TargetsCountAdjuster(value)`) on the spell's one target
+        # (or two `TargetAnyTarget`s like Comet Storm, which `TargetsCountAdjuster` replaces with one count-adjusted target)
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setTargetAdjuster\(new TargetsCountAdjuster\((.*)\)\)', st)
-        if m and len(spell['targets']) == 1 and not modes \
-                and spell['targets'][0].get('class') in ('TargetPermanent', 'TargetAnyTarget', 'TargetCardInGraveyard') \
-                and not {'distribute', 'max_x', 'single', 'x_count'} & set(spell['targets'][0]):
-            spell['targets'][0]['count'] = t.amount(m.group(1))
-            return
+        if m and not modes:
+            if len(spell['targets']) == 1 \
+                    and spell['targets'][0].get('class') in ('TargetPermanent', 'TargetAnyTarget', 'TargetCardInGraveyard') \
+                    and not {'distribute', 'max_x', 'single', 'x_count'} & set(spell['targets'][0]):
+                spell['targets'][0]['count'] = t.amount(m.group(1))
+                return
+            if len(spell['targets']) == 2 \
+                    and all(tg.get('class') == 'TargetAnyTarget' and not {'distribute', 'x_count'} & set(tg)
+                            for tg in spell['targets']):
+                spell['targets'] = [spell['targets'][-1]]
+                spell['targets'][0]['count'] = t.amount(m.group(1))
+                return
         # "for each opponent, up to one target … that player controls": in a duel, one target an opponent controls
         if st == 'this.getSpellAbility().setTargetAdjuster(new ForEachPlayerTargetsAdjuster(false,true))' \
                 and len(spell['targets']) == 1 and not modes and spell['targets'][0].get('class') == 'TargetPermanent':
@@ -12989,7 +13014,7 @@ def ability_statement(t, st, added):
         return True
     m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new (Power|Toughness)TargetAdjuster\((?:GetXValue\.instance,)?ComparisonType\.(\w+)\)\)', st)
     if m and isinstance(v := t.vars.get(m.group(1)), dict) and len(v.get('targets', [])) == 1 \
-            and v['targets'][0].get('class') == 'TargetPermanent':
+            and v['targets'][0].get('class') in ('TargetPermanent', 'TargetCardInGraveyard'):
         target = v['targets'][0]
         target['filter'] = [dict(p) for p in target['filter']] + [{'p': m.group(2).lower() + '_x', 'cmp': m.group(3)}]
         return True
@@ -13004,6 +13029,25 @@ def ability_statement(t, st, added):
     if m and m.group(1) in t.vars and len(t.vars[m.group(1)].get('targets', [])) == 1:
         target = t.vars[m.group(1)]['targets'][0]
         target['filter'] = [dict(p) for p in target.get('filter', [])] + [{'p': 'mana_value_x', 'cmp': m.group(2), 'ability': True}]
+        return True
+    # `PowerTargetAdjuster(value, cmp)` / `ManaValueTargetAdjuster(value, cmp)` with a dynamic value (Legacy's Allure,
+    # Custodi Soulcaller)
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new (Power|ManaValue)TargetAdjuster\((.+),ComparisonType\.(EQUAL_TO|OR_LESS|OR_GREATER|FEWER_THAN|MORE_THAN)\)\)', st, re.S)
+    if m and isinstance(v := t.vars.get(m.group(1)), dict) and len(v.get('targets', [])) == 1 \
+            and v['targets'][0].get('class') in ('TargetPermanent', 'TargetCardInGraveyard') \
+            and balanced('x(' + m.group(3) + ')'):
+        target = v['targets'][0]
+        pred = 'power_compare_amount' if m.group(2) == 'Power' else 'mana_value_compare_amount'
+        target['filter'] = [dict(p) for p in target.get('filter', [])] + [
+            {'p': pred, 'cmp': m.group(4), 'amount': t.amount(m.group(3))}]
+        return True
+    # `ability.getModes().setMaxModesFilter(filter)` with a plain `FilterPlayer` (Casey & Raph, Hotheads): in a 2-player
+    # duel there are always 2 players matching an unfiltered `FilterPlayer`, so `max_modes` (2) is unchanged
+    m = re.fullmatch(r'(\w+)\.getModes\(\)\.setMaxModesFilter\((\w+)\)', st)
+    if m and isinstance(v := t.vars.get(m.group(1)), dict) and v.get('mode_count', {}).get('max') == 2 \
+            and re.search(r'FilterPlayer\s+' + re.escape(m.group(2)) + r'\s*=\s*new FilterPlayer\("[^"]*"\);',
+                          getattr(t, 'source', '') or '') \
+            and not re.search(r'\b' + re.escape(m.group(2)) + r'\.add\(', getattr(t, 'source', '') or ''):
         return True
     # "target planeswalker that player controls" (the damaged player): in a duel, an opponent's
     m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new ThatPlayerControlsTargetAdjuster\(\)\)', st)

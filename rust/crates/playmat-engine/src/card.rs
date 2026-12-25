@@ -571,6 +571,16 @@ pub enum Pred {
         a: Box<Pred>,
         b: Box<Pred>,
     },
+    /// `PowerTargetAdjuster(value, cmp)`: power compared with a dynamic amount (`Legacy's Allure`)
+    PowerCompareAmount {
+        cmp: Cmp,
+        amount: Amount,
+    },
+    /// `ManaValueTargetAdjuster(value, cmp)`: mana value compared with a dynamic amount (`Custodi Soulcaller`)
+    ManaValueCompareAmount {
+        cmp: Cmp,
+        amount: Amount,
+    },
     /// `GreatestPowerControlledPredicate`: a permanent with the greatest power among the creatures its controller
     /// controls
     GreatestPowerControlled,
@@ -1919,6 +1929,8 @@ pub enum Condition {
     MyTurn,
     /// `IsMainPhaseCondition.YOURS`: your turn, in a main phase
     MyMainPhase,
+    /// `ActivateAsSorceryManaAbility`: your turn, main phase, empty stack, and not while paying a mana cost
+    SorcerySpeed,
     /// `SourceInGraveyardCondition`: the source is a card in a graveyard
     SourceInGraveyard,
     /// `FirstCombatPhaseCondition`: this turn's own combat phase isn't over (extra ones before it don't count)
@@ -2731,6 +2743,8 @@ pub enum Value {
     EnergySpentOrLostThisTurn,
     /// `TargetPermanentToughnessMinus1Value`: first target creature's toughness minus 1 (`Blood Lust`)
     TargetToughnessMinusOne,
+    /// `TargetPermanentToughnessCount`: first target creature's toughness (`World War Hulk`)
+    TargetToughness,
     /// cards in the controller's hand
     CardsInHand,
     /// cards in the active player's hand (`CardsInHandCondition` with `TargetController.ACTIVE`)
