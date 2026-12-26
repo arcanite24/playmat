@@ -55135,7 +55135,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             let (defender, pw) = if let Some((g_ctrl, gid, gz)) = forced_gideon {
                 (g_ctrl, Some((gid, gz)))
             } else {
-                let Some(pair) = choose_attack_defender(game, d, seat, Some(id)) else { return };
+                let Some(pair) = choose_attack_defender_for(game, d, seat, Some(id)) else { return };
                 pair
             };
             if can_attack(game, seat, id)
@@ -55166,7 +55166,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
         let chooser = game.choose_attackers_eot.unwrap_or(seat);
         match ask(game, d, chooser, &Query::Attackers { creatures: creatures.clone() }) {
             Answer::Text(s) if s == "special" => {
-                let Some((defender, pw)) = choose_attack_defender(game, d, chooser, None) else { return };
+                let Some((defender, pw)) = choose_attack_defender(game, d, chooser) else { return };
                 // the All button leaves out what has a cost to attack (`checkIfThereArePayCostToAttackBlockEffects`),
                 // and re-checks `can_attack` as attackers are added (Silent Arbiter / Dueling Grounds)
                 for id in creatures {
@@ -55196,7 +55196,7 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             }
             Answer::Obj(id) => {
                 if creatures.contains(&id) {
-                    let Some((defender, pw)) = choose_attack_defender(game, d, seat, Some(id)) else { return };
+                    let Some((defender, pw)) = choose_attack_defender_for(game, d, seat, Some(id)) else { return };
                     if cant_attack_defender(game, id, defender) {
                         continue;
                     }
@@ -55992,7 +55992,11 @@ fn join_combat(game: &mut Game, id: ObjId) {
 
 /// `HumanPlayer.selectDefender`: with one defending player and no planeswalkers/battles there's no question;
 /// otherwise PICK_TARGET across all attackable opponents and their planeswalkers/battles. None: stopped.
-fn choose_attack_defender(
+fn choose_attack_defender(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> Option<(Seat, Option<(ObjId, u32)>)> {
+    choose_attack_defender_for(game, d, seat, None)
+}
+
+fn choose_attack_defender_for(
     game: &mut Game,
     d: &mut dyn Decider,
     seat: Seat,
