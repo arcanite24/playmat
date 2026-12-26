@@ -16,7 +16,6 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if game.obj(c).zone == Zone::Exile {
             let o = game.obj_mut(c);
             o.exiled_with = Some(cx.source);
-            o.face_down = true;
             o.exiled_face_down = true;
             game.exiled_for_source.push((cx.source.0, cx.source.1, c));
         }
@@ -49,7 +48,6 @@ fn exile_hand(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()
         if game.obj(card).zone == Zone::Exile {
             let obj = game.obj_mut(card);
             obj.exiled_with = Some(cx.source);
-            obj.face_down = true;
             obj.exiled_face_down = true;
             game.exiled_for_source.push((cx.source.0, cx.source.1, card));
         }
