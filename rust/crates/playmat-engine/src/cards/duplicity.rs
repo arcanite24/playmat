@@ -24,8 +24,8 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     Some(())
 }
 
-/// Optionally replaces the cards linked to Duplicity with the controller's hand.
-fn exile_hand(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
+/// Replaces the cards linked to Duplicity with the controller's hand (optionality is handled by the trigger itself).
+fn exile_hand(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let you = cx.controller();
     let hand = game.player(you).hand.clone();
     let linked: Vec<ObjId> = game
@@ -41,10 +41,6 @@ fn exile_hand(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()>
                 game.move_to(card, Zone::Hand);
             }
         }
-        return Some(());
-    }
-
-    if !choose_use(game, d, you, "Exile all cards from your hand with Duplicity?")? {
         return Some(());
     }
 
