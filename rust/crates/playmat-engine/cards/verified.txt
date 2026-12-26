@@ -82,6 +82,7 @@ Absorbing Man and Titania
 Abstergo Entertainment
 Abstract Paintmage
 Abstract Performance
+Abstruse Appropriation
 Abstruse Archaic
 Abstruse Interference
 Abu Ja'far
@@ -682,6 +683,7 @@ Altar of the Wretched
 Altar's Light
 Altar's Reap
 Altered Ego
+Aluren
 Always Watching
 Amalia Benavides Aguirre
 Amanda Grayson, Logic's Link
@@ -1237,6 +1239,7 @@ Arctic Treeline
 Arctic Wolves
 Arcum Dagsson
 Arcum's Sleigh
+Arcum's Weathervane
 Arcus Acolyte
 Ardbert, Warrior of Darkness
 Arden Angel
@@ -5370,6 +5373,7 @@ Corrupted Grafstone
 Corrupted Harvester
 Corrupted Resolve
 Corrupted Roots
+Corrupted Shapeshifter
 Corrupted Zendikon
 Corrupting Licid
 Corruption of Towashi
@@ -13584,6 +13588,7 @@ Infernal Darkness
 Infernal Denizen
 Infernal Genesis
 Infernal Grasp
+Infernal Harvest
 Infernal Idol
 Infernal Kirin
 Infernal Medusa
@@ -14318,6 +14323,7 @@ Jodah's Codex
 Jodah, Archmage Eternal
 Jodah, the Unifier
 Joel, Resolute Survivor
+Johan
 Johann's Stopgap
 Johann, Apprentice Sorcerer
 Johnny, Combo Player
@@ -17442,6 +17448,7 @@ Mirkwood Meditator
 Mirkwood Nurturer
 Mirkwood Pathmaker
 Mirkwood Spider
+Mirkwood Trapper
 Mirozel
 Mirran Banesplitter
 Mirran Bardiche
@@ -19224,6 +19231,7 @@ Opal Champion
 Opal Gargoyle
 Opal Guardian
 Opal Lake Gatekeepers
+Opal Palace
 Opal Titan
 Opal-Eye, Konda's Yojimbo
 Opalescence
@@ -20973,6 +20981,7 @@ Pyrokinesis
 Pyromancer Ascension
 Pyromancer's Assault
 Pyromancer's Gauntlet
+Pyromancer's Goggles
 Pyromancer's Swath
 Pyromancy
 Pyromania
@@ -24275,6 +24284,7 @@ Shielded Passage
 Shielded by Faith
 Shieldhide Dragon
 Shielding Plax
+Shieldmage Advocate
 Shieldmage Elder
 Shieldmate's Blessing
 Shields Up!
@@ -26795,6 +26805,7 @@ Sunblade Samurai
 Sunblast Angel
 Sunbond
 Sunbringer's Touch
+Suncleanser
 Suncrusher
 Sunder
 Sunder Shaman
@@ -31136,6 +31147,7 @@ Wei Night Raiders
 Wei Scout
 Wei Strike Force
 Weigh Down
+Weight of Conscience
 Weight of Memory
 Weight of Spires
 Weight of the Underworld
@@ -31617,6 +31629,7 @@ Wojek Siren
 Wolf Cove Villager
 Wolf Pack
 Wolf Strike
+Wolf of Devil's Breach
 Wolf's Quarry
 Wolf-Skull Shaman
 Wolfbat
