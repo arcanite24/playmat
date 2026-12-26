@@ -44514,17 +44514,17 @@ fn apply_each_effect(
                         }
                     }
                 }
-                if !eligible.is_empty() {
-                    if !cast_one_for_free_from(
+                if !eligible.is_empty()
+                    && !cast_one_for_free_from(
                         game,
                         d,
                         controller,
                         source.0,
                         &crate::card::Filter::default(),
                         &eligible,
-                    ) {
-                        return;
-                    }
+                    )
+                {
+                    return;
                 }
                 eligible.retain(|&c| game.obj(c).zone == Zone::Exile);
                 if eligible.len() > 1 {
