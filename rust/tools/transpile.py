@@ -1022,6 +1022,8 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'ManaWasSpentCondition.COLORLESS': {'c': 'colorless_mana_spent', 'n': 1},
               'SourceOnBattlefieldOrCommandZoneCondition.instance': {'c': 'source_on_battlefield_or_command_zone'},
               'YavimayaBloomsageCondition.instance': {'c': 'target_creature_power_at_least', 'n': 7},
+              'WeatheredSentinelsCanAttackSomeoneCondition.instance': {'c': 'weathered_sentinels_can_attack_someone'},
+              'AvatarAangCondition.instance': {'c': 'avatar_aang_all_four_bends'},
               'CitysBlessingCondition.instance': {'c': 'citys_blessing'},
               'EnduringStoryCondition.instance': {'c': 'enduring_story'},
               # cast using web-slinging: the engine keeps it as the spell's kicked flag, as surge's
@@ -3297,6 +3299,10 @@ class Translator:
             return {'class': 'FlipCoinCost'}
         if canonical(expr) == 'new BaronHelmutZemoBoastCost()':
             return {'class': 'BaronHelmutZemoBoastCost'}
+        if canonical(expr) == 'new AangMasterOfElementsCost()':
+            return {'class': 'AangTransformSourceCost'}
+        if canonical(expr) == 'new JestersScepterCost()':
+            return {'class': 'JestersScepterCost'}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
             c = self.cost('new DiscardXTargetCost(' + m.group(1) + ')')
             c['random'] = True
@@ -4756,13 +4762,28 @@ class Translator:
                     e['additional_tokens'] = tokens[1:]
                 return e
             raise Unsupported('CreateTokenEffect with unsupported additional tokens')
-        # `new DoIfCostPaid(…).addEffect(…)` / `.addOtherwiseEffect(…)`: more effects on either branch
-        m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\.addEffect\((new .*)\)', self.strip_setters(expr), re.S)
-        if m and balanced(m.group(1)):
-            e = self.effect(m.group(1))
-            e.setdefault('also', []).append(self.effect(m.group(2)))
-            return e
-        m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\.addOtherwiseEffect\((new .*)\)', self.strip_setters(expr), re.S)
+        # `new DoIfCostPaid(…).addEffect(…)` / `.addOtherwiseEffect(…)`: more effects on either branch (including chained `.addEffect(...)`)
+        clean_dicp = self.strip_setters(expr).strip()
+        m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\s*\.addEffect\((new .*)\)', clean_dicp, re.S)
+        if m:
+            if balanced(m.group(1)):
+                e = self.effect(m.group(1))
+                e.setdefault('also', []).append(self.effect(m.group(2)))
+                return e
+            head, more = clean_dicp, []
+            ok_chain = True
+            while not balanced(head):
+                cm = re.fullmatch(r'(new DoIfCostPaid\(.*\))\s*\.addEffect\((new .*)\)', head, re.S)
+                if not cm:
+                    ok_chain = False
+                    break
+                head, more = cm.group(1), [cm.group(2)] + more
+            if ok_chain and more and balanced(head):
+                e = self.effect(head)
+                for x in more:
+                    e.setdefault('also', []).append(self.effect(x))
+                return e
+        m = re.fullmatch(r'(new DoIfCostPaid\(.*\))\s*\.addOtherwiseEffect\((new .*)\)', self.strip_setters(expr), re.S)
         if m and balanced(m.group(1)):
             e = self.effect(m.group(1))
             e.setdefault('otherwise', []).append(self.effect(m.group(2)))
@@ -6093,8 +6114,9 @@ class Translator:
             return {'class': cls, 'filter': self.filter(args[0].strip()), 'amount': 0,
                     'dynamic': {'v': 'source_power'}}
         # "Minotaur spells you cast cost {B}{R} less" (`ManaCosts`: Ragemonger)
-        if cls == 'SpellsCostReductionControllerEffect' and len(args) == 2 \
-                and (m := re.fullmatch(r'new ManaCostsImpl(?:<>)?\("((?:\{[WUBRGC0-9]\})+)"\)', args[1].strip())):
+        if cls == 'SpellsCostReductionControllerEffect' and len(args) in (2, 4) \
+                and (m := re.fullmatch(r'new ManaCostsImpl(?:<>)?\("((?:\{[WUBRGC0-9]\})+)"\)', args[1].strip())) \
+                and (len(args) == 2 or args[2].strip() == 'StaticValue.get(1)'):
             return {'class': cls, 'filter': self.filter(args[0].strip()), 'amount': 0, 'mana': m.group(1)}
         if cls == 'SpellsCostIncreasingAllEffect' and len(args) == 3 \
                 and (m := re.fullmatch(r'new ManaCostsImpl(?:<>)?\("((?:\{[WUBRGC0-9]\})+)"\)', args[0].strip())):
@@ -8237,6 +8259,62 @@ class Translator:
             return {'class': 'DualNatureCreateTokenEffect'}
         if cls == 'DualNatureCreatureLeavesEffect' and not args:
             return {'class': 'DualNatureCreatureLeavesEffect'}
+        if cls == 'ForgersFoundryCastEffect' and not args:
+            return {'class': 'ForgersFoundryCastEffect'}
+        if cls == 'RodOfAbsorptionCastEffect' and not args:
+            return {'class': 'RodOfAbsorptionCastEffect'}
+        if cls == 'ThranPortalAddSubtypeEnteringEffect' and not args:
+            return {'class': 'InfoEffect'}
+        if cls == 'ThranPortalManaAbilityContinuousEffect' and not args:
+            return {'class': 'ThranPortalSubtypeEffect'}
+        if cls == 'ThranPortalAdditionalCostEffect' and not args:
+            return {'class': 'ThranPortalAdditionalCostEffect'}
+        if cls == 'FishersTalentLevel1Effect' and not args:
+            return {'class': 'FishersTalentLevel1Effect'}
+        if cls == 'FishersTalentLevel2Effect' and not args:
+            return {'class': 'FishersTalentLevel2Effect'}
+        if cls == 'FishersTalentLevel3Effect' and not args:
+            return {'class': 'FishersTalentLevel3Effect'}
+        if cls == 'RiskyMoveGetControlEffect' and not args:
+            return {'class': 'RiskyMoveGetControlEffect'}
+        if cls == 'BlasterCombatDJReplacementEffect' and len(args) == 1:
+            return {'class': 'BlasterCombatDJReplacementEffect'}
+        if cls == 'BlasterMoraleBoosterEffect' and not args:
+            return {'class': 'BlasterMoraleBoosterEffect'}
+        if cls == 'GodsendRuleModifyingEffect' and not args:
+            return {'class': 'GodsendCantCastEffect'}
+        if cls == 'ChissGoriaForgeTyrantEffect' and not args:
+            return {'class': 'ChissGoriaForgeTyrantEffect'}
+        if cls == 'SerraParagonPlayEffect' and not args:
+            return {'class': 'SerraParagonPlayEffect'}
+        if cls == 'TheEighthDoctorPlayEffect' and not args:
+            return {'class': 'TheEighthDoctorPlayEffect'}
+        if cls == 'GusthasScepterExileEffect' and not args:
+            return {'class': 'GusthasScepterExileEffect'}
+        if cls == 'GusthasScepterReturnEffect' and not args:
+            return {'class': 'GusthasScepterReturnEffect'}
+        if cls == 'TheEternalWandererAttackRestrictionEffect' and not args:
+            return {'class': 'TheEternalWandererAttackRestrictionEffect'}
+        if cls == 'TheEternalWandererExileEffect' and not args:
+            return {'class': 'TheEternalWandererExileEffect'}
+        if cls == 'TheEternalWandererSacrificeEffect' and not args:
+            return {'class': 'TheEternalWandererSacrificeEffect'}
+        if cls == 'ProwlStoicStrategistExileEffect' and not args:
+            return {'class': 'ProwlStoicStrategistExileEffect'}
+        if cls == 'JestersScepterEffect' and not args:
+            return {'class': 'JestersScepterExileEffect'}
+        if cls in ('JestersScepterLookAtCardEffect', 'GrimoireThiefLookEffect') and not args:
+            return {'class': 'InfoEffect'}
+        if cls == 'JestersScepterCounterEffect' and not args:
+            return {'class': 'JestersScepterCounterEffect'}
+        if cls == 'ObNixilisTheAdversaryDiscardEffect' and not args:
+            return {'class': 'ObNixilisDiscardEffect'}
+        if cls == 'GrimoireThiefExileEffect' and not args:
+            return {'class': 'GrimoireThiefExileEffect'}
+        if cls == 'GrimoireThiefCounterspellEffect' and not args:
+            return {'class': 'GrimoireThiefCounterEffect'}
+        if cls == 'WeatheredSentinelsAttackerReplacementEffect' and not args:
+            return {'class': 'WeatheredSentinelsRestrictionEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -15457,6 +15535,74 @@ class Translator:
                     'effects': [{'class': 'DualNatureLeavesEffect'}],
                     'optional': False,
                     'rule': 'When {this} leaves the battlefield, exile all tokens created with {this}.'}
+        if cls == 'ForgersFoundryTriggeredAbility' and n == 1:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'ForgersFoundryWatchEffect'}],
+                    'rule': "When that mana is used to cast an instant or sorcery spell with mana value 3 or less, you may exile that spell instead of putting it into its owner's graveyard as it resolves."}
+        if cls == 'RodOfAbsorptionTriggeredAbility' and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'RodOfAbsorptionWatchEffect'}],
+                    'rule': 'Whenever a player casts an instant or sorcery spell, exile it instead of putting it into a graveyard as it resolves.'}
+        if cls == 'RiskyMoveTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'gained_control_source'},
+                    'effects': [{'class': 'RiskyMoveFlipCoinEffect'}],
+                    'optional': False,
+                    'rule': 'When you gain control of {this} from another player, choose a creature you control and an opponent. Flip a coin. If you lose the flip, that opponent gains control of that creature.'}
+        if cls == 'ModularAbility' and n == 2 and args[0].strip() == 'null' and args[1].strip().isdigit():
+            k = int(args[1].strip())
+            return {'class': 'TriggeredAbility', 'java': 'ModularAbility', 'optional': True,
+                    'on': {'e': 'modular_dies'},
+                    'targets': [{'class': 'TargetPermanent', 'filter': [
+                        {'p': 'type', 't': 'ARTIFACT'}, {'p': 'type', 't': 'CREATURE'}], 'min': 1, 'max': 1}],
+                    'effects': [{'class': 'ModularEffect'}],
+                    'rule': f'Modular {k}'}
+        if cls == 'BlasterCombatDJTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'blaster_counter_added'},
+                    'effects': [{'class': 'TransformSourceEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever you put one or more +1/+1 counters on {this}, convert it.'}
+        if cls == 'GodsendTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'godsend_blocks_or_blocked'},
+                    'effects': [{'class': 'GodsendExileEffect'}],
+                    'optional': True,
+                    'rule': 'Whenever equipped creature blocks or becomes blocked by one or more creatures, you may exile one of those creatures.'}
+        if cls in ('SerraParagonTriggeredAbility', 'TheEighthDoctorTriggeredAbility') and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': cls, 'effects': [], 'rule': ''}
+        if cls == 'ExterminatorMagmarchTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'exterminator_magmarch_cast'},
+                    'effects': [{'class': 'ExterminatorMagmarchEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever you cast an instant or sorcery spell that targets only a single nonland permanent an opponent controls, if another opponent controls one or more nonland permanents that spell could target, choose one of those permanents. Copy that spell. The copy targets the chosen permanent.'}
+        if cls == 'GusthasScepterTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'lost_control_source'},
+                    'effects': [{'class': 'GusthasScepterLoseControlEffect'}],
+                    'optional': False,
+                    'rule': "When you lose control of {this}, put all cards exiled with {this} into their owner's graveyard."}
+        if cls == 'AvatarAangTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'avatar_aang_bend'},
+                    'effects': [
+                        {'class': 'DrawCardSourceControllerEffect', 'amount': 1},
+                        {'class': 'ConditionalOneShotEffect',
+                         'effect': {'class': 'TransformSourceEffect'},
+                         'condition': {'c': 'avatar_aang_all_four_bends'}},
+                    ],
+                    'optional': False,
+                    'rule': "Whenever you waterbend, earthbend, firebend, or airbend, draw a card. Then if you've done all four this turn, transform {this}."}
+        if cls == 'ProwlStoicStrategistTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'prowl_exiled_played'},
+                    'effects': [
+                        {'class': 'DrawCardSourceControllerEffect', 'amount': 1},
+                        {'class': 'TransformSourceEffect'},
+                    ],
+                    'optional': False,
+                    'rule': 'Whenever a player plays a card exiled with {this}, you draw a card and convert {this}.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -17387,6 +17533,12 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                 if rest:
                     card_statement(t, rest, card, added, spell, modes, subtypes)
                 return
+        if st == 'this.addAbility(new ObNixilisTheAdversaryCasualtyAbility(this))':
+            spell.setdefault('costs', []).append({'class': 'ObNixilisCasualtyCost'})
+            added.append({'class': 'SimpleStaticAbility', 'java': 'ObNixilisTheAdversaryCasualtyAbility',
+                          'effects': [],
+                          'rule': "Casualty X. The copy isn't legendary and has starting loyalty X. <i>(As you cast this spell, you may sacrifice a creature with power X. When you do, copy this spell. The copy becomes a token.)</i>"})
+            return
         before = len(added)
         if ability_statement(t, st, added):
             # sneak and awaken copy the spell ability as it is when they're made: what the card adds to it after
@@ -19327,7 +19479,7 @@ def ability_statement(t, st, added):
                           'effects': [{'class': 'FadingUpkeepEffect'}],
                           'rule': 'At the beginning of your upkeep, remove a fade counter from {this}. If you can\'t, sacrifice it.'})
             return True
-        if (e := re.fullmatch(r'new ModularAbility\(this,(\d+)(?:,(true|false))?\)', ','.join(args).strip())):
+        if (e := re.fullmatch(r'new ModularAbility\((?:this|null),(\d+)(?:,(true|false))?\)', ','.join(args).strip())):
             k = int(e.group(1))
             sunburst = e.group(2) == 'true'
             if sunburst:

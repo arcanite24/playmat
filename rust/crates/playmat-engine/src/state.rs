@@ -620,6 +620,20 @@ pub struct Obj {
     pub chosen_basic_land_pair: Option<(String, String)>,
     /// may spend mana as though it were mana of any color to cast this card (`Intellect Devourer`)
     pub play_any_color: bool,
+    /// when this resolving spell would go to graveyard, exile it linked to `(src, src_zcc)` (`Forger's Foundry`, `Rod of Absorption`)
+    pub exile_on_resolve_to: Option<(ObjId, u32)>,
+    /// played from graveyard via `Serra Paragon` (dies -> exile it and controller gains 2 life)
+    pub serra_paragon_played: bool,
+    /// played from graveyard via `The Eighth Doctor` (would leave bf -> exile instead)
+    pub eighth_doctor_played: bool,
+    /// exiled by `Chiss-Goria, Forge Tyrant`: `(src, src_zcc, turn)` playable as artifact once with affinity
+    pub chiss_goria_affinity: Option<(ObjId, u32, u32)>,
+    /// exiled by `Prowl, Stoic Strategist`: `(prowl_id, prowl_zcc)`
+    pub prowl_exiled_by: Option<(ObjId, u32)>,
+    /// last card name(s) put into graveyard to pay `JestersScepterCost`
+    pub jester_last_names: Vec<String>,
+    /// starting loyalty override for `Ob Nixilis, the Adversary` Casualty X copy
+    pub ob_nixilis_starting_loyalty: Option<i32>,
 }
 
 impl Obj {
@@ -1927,6 +1941,10 @@ pub struct Game {
     pub zevlor_delayed_eot: Vec<(Seat, ObjId)>,
     /// `DualNature`: `(dual_nature_id, dn_zcc, token_id, token_zcc)`
     pub dual_nature_tokens: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `ChissGoriaForgeTyrantWatcher`: `(chiss_goria_id, turn)` already cast 1 artifact spell from exile
+    pub chiss_goria_cast_used: Vec<(ObjId, u32)>,
+    /// `AvatarAangWatcher`: `(seat, bitmask)` where 1=water, 2=earth, 4=fire, 8=air this turn
+    pub bending_this_turn: Vec<(Seat, u8)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2882,6 +2900,8 @@ impl Game {
             exiled_until_leaves_hand: Vec::new(),
             zevlor_delayed_eot: Vec::new(),
             dual_nature_tokens: Vec::new(),
+            chiss_goria_cast_used: Vec::new(),
+            bending_this_turn: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3540,6 +3560,13 @@ impl Game {
             embalmed_token: false,
             chosen_basic_land_pair: None,
             play_any_color: false,
+            exile_on_resolve_to: None,
+            serra_paragon_played: false,
+            eighth_doctor_played: false,
+            chiss_goria_affinity: None,
+            prowl_exiled_by: None,
+            jester_last_names: Vec::new(),
+            ob_nixilis_starting_loyalty: None,
         }));
         id
     }
@@ -5896,6 +5923,9 @@ impl Game {
         }) && o.may_play_while.is_none_or(|(src, zcc)| {
             let s = self.obj(src);
             s.zone == Zone::Battlefield && s.zcc == zcc && s.controller == seat
+        }) && o.chiss_goria_affinity.is_none_or(|(cg_src, _, cg_turn)| {
+            cg_turn != self.turn
+                || (!self.chiss_goria_cast_used.contains(&(cg_src, cg_turn)) && o.def.is(CardType::Artifact))
         }) && o.may_play_if.is_none_or(|f| f(self, seat))
             || (o.zone == Zone::Exile
                 && self.active == Some(seat)
@@ -7418,6 +7448,11 @@ impl Game {
                     && (o.zone == Zone::Stack || o.cast || (o.zone != Zone::Battlefield && o.cast_lki))
             }
             Condition::Raid => self.player(you).attacked,
+            Condition::AvatarAangAllFourBends => {
+                self.bending_this_turn.iter().any(|&(s, mask)| s == you && mask == 0b1111)
+            }
+            Condition::WeatheredSentinelsCanAttackSomeone => (0..self.seats())
+                .any(|s| s != you && !self.player(s).lost && self.player(s).attacked_players_last_turn.contains(&you)),
             Condition::CitysBlessing => self.player(you).citys_blessing,
             Condition::MaxSpeed => self.player(you).speed >= 4,
             // (Java's `StoriedContinuousEffect` gives it as effects apply, before the engine's next state check)
@@ -8575,8 +8610,12 @@ impl Game {
         // player chooses which applies)
         let flashed_to_graveyard = from == Zone::Stack && self.obj(id).flashback && zone == Zone::Graveyard;
         let zone = if from == Zone::Stack && self.obj(id).flashback { Zone::Exile } else { zone };
-        // unearth: exiled instead, wherever it was going
-        let zone = if from == Zone::Battlefield && self.obj(id).unearthed { Zone::Exile } else { zone };
+        // unearth / The Eighth Doctor: exiled instead, wherever it was going
+        let zone = if from == Zone::Battlefield && (self.obj(id).unearthed || self.obj(id).eighth_doctor_played) {
+            Zone::Exile
+        } else {
+            zone
+        };
         // madness (`MadnessReplacementEffect`): a card with madness going from a hand to a graveyard is exiled
         // instead, and its trigger fires (`MADNESS_CARD_EXILED`)
         let own_madness = from == Zone::Hand
@@ -9419,6 +9458,26 @@ impl Game {
         // dying haunted creature triggers any exiled card haunting it
         if from == Zone::Battlefield && zone == Zone::Graveyard {
             let zcc = self.obj(id).zcc;
+            if self.obj(id).serra_paragon_played {
+                let ctrl = self.obj(id).controller;
+                let delayed = Delayed {
+                    rule: "When this permanent is put into a graveyard from the battlefield, exile it and you gain 2 \
+                           life."
+                        .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![
+                        EffectDef::ExileTargetEffect,
+                        EffectDef::GainLifeEffect { amount: crate::card::Amount::Fixed(2) },
+                    ],
+                    source_zcc: zcc,
+                    fixed: vec![(id, zcc + 1)],
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                dies.insert(0, StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, ctrl) });
+            }
             if self.obj(id).def.abilities.iter().any(|a| matches!(a, AbilityDef::HauntAbility { creature: true, .. })) {
                 let owner = self.obj(id).owner;
                 let delayed = Delayed {
@@ -9602,6 +9661,8 @@ impl Game {
             o.solved = false;
             o.exile_instead_of_dying = false;
             o.unearthed = false;
+            o.serra_paragon_played = false;
+            o.eighth_doctor_played = false;
             o.may_play = None;
             o.may_play_end_step = false;
             o.may_play_while = None;

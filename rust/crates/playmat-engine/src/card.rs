@@ -2263,6 +2263,20 @@ pub enum Trigger {
     CityInABottleState,
     /// `ShinryuTranscendentRivalTriggeredAbility`: when the chosen player loses the game
     ChosenPlayerLoses,
+    /// `RiskyMoveTriggeredAbility`: when you gain control of source from another player
+    GainedControlSource,
+    /// `GusthasScepterTriggeredAbility`: when you lose control of source
+    LostControlSource,
+    /// `BlasterCombatDJTriggeredAbility`: whenever you put 1+ `+1/+1` counters on source
+    BlasterCounterAdded,
+    /// `GodsendTriggeredAbility`: whenever equipped creature blocks or becomes blocked by 1+ creatures
+    GodsendBlocksOrBlocked,
+    /// `ExterminatorMagmarchTriggeredAbility`: whenever you cast an instant/sorcery targeting single opponent nonland perm
+    ExterminatorMagmarchCast,
+    /// `AvatarAangTriggeredAbility`: whenever you waterbend, earthbend, firebend, or airbend
+    AvatarAangBend,
+    /// `ProwlStoicStrategistTriggeredAbility`: whenever a player plays a card exiled with source
+    ProwlExiledPlayed,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2653,6 +2667,10 @@ pub enum Condition {
     TargetCreaturePowerAtLeast {
         n: i32,
     },
+    /// `AvatarAangCondition`: you waterbended, earthbended, firebended, and airbended this turn
+    AvatarAangAllFourBends,
+    /// `WeatheredSentinelsCanAttackSomeoneCondition`: some opponent attacked you on their last turn
+    WeatheredSentinelsCanAttackSomeone,
     /// `KytheonHeroOfAkrosCondition`: source and at least two other creatures attacked this combat
     SourceAndTwoOtherAttackedThisCombat,
     /// `AllLandsAreSubtypeCondition`: all lands on the battlefield have `subtype`
@@ -3575,6 +3593,12 @@ pub enum CostDef {
     ThroneGrimCaptainCraftCost,
     /// `BaronHelmutZemoBoastCost`: exile black cards from your graveyard with 15+ black mana symbols
     BaronHelmutZemoBoastCost,
+    /// `AangMasterOfElementsCost`: transform source as a cost
+    AangTransformSourceCost,
+    /// `JestersScepterCost`: put a card exiled with source into owner's graveyard
+    JestersScepterCost,
+    /// `ObNixilisTheAdversaryCost`: optional sacrifice creature for Casualty X (fires reflexive copy trigger)
+    ObNixilisCasualtyCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -9003,6 +9027,72 @@ pub enum EffectDef {
     DualNatureCreatureLeavesEffect,
     /// `DualNatureExileEffect`: exile all tokens created with Dual Nature
     DualNatureLeavesEffect,
+    /// `ForgersFoundryCastEffect`: cast any number of cards exiled with source without paying mana costs
+    ForgersFoundryCastEffect,
+    /// `ForgersFoundryTriggeredAbility` marker static (mana spent on instant/sorcery MV<=3 exiles on resolve)
+    ForgersFoundryWatchEffect,
+    /// `RodOfAbsorptionTriggeredAbility` marker static (instant/sorcery spells exile on resolve linked to Rod)
+    RodOfAbsorptionWatchEffect,
+    /// `RodOfAbsorptionCastEffect`: cast any number of cards exiled with source with total MV <= X for free
+    RodOfAbsorptionCastEffect,
+    /// `ThranPortalManaAbilityContinuousEffect`: source is chosen basic land type in addition to other types
+    ThranPortalSubtypeEffect,
+    /// `ThranPortalAdditionalCostEffect`: mana abilities of source cost an additional 1 life
+    ThranPortalAdditionalCostEffect,
+    /// `FishersTalentLevel1Effect`: look at top card, if land may reveal for 1/1 Fish, then draw 1
+    FishersTalentLevel1Effect,
+    /// `FishersTalentLevel2Effect`: Fish tokens you create become 3/3 Shark tokens instead
+    FishersTalentLevel2Effect,
+    /// `FishersTalentLevel3Effect`: Shark tokens you create become 8/8 Octopus tokens instead
+    FishersTalentLevel3Effect,
+    /// `RiskyMoveGetControlEffect`: active player gains control of source
+    RiskyMoveGetControlEffect,
+    /// `RiskyMoveFlipCoinEffect`: choose a creature you control and an opponent, flip coin, lose -> opponent gains control
+    RiskyMoveFlipCoinEffect,
+    /// `BlasterCombatDJReplacementEffect`: artifact creatures you control enter with an additional +1/+1 counter
+    BlasterCombatDJReplacementEffect,
+    /// `BlasterMoraleBoosterEffect`: move up to X +1/+1 counters from source to another target artifact
+    BlasterMoraleBoosterEffect,
+    /// `GodsendExileEffect`: exile blocked/blocking creature linked to Godsend
+    GodsendExileEffect,
+    /// `GodsendRuleModifyingEffect`: opponents can't cast spells with same name as cards exiled with Godsend
+    GodsendCantCastEffect,
+    /// `ChissGoriaForgeTyrantEffect`: exile top 5, may cast 1 artifact spell this turn with affinity for artifacts
+    ChissGoriaForgeTyrantEffect,
+    /// `SerraParagonPlayEffect`: once each of your turns play land or cast permanent MV<=3 from gy (gains dies->exile+2 life)
+    SerraParagonPlayEffect,
+    /// `TheEighthDoctorPlayEffect`: once each of your turns play historic land or cast historic perm from gy (exiles on leave)
+    TheEighthDoctorPlayEffect,
+    /// `ExterminatorMagmarchEffect`: choose nonland perm another opponent controls and copy spell targeting it
+    ExterminatorMagmarchEffect,
+    /// `GusthasScepterExileEffect`: exile a card from hand face down linked to source
+    GusthasScepterExileEffect,
+    /// `GusthasScepterReturnEffect`: return a card you own exiled with source to your hand
+    GusthasScepterReturnEffect,
+    /// `GusthasScepterPutExiledCardsInOwnersGraveyardEffect`: put all cards exiled with source into owners' graveyards
+    GusthasScepterLoseControlEffect,
+    /// `TheEternalWandererAttackRestrictionEffect`: no more than 1 creature can attack this planeswalker each combat
+    TheEternalWandererAttackRestrictionEffect,
+    /// `TheEternalWandererExileEffect`: exile up to 1 target artifact/creature, return at owner's next end step
+    TheEternalWandererExileEffect,
+    /// `TheEternalWandererSacrificeEffect`: for each player choose a creature they control, sac all others
+    TheEternalWandererSacrificeEffect,
+    /// `ProwlStoicStrategistExileEffect`: exile up to 1 other tapped creature/Vehicle, owner may play while exiled
+    ProwlStoicStrategistExileEffect,
+    /// `JestersScepterEffect`: exile top 5 cards of target player's library face down linked to source
+    JestersScepterExileEffect,
+    /// `JestersScepterCounterEffect`: counter target spell if same name as card put into gy for cost
+    JestersScepterCounterEffect,
+    /// `ObNixilisTheAdversaryCopyEffect`: copy source spell nonlegendary with starting loyalty = item.x
+    ObNixilisCasualtyCopyEffect,
+    /// `ObNixilisTheAdversaryDiscardEffect`: each opponent discards or loses 2 life; Demon/Devil -> gain 2 life
+    ObNixilisDiscardEffect,
+    /// `GrimoireThiefExileEffect`: exile top 3 cards of target opponent's library face down linked to source
+    GrimoireThiefExileEffect,
+    /// `GrimoireThiefCounterspellEffect`: turn exiled cards face up and counter all spells with those names
+    GrimoireThiefCounterEffect,
+    /// `WeatheredSentinelsAttackerReplacementEffect`: can only attack players who attacked you during their last turn
+    WeatheredSentinelsRestrictionEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
