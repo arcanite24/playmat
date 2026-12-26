@@ -4916,8 +4916,13 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             matching(game, filter, seat, id).into_iter().any(|p| game.obj(p).controller == seat)
         }
         CostDef::PayEnchantedManaCost => game.attached(id).is_some_and(|att| {
+            let att_ctrl = game.obj(att).controller;
             let mc = game.obj(att).def.printed().clone();
-            can_pay(game, seat, &mc)
+            let paying = game.paying_for.get();
+            game.paying_for.set(Some(ANY_SPELL));
+            let ok = can_pay(game, att_ctrl, &mc);
+            game.paying_for.set(paying);
+            ok
         }),
         CostDef::FlipCoinCost => (0..game.seats()).any(|s| s != seat && !game.player(s).lost),
         CostDef::ThroneGrimCaptainCraftCost => throne_grim_captain_candidates(game, seat, id).is_some(),
@@ -13858,7 +13863,11 @@ fn choose_targets_of_modes(
         }
         if matches!(t, TargetDef::TargetAnyTarget { not_first: true, .. })
             || matches!(t, TargetDef::TargetPermanentOrPlayerNotFirst { .. })
-            || matches!(t, TargetDef::TargetFilteredPlayer { kind, .. } if kind == "another_player")
+            || matches!(
+                t,
+                TargetDef::TargetFilteredPlayer { kind, .. }
+                    if matches!(kind.as_str(), "another_player" | "another_opponent")
+            )
             || matches!(t, TargetDef::TargetPermanent { filter, .. } | TargetDef::TargetCardInGraveyard { filter, .. }
                 | TargetDef::TargetCardInExile { filter, .. }
                 if filter.0.contains(&Pred::ControlledByFirstTarget) || filter.0.contains(&Pred::AnotherTarget)
@@ -17972,7 +17981,10 @@ fn pay_cost_att(
         CostDef::PayEnchantedManaCost => {
             let Some(att) = game.attached(id) else { return false };
             let mc = game.obj(att).def.printed().clone();
-            if !pay_mana(game, d, seat, &mc) {
+            let prev_ab = game.paying_ability.replace(true);
+            let ok = pay_mana(game, d, seat, &mc);
+            game.paying_ability.set(prev_ab);
+            if !ok {
                 return false;
             }
         }
@@ -25135,6 +25147,42 @@ fn refresh_land_types(game: &mut Game) {
                         // Petrified Hamlet: lands with the chosen name have "{T}: Add {C}"; Food Fight: artifacts you
                         // control have "{2}, Sacrifice this artifact: …"; Pontiff of Blight: other creatures you
                         // control have extort
+                        EffectDef::FishingPoleGrantEffect => {
+                            if let Some(to) = game.attached(*id) {
+                                if let Ok(af) = serde_json::from_str::<AbilityDef>(
+                                    r#"{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{1}"},{"class":"TapSourceCost"},{"class":"TapFishingPoleAttachmentCost"}],"effects":[{"class":"FishingPoleAddBaitEffect"}],"rule":"{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole."}"#,
+                                ) {
+                                    granted.push((to, af, Some((*id, game.obj(*id).zcc))));
+                                }
+                            }
+                        }
+                        EffectDef::HankyuGrantAbilitiesEffect => {
+                            if let Some(to) = game.attached(*id) {
+                                let src_att = Some((*id, game.obj(*id).zcc));
+                                if let Ok(a1) = serde_json::from_str::<AbilityDef>(
+                                    r#"{"class":"SimpleActivatedAbility","cost":[{"class":"TapSourceCost"}],"effects":[{"class":"HankyuAddAimCounterEffect"}],"rule":"{T}: Put an aim counter on Hankyu."}"#,
+                                ) {
+                                    granted.push((to, a1, src_att));
+                                }
+                                if let Ok(a2) = serde_json::from_str::<AbilityDef>(
+                                    r#"{"class":"SimpleActivatedAbility","cost":[{"class":"TapSourceCost"}],"targets":[{"class":"TargetAnyTarget"}],"effects":[{"class":"HankyuShootAimCountersEffect"}],"rule":"{T}, Remove all aim counters from Hankyu: This creature deals damage to any target equal to the number of aim counters removed this way."}"#,
+                                ) {
+                                    granted.push((to, a2, src_att));
+                                }
+                            }
+                        }
+                        EffectDef::GainAbilitySourceEffect { ability, .. }
+                            if ability.mana().is_some()
+                                || matches!(
+                                    **ability,
+                                    AbilityDef::SimpleActivatedAbility { .. }
+                                        | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                        | AbilityDef::LimitedTimesPerTurnActivatedAbility { .. }
+                                        | AbilityDef::TriggeredAbility { .. }
+                                ) =>
+                        {
+                            granted.push((*id, (**ability).clone(), None));
+                        }
                         EffectDef::GainAbilityAllEffect { ability, filter, exclude_source, .. }
                             if ability.mana().is_some()
                                 || matches!(
@@ -25209,7 +25257,8 @@ fn refresh_land_types(game: &mut Game) {
         let Some(to) = game.attached(*id) else { continue };
         let gives = s.def.abilities.iter().any(|a| {
             matches!(a, AbilityDef::SimpleStaticAbility { effects, .. } if effects.iter().any(|e| {
-                matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
+                matches!(e, EffectDef::FishingPoleGrantEffect | EffectDef::HankyuGrantAbilitiesEffect)
+                    || matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
                     if ability.mana().is_some()
                         || matches!(
                             **ability,
@@ -40726,11 +40775,13 @@ fn apply_each_effect(
                 game.entering_together = saved;
             }
             EffectDef::GameIsDrawEffect => {
-                let p = game.player_mut(controller);
-                p.lost = true;
-                p.hand.clear();
-                p.library.clear();
-                p.graveyard.clear();
+                for s in 0..game.seats() {
+                    let p = game.player_mut(s);
+                    p.lost = true;
+                    p.hand.clear();
+                    p.library.clear();
+                    p.graveyard.clear();
+                }
                 game.over = true;
             }
             EffectDef::RegenerationsRestoredEffect => {
@@ -46124,29 +46175,40 @@ fn apply_each_effect(
             }
             EffectDef::IceCauldronExileEffect => {
                 let (src, zcc) = source;
-                let nonlands: Vec<ObjId> = game
-                    .player(controller)
-                    .hand
-                    .iter()
-                    .copied()
-                    .filter(|&c| !game.obj(c).def.is(CardType::Land))
-                    .collect();
-                if !nonlands.is_empty() {
-                    if let Some(chosen) = choose_cards(
-                        game,
-                        d,
-                        controller,
-                        &nonlands,
-                        &nonlands,
-                        1,
-                        1,
-                        "nonland card from your hand to exile with Ice Cauldron",
-                    ) {
-                        if let Some(&c) = chosen.first() {
-                            game.move_to(c, Zone::Exile);
-                            let ob = game.obj_mut(c);
-                            ob.exiled_with = Some((src, zcc));
-                            ob.ice_cauldron_castable = Some(controller);
+                if !game.player(controller).hand.is_empty() {
+                    let seats = game.seats();
+                    let mut nonlands: Vec<ObjId> = Vec::new();
+                    for offset in 0..seats {
+                        let s = (controller + offset) % seats;
+                        if !game.player(s).lost {
+                            nonlands.extend(
+                                game.player(s)
+                                    .hand
+                                    .iter()
+                                    .copied()
+                                    .filter(|&c| !game.obj(c).def.is(CardType::Land)),
+                            );
+                        }
+                    }
+                    if !nonlands.is_empty() {
+                        if let Some(chosen) = choose_cards(
+                            game,
+                            d,
+                            controller,
+                            &nonlands,
+                            &nonlands,
+                            1,
+                            1,
+                            "nonland card from your hand to exile with Ice Cauldron",
+                        ) {
+                            if let Some(&c) = chosen.first() {
+                                if game.obj(c).zone == Zone::Hand && game.obj(c).owner == controller {
+                                    game.move_to(c, Zone::Exile);
+                                    let ob = game.obj_mut(c);
+                                    ob.exiled_with = Some((src, zcc));
+                                    ob.ice_cauldron_castable = Some(controller);
+                                }
+                            }
                         }
                     }
                 }
@@ -51093,7 +51155,7 @@ fn fire_untapped(game: &mut Game, id: ObjId) {
         !(r.source == id && cards::is_while_source_tapped_static(&r.effect))
             && !(r.targets.first() == Some(&(Target::Obj(id), zcc)) && cards::is_while_target_tapped_static(&r.effect))
     });
-    let fired = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesUntapped));
+    let fired = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesUntapped | Trigger::LeavesOrUntapsSource));
     game.pending.extend(fired);
     let ctrl = game.obj(id).controller;
     let sources = game.trigger_sources();

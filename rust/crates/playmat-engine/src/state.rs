@@ -9317,6 +9317,7 @@ impl Game {
                 | Trigger::OpponentCastsOnYourTurnOrDies
                 | Trigger::EntersOrLeaves
                 | Trigger::LeavesBattlefield
+                | Trigger::LeavesOrUntapsSource
                 | Trigger::EndStepOrSourceLeaves => src == id,
                 Trigger::DiesOwner => src == id && g.obj(id).owner == you,
                 Trigger::ModularDies => src == id && g.obj(id).counter("+1/+1") > 0,
@@ -9453,7 +9454,10 @@ impl Game {
             sources.extend(self.delayed_holders());
             self.trigger_cause = Some(TriggerCause::Left(id));
             let fired = self.triggers(sources, |g, src, you, t| match t {
-                Trigger::LeavesBattlefield | Trigger::EntersOrLeaves | Trigger::EndStepOrSourceLeaves => src == id,
+                Trigger::LeavesBattlefield
+                | Trigger::LeavesOrUntapsSource
+                | Trigger::EntersOrLeaves
+                | Trigger::EndStepOrSourceLeaves => src == id,
                 Trigger::LeavesAll { filter, to_hand } => {
                     (!*to_hand || zone == Zone::Hand) && g.filter_matches(filter, you, Some(src), id)
                 }
