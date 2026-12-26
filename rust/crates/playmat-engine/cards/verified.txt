@@ -236,6 +236,7 @@ Advance Scout
 Advanced Hoverguard
 Advanced Reconstruction
 Advanced Stitchwing
+Advancing the Spirit
 Advent of the Wurm
 Adventure Awaits
 Adventurer's Airship
@@ -922,6 +923,7 @@ Angry Mob
 Angry Rabble
 Anguished Unmaking
 Angus Mackenzie
+Anhelo, the Painter
 Anikthea, Hand of Erebos
 Anim Pakal, Thousandth Moon
 Animal Attendant
@@ -1468,6 +1470,7 @@ Ashling, Flame Dancer
 Ashling, Rekindled
 Ashling, the Extinguisher
 Ashmouth Hound
+Ashnod the Uncaring
 Ashnod's Altar
 Ashnod's Battle Gear
 Ashnod's Cylix
@@ -3495,6 +3498,7 @@ Brokers Confluence
 Brokers Hideout
 Brokers Initiate
 Brokers Veteran
+Brokkos, Apex of Forever
 Brontotherium
 Bronze Bombshell
 Bronze Cudgels
@@ -7458,6 +7462,7 @@ Dream Devourer
 Dream Eater
 Dream Fighter
 Dream Fracture
+Dream Halls
 Dream Harvest
 Dream Leash
 Dream Pillager
@@ -8510,6 +8515,7 @@ Era of Innovation
 Eradicate
 Eradicator Valkyrie
 Erase
+Erayo, Soratami Ascendant
 Erdwal Illuminator
 Erdwal Ripper
 Erebor Flamesmith
@@ -10505,6 +10511,7 @@ Gargoyle Castle
 Gargoyle Flock
 Gargoyle Sentinel
 Garland, Knight of Cornelia
+Garland, Royal Kidnapper
 Garna, Bloodfist of Keld
 Garna, the Bloodflame
 Garnet, Princess of Alexandria
@@ -12108,6 +12115,7 @@ Halana and Alena, Partners
 Halana, Kessig Ranger
 Halberdier
 Halcyon Glaze
+Haldan, Avid Arcanist
 Haldir, Lorien Lieutenant
 Half-Elf Monk
 Halfdane
@@ -12937,6 +12945,7 @@ Hope Charm
 Hope Estheim
 Hope Tender
 Hope and Glory
+Hope of Ghirapur
 Hope-Ender Coatl
 Hopeful Eidolon
 Hopeful Initiate
@@ -14183,6 +14192,7 @@ Jar Jar Binks
 Jar of Eyeballs
 Jar'Kai Battle Stance
 Jarad's Orders
+Jarad, Golgari Lich Lord
 Jared Carthalion
 Jared Carthalion, True Heir
 Jareth, Leonine Titan
@@ -14483,6 +14493,7 @@ Kabira Vindicator
 Kaboom!
 Kabuto Moth
 Kadena's Silencer
+Kadena, Slinking Sorcerer
 Kaervek the Merciless
 Kaervek's Hex
 Kaervek's Purge
@@ -14505,6 +14516,7 @@ Kaito, Bane of Nightmares
 Kaito, Cunning Infiltrator
 Kalain, Reclusive Painter
 Kalakscion, Hunger Tyrant
+Kalamax, the Stormsire
 Kalastria Healer
 Kalastria Highborn
 Kalastria Nightwatch
@@ -16786,6 +16798,7 @@ Marshaling Cry
 Marshaling the Troops
 Marshals' Pathcruiser
 Marshdrinker Giant
+Marshland Bloodcaster
 Marshmist Titan
 Martha Jones
 Martial Coup
@@ -16954,6 +16967,7 @@ Mazemind Tome
 Mazirek, Kraul Death Priest
 Mazzy, Truesword Paladin
 McCoy, Not a Bricklayer
+Me, the Immortal
 Meadowboon
 Meandering River
 Meanders Guide
@@ -17370,6 +17384,7 @@ Mindspring Merfolk
 Mindstab
 Mindstab Thrull
 Mindstatic
+Mindstorm Crown
 Mindswipe
 Mindwarper
 Mindwhip Sliver
@@ -17974,6 +17989,7 @@ Mox Sapphire
 Mox Tantalite
 Moxite Refinery
 Mr. Foxglove
+Mr. House, President and CEO
 Mr. Orfeo, the Boulder
 Mr. Spock, Science Officer
 Ms. Bumbleflower
@@ -19097,6 +19113,7 @@ Okina, Temple to the Grandfathers
 Okk
 Oko's Accomplices
 Oko's Hospitality
+Oko, Lorwyn Liege
 Oko, Thief of Crowns
 Oko, the Ringleader
 Oko, the Trickster
@@ -21690,6 +21707,7 @@ Reckless Stormseeker
 Reckless Velocitaur
 Reckless Waif
 Reckless Wurm
+Reckoner Bankbuster
 Reckoner Shakedown
 Reckoner's Bargain
 Reclaim
@@ -22829,6 +22847,7 @@ Runed Halo
 Runed Servitor
 Runed Stalactite
 Runeflare Trap
+Runeforge Champion
 Runehorn Hellkite
 Runes of the Deus
 Runescale Stormbrood
@@ -26028,6 +26047,7 @@ Squall Line
 Squall, Gunblade Duelist
 Squall, SeeD Mercenary
 Squallmonger
+Squandered Resources
 Square Up
 Squash
 Squawkroaster
@@ -27122,6 +27142,7 @@ Sylvan Brushstrider
 Sylvan Caryatid
 Sylvan Echoes
 Sylvan Hierophant
+Sylvan Library
 Sylvan Messenger
 Sylvan Might
 Sylvan Offering
@@ -28669,6 +28690,7 @@ Tivadar of Thorn
 Tivadar's Crusade
 Tivash, Gloom Summoner
 Tizerus Charger
+Tlincalli Hunter
 To Arms!
 To the Slaughter
 Toadstool Admirer
@@ -31992,6 +32014,7 @@ Yuna, Grand Summoner
 Yuna, Hope of Spira
 Yuriko, Blade of the Mighty
 Yuriko, Hope from the Shadows
+Yurlok of Scorch Thrash
 Yusri, Fortune's Flame
 Yuyan Archers
 Zabaz, the Glimmerwasp
