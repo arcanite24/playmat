@@ -9247,6 +9247,10 @@ pub enum EffectDef {
     ToralfExcessDamageEffect,
     /// `UvildaDeanOfPerfectionEffect`: may exile instant/sorcery from hand with 3 hone counters (cast for {4} less when last removed)
     UvildaExileHoneEffect,
+    /// `Uvilda, Dean of Perfection`: upkeep trigger on exiled card removing one hone counter
+    UvildaRemoveHoneCounterEffect,
+    /// `Uvilda, Dean of Perfection`: trigger when last hone counter is removed to cast the exiled card for {4} less
+    UvildaCastHoneCardEffect,
     /// `NassariDeanOfExpressionEffect`: exile top card of each opponent's library; cast spells EOT with any color
     NassariExileOpponentsTopEffect,
     /// `VesuvanDoppelgangerCopyEffect`: may enter/upkeep copy creature keeping color and gaining upkeep copy ability

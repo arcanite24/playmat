@@ -1896,22 +1896,29 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     for src in takkle {
                         deal_damage_with(game, Some(d), src, Target::Player(active), 1, false, false);
                     }
-                    // `Uvilda, Dean of Perfection`: remove a hone counter from each exiled card owned by active
-                    let honed: Vec<ObjId> = game
+                    // `Uvilda, Dean of Perfection`: upkeep trigger on each exiled card with hone counters
+                    let honed: Vec<(ObjId, u32)> = game
                         .exile
                         .iter()
                         .copied()
                         .filter(|&c| game.obj(c).uvilda_hone_owner == Some(active) && game.obj(c).counter("hone") > 0)
+                        .map(|c| (c, game.obj(c).zcc))
                         .collect();
-                    for c in honed {
-                        game.obj_mut(c).add_counters("hone", -1);
-                        if game.obj(c).counter("hone") == 0 {
-                            let ob = game.obj_mut(c);
-                            ob.uvilda_hone_owner = None;
-                            ob.uvilda_cast_discount = true;
-                            ob.may_play = Some((active, u32::MAX));
-                            ob.may_play_end_step = false;
-                        }
+                    for (c, cz) in honed {
+                        let delayed = Delayed {
+                            rule: "At the beginning of your upkeep, if this card is exiled, remove a hone counter from it."
+                                .into(),
+                            sacrifice: Vec::new(),
+                            warp_exile: Vec::new(),
+                            effects: vec![EffectDef::UvildaRemoveHoneCounterEffect],
+                            source_zcc: cz,
+                            fixed: vec![(c, cz)],
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.pending
+                            .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(c, active) });
                     }
                     "upkeep"
                 }
@@ -4952,9 +4959,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
             let mut cands: Vec<ObjId> =
                 game.battlefield.iter().copied().filter(|&p| p != id && game.obj(p).controller == seat).collect();
             cands.extend(game.player(seat).graveyard.iter().copied());
-            cands.iter().enumerate().any(|(i, &a)| {
-                cands[i + 1..].iter().any(|&b| game.obj(a).def.types.iter().any(|t| game.obj(b).def.types.contains(t)))
-            })
+            cands.len() >= 2
         }
         CostDef::RevealHandCost => true,
         CostDef::ChooseNumberAdditionalCost { .. } => true,
@@ -8752,6 +8757,24 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
             {
                 ask_aquamorph_pt(game, d, id, by);
             }
+            // `VesuvanShapeshifterEffect`: as `{this}` is turned face up, may choose another creature to copy
+            if game.obj(id).zone == Zone::Battlefield
+                && has_static(game, id, |e| matches!(e, EffectDef::VesuvanShapeshifterCopyEffect))
+            {
+                let creatures: Vec<ObjId> = game
+                    .battlefield
+                    .iter()
+                    .copied()
+                    .filter(|&c| c != id && game.has_type(c, CardType::Creature))
+                    .collect();
+                if !creatures.is_empty() {
+                    if let Some(chosen) = choose_cards(game, d, by, &creatures, &creatures, 0, 1, "another creature") {
+                        if let Some(&tgt) = chosen.first() {
+                            apply_vesuvan_shapeshifter_copy(game, id, tgt);
+                        }
+                    }
+                }
+            }
             // `GiftOfDoomEffect`: as `{this}` is turned face up, you may attach it to a creature
             if game.obj(id).zone == Zone::Battlefield
                 && has_static(game, id, |e| matches!(e, EffectDef::AsTurnedFaceUpAttachEffect))
@@ -11918,12 +11941,20 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             game.pending.push(t);
         }
     }
-    // `VoltaicVisionaryTriggeredAbility`: when you play a card exiled with source
+    // `VoltaicVisionaryTriggeredAbility` & `ShareTheSpoils`: when you play a card exiled with source
     if let Some((ex_src, ex_zcc)) = game.obj(spell).last_exiled_with {
         if game.obj(ex_src).zone == Zone::Battlefield && game.obj(ex_src).zcc == ex_zcc {
             let vv_fired =
                 game.triggers([ex_src], |_, _, you, t| you == seat && matches!(t, Trigger::PlayCardExiledWithSource));
             game.pending.extend(vv_fired);
+            if game.active == Some(seat)
+                && !game.share_spoils_used.contains(&(ex_src, ex_zcc, seat))
+                && has_static(game, ex_src, |e| matches!(e, EffectDef::ShareTheSpoilsPlayEffect))
+            {
+                game.share_spoils_used.push((ex_src, ex_zcc, seat));
+                let ss_fired = game.triggers([ex_src], |_, _, _, t| matches!(t, Trigger::ShareTheSpoilsCardPlayed));
+                game.pending.extend(ss_fired);
+            }
         }
     }
     // `AlaniaDivergentStorm`: first instant, first sorcery, or first other Otter spell you cast this turn
@@ -13615,9 +13646,10 @@ fn spend_as_any_color(game: &Game, seat: Seat, spell: Option<ObjId>, source: Obj
         }
         EffectDef::CelestialDawnSpendAnyManaEffect => g.obj(src).controller == seat,
         EffectDef::QuicksilverBlueManaEffect => spell.is_none() && src == source && g.obj(src).controller == seat,
-        EffectDef::ShareTheSpoilsPlayEffect => {
-            spell.is_some_and(|s| g.obj(s).exiled_with == Some((src, g.obj(src).zcc)))
-        }
+        EffectDef::ShareTheSpoilsPlayEffect => spell.is_some_and(|s| {
+            let key = (src, g.obj(src).zcc);
+            g.obj(s).exiled_with == Some(key) || g.obj(s).last_exiled_with == Some(key)
+        }),
         _ => false,
     }) || spell.is_some_and(|s| {
         game.obj(s).play_any_color
@@ -18191,28 +18223,28 @@ fn pay_cost_att(
             let mut cands: Vec<ObjId> =
                 game.battlefield.iter().copied().filter(|&p| p != id && game.obj(p).controller == seat).collect();
             cands.extend(game.player(seat).graveyard.iter().copied());
-            let mut chosen_pair: Option<(ObjId, ObjId)> = None;
-            if let Some(first_v) = choose_cards(game, d, seat, &cands, &cands, 1, 1, "first card to craft with") {
-                if let Some(&first) = first_v.first() {
-                    let ftypes = game.obj(first).def.types.clone();
-                    let second_pool: Vec<ObjId> = cands
-                        .into_iter()
-                        .filter(|&c| c != first && game.obj(c).def.types.iter().any(|t| ftypes.contains(t)))
-                        .collect();
-                    if let Some(sec_v) =
-                        choose_cards(game, d, seat, &second_pool, &second_pool, 1, 1, "second card sharing a card type")
-                    {
-                        if let Some(&second) = sec_v.first() {
-                            chosen_pair = Some((first, second));
-                        }
-                    }
-                }
+            if cands.len() < 2 {
+                return false;
             }
-            let Some((a, b)) = chosen_pair else { return false };
-            let target_zcc = game.obj(id).zcc + 1;
-            for c in [a, b] {
+            let Some(chosen) =
+                choose_cards(game, d, seat, &cands, &cands, 2, 2, "craft with two that share a card type")
+            else {
+                return false;
+            };
+            if chosen.len() < 2 {
+                return false;
+            }
+            let target_zcc = if game.obj(id).zone == Zone::Exile { game.obj(id).zcc + 1 } else { game.obj(id).zcc + 2 };
+            for c in chosen {
+                if game.obj(c).zone == Zone::Battlefield {
+                    let craft_fired =
+                        game.triggers([c], |_, src, _, t| src == c && matches!(t, Trigger::ExiledWhileCrafting));
+                    game.pending.extend(craft_fired);
+                }
                 game.move_to(c, Zone::Exile);
-                game.obj_mut(c).exiled_with = Some((id, target_zcc));
+                if game.obj(c).zone == Zone::Exile {
+                    game.obj_mut(c).exiled_with = Some((id, target_zcc));
+                }
             }
         }
         CostDef::RevealHandCost => {}
@@ -43373,7 +43405,7 @@ fn apply_each_effect(
             }
             EffectDef::QuicksilverFountainFloodEffect => {
                 if let Some(&l) = objs.first() {
-                    if game.obj(l).zone == Zone::Battlefield {
+                    if game.obj(l).zone == Zone::Battlefield && !game.has_subtype(l, "Island") {
                         put_counters(game, l, "flood", 1, controller);
                     }
                 }
@@ -45014,7 +45046,7 @@ fn apply_each_effect(
                 let top: Vec<ObjId> = game.player(controller).library.iter().take(14).copied().collect();
                 let mut rest: Vec<ObjId> = Vec::new();
                 for c in top {
-                    if game.obj(c).def.has_subtype("Doctor") {
+                    if game.has_subtype(c, "Doctor") {
                         game.move_to(c, Zone::Graveyard);
                     } else {
                         rest.push(c);
@@ -46065,17 +46097,14 @@ fn apply_each_effect(
                     }
                 }
                 if !shared.is_empty() {
-                    let chosen = if shared.len() == 1 {
-                        shared[0]
-                    } else {
-                        let choices: Vec<String> = shared.iter().map(|t| format!("{t:?}")).collect();
-                        let q = Query::Choice { message: "Choose a card type".into(), choices: choices.clone() };
-                        match ask(game, d, controller, &q) {
-                            Answer::Text(s) => {
-                                choices.iter().position(|c| *c == s).map(|idx| shared[idx]).unwrap_or(shared[0])
-                            }
-                            _ => shared[0],
+                    let choices: Vec<String> = shared.iter().map(|t| format!("{t:?}")).collect();
+                    let q = Query::Choice { message: "Choose a card type".into(), choices: choices.clone() };
+                    let chosen = match ask(game, d, controller, &q) {
+                        Answer::Text(s) => {
+                            choices.iter().position(|c| *c == s).map(|idx| shared[idx]).unwrap_or(shared[0])
                         }
+                        Answer::Stop => return,
+                        _ => shared[0],
                     };
                     game.obj_mut(src).apex_chosen_type = Some(chosen);
                 }
@@ -46648,6 +46677,40 @@ fn apply_each_effect(
                     }
                 }
             }
+            EffectDef::UvildaRemoveHoneCounterEffect => {
+                let (c, cz) = source;
+                if game.obj(c).zone == Zone::Exile && game.obj(c).zcc == cz && game.obj(c).counter("hone") > 0 {
+                    game.obj_mut(c).add_counters("hone", -1);
+                    if game.obj(c).counter("hone") == 0 {
+                        game.obj_mut(c).uvilda_hone_owner = None;
+                        let delayed = Delayed {
+                            rule: "When the last hone counter is removed from this card, if it's exiled, you may cast it. It costs {4} less to cast this way."
+                                .into(),
+                            sacrifice: Vec::new(),
+                            warp_exile: Vec::new(),
+                            effects: vec![EffectDef::UvildaCastHoneCardEffect],
+                            source_zcc: cz,
+                            fixed: vec![(c, cz)],
+                            return_tapped: Vec::new(),
+                            targets: Vec::new(),
+                            condition: None,
+                        };
+                        game.pending
+                            .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(c, controller) });
+                    }
+                }
+            }
+            EffectDef::UvildaCastHoneCardEffect => {
+                let (c, cz) = source;
+                if game.obj(c).zone == Zone::Exile
+                    && game.obj(c).zcc == cz
+                    && matches!(choose_use(game, d, controller, &format!("Cast {}?", game.name(c))), Some(true))
+                {
+                    game.obj_mut(c).uvilda_cast_discount = true;
+                    let _ = cast_with(game, d, controller, c, false);
+                    game.obj_mut(c).uvilda_cast_discount = false;
+                }
+            }
             EffectDef::NassariExileOpponentsTopEffect => {
                 let turn = game.turn;
                 let seats = game.seats();
@@ -46672,31 +46735,21 @@ fn apply_each_effect(
                         .battlefield
                         .iter()
                         .copied()
-                        .filter(|&c| c != src && game.has_type(c, CardType::Creature))
+                        .filter(|&c| game.has_type(c, CardType::Creature))
                         .collect();
-                    if !creatures.is_empty()
-                        && matches!(choose_use(game, d, controller, "Copy a creature on the battlefield?"), Some(true))
-                    {
-                        if let Some(chosen) =
-                            choose_cards(game, d, controller, &creatures, &creatures, 1, 1, "creature to copy")
-                        {
+                    if !creatures.is_empty() {
+                        if let Some(chosen) = choose_cards(
+                            game,
+                            d,
+                            controller,
+                            &creatures,
+                            &creatures,
+                            1,
+                            1,
+                            "target creature (you copy from)",
+                        ) {
                             if let Some(&tgt) = chosen.first() {
-                                let keep_colors = game.obj(src).def.colors.clone();
-                                let mut new_def = (*game.obj(tgt).copiable()).clone();
-                                new_def.colors = keep_colors;
-                                if let Ok(upkeep) = serde_json::from_str::<AbilityDef>(
-                                    r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"upkeep","who":"you"},"optional":true,"effects":[{"class":"VesuvanDoppelgangerCopyEffect"}],"rule":"At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability."}"#,
-                                ) {
-                                    new_def.abilities.push(upkeep);
-                                }
-                                let arc = Arc::new(new_def);
-                                let ob = game.obj_mut(src);
-                                if ob.printed_def.is_none() {
-                                    ob.printed_def = Some(ob.def.clone());
-                                }
-                                ob.copied_def = Some(arc.clone());
-                                ob.def = arc;
-                                ob.becomes_base = None;
+                                apply_vesuvan_doppelganger_copy(game, src, tgt);
                             }
                         }
                     }
@@ -46711,27 +46764,12 @@ fn apply_each_effect(
                         .copied()
                         .filter(|&c| c != src && game.has_type(c, CardType::Creature))
                         .collect();
-                    if !creatures.is_empty()
-                        && matches!(choose_use(game, d, controller, "Copy another creature?"), Some(true))
-                    {
+                    if !creatures.is_empty() {
                         if let Some(chosen) =
-                            choose_cards(game, d, controller, &creatures, &creatures, 1, 1, "creature to copy")
+                            choose_cards(game, d, controller, &creatures, &creatures, 0, 1, "another creature")
                         {
                             if let Some(&tgt) = chosen.first() {
-                                let mut new_def = (*game.obj(tgt).copiable()).clone();
-                                if let Ok(upkeep) = serde_json::from_str::<AbilityDef>(
-                                    r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"upkeep","who":"you"},"optional":true,"effects":[{"class":"TurnSourceFaceDownEffect"}],"rule":"At the beginning of your upkeep, you may turn this creature face down."}"#,
-                                ) {
-                                    new_def.abilities.push(upkeep);
-                                }
-                                let arc = Arc::new(new_def);
-                                let ob = game.obj_mut(src);
-                                if ob.printed_def.is_none() {
-                                    ob.printed_def = Some(ob.def.clone());
-                                }
-                                ob.copied_def = Some(arc.clone());
-                                ob.def = arc;
-                                ob.becomes_base = None;
+                                apply_vesuvan_shapeshifter_copy(game, src, tgt);
                             }
                         }
                     }
@@ -46740,13 +46778,16 @@ fn apply_each_effect(
             EffectDef::TurnSourceFaceDownEffect => {
                 let (src, zcc) = source;
                 if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc && !game.obj(src).face_down {
+                    let full = game.obj(src).printed_def.clone().unwrap_or_else(|| game.obj(src).def.clone());
+                    let fd = full.face_down(crate::card::FaceDown::Morph);
                     let ob = game.obj_mut(src);
-                    ob.face_down = true;
                     ob.copied_def = None;
-                    if let Some(printed) = ob.printed_def.take() {
-                        ob.def = printed;
-                    }
+                    ob.printed_def = None;
                     ob.becomes_base = None;
+                    ob.face_up = Some(full);
+                    ob.face_down = true;
+                    ob.face_down_as = Some(crate::card::FaceDown::Morph);
+                    ob.def = Arc::new(fd);
                 }
             }
             EffectDef::WordOfCommandEffect => {
@@ -48689,6 +48730,42 @@ fn boost(game: &mut Game, target: ObjId, power: i32, toughness: i32, duration: D
     }
 }
 
+fn apply_vesuvan_doppelganger_copy(game: &mut Game, src: ObjId, tgt: ObjId) {
+    let keep_colors = game.obj(src).def.colors.clone();
+    let mut new_def = (*game.obj(tgt).copiable()).clone();
+    new_def.colors = keep_colors;
+    if let Ok(upkeep) = serde_json::from_str::<AbilityDef>(
+        r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"upkeep","who":"you"},"optional":true,"effects":[{"class":"VesuvanDoppelgangerCopyEffect"}],"rule":"At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability."}"#,
+    ) {
+        new_def.abilities.push(upkeep);
+    }
+    let arc = Arc::new(new_def);
+    let ob = game.obj_mut(src);
+    if ob.printed_def.is_none() {
+        ob.printed_def = Some(ob.def.clone());
+    }
+    ob.copied_def = Some(arc.clone());
+    ob.def = arc;
+    ob.becomes_base = None;
+}
+
+fn apply_vesuvan_shapeshifter_copy(game: &mut Game, src: ObjId, tgt: ObjId) {
+    let mut new_def = (*game.obj(tgt).copiable()).clone();
+    if let Ok(upkeep) = serde_json::from_str::<AbilityDef>(
+        r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"upkeep","who":"you"},"optional":true,"effects":[{"class":"TurnSourceFaceDownEffect"}],"rule":"At the beginning of your upkeep, you may turn this creature face down."}"#,
+    ) {
+        new_def.abilities.push(upkeep);
+    }
+    let arc = Arc::new(new_def);
+    let ob = game.obj_mut(src);
+    if ob.printed_def.is_none() {
+        ob.printed_def = Some(ob.def.clone());
+    }
+    ob.copied_def = Some(arc.clone());
+    ob.def = arc;
+    ob.becomes_base = None;
+}
+
 /// A permanent enters: under `controller`, tapped if it says so, with what its "enters with" abilities give it; then
 /// its own enters triggers and other permanents' "whenever … enters" triggers wait to go on the stack.
 /// `MockingbirdEffect` (an optional `EntersBattlefieldAbility`): it may enter as a copy of a creature with mana value
@@ -48702,22 +48779,21 @@ fn enter_as_copy(game: &mut Game, d: &mut dyn Decider, id: ObjId, controller: Se
         }
         _ => false,
     }) {
-        let cands: Vec<ObjId> = game
-            .player(controller)
-            .graveyard
-            .iter()
-            .copied()
-            .filter(|&c| {
-                let pair = (c, game.obj(c).zcc);
-                game.obj(c).def.has_subtype("Doctor")
-                    && (game.library_to_gy_this_turn.contains(&pair) || game.watch.library_to_gy_cards.contains(&pair))
-            })
-            .collect();
-        if !cands.is_empty() {
-            let name = game.obj(id).def.name.clone();
-            if ask(game, d, controller, &Query::YesNo { message: format!("Use effect of {name}?") })
-                == Answer::Bool(true)
-            {
+        let name = game.obj(id).def.name.clone();
+        if ask(game, d, controller, &Query::YesNo { message: format!("Use effect of {name}?") }) == Answer::Bool(true) {
+            let cands: Vec<ObjId> = game
+                .player(controller)
+                .graveyard
+                .iter()
+                .copied()
+                .filter(|&c| {
+                    let pair = (c, game.obj(c).zcc);
+                    game.has_subtype(c, "Doctor")
+                        && (game.library_to_gy_this_turn.contains(&pair)
+                            || game.watch.library_to_gy_cards.contains(&pair))
+                })
+                .collect();
+            if !cands.is_empty() {
                 if let Some(chosen) =
                     choose_cards(game, d, controller, &cands, &cands, 0, 1, "Doctor card in your graveyard to copy")
                 {
@@ -48745,6 +48821,58 @@ fn enter_as_copy(game: &mut Game, d: &mut dyn Decider, id: ObjId, controller: Se
                 }
             }
         }
+        return;
+    }
+    // `VesuvanDoppelgangerCopyEffect`: optional ETB copy of a creature keeping color and gaining upkeep copy ability
+    if game.obj(id).def.abilities.iter().any(|a| match a {
+        AbilityDef::EntersBattlefieldAbility { effects, .. } => {
+            effects.iter().any(|e| matches!(e, EffectDef::VesuvanDoppelgangerCopyEffect))
+        }
+        _ => false,
+    }) {
+        let name = game.obj(id).def.name.clone();
+        if ask(game, d, controller, &Query::YesNo { message: format!("Use effect of {name}?") }) == Answer::Bool(true) {
+            let creatures: Vec<ObjId> =
+                game.battlefield.iter().copied().filter(|&c| c != id && game.has_type(c, CardType::Creature)).collect();
+            if !creatures.is_empty() {
+                if let Some(chosen) = choose_cards_with(
+                    game,
+                    d,
+                    controller,
+                    &creatures,
+                    &creatures,
+                    1,
+                    1,
+                    "creature (you copy from)",
+                    true,
+                ) {
+                    if let Some(&tgt) = chosen.first() {
+                        apply_vesuvan_doppelganger_copy(game, id, tgt);
+                    }
+                }
+            }
+        }
+        return;
+    }
+    // `VesuvanShapeshifterCopyEffect`: as `{this}` enters face up, copy a creature and gain upkeep turn-face-down ability
+    if !game.obj(id).face_down
+        && game.obj(id).def.abilities.iter().any(|a| match a {
+            AbilityDef::AsEntersBattlefieldAbility { effects, .. } => {
+                effects.iter().any(|e| matches!(e, EffectDef::VesuvanShapeshifterCopyEffect))
+            }
+            _ => false,
+        })
+    {
+        let creatures: Vec<ObjId> =
+            game.battlefield.iter().copied().filter(|&c| c != id && game.has_type(c, CardType::Creature)).collect();
+        if !creatures.is_empty() {
+            if let Some(chosen) = choose_cards(game, d, controller, &creatures, &creatures, 1, 1, "creature") {
+                if let Some(&tgt) = chosen.first() {
+                    apply_vesuvan_shapeshifter_copy(game, id, tgt);
+                }
+            }
+        }
+        return;
     }
     // a copy of a Mockingbird has the replacement again, a new one Java hasn't applied yet: it asks again
     loop {
@@ -50166,6 +50294,9 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     for a in &def.abilities {
         if let AbilityDef::AsEntersBattlefieldAbility { effects, .. } = a {
             for e in effects {
+                if matches!(e, EffectDef::TapSourceEffect) {
+                    game.obj_mut(id).tapped = true;
+                }
                 // a card's own "as this enters" class (Heraldic Banner's choice of a color), as the permanent enters
                 if matches!(
                     e,
@@ -50179,6 +50310,8 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                         | EffectDef::LookAtOpponentHandEffect
                         | EffectDef::ChooseSecretOpponentEffect
                         | EffectDef::ChooseTwoBasicLandTypesEffect
+                        | EffectDef::SowerChooseTwoPlayersEffect
+                        | EffectDef::ApexObservatoryChooseCardTypeEffect
                 ) {
                     let mut item = StackItem::spell(id, controller);
                     item.kicked = kicked;
@@ -54411,6 +54544,20 @@ fn land_played_triggers(game: &mut Game, seat: Seat, id: ObjId, from_exile: bool
         if game.obj(prowl).zone == Zone::Battlefield && game.obj(prowl).zcc == pz {
             let p_fired = game.triggers([prowl], |_, _, _, t| matches!(t, Trigger::ProwlExiledPlayed));
             game.pending.extend(p_fired);
+        }
+    }
+    if from_exile {
+        if let Some((ex_src, ex_zcc)) = game.obj(id).last_exiled_with {
+            if game.obj(ex_src).zone == Zone::Battlefield
+                && game.obj(ex_src).zcc == ex_zcc
+                && game.active == Some(seat)
+                && !game.share_spoils_used.contains(&(ex_src, ex_zcc, seat))
+                && has_static(game, ex_src, |e| matches!(e, EffectDef::ShareTheSpoilsPlayEffect))
+            {
+                game.share_spoils_used.push((ex_src, ex_zcc, seat));
+                let ss_fired = game.triggers([ex_src], |_, _, _, t| matches!(t, Trigger::ShareTheSpoilsCardPlayed));
+                game.pending.extend(ss_fired);
+            }
         }
     }
     let sources: Vec<ObjId> = game.trigger_sources();
