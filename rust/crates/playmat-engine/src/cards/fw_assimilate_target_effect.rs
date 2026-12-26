@@ -8,9 +8,13 @@
 
 use super::*;
 
-pub const HANDLERS: &[Handler] = &[
-    Handler::effect("AssimilateTargetEffect", apply),
-];
+pub const HANDLERS: &[Handler] = &[Handler::effect("AssimilateTargetEffect", apply)];
+
+fn record_assimilated(game: &mut Game, src: (ObjId, u32), perm: ObjId) {
+    let perm_zcc = game.obj(perm).zcc;
+    let key = format!("assimilated:{}:{}:{}", src.0 .0, src.1, perm_zcc);
+    game.set_game_watch(&key, perm, 1);
+}
 
 fn make_borg_artifact_creature(game: &mut Game, id: ObjId) {
     let o = game.obj_mut(id);
@@ -58,6 +62,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             }
             if game.obj(perm).zone == Zone::Battlefield {
                 make_borg_artifact_creature(game, perm);
+                record_assimilated(game, cx.source, perm);
             }
         }
         for &perm in &permanents {
@@ -80,6 +85,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             game.enter_counters.retain(|(o, z, _)| !(*o == card && *z == zcc));
             if game.obj(card).zone == Zone::Battlefield {
                 make_borg_artifact_creature(game, card);
+                record_assimilated(game, cx.source, card);
             }
         }
     }
