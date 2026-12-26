@@ -7511,7 +7511,7 @@ fn tap_for_mana_extra(game: &Game, seat: Seat, id: ObjId, made: &[Mana], taps: b
                     extra.push(vec![one(if color == "C" { 5 } else { "WUBRG".find(color.as_str()).unwrap_or(4) })]);
                 }
             }
-            if let AbilityDef::TriggeredAbility { trigger: Trigger::TapLandForColorless, .. } = a {
+            if let AbilityDef::TriggeredAbility { on: Trigger::TapLandForColorless, .. } = a {
                 if taps
                     && s.controller == seat
                     && game.has_type(id, CardType::Land)
