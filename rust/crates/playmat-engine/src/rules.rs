@@ -134,7 +134,7 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                 let after = game.extra_turns_after.unwrap_or(ended);
                 game.current_turn_lose = None;
                 let next = loop {
-                    let candidate = match game.extra_turns.pop() {
+                    let (candidate, is_extra) = match game.extra_turns.pop() {
                         Some(s) if !game.player(s).lost => {
                             let idx = game.extra_turns.len();
                             let skipped = game.battlefield.iter().any(|id| {
@@ -169,7 +169,7 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                             }
                             game.extra_turn_mods = kept_mods;
                             game.extra_turns_after = Some(after);
-                            s
+                            (s, true)
                         }
                         Some(_) => {
                             let idx = game.extra_turns.len();
@@ -180,12 +180,14 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                         None => {
                             game.active_extra_turn_mods.clear();
                             let prev_after = game.extra_turns_after.take().unwrap_or(after);
-                            game.next_living_seat(prev_after)
+                            (game.next_living_seat(prev_after), false)
                         }
                     };
                     if let Some(pos) = game.skip_turns.iter().position(|s| *s == candidate) {
                         game.skip_turns.remove(pos);
-                        game.extra_turns_after = Some(candidate);
+                        if !is_extra {
+                            game.extra_turns_after = Some(candidate);
+                        }
                         continue;
                     }
                     // `TimeVaultReplacementEffect`: if you would begin your turn while `{this}` is tapped,
@@ -224,7 +226,9 @@ fn play_on(game: &mut Game, d: &mut dyn Decider, stop_on_turn: u32, mut resume: 
                                 );
                                 log::inform(game, line);
                             }
-                            game.extra_turns_after = Some(candidate);
+                            if !is_extra {
+                                game.extra_turns_after = Some(candidate);
+                            }
                             skipped_by_vault = true;
                             break;
                         }
@@ -38800,16 +38804,12 @@ fn apply_each_effect(
                     if lands.is_empty() {
                         continue;
                     }
-                    let chosen = if lands.len() == 1 {
-                        lands[0]
-                    } else {
-                        let q = Query::Target { players: Vec::new(), objs: lands.clone(), required: true };
-                        loop {
-                            match ask(game, d, seat, &q) {
-                                Answer::Obj(o) if lands.contains(&o) => break o,
-                                Answer::Stop => return,
-                                _ => {}
-                            }
+                    let q = Query::Target { players: Vec::new(), objs: lands.clone(), required: true };
+                    let chosen = loop {
+                        match ask(game, d, seat, &q) {
+                            Answer::Obj(o) if lands.contains(&o) => break o,
+                            Answer::Stop => return,
+                            _ => {}
                         }
                     };
                     let is_plains = game.has_subtype(chosen, "Plains");
@@ -48964,7 +48964,7 @@ fn unblocked_triggers(game: &mut Game) {
                 game.gaze_of_pain_eot.iter().copied().filter(|&(_, _, c)| c == a_ctrl).collect();
             for (gsrc, gsz, gctrl) in gazes {
                 let delayed = Delayed {
-                    rule: "You may have this creature deal damage equal to its power to target creature. If you do, it assigns no combat damage this turn.".into(),
+                    rule: "Until end of turn, whenever a creature you control attacks and isn't blocked, you may choose to have it deal damage equal to its power to a target creature. If you do, it assigns no combat damage this turn.".into(),
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
                     effects: vec![EffectDef::GazeOfPainDamageEffect],

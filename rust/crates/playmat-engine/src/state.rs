@@ -7900,7 +7900,7 @@ impl Game {
             for a in &s.def.abilities {
                 if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
                     for e in effects {
-                        let (dp, dt) = self.static_boost(e, *src, s.controller, id);
+                        let (dp, dt) = self.static_boost(e, *src, s.controller, id, t);
                         p += dp;
                         t += dt;
                     }
@@ -7982,7 +7982,7 @@ impl Game {
     }
 
     /// What a static ability's effect, from `src` controlled by `you`, adds to `id`'s power and toughness.
-    fn static_boost(&self, e: &EffectDef, src: ObjId, you: Seat, id: ObjId) -> (i32, i32) {
+    fn static_boost(&self, e: &EffectDef, src: ObjId, you: Seat, id: ObjId, cur_t: i32) -> (i32, i32) {
         match e {
             EffectDef::BoostControlledEffect { power, toughness, filter, exclude_source, .. }
                 if self.obj(id).controller == you
@@ -8006,7 +8006,7 @@ impl Game {
             // what the effect would add first: its condition (Drowsing Tyrannodon's "a creature with power 4 or
             // greater") only for one that adds something, as Java checks it only in that effect's layer
             EffectDef::ConditionalContinuousEffect { effect, condition } => {
-                let boost = self.static_boost(effect, src, you, id);
+                let boost = self.static_boost(effect, src, you, id, cur_t);
                 if boost != (0, 0) && self.condition_holds(Some(condition), you, src) {
                     boost
                 } else {
@@ -8018,7 +8018,19 @@ impl Game {
                 (self.value(power, you, src, 0), self.value(toughness, you, src, 0))
             }
             EffectDef::BoostEnchantedEffect { power, toughness } if self.attached(src) == Some(id) => {
-                (self.value(power, you, src, 0), self.value(toughness, you, src, 0))
+                let dp = self.value(power, you, src, 0);
+                let dt = if matches!(toughness, crate::card::Amount::Of(crate::card::Value::Snowblind { is_y: true })) {
+                    let x_val = -self.value(
+                        &crate::card::Amount::Of(crate::card::Value::Snowblind { is_y: false }),
+                        you,
+                        src,
+                        0,
+                    );
+                    -(x_val.min(cur_t - 1))
+                } else {
+                    self.value(toughness, you, src, 0)
+                };
+                (dp, dt)
             }
             EffectDef::BurdenOfProofEffect
                 if self.attached(src) == Some(id)
