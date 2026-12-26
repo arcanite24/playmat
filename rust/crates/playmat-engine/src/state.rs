@@ -1776,6 +1776,8 @@ pub struct Game {
     pub meandering_return: Vec<(ObjId, u32, Seat, u32)>,
     /// `GideonJuraEffect`: `(opponent_seat, gideon_id, gideon_zcc, created_turn)` creatures opponent controls must attack Gideon on their next turn
     pub gideon_must_attack: Vec<(Seat, ObjId, u32, u32)>,
+    /// `NahiriTheUnforgivingRestrictionEffect`: `(creature_id, creature_zcc, nahiri_controller)` can't attack planeswalkers/battles until next turn
+    pub nahiri_cant_attack_pw: Vec<(ObjId, u32, Seat)>,
     /// `BiomancersFamiliarReplacementEffect`: `(creature, zcc)` adapting as though no +1/+1 counters once this turn
     pub adapt_ignore_counters_eot: Vec<(ObjId, u32)>,
     /// `SirensCallMustAttackEffect`: active player's creatures must attack this turn if able
@@ -2874,6 +2876,7 @@ impl Game {
             fatespinner_skip_eot: Vec::new(),
             meandering_return: Vec::new(),
             gideon_must_attack: Vec::new(),
+            nahiri_cant_attack_pw: Vec::new(),
             adapt_ignore_counters_eot: Vec::new(),
             active_must_attack_eot: false,
             harsh_justice_eot: Vec::new(),
@@ -9522,7 +9525,7 @@ impl Game {
                 .battlefield
                 .iter()
                 .copied()
-                .filter(|&a| self.obj(a).attached_to == Some((id, leaving_zcc)))
+                .filter(|&a| !self.obj(a).phased_out && self.obj(a).attached_to == Some((id, leaving_zcc)))
                 .collect();
             if !attached_auras.is_empty() {
                 let tp_fired = self
