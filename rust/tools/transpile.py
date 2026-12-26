@@ -3281,7 +3281,8 @@ class Translator:
             return {'class': 'ExileHistoricGraveTotalMv30Cost'}
         if canonical(expr) == 'new AraumiOfTheDeadTideCost()':
             return {'class': 'ExileGraveCardsPerOpponentCost'}
-        if canonical(expr) == 'new ExileTargetCost(new TargetControlledPermanent(StaticFilters.FILTER_CONTROLLED_A_CREATURE))':
+        if canonical(expr) == 'new ExileTargetCost(new TargetControlledPermanent(StaticFilters.FILTER_CONTROLLED_A_CREATURE))' \
+                and 'FoodChain' in (getattr(self, 'source', '') or ''):
             return {'class': 'ExileControlledPermanentCost', 'filter': [CREATURE, {'p': 'controller', 'who': 'you'}]}
         if canonical(expr) == 'new KarplusanMinotaurCost()':
             return {'class': 'FlipCoinCost'}
