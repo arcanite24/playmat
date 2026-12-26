@@ -150,8 +150,8 @@ services:
       - xmage
     # the bridge port opens only after the card database is loaded; the first start builds it (minutes)
     healthcheck:
-      # /healthz answers on the loopback address only; it reports the version, commit and load
-      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/17173 && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '"]
+      # /healthz answers on the loopback address only; try the Rust gateway (17180) first, then Java (17173)
+      test: ["CMD", "bash", "-c", "probe() { exec 3<>/dev/tcp/127.0.0.1/\"$1\" && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '; }; probe 17180 || probe 17173"]
       interval: 30s
       timeout: 5s
       retries: 3

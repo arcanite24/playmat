@@ -114,13 +114,20 @@ record() {
 
 xmage_id() { docker ps -q -f label=com.docker.compose.project=xmage -f label=com.docker.compose.service=xmage | head -1; }
 
-# the server's /healthz through its container (the image has no curl), as the deploy does
+# the server's /healthz through its container (the image has no curl), trying gateway 17180 then Java 17173
 healthz() {
   local id answer
   id=$(xmage_id)
   [[ -n $id ]] || return 1
   # shellcheck disable=SC2016 # expanded by the container's bash
-  answer=$(timeout 10 docker exec "$id" bash -c 'exec 3<>/dev/tcp/127.0.0.1/17173 && printf "GET /healthz HTTP/1.0\r\n\r\n" >&3 && cat <&3' 2>/dev/null | tr -d '\r') || return 1
+  answer=$(timeout 10 docker exec "$id" bash -c '
+    for port in 17180 17173; do
+      out=$(exec 3<>/dev/tcp/127.0.0.1/"$port" && printf "GET /healthz HTTP/1.0\r\n\r\n" >&3 && cat <&3) 2>/dev/null || continue
+      printf "%s\n" "$out"
+      exit 0
+    done
+    exit 1
+  ' 2>/dev/null | tr -d '\r') || return 1
   [[ $(head -n 1 <<< "$answer" | cut -d' ' -f2) == 200 ]] || return 1
   sed '1,/^$/d' <<< "$answer"
 }

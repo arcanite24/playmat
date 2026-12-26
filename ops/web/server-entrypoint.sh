@@ -22,6 +22,8 @@ from_file() {
   if [ -n "$file" ]; then
     [ -r "$file" ] || die "${1}_FILE=$file is not readable"
     eval "$1=\$(cat \"\$file\")"
+    # shellcheck disable=SC2163 # $1 names the secret variable to export
+    export "$1"
   fi
 }
 for secret in XMAGE_ADMIN_PASSWORD XMAGE_MAIL_PASSWORD XMAGE_MAILGUN_API_KEY XMAGE_DISCORD_WEBHOOK XMAGE_DISCORD_STAFF_WEBHOOK XMAGE_GITHUB_CLIENT_SECRET XMAGE_GITHUB_TOKEN XMAGE_OIDC_CLIENT_SECRET XMAGE_TURNSTILE_SECRET XMAGE_KOFI_TOKEN XMAGE_GITHUB_SPONSORS_SECRET; do
@@ -410,11 +412,38 @@ umask 022
 [ -n "${XMAGE_ADMIN_PASSWORD:-}" ] || echo "xmage-server: XMAGE_ADMIN_PASSWORD is not set; admin login is disabled"
 
 cd "$APP"
+gateway_java_lc=$(printf '%s' "${XMAGE_GATEWAY_JAVA_URL:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+if [ "$GATEWAY" = on ] && [ "$gateway_java_lc" = none ]; then
+  rm -f "$args"
+  unset XMAGE_CAREER_EXPORT
+  mkdir -p "$DB_DIR" "$CARDS_DIR" "$APP/logs" "$APP/saved/replays" "$APP/saved/host-games"
+  export XMAGE_GATEWAY_JAVA_URL=none
+  export XMAGE_GATEWAY_LISTEN=${XMAGE_GATEWAY_LISTEN:-0.0.0.0:17180}
+  export XMAGE_GATEWAY_TRUSTED_PROXIES=${XMAGE_GATEWAY_TRUSTED_PROXIES:-${XMAGE_TRUSTED_PROXIES:-127.0.0.1}}
+  export XMAGE_ROUTE_DEFAULT=${XMAGE_ROUTE_DEFAULT:-rust}
+  export XMAGE_RUST_HOST=on
+  export XMAGE_PLATFORM_DB_DIR=$DB_DIR
+  export XMAGE_PLATFORM_CATALOG=$CARDS_DIR/catalog.sqlite
+  export XMAGE_PLATFORM_DECKS=$DB_DIR/web_decks.db
+  export XMAGE_PLATFORM_ADMIN=$DB_DIR/web_admin.db
+  export XMAGE_PLATFORM_REPORTS=$DB_DIR/web_reports.db
+  export XMAGE_PLATFORM_SUPPORT=$DB_DIR/support.db
+  export XMAGE_PLATFORM_ACCOUNTS=$DB_DIR/authorized_user.db
+  export XMAGE_PLATFORM_CAREER=$DB_DIR/career.db
+  export XMAGE_PLATFORM_CAREER_CONTENT=/opt/xmage/career-content
+  export XMAGE_RUST_HOST_RECORDS=${XMAGE_RUST_HOST_RECORDS:-$APP/saved/host-games}
+  export XMAGE_GATEWAY_TOTALS=${XMAGE_GATEWAY_TOTALS:-$APP/saved/gateway-totals.json}
+  export XMAGE_REPLAYS_DIR=${XMAGE_REPLAYS_DIR:-$APP/saved/replays}
+  if [ "$REPLAYS" = true ]; then export XMAGE_RUST_HOST_REPLAYS=${XMAGE_RUST_HOST_REPLAYS:-$APP/saved/replays}; fi
+  echo "xmage-server: starting standalone playmat-gateway on $XMAGE_GATEWAY_LISTEN (zero-Java)"
+  exec playmat-gateway
+fi
 if [ "$GATEWAY" = on ]; then
   # restarted if it stops; while it is down Caddy falls back to the bridge
   (
     export XMAGE_GATEWAY_LISTEN=0.0.0.0:17180 XMAGE_GATEWAY_JAVA_URL=ws://127.0.0.1:17172
     export XMAGE_GATEWAY_TRUSTED_PROXIES=${XMAGE_TRUSTED_PROXIES:-127.0.0.1}
+    export XMAGE_PLATFORM_DB_DIR=$DB_DIR
     export XMAGE_PLATFORM_CATALOG=$CARDS_DIR/catalog.sqlite
     # the bridge's own decks database (./db/web_decks.db), for XMAGE_ROUTE_ACCOUNT
     export XMAGE_PLATFORM_DECKS=$DB_DIR/web_decks.db

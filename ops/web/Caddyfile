@@ -98,6 +98,13 @@
 	handle /hooks/* {
 		@notPost not method POST
 		respond @notPost 405
+		@gateway expression `"{$XMAGE_GATEWAY:off}" == "on"`
+		reverse_proxy @gateway xmage:17180 xmage:17174 {
+			lb_policy first
+			fail_duration 30s
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
 		reverse_proxy xmage:17174 {
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Real-IP {client_ip}
@@ -108,6 +115,13 @@
 	handle /public/* {
 		@notRead not method GET HEAD OPTIONS
 		respond @notRead 405
+		@gateway expression `"{$XMAGE_GATEWAY:off}" == "on"`
+		reverse_proxy @gateway xmage:17180 xmage:17174 {
+			lb_policy first
+			fail_duration 30s
+			header_up X-Forwarded-For {client_ip}
+			header_up X-Real-IP {client_ip}
+		}
 		reverse_proxy xmage:17174 {
 			header_up X-Forwarded-For {client_ip}
 			header_up X-Real-IP {client_ip}

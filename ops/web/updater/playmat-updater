@@ -94,14 +94,21 @@ health_status() {
   docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || echo missing
 }
 
-# xmage_http METHOD PATH: the server's loopback endpoint (Health.java) through its container; the body of a 200
+# xmage_http METHOD PATH: the server's loopback endpoint (gateway 17180, falling back to Java Health.java 17173)
+# through its container; the body of a 200
 xmage_http() {
   local id answer
   id=$(container xmage)
   [[ -n $id ]] || return 1
   # shellcheck disable=SC2016 # expanded by the container's bash
-  answer=$(docker exec "$id" bash -c 'exec 3<>/dev/tcp/127.0.0.1/17173 && printf "%s %s HTTP/1.0\r\nContent-Length: 0\r\n\r\n" "$1" "$2" >&3 && cat <&3' \
-    _ "$1" "$2" 2>/dev/null | tr -d '\r') || return 1
+  answer=$(docker exec "$id" bash -c '
+    for port in 17180 17173; do
+      out=$(exec 3<>/dev/tcp/127.0.0.1/"$port" && printf "%s %s HTTP/1.0\r\nContent-Length: 0\r\n\r\n" "$1" "$2" >&3 && cat <&3) 2>/dev/null || continue
+      printf "%s\n" "$out"
+      exit 0
+    done
+    exit 1
+  ' _ "$1" "$2" 2>/dev/null | tr -d '\r') || return 1
   [[ $(head -n 1 <<< "$answer" | cut -d' ' -f2) == 200 ]] || return 1
   sed '1,/^$/d' <<< "$answer"
 }

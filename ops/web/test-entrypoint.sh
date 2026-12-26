@@ -33,7 +33,22 @@ argfile=${1#@}
 cat "$argfile" > "$CAPTURED_JVM_ARGS"
 exit 0
 EOF
-chmod +x "$bin/xmlstarlet" "$bin/java"
+cat > "$bin/playmat-gateway" <<'EOF'
+#!/bin/sh
+if [ -n "${CAPTURED_GATEWAY_ENV:-}" ]; then
+  {
+    echo "XMAGE_GATEWAY_JAVA_URL=${XMAGE_GATEWAY_JAVA_URL:-}"
+    echo "XMAGE_GATEWAY_LISTEN=${XMAGE_GATEWAY_LISTEN:-}"
+    echo "XMAGE_ROUTE_DEFAULT=${XMAGE_ROUTE_DEFAULT:-}"
+    echo "XMAGE_RUST_HOST=${XMAGE_RUST_HOST:-}"
+    echo "XMAGE_PLATFORM_DB_DIR=${XMAGE_PLATFORM_DB_DIR:-}"
+    echo "XMAGE_CAREER_EXPORT=${XMAGE_CAREER_EXPORT:-<unset>}"
+    echo "XMAGE_ADMIN_PASSWORD=${XMAGE_ADMIN_PASSWORD:-}"
+  } > "$CAPTURED_GATEWAY_ENV"
+fi
+exit 0
+EOF
+chmod +x "$bin/xmlstarlet" "$bin/java" "$bin/playmat-gateway"
 
 # run_entry NAME [ENV...]: runs server-entrypoint.sh with stubbed tools; redirects to a file so the backgrounded
 # argfile-cleanup sleep never holds a command-substitution pipe open
@@ -100,6 +115,31 @@ else
   grep -q "XMAGE_DISK_MIN_FREE_MB must be a whole number" "$work/disk-bad.log" \
     && ok "non-numeric XMAGE_DISK_MIN_FREE_MB rejected" \
     || fail "unexpected error: $(cat "$work/disk-bad.log")"
+fi
+
+# --- zero-Java standalone mode: XMAGE_GATEWAY=on XMAGE_GATEWAY_JAVA_URL=none
+gw_env=$work/gateway-standalone.env
+secret_file=$work/admin.secret
+printf '%s' 'file-secret-value' > "$secret_file"
+if run_entry gateway-standalone \
+  XMAGE_GATEWAY=on \
+  XMAGE_GATEWAY_JAVA_URL=none \
+  XMAGE_ADMIN_PASSWORD_FILE="$secret_file" \
+  CAPTURED_GATEWAY_ENV="$gw_env"; then
+  if [ -e "$work/gateway-standalone.args" ]; then
+    fail "standalone mode invoked java"
+  elif grep -qx 'XMAGE_GATEWAY_JAVA_URL=none' "$gw_env" \
+    && grep -qx 'XMAGE_ROUTE_DEFAULT=rust' "$gw_env" \
+    && grep -qx 'XMAGE_RUST_HOST=on' "$gw_env" \
+    && grep -qx "XMAGE_PLATFORM_DB_DIR=$app/db" "$gw_env" \
+    && grep -qx 'XMAGE_CAREER_EXPORT=<unset>' "$gw_env" \
+    && grep -qx 'XMAGE_ADMIN_PASSWORD=file-secret-value' "$gw_env"; then
+    ok "XMAGE_GATEWAY=on XMAGE_GATEWAY_JAVA_URL=none execs playmat-gateway without java"
+  else
+    fail "standalone env mismatch: $(cat "$gw_env" 2>/dev/null)"
+  fi
+else
+  fail "standalone mode crashed: $(cat "$work/gateway-standalone.log")"
 fi
 
 if command -v shellcheck > /dev/null; then
