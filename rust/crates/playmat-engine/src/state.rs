@@ -1945,6 +1945,8 @@ pub struct Game {
     pub chiss_goria_cast_used: Vec<(ObjId, u32)>,
     /// `AvatarAangWatcher`: `(seat, bitmask)` where 1=water, 2=earth, 4=fire, 8=air this turn
     pub bending_this_turn: Vec<(Seat, u8)>,
+    /// `GuardianAngel`: `CLEANUP_STEP_PRE` delayed trigger triggers a priority pass in `Step::Cleanup`
+    pub guardian_angel_cleanup: bool,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2902,6 +2904,7 @@ impl Game {
             dual_nature_tokens: Vec::new(),
             chiss_goria_cast_used: Vec::new(),
             bending_this_turn: Vec::new(),
+            guardian_angel_cleanup: false,
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3837,6 +3840,7 @@ impl Game {
                     }
             }),
             Pred::OwnerSeat { seat } => o.owner == *seat,
+            Pred::ControllerSeat { seat } => o.controller == *seat,
             Pred::ZenosChosenCreature { v } => {
                 let is_chosen = source.is_some_and(|src| self.obj(src).chosen == Some((id, o.zcc)));
                 *v == is_chosen
@@ -4731,7 +4735,7 @@ impl Game {
                     }
                     if matches!(e, EffectDef::FishingPoleGrantEffect) && self.attached(*src) == Some(id) {
                         if let Ok(af) = serde_json::from_str::<AbilityDef>(
-                            r#"{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{1}"},{"class":"TapSourceCost"}],"effects":[{"class":"FishingPoleAddBaitEffect"}],"rule":"{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole."}"#,
+                            r#"{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{1}"},{"class":"TapSourceCost"},{"class":"TapFishingPoleAttachmentCost"}],"effects":[{"class":"FishingPoleAddBaitEffect"}],"rule":"{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole."}"#,
                         ) {
                             add(&af, &mut out);
                         }
@@ -4935,7 +4939,11 @@ impl Game {
                             crate::card::CostDef::ExileSourceFromGraveCost,
                         ],
                         targets: Vec::new(),
-                        rule: format!("Encore {cost_str}"),
+                        rule: format!(
+                            "Encore {cost_str} <i>({cost_str}, Exile this card from your graveyard: For each opponent, \
+                             create a token copy that attacks that opponent this turn if able. They gain haste. \
+                             Sacrifice them at the beginning of the next end step. Activate only as a sorcery)</i>"
+                        ),
                         sorcery: true,
                         condition: None,
                         zones: Vec::new(),
@@ -4965,7 +4973,11 @@ impl Game {
                                             crate::card::CostDef::ExileSourceFromGraveCost,
                                         ],
                                         targets: Vec::new(),
-                                        rule: format!("Encore {cost_str}"),
+                                        rule: format!(
+                            "Encore {cost_str} <i>({cost_str}, Exile this card from your graveyard: For each opponent, \
+                             create a token copy that attacks that opponent this turn if able. They gain haste. \
+                             Sacrifice them at the beginning of the next end step. Activate only as a sorcery)</i>"
+                        ),
                                         sorcery: true,
                                         condition: None,
                                         zones: Vec::new(),

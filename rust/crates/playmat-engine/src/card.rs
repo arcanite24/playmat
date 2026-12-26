@@ -800,6 +800,10 @@ pub enum Pred {
     OwnerSeat {
         seat: usize,
     },
+    /// permanent controlled by a specific seat (`QuicksilverFountainAdjuster`)
+    ControllerSeat {
+        seat: usize,
+    },
     /// `ZenosYaeGalvusChosenCreaturePredicate`: matches (or excludes) the creature chosen by source
     ZenosChosenCreature {
         v: bool,
@@ -3599,6 +3603,8 @@ pub enum CostDef {
     JestersScepterCost,
     /// `ObNixilisTheAdversaryCost`: optional sacrifice creature for Casualty X (fires reflexive copy trigger)
     ObNixilisCasualtyCost,
+    /// `FishingPoleEffect`: tap Fishing Pole attached to source as an activation cost
+    TapFishingPoleAttachmentCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -9093,6 +9099,8 @@ pub enum EffectDef {
     GrimoireThiefCounterEffect,
     /// `WeatheredSentinelsAttackerReplacementEffect`: can only attack players who attacked you during their last turn
     WeatheredSentinelsRestrictionEffect,
+    /// `KharnTheBetrayer`: reflexive trigger effect giving control of source to the chosen opponent
+    KharnGiveControlEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
