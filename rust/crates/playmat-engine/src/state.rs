@@ -4871,8 +4871,7 @@ impl Game {
         for given in crate::rules::cards::abilities(self, id, lost_at) {
             add(&given, &mut out);
         }
-        if !in_gy && o.zone == Zone::Battlefield && !self.grell_grants_eot.is_empty() && self.has_subtype(id, "Horror")
-        {
+        if o.zone == Zone::Battlefield && !self.grell_grants_eot.is_empty() && self.has_subtype(id, "Horror") {
             for &(seat, art, az) in &self.grell_grants_eot {
                 if seat == o.controller && self.obj(art).zone == Zone::Battlefield && self.obj(art).zcc == az {
                     for ab in &self.obj(art).def.abilities {
@@ -4883,7 +4882,7 @@ impl Game {
                 }
             }
         }
-        if !in_gy && o.zone == Zone::Battlefield && !self.quicksilver_grants_eot.is_empty() {
+        if o.zone == Zone::Battlefield && !self.quicksilver_grants_eot.is_empty() {
             for &(qe, qz, tgt, tz) in &self.quicksilver_grants_eot {
                 if qe == id && qz == o.zcc && self.obj(tgt).zone == Zone::Battlefield && self.obj(tgt).zcc == tz {
                     for ab in &self.obj(tgt).def.abilities {
@@ -4894,8 +4893,7 @@ impl Game {
                 }
             }
         }
-        if !in_gy
-            && o.zone == Zone::Battlefield
+        if o.zone == Zone::Battlefield
             && o.def.abilities.iter().any(|a| match a {
                 AbilityDef::SimpleStaticAbility { effects, .. } => {
                     effects.iter().any(|e| matches!(e, EffectDef::SkillBorrowerEffect))
