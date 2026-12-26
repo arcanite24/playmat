@@ -54,6 +54,7 @@ Abigale, Eloquent First-Year
 Abigale, Poet Laureate
 Abjure
 Abnormal Endurance
+Aboleth Spawn
 Abolish
 Abominable Treefolk
 Abomination
@@ -2050,6 +2051,7 @@ Bard's Company
 Bard, Heir of Girion
 Bard, King of Dale
 Bargain
+Bargaining Table
 Barge In
 Barging Sergeant
 Barishi
@@ -4010,6 +4012,7 @@ Carnivorous Moss-Beast
 Carnivorous Plant
 Carnophage
 Carom
+Carpet of Flowers
 Carrier Pigeons
 Carrier Thrall
 Carrion
@@ -4953,6 +4956,7 @@ Coercive Recruiter
 Coeurl
 Coffin Puppets
 Coffin Purge
+Coffin Queen
 Cognivore
 Cogwork Archivist
 Cogwork Assembler
@@ -5943,6 +5947,7 @@ Cybermat
 Cybermen Squadron
 Cybernetic Specialist
 Cybernetica Datasmith
+Cycle of Life
 Cycle of Renewal
 Cyclical Evolution
 Cyclone
@@ -6525,6 +6530,7 @@ Defenestrated Phantom
 Defense Force Aggressor
 Defense Grid
 Defense of the Heart
+Defensive Formation
 Defensive Maneuvers
 Defensive Stance
 Defiant Bloodlord
@@ -6564,6 +6570,7 @@ Degavolver
 Deglamer
 Dehydration
 Deicide
+Deification
 Deity of Scars
 Deja Vu
 Delay
@@ -6776,6 +6783,7 @@ Detained by Legionnaires
 Detainment Spell
 Detection Tower
 Detective of the Month
+Detective's Phoenix
 Detective's Satchel
 Detention Chariot
 Detention Sphere
@@ -8118,6 +8126,7 @@ Ellivere of the Wild Court
 Ellyn Harbreeze, Busybody
 Ellywick Tumblestrum
 Elmar, Ulvenwald Informant
+Elminster
 Elminster's Simulacrum
 Eloise, Nephalia Sleuth
 Elrond of the White Council
@@ -8917,6 +8926,7 @@ Eye Gouge
 Eye Spy
 Eye for an Eye
 Eye of Doom
+Eye of Duskmantle
 Eye of Jace
 Eye of Malcator
 Eye of Nidhogg
@@ -10853,6 +10863,7 @@ Giant Mantis
 Giant Octopus
 Giant Opportunity
 Giant Ox
+Giant Oyster
 Giant Scorpion
 Giant Shark
 Giant Slug
@@ -11481,6 +11492,7 @@ Golgari Signet
 Golgari Thug
 Golgothian Sylex
 Goliath Beetle
+Goliath Daydreamer
 Goliath Hatchery
 Goliath Paladin
 Goliath Sphinx
@@ -12212,6 +12224,7 @@ Hands of Binding
 Hangar Scrounger
 Hangarback Walker
 Hanged Executioner
+Hankyu
 Hanna's Custody
 Hanna, Ship's Navigator
 Hans Eriksson
@@ -14302,6 +14315,7 @@ Jetmir, Nexus of Revels
 Jetting Glasskite
 Jewel Thief
 Jewel-Eyed Cobra
+Jeweled Amulet
 Jeweled Lotus
 Jeweled Spirit
 Jeweled Torque
@@ -14525,6 +14539,7 @@ Kaito Shizuki
 Kaito's Pursuit
 Kaito, Bane of Nightmares
 Kaito, Cunning Infiltrator
+Kaito, Dancing Shadow
 Kalain, Reclusive Painter
 Kalakscion, Hunger Tyrant
 Kalamax, the Stormsire
@@ -18597,6 +18612,7 @@ Nicol Bolas, the Deceiver
 Nicol Bolas, the Ravager
 Night // Day
 Night Clubber
+Night Dealings
 Night Incarnate
 Night Market
 Night Market Aeronaut
@@ -18705,6 +18721,7 @@ Nine-Lives Familiar
 Nine-Ringed Bo
 Nine-Tail White Fox
 Ninja Pizza
+Ninja Teen
 Ninja of the Deep Hours
 Ninja of the Hand
 Ninja of the New Moon
@@ -23947,6 +23964,7 @@ Sentinel Sarah Lyons
 Sentinel Sliver
 Sentinel Spider
 Sentinel Totem
+Sentinel Tower
 Sentinel of Lost Lore
 Sentinel of the Eternal Watch
 Sentinel of the Nameless City
@@ -23970,6 +23988,7 @@ Sepulchral Primordial
 Sequence Engine
 Sequestered Stash
 Serah Farron
+Seraph
 Seraph Sanctuary
 Seraph of Dawn
 Seraph of New Capenna
@@ -24657,6 +24676,7 @@ Silt Crawler
 Silumgar Assassin
 Silumgar Butcher
 Silumgar Monument
+Silumgar Scavenger
 Silumgar Sorcerer
 Silumgar Spell-Eater
 Silumgar's Command
@@ -25683,6 +25703,7 @@ Spectral Procession
 Spectral Reserves
 Spectral Rider
 Spectral Sailor
+Spectral Searchlight
 Spectral Shepherd
 Spectral Shield
 Spectral Sliver
@@ -26672,6 +26693,7 @@ Structural Assault
 Structural Collapse
 Structural Distortion
 Struggle // Survive
+Struggle for Project Purity
 Struggle for Sanity
 Struggle for Skemfar
 Stubborn Burrowfiend
@@ -27864,6 +27886,7 @@ Thaumaturge's Familiar
 Thawbringer
 Thawing Glaciers
 The Abyss
+The Aetherspark
 The Akroan War
 The Ancient One
 The Animus
@@ -28000,6 +28023,7 @@ The Grey Havens
 The Grim Captain's Locker
 The Haunt of Hightower
 The Hive
+The Holodeck
 The Horus Heresy
 The Howling Abomination
 The Howling Commandos
@@ -28151,6 +28175,7 @@ The Toymaker's Trap
 The Traveler
 The Trickster-God's Heist
 The Triumph of Anax
+The Twelfth Doctor
 The Unagi of Kyoshi Island
 The Unbeatable Squirrel Girl
 The Underworld Cookbook
@@ -28778,6 +28803,7 @@ Tome Shredder
 Tome of Legends
 Tome of the Guildpact
 Tomebound Lich
+Tomik, Distinguished Advokist
 Tomik, Izzet Sparkmage
 Tomik, Orzhov Lawmage
 Tomik, Wielder of Law
@@ -30549,6 +30575,7 @@ Vodalian Mindsinger
 Vodalian Mystic
 Vodalian Serpent
 Vodalian Soldiers
+Vodalian War Machine
 Vodalian Wave-Knight
 Vodalian Zombie
 Vogar, Necropolis Tyrant
