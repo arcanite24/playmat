@@ -13,7 +13,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     };
     let you = cx.controller();
     let target_obj = game.obj(target);
-    let mut def = (*target_obj.printed_def.as_ref().unwrap_or(&target_obj.def)).clone();
+    let mut def: CardDef = target_obj.printed_def.as_deref().unwrap_or(&target_obj.def).clone();
     let unearth: AbilityDef = serde_json::from_value(serde_json::json!({
         "class": "GraveyardActivatedAbility",
         "cost": [{"class": "ManaCost", "cost": "{1}{R}"}],
@@ -24,6 +24,6 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     .expect("FallajiAntiquarian unearth ability");
     def.abilities.push(unearth);
     let dup = game.create_obj(Arc::new(def), you, Zone::Graveyard);
-    Arc::make_mut(&mut game.player_mut(you).graveyard).push(dup);
+    game.player_mut(you).graveyard.push(dup);
     Some(())
 }
