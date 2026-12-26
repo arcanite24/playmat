@@ -1825,6 +1825,8 @@ pub struct Game {
     pub seraph_links: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `UltimaOriginOfOblivion`: `(land, l_zcc)` blighted lands
     pub ultima_blighted: Vec<(ObjId, u32)>,
+    /// `MoraugFuryOfAkoum`: `(controller, moraug, zcc)` pending untap delayed trigger at next extra combat
+    pub moraug_untap_combats: Vec<(Seat, ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2800,6 +2802,7 @@ impl Game {
             giant_oyster: Vec::new(),
             seraph_links: Vec::new(),
             ultima_blighted: Vec::new(),
+            moraug_untap_combats: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -8956,7 +8959,8 @@ impl Game {
                 | Trigger::EntersOrDies
                 | Trigger::OpponentCastsOnYourTurnOrDies
                 | Trigger::EntersOrLeaves
-                | Trigger::LeavesBattlefield => src == id,
+                | Trigger::LeavesBattlefield
+                | Trigger::EndStepOrSourceLeaves => src == id,
                 Trigger::DiesOwner => src == id && g.obj(id).owner == you,
                 Trigger::ModularDies => src == id && g.obj(id).counter("+1/+1") > 0,
                 Trigger::DiesIfCreature => src == id && g.has_type(id, CardType::Creature),

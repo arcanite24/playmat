@@ -398,6 +398,28 @@ fn advance(game: &mut Game, step: Step) -> Option<Step> {
         if extra == Step::BeginCombat && !game.pending_combat_restrictions.is_empty() {
             game.active_combat_restriction = Some(game.pending_combat_restrictions.remove(0));
         }
+        if extra == Step::BeginCombat {
+            if let Some(pos) = game.moraug_untap_combats.iter().position(|&(s, _, _)| s == active) {
+                let (s, src, sz) = game.moraug_untap_combats.remove(pos);
+                let delayed = Delayed {
+                    rule: "At the beginning of that combat, untap all creatures you control.".into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::UntapAllEffect {
+                        filter: Filter::of(vec![
+                            Pred::Type { t: CardType::Creature },
+                            Pred::Controller { who: "you".into() },
+                        ]),
+                    }],
+                    source_zcc: sz,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, s) });
+            }
+        }
         if game.resume_step.is_none() {
             game.resume_step = next;
         }
@@ -11571,7 +11593,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         if let Some(tw) = tw_src {
             let sz = game.obj(spell).zcc;
             let delayed = Delayed {
-                rule: "Demonstrate (When you cast this spell, you may copy it. If you do, choose an opponent to also copy it.)".into(),
+                rule: "Demonstrate <i>(When you cast this spell, you may copy it. If you do, choose an opponent to also copy it. Players may choose new targets for their copies.)</i>".into(),
                 sacrifice: Vec::new(),
                 warp_exile: Vec::new(),
                 effects: vec![EffectDef::DemonstrateEffect],
@@ -41851,7 +41873,8 @@ fn apply_each_effect(
             }
             EffectDef::MoraugExtraCombatEffect => {
                 if game.step.is_some_and(|s| s.is_main()) {
-                    game.extra_phases.push((controller, Step::BeginCombat, None, true));
+                    game.extra_phases.push((controller, Step::BeginCombat, None, false));
+                    game.moraug_untap_combats.push((controller, source.0, source.1));
                 }
             }
             EffectDef::MrHouseCreateTokensEffect => {
@@ -48015,13 +48038,28 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                 }
                 // its targets, which can't be cancelled; with no legal ones it's removed (rule 603.3d)
                 if let Some((rule, _, targets, optional)) = ability.as_ref().and_then(|a| a.triggered()) {
-                    let targets = mode_targets.as_deref().unwrap_or(targets);
+                    let mut adjusted_targets: Option<Vec<TargetDef>> = None;
+                    if matches!(ability.as_ref().and_then(|a| a.trigger()), Some(Trigger::EnchantedAttacksNotBlocked)) {
+                        let mut ts = mode_targets.as_deref().unwrap_or(targets).to_vec();
+                        for td in &mut ts {
+                            if let TargetDef::TargetPermanent { filter, .. } = td {
+                                if !filter.0.iter().any(|p| matches!(p, Pred::NotAttachedPermanent)) {
+                                    filter.0.push(Pred::NotAttachedPermanent);
+                                }
+                            }
+                        }
+                        adjusted_targets = Some(ts);
+                    }
+                    let targets = adjusted_targets.as_deref().or_else(|| mode_targets.as_deref()).unwrap_or(targets);
                     // (`PlayerImpl.triggerAbility`'s `canChooseTarget`: every target first, so a later "up to one"
                     // isn't asked when an earlier one has none: Invasion of Muraganda with no creature of yours)
                     let card = game.stack.last().map(|t| t.card);
                     game.checking_item = game.stack.last().cloned();
-                    let possible =
-                        possible_before.unwrap_or_else(|| targets.iter().all(|x| target_possible(game, seat, x, card)));
+                    let possible = if adjusted_targets.is_some() {
+                        targets.iter().all(|x| target_possible(game, seat, x, card))
+                    } else {
+                        possible_before.unwrap_or_else(|| targets.iter().all(|x| target_possible(game, seat, x, card)))
+                    };
                     if !possible {
                         game.checking_item = None;
                         Arc::make_mut(&mut game.stack).pop();
@@ -48961,14 +48999,18 @@ fn deal_damage_with<'a>(
                         new_ctrl
                     };
                     let oz = game.obj(o).zcc;
-                    game.control_changes.push(crate::state::ControlChange {
-                        target: o,
-                        zcc: oz,
-                        to: chosen,
-                        before: cur_ctrl,
-                        until: crate::state::ControlUntil::Forever,
-                    });
-                    set_controller(game, o, chosen);
+                    let delayed = Delayed {
+                        rule: "An opponent of your choice gains control of it..".into(),
+                        sacrifice: Vec::new(),
+                        warp_exile: Vec::new(),
+                        effects: vec![EffectDef::GainControlTargetEffect { duration: "Forever".into() }],
+                        source_zcc: oz,
+                        fixed: vec![(o, oz)],
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(o, chosen) });
                 }
                 return 0;
             }
@@ -53900,6 +53942,7 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.araumi_encore_eot.clear();
     game.whipgrass_tax_eot.clear();
     game.optimus_convert_eot.clear();
+    game.moraug_untap_combats.clear();
     let cur_turn = game.turn;
     let cur_active = game.active;
     let gideon = std::mem::take(&mut game.gideon_must_attack);
