@@ -4236,6 +4236,7 @@ Cellar Door
 Cement Shoes
 Cemetery Desecrator
 Cemetery Gate
+Cemetery Gatekeeper
 Cemetery Illuminator
 Cemetery Protector
 Cemetery Prowler
@@ -6087,6 +6088,7 @@ Daredevil, Man Without Fear
 Daretti, Ingenious Iconoclast
 Daretti, Rocketeer Engineer
 Daretti, Scrap Savant
+Dargo, the Shipwrecker
 Darien, King of Kjeldor
 Darigaaz Reincarnated
 Darigaaz's Attendant
@@ -6715,6 +6717,7 @@ Deranged Outcast
 Deranged Whelp
 Derelict Attic // Widow's Walk
 Derelor
+Derevi, Empyrial Tactician
 Dermoplasm
 Dermotaxi
 Descend upon the Sinful
@@ -7274,6 +7277,7 @@ Double Trouble
 Double Vision
 Doublecast
 Doubling Chant
+Doubling Cube
 Doubling Season
 Doubtless One
 Dour Port-Mage
@@ -7425,6 +7429,7 @@ Drakestown Forgotten
 Drakewing Krasis
 Drakuseth, Maw of Flames
 Dralnu's Crusade
+Dralnu's Pet
 Dralnu, Lich Lord
 Dramatic Accusation
 Dramatic Entrance
@@ -7825,6 +7830,7 @@ Dying Wail
 Dying Wish
 Dying to Serve
 Dynacharge
+Dynaheir, Invoker Adept
 Dynamite Diver
 Dynavolt Tower
 Dystopia
@@ -11448,6 +11454,7 @@ Godo, Bandit Warlord
 Gods Willing
 Gods' Eye, Gate to the Reikai
 Gods' Hall Guardian
+Godsend
 Godsire
 Godtoucher
 Godtracker of Jund
@@ -13907,6 +13914,7 @@ Inundate
 Invade the City
 Invader Parasite
 Invading Manticore
+Invasion Plans
 Invasion Reinforcements
 Invasion Submersible
 Invasion Tactics
@@ -14890,6 +14898,7 @@ Khalni Garden
 Khalni Gem
 Khalni Heart Expedition
 Khan, Despot by Design
+Kharn the Betrayer
 Khenra Charioteer
 Khenra Eternal
 Khenra Scrapper
@@ -16893,6 +16902,7 @@ Marut
 Marvel Boy, Noh-Varr
 Marvelous Melee
 Marvin, Murderous Mimic
+Marvo, Deep Operative
 Marwyn, the Clearcutter
 Marwyn, the Nurturer
 Marwyn, the Preserver
@@ -18486,6 +18496,7 @@ Necrosynthesis
 Necrotic Fumes
 Necrotic Hex
 Necrotic Ooze
+Necrotic Plague
 Necrotic Sliver
 Necrotic Wound
 Nectar Faerie
@@ -19734,6 +19745,7 @@ Pale Recluse
 Pale Rider of Trostad
 Pale Wayfarer
 Paleoloth
+Paleontologist's Pick-Axe
 Palinchron
 Palisade Giant
 Palladia-Mors
@@ -20872,6 +20884,7 @@ Protection of the Hekma
 Protective Bubble
 Protective Parents
 Protective Response
+Protective Sphere
 Protector of Gondor
 Protector of the Crown
 Protector of the Wastes
@@ -21495,6 +21508,7 @@ Ramunap Excavator
 Ramunap Hydra
 Ramunap Ruins
 Ran and Shaw
+Ranar the Ever-Watchful
 Rancid Earth
 Rancid Rats
 Rancor
@@ -24271,6 +24285,7 @@ Shantotto, Tactician Magician
 Shao Jun
 Shape Anew
 Shape Stealer
+Shape of the Wiitigo
 Shape the Sands
 Shaper Apprentice
 Shaper Guildmage
@@ -27411,6 +27426,7 @@ Takeno's Cavalry
 Takeno, Samurai General
 Takenuma Bleeder
 Takenuma, Abandoned Mire
+Takklemaggot
 Tal Shiar Analyst
 Tal Shiar Operative
 Talara's Bane
@@ -28890,6 +28906,7 @@ Took Reaper
 Toolcraft Exemplar
 Tooth Collector
 Tooth and Claw
+Tooth and Nail
 Tooth of Chiss-Goria
 Tooth of Ramos
 Toothy, Imaginary Friend
@@ -29288,6 +29305,7 @@ Triumph of Saint Katherine
 Triumph of the Hordes
 Triumphant Adventurer
 Triumphant Chomp
+Triumphant Reckoning
 Triumphant Surge
 Troi, Winging It
 Trokin High Guard
@@ -30740,6 +30758,7 @@ Volrath's Curse
 Volrath's Dungeon
 Volrath's Gardens
 Volrath's Laboratory
+Volrath's Shapeshifter
 Volrath's Stronghold
 Volrath, the Shapestealer
 Volshe Tideturner
