@@ -15512,7 +15512,7 @@ class Translator:
                     'targets': [],
                     'rule': 'That player may sacrifice a permanent for that player to ignore this effect until end of turn.'}
         if cls == 'BenthicExplorersManaAbility' and n == 0:
-            return {'class': 'ManaAbility', 'java': cls, 'make': {'m': 'benthic_explorers'}, 'cost': []}
+            return {'class': 'ManaAbility', 'java': cls, 'make': {'k': 'benthic_explorers'}, 'cost': []}
         if cls == 'ShinryuTranscendentRivalTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'chosen_player_loses'},
