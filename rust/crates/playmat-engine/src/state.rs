@@ -116,6 +116,8 @@ pub enum ControlUntil {
     Forever,
     /// until the cleanup step
     EndOfTurn,
+    /// until the end of combat (`Tahngarth, First Mate`)
+    EndOfCombat,
     /// while the new controller controls the source (`Duration.WhileControlled`)
     WhileControlled(ObjId, u32),
     /// until the source leaves the battlefield (`Duration.UntilSourceLeavesBattlefield`)
@@ -7286,8 +7288,8 @@ impl Game {
             }
             Condition::NotActivatedExhaustThisTurn => !self.watch.exhaust_activated.contains(&you),
             Condition::SourceAndTwoOtherAttackedThisCombat => {
-                self.attackers_combat.contains(&source)
-                    && self.attackers_combat.iter().filter(|&&a| a != source).count() >= 2
+                self.combat_groups.iter().any(|g| g.attacker == source)
+                    && self.combat_groups.iter().filter(|g| g.attacker != source).count() >= 2
             }
             Condition::AllLandsAreSubtype { subtype } => {
                 let mut any = false;

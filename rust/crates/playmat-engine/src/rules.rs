@@ -1406,14 +1406,18 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 let mut fired = fired;
                 // `NoctisHeirApparentExileEffect`: return Noctis tapped and attacking at declare attackers
                 let mut noctis_due = Vec::new();
-                game.noctis_returns.retain(|&(nid, nz, owner)| {
-                    if owner == active && game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz {
-                        noctis_due.push((nid, owner));
-                        false
-                    } else {
-                        game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz
-                    }
-                });
+                let noctis = std::mem::take(&mut game.noctis_returns);
+                game.noctis_returns = noctis
+                    .into_iter()
+                    .filter(|&(nid, nz, owner)| {
+                        if owner == active && game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz {
+                            noctis_due.push((nid, owner));
+                            false
+                        } else {
+                            game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz
+                        }
+                    })
+                    .collect();
                 for (nid, owner) in noctis_due {
                     enter_battlefield(game, d, nid, owner, false);
                     if game.obj(nid).zone == Zone::Battlefield {
@@ -2701,7 +2705,7 @@ fn draw_one_d<'a>(game: &mut Game, mut d: Option<&mut (dyn Decider + 'a)>, seat:
                         o.exiled_face_down = true;
                         o.exiled_with = Some((asm, az));
                     }
-                    continue;
+                    return;
                 }
                 game.player_mut(seat).drawn += 1;
                 if game.step == Some(Step::Draw) {
@@ -10675,7 +10679,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             let pwr = if game.obj(picked).zone == Zone::Battlefield {
                 game.power_toughness(picked).0
             } else {
-                game.obj(picked).def.power.unwrap_or(0)
+                game.obj(picked).def.power
             };
             if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
                 top.x = pwr;
@@ -22586,6 +22590,20 @@ fn end_control(game: &mut Game, end_of_turn: bool) {
                 && match c.until {
                     crate::state::ControlUntil::Forever => true,
                     crate::state::ControlUntil::EndOfTurn => !end_of_turn,
+                    crate::state::ControlUntil::EndOfCombat => {
+                        !end_of_turn
+                            && matches!(
+                                game.step,
+                                Some(
+                                    Step::BeginCombat
+                                        | Step::DeclareAttackers
+                                        | Step::DeclareBlockers
+                                        | Step::FirstCombatDamage
+                                        | Step::CombatDamage
+                                        | Step::EndCombat
+                                )
+                            )
+                    }
                     crate::state::ControlUntil::WhileControlled(s, z) => {
                         on(game, s, z) && game.obj(s).controller == c.to
                     }
@@ -45355,7 +45373,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     }
     for &c in game.command.iter() {
         let co = game.obj(c);
-        if co.def.emblem
+        if !co.is_commander
             || co
                 .def
                 .abilities
