@@ -42377,9 +42377,9 @@ fn apply_each_effect(
                     let mask = item.spent_colors;
                     let mut stored = Mana::default();
                     let mut found_color = false;
-                    for ci in 0..5 {
+                    for (ci, slot) in stored.colored.iter_mut().enumerate() {
                         if (mask & (1 << ci)) != 0 {
-                            stored.colored[ci] = 1;
+                            *slot = 1;
                             found_color = true;
                             break;
                         }
