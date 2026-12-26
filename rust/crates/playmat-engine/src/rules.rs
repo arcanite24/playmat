@@ -7029,7 +7029,7 @@ fn can_pay_extra(game: &Game, seat: Seat, cost: &ManaCost, extra: Vec<Vec<Mana>>
     if cost.phyrexian.iter().any(|n| *n > 0) || !cost.hybrid_phyrexian.is_empty() {
         let mut c = cost.clone();
         for k in 0..5 {
-            c.colored[k] -= c.phyrexian[k];
+            c.colored[k] = c.colored[k].saturating_sub(c.phyrexian[k]);
         }
         c.phyrexian = [0; 5];
         for pair in c.hybrid_phyrexian.drain(..) {
@@ -12795,13 +12795,13 @@ fn modified_cost_of_inner(
         cost.generic = cost.generic.saturating_sub(3);
     }
     // `K'rrik, Son of Yawgmoth`: each {B} in cost may be paid with 2 life ({B/P})
+    // (`cost.phyrexian[b]` is a subset of `cost.colored[b]`; never zero `cost.colored[b]`)
     if cost.colored[Color::B.index()] > 0
         && game
             .any_static(|g, src, e| matches!(e, EffectDef::KrrikPhyrexianBlackEffect) && g.obj(src).controller == seat)
     {
         let b = Color::B.index();
-        cost.phyrexian[b] += cost.colored[b];
-        cost.colored[b] = 0;
+        cost.phyrexian[b] = cost.colored[b];
     }
     cards::change_cost(game, cards::CostKind::Reduce, &of, &mut cost);
     cards::paid_life_reductions(game, &of, &mut cost);
@@ -19583,7 +19583,7 @@ fn ask_phyrexian(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &mut Ma
                 }
             };
             if yes {
-                cost.colored[k] -= 1;
+                cost.colored[k] = cost.colored[k].saturating_sub(1);
                 life += 2;
             }
         }
