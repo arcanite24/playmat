@@ -1974,6 +1974,7 @@ Banding Sliver
 Bandit's Haul
 Bandit's Talent
 Bane Alley Blackguard
+Bane Alley Broker
 Bane of Bala Ged
 Bane of Progress
 Bane of the Living
@@ -3920,9 +3921,11 @@ Capricious Efreet
 Capricious Hellraiser
 Capricious Sliver
 Capricious Sorcerer
+Capricopian
 Capsize
 Captain America's Motorcycle
 Captain America's Shield
+Captain America, First Avenger
 Captain America, Liberator
 Captain America, Skybound
 Captain America, Steve Rogers
@@ -4698,6 +4701,7 @@ Citizen V, Helmut Zemo
 Citizen's Arrest
 Citizen's Crowbar
 City Pigeon
+City in a Bottle
 City of Brass
 City of Death
 City of Shadows
@@ -8203,6 +8207,7 @@ Elvish Piper
 Elvish Promenade
 Elvish Ranger
 Elvish Reclaimer
+Elvish Refueler
 Elvish Regrower
 Elvish Rejuvenator
 Elvish Scout
@@ -9712,6 +9717,7 @@ Flames of Remembrance
 Flames of the Blood Hand
 Flames of the Firebrand
 Flames of the Raze-Boar
+Flamescroll Celebrant
 Flameshadow Conjuring
 Flameshot
 Flameskull
@@ -10499,6 +10505,7 @@ Gamekeeper
 Gamma Grotesque
 Gamorrean Prison Guard
 Ganax, Astral Hunter
+Gandalf of the Secret Fire
 Gandalf the Grey
 Gandalf the White
 Gandalf's Sanction
@@ -11971,6 +11978,7 @@ Guard Dogs
 Guard Duty
 Guard Gomazoa
 Guarded Heir
+Guardian Angel
 Guardian Archon
 Guardian Augmenter
 Guardian Automaton
@@ -12064,6 +12072,7 @@ Gustcloak Runner
 Gustcloak Savior
 Gustcloak Sentinel
 Gustcloak Skirmisher
+Gustha's Scepter
 Gustrider Exuberant
 Gut Shot
 Gut, True Soul Zealot
@@ -13530,6 +13539,7 @@ In the Presence of Ages
 In the Trenches
 In the Web of War
 Inaction Injunction
+Inalla, Archmage Ritualist
 Iname, Death Aspect
 Iname, Life Aspect
 Incandescent Aria
@@ -17655,6 +17665,7 @@ Mizzium Transreliquat
 Mizzix of the Izmagnus
 Mizzix, Replica Rider
 Mjolnir's Might
+Mjolnir, Hammer of Thor
 Mjolnir, Storm Hammer
 Mm'menon, Uthros Exile
 Mm'menon, the Right Hand
@@ -18195,6 +18206,7 @@ Mysterio, Master of Illusion
 Mysterious Egg
 Mysterious Limousine
 Mysterious Pathlighter
+Mysterious Stranger
 Mysterious Tome
 Mystery Key
 Mystic Archaeologist
@@ -18568,6 +18580,7 @@ New Generation's Technique
 New Horizons
 New Perspectives
 New Prahv Guildmage
+New Way Forward
 News Helicopter
 Nexos
 Next of Kin
@@ -22496,6 +22509,7 @@ River Kelpie
 River Merfolk
 River Serpent
 River Sneak
+River Song
 River of Tears
 River's Favor
 River's Grasp
@@ -23304,6 +23318,7 @@ Saruman's Trickery
 Saruman, the White Hand
 Saryth, the Viper's Fang
 Saskia the Unyielding
+Satoru Umezawa
 Satoru, the Infiltrator
 Satsuki, the Living Lore
 Satya, Aetherflux Genius
@@ -24038,6 +24053,7 @@ Serra Bestiary
 Serra Disciple
 Serra Inquisitors
 Serra Paladin
+Serra Paragon
 Serra Redeemer
 Serra Sphinx
 Serra Zealot
@@ -28005,6 +28021,7 @@ The Flame of Keld
 The Flesh Is Weak
 The Flood of Mars
 The Flux
+The Fourth Doctor
 The Frightful Four
 The Fugitive Doctor
 The Gaffer
@@ -32141,6 +32158,7 @@ Zero Point Ballad
 Zero, Incorporeal Sensate
 Zetalpa, Primal Dawn
 Zethi, Arcane Blademaster
+Zevlor, Elturel Exile
 Zhalfirin Commander
 Zhalfirin Crusader
 Zhalfirin Decoy
