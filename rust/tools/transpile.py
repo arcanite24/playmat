@@ -14992,7 +14992,7 @@ class Translator:
         if cls == 'TheTwelfthDoctorCopyTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'spell_copied'},
-                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': '+1/+1', 'amount': 1}],
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': '+1/+1', 'amount': 1}}],
                     'optional': False,
                     'rule': 'Whenever you copy a spell, put a +1/+1 counter on {this}.'}
         if cls == 'TahngarthFirstMateTriggeredAbility' and n == 0:
