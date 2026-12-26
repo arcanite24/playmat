@@ -20,12 +20,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         }
     };
     if log::kept(game) {
-        log::inform(
-            game,
-            format!("{}: {} has chosen {}", log::object(game, id), log::player(cx.controller()), chosen),
-        );
+        log::inform(game, format!("{}: {} has chosen {}", log::object(game, id), log::player(cx.controller()), chosen));
     }
+    let color = if chosen == "Black" { Color::B } else { Color::R };
     let o = game.obj_mut(id);
+    o.chosen_color = Some(color);
     o.marks.retain(|m| !m.starts_with("chosen color "));
     o.marks.push(format!("chosen color {chosen}"));
     o.add_info("chosen color", &format!("Chosen color: {chosen}"));

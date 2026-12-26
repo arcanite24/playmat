@@ -14,7 +14,7 @@ fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         if game.obj(c).zone == Zone::Exile {
             game.exiled_for_source.push((cx.source.0, cx.source.1, c));
             let o = game.obj_mut(c);
-            o.face_down = true;
+            o.exiled_with = Some(cx.source);
             o.exiled_face_down = true;
         }
     }
