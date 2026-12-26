@@ -616,6 +616,10 @@ pub struct Obj {
     pub commander_zone_pending: Option<u32>,
     /// token created via `EmbalmEffect` (`VizierOfManyFacesCopyApplier`)
     pub embalmed_token: bool,
+    /// `ChooseTwoBasicLandTypesEffect` (`Illusionary Terrain`)
+    pub chosen_basic_land_pair: Option<(String, String)>,
+    /// may spend mana as though it were mana of any color to cast this card (`Intellect Devourer`)
+    pub play_any_color: bool,
 }
 
 impl Obj {
@@ -1201,6 +1205,8 @@ pub struct AnimatedUntilSourceLeaves {
     pub base_pt: Option<(i32, i32)>,
     pub base_pt_at: u64,
     pub lost_all: u8,
+    /// if `Some(seat)`, also reverts when `source` is no longer controlled by `seat` (`Duration::WhileControlled`)
+    pub while_controlled_by: Option<Seat>,
 }
 
 /// A delayed triggered ability a resolved effect set up: "sacrifice that token at end of combat".
@@ -1909,6 +1915,18 @@ pub struct Game {
     pub harvest_mage_eot: Vec<Seat>,
     /// internal flag set while `EmbalmEffect` (not eternalize) is creating its token copy
     pub creating_embalm_token: bool,
+    /// `(source_id, source_zcc, seat)` ignoring source's static restriction until EOT (`Lost in Thought`, `Volrath's Curse`, `Damping Engine`)
+    pub ignored_sources_eot: Vec<(ObjId, u32, Seat)>,
+    /// last permanent untapped to pay an `UntapTargetCost` (`Benthic Explorers`)
+    pub last_untapped_cost: Option<ObjId>,
+    /// `(card_id, zcc)` put into a graveyard from a library this turn (`The Fourteenth Doctor`)
+    pub library_to_gy_this_turn: Vec<(ObjId, u32)>,
+    /// `(source_id, source_zcc, exiled_card)` returned to owner's hand when source leaves (`Intellect Devourer`)
+    pub exiled_until_leaves_hand: Vec<(ObjId, u32, ObjId)>,
+    /// `ZevlorElturelExileTriggeredAbility`: `(controller, source)` waiting for next single-opponent-target instant/sorcery EOT
+    pub zevlor_delayed_eot: Vec<(Seat, ObjId)>,
+    /// `DualNature`: `(dual_nature_id, dn_zcc, token_id, token_zcc)`
+    pub dual_nature_tokens: Vec<(ObjId, u32, ObjId, u32)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2858,6 +2876,12 @@ impl Game {
             illusion_of_choice: None,
             harvest_mage_eot: Vec::new(),
             creating_embalm_token: false,
+            ignored_sources_eot: Vec::new(),
+            last_untapped_cost: None,
+            library_to_gy_this_turn: Vec::new(),
+            exiled_until_leaves_hand: Vec::new(),
+            zevlor_delayed_eot: Vec::new(),
+            dual_nature_tokens: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3514,6 +3538,8 @@ impl Game {
             is_signature_spell: false,
             commander_zone_pending: None,
             embalmed_token: false,
+            chosen_basic_land_pair: None,
+            play_any_color: false,
         }));
         id
     }
@@ -3784,6 +3810,10 @@ impl Game {
                     }
             }),
             Pred::OwnerSeat { seat } => o.owner == *seat,
+            Pred::ZenosChosenCreature { v } => {
+                let is_chosen = source.is_some_and(|src| self.obj(src).chosen == Some((id, o.zcc)));
+                *v == is_chosen
+            }
             Pred::ManaValueLessThanSourceLoyalty => {
                 source.is_some_and(|src| (o.def.mana_value() as i32) < self.obj(src).counter("loyalty"))
             }
@@ -6069,6 +6099,13 @@ impl Game {
                 && self.obj(*src).zone == Zone::Battlefield
                 && self.obj(*src).zcc == *sz
                 && self.obj(*src).controller == *ctrl
+        }) {
+            return true;
+        }
+        if self.any_static(|g, src, e| {
+            matches!(e, EffectDef::IgnoreableAuraRestrictionEffect)
+                && g.attached(src) == Some(id)
+                && !g.ignored_sources_eot.contains(&(src, g.obj(src).zcc, o.controller))
         }) {
             return true;
         }
@@ -9453,6 +9490,18 @@ impl Game {
             self.exiled_until_leaves = kept;
             let controller = self.obj(id).controller;
             self.returning.extend(back.into_iter().map(|(_, _, c)| (controller, c)));
+            let (back_hand, kept_hand): (Vec<_>, Vec<_>) =
+                self.exiled_until_leaves_hand.iter().copied().partition(|(s, z, _)| *s == id && *z == zcc);
+            self.exiled_until_leaves_hand = kept_hand;
+            for (_, _, c) in back_hand {
+                if self.obj(c).zone == Zone::Exile {
+                    self.move_to(c, Zone::Hand);
+                }
+            }
+        }
+        if from == Zone::Library && zone == Zone::Graveyard {
+            let new_zcc = self.obj(id).zcc;
+            self.library_to_gy_this_turn.push((id, new_zcc));
         }
         if from == Zone::Battlefield && zone != Zone::Battlefield {
             let c = self.obj(id).controller;

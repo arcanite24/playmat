@@ -558,6 +558,7 @@ pub enum Duration {
     UntilYourNextUpkeepStep,
     UntilEndOfYourNextTurn,
     UntilSourceLeaves,
+    WhileControlled,
 }
 
 /// How long a `BecomesBasicLandTargetEffect` lasts.
@@ -798,6 +799,10 @@ pub enum Pred {
     /// card owned by a specific seat (`MysteriousStrangerAdjuster`)
     OwnerSeat {
         seat: usize,
+    },
+    /// `ZenosYaeGalvusChosenCreaturePredicate`: matches (or excludes) the creature chosen by source
+    ZenosChosenCreature {
+        v: bool,
     },
     /// attacking or blocking
     InCombat,
@@ -2256,6 +2261,8 @@ pub enum Trigger {
     GripOfChaos,
     /// `CityInABottleStateTriggeredAbility`: nontoken Arabian Nights permanent other than source on battlefield
     CityInABottleState,
+    /// `ShinryuTranscendentRivalTriggeredAbility`: when the chosen player loses the game
+    ChosenPlayerLoses,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -3564,6 +3571,10 @@ pub enum CostDef {
     PayEnchantedManaCost,
     /// `KarplusanMinotaurCost`: flip a coin
     FlipCoinCost,
+    /// `ThroneOfTheGrimCaptainTarget`: exile a Dinosaur, a Merfolk, a Pirate, and a Vampire from bf/graveyard
+    ThroneGrimCaptainCraftCost,
+    /// `BaronHelmutZemoBoastCost`: exile black cards from your graveyard with 15+ black mana symbols
+    BaronHelmutZemoBoastCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -8936,6 +8947,62 @@ pub enum EffectDef {
     CityInABottleSacrificeEffect,
     /// `CityInABottleCantPlayEffect`: players can't play/cast Arabian Nights cards
     CityInABottleCantPlayEffect,
+    /// `FireballEffect`: deal X damage divided evenly rounded down among targets
+    FireballEffect,
+    /// `SoundwaveSonicSpyEffect`: exile targeted instant/sorcery from gy, copy, may cast free, if so convert
+    SoundwaveSonicSpyEffect,
+    /// `SoundwaveSuperiorCaptainEffect`: convert source; if you do, create token
+    SoundwaveSuperiorCaptainEffect {
+        token: TokenDef,
+    },
+    /// `TheGrimCaptainEffect`: may put an exiled creature card used to craft source onto bf tapped and attacking
+    TheGrimCaptainEffect,
+    /// `LostInThoughtRestrictionEffect` / `VolrathsCurseRestrictionEffect`: enchanted creature can't attack/block unless ignored
+    IgnoreableAuraRestrictionEffect,
+    /// `LostInThoughtCantActivateAbilitiesEffect` / `VolrathsCurseCantActivateAbilitiesEffect`: unless ignored
+    IgnoreableAuraCantActivateEffect,
+    /// special action effect to ignore source until end of turn (`Lost in Thought`, `Volrath's Curse`, `Damping Engine`)
+    IgnoreSourceEffectEot,
+    /// `DampingEngineEffect`: player with strictly most permanents can't play lands or cast artifact/creature/enchantment spells unless ignored
+    DampingEngineEffect,
+    /// `TheFourteenthDoctorRevealEffect`: reveal top 14, Doctors to graveyard, rest bottom random
+    TheFourteenthDoctorRevealEffect,
+    /// `TheFourteenthDoctorCopyEffect`: enter as copy of a Doctor in your graveyard put there from library this turn, gains haste EOT
+    TheFourteenthDoctorCopyEffect,
+    /// `ChooseTwoBasicLandTypesEffect`: as enters, choose two basic land types
+    ChooseTwoBasicLandTypesEffect,
+    /// `IllusionaryTerrainEffect`: basic lands of first chosen type are second chosen type
+    IllusionaryTerrainEffect,
+    /// `InvasionOfAlaraEffect`: exile until 2 nonlands MV<=4, cast 1 free, 1 to hand, rest bottom random
+    InvasionOfAlaraEffect,
+    /// `AwakenTheMaelstromEffect`: copy permanent you control, distribute three +1/+1 counters among creatures you control
+    AwakenTheMaelstromEffect,
+    /// `JurassicParkEffect`: Dinosaur cards in your graveyard have escape (mana cost + exile 3 other cards)
+    JurassicParkEffect,
+    /// `ShinryuTranscendentRivalEffect`: as source transforms into this face, choose an opponent
+    ShinryuChooseOpponentEffect,
+    /// `IntellectDevourerExileEffect`: each opponent exiles a card from hand until source leaves; controller may play with any color
+    IntellectDevourerExileEffect,
+    /// `BaneAlleyBrokerDrawExileEffect`: draw 1, exile 1 from hand face down linked to source
+    BaneAlleyBrokerDrawExileEffect,
+    /// `BaneAlleyBrokerLookAtCardEffect`: static look at cards exiled with source
+    BaneAlleyBrokerLookEffect,
+    /// `BaneAlleyBrokerReturnToHandEffect`: return a card exiled with source to owner's hand
+    BaneAlleyBrokerReturnEffect,
+    /// `WaytaTrainerProdigyEffect`: creature you control dealt damage triggers of permanents you control trigger +1 time
+    WaytaTrainerProdigyEffect,
+    /// `ZevlorElturelExileTriggeredAbility`: register next-spell delayed copy trigger until EOT
+    ZevlorCreateDelayedEffect,
+    /// `ZevlorElturelExileEffect`: copy spell for each other opponent targeting them or a permanent they control
+    ZevlorCopySpellEffect,
+    /// `BaronHelmutZemoBoastEffect`: copy cards exiled by boast cost, cast up to 3 for free
+    BaronHelmutZemoBoastEffect,
+    /// `DualNatureCreateTokenEffect`: entering nontoken creature's controller creates token copy, tracked on Dual Nature
+    DualNatureCreateTokenEffect,
+    /// `DualNatureCreatureLeavesEffect`: exile all tokens with same name as leaving nontoken creature
+    DualNatureCreatureLeavesEffect,
+    /// `DualNatureExileEffect`: exile all tokens created with Dual Nature
+    DualNatureLeavesEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -10883,6 +10950,8 @@ pub enum ManaMake {
     RhysticCave,
     /// `RedshiftRocketeerChiefManaEffect`: add X mana of any one color where X is source's power
     RedshiftPower,
+    /// `BenthicExplorersManaEffect`: add 1 mana of any type the untapped opponent land could produce
+    BenthicExplorers,
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -11170,6 +11239,7 @@ impl AbilityDef {
                 ManaMake::FoodChain | ManaMake::JeweledAmulet => Mana { colored: [1; 5], ..Mana::default() },
                 ManaMake::RhysticCave => Mana::default(),
                 ManaMake::RedshiftPower => Mana { colored: [1; 5], ..Mana::default() },
+                ManaMake::BenthicExplorers => Mana { colored: [1; 5], colorless: 1 },
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })

@@ -1152,7 +1152,8 @@ TOKENS = os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'game', 'perm
 DURATIONS = {'Duration.EndOfTurn': 'EndOfTurn', 'Duration.WhileOnBattlefield': 'WhileOnBattlefield',
              'Duration.WhileOnStack': 'WhileOnStack', 'Duration.EndOfGame': 'WhileOnBattlefield',
              'Duration.UntilYourNextTurn': 'UntilYourNextTurn',
-             'Duration.UntilEndOfYourNextTurn': 'UntilEndOfYourNextTurn'}
+             'Duration.UntilEndOfYourNextTurn': 'UntilEndOfYourNextTurn',
+             'Duration.WhileControlled': 'WhileControlled'}
 
 STATIC_FILTERS = os.path.join(ROOT, 'Mage', 'src', 'main', 'java', 'mage', 'filter', 'StaticFilters.java')
 
@@ -1394,6 +1395,10 @@ def predicate(text, subtypes):
         return {'p': 'pirated_copy_match'}
     if text == 'RadiantPerformerPredicate.instance':
         return {'p': 'radiant_performer_stack_object'}
+    if text == 'ZenosYaeGalvusChosenCreaturePredicate.TRUE':
+        return {'p': 'zenos_chosen_creature', 'v': True}
+    if text == 'ZenosYaeGalvusChosenCreaturePredicate.FALSE':
+        return {'p': 'zenos_chosen_creature', 'v': False}
     if (m := re.fullmatch(r'Chosen(?:Subtype|PlaneswalkerType)Predicate\.(TRUE|FALSE)', text)):
         return {'p': 'chosen_subtype', 'v': m.group(1) == 'TRUE'}
     if (m := re.fullmatch(r'TokenPredicate\.(TRUE|FALSE)', text)):
@@ -3290,6 +3295,8 @@ class Translator:
             return {'class': 'ExileControlledPermanentCost', 'filter': [CREATURE, {'p': 'controller', 'who': 'you'}]}
         if canonical(expr) == 'new KarplusanMinotaurCost()':
             return {'class': 'FlipCoinCost'}
+        if canonical(expr) == 'new BaronHelmutZemoBoastCost()':
+            return {'class': 'BaronHelmutZemoBoastCost'}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
             c = self.cost('new DiscardXTargetCost(' + m.group(1) + ')')
             c['random'] = True
@@ -3450,9 +3457,9 @@ class Translator:
             if n:
                 return {'class': cls, 'filter': self.filter(n.group(2)), 'amount': int(n.group(1) or 1)}
             return {'class': cls, 'filter': self.filter(args[0]), 'amount': 1}
-        # "untap N tapped creatures you control" (Halo Fountain)
+        # "untap N tapped creatures you control" (Halo Fountain) or "untap a tapped land an opponent controls" (Benthic Explorers)
         if cls == 'UntapTargetCost' and len(args) == 1:
-            n = re.fullmatch(r'new TargetControlledPermanent\((?:(\d+),)?(\w+)\)', args[0].strip())
+            n = re.fullmatch(r'new Target(?:Controlled)?Permanent\((?:(\d+),)?(\w+)\)', args[0].strip())
             if n:
                 return {'class': cls, 'filter': self.filter(n.group(2)), 'amount': int(n.group(1) or 1)}
         if cls == 'TapTargetCost' and len(args) == 2 and re.fullmatch(r'\d+', args[0].strip()):
@@ -6279,6 +6286,8 @@ class Translator:
         if cls == 'ChooseCreatureEffect' and not args:
             return {'class': cls, 'filter': [{'p': 'type', 't': 'CREATURE'}, {'p': 'controller', 'who': 'you'},
                                              {'p': 'another'}]}
+        if cls == 'ChooseCreatureEffect' and len(args) == 2 and args[1].strip() in ('true', 'false'):
+            return {'class': cls, 'filter': self.filter(args[0])}
         if cls == 'RegenerateSourceEffect' and len(args) <= 1:
             return {'class': cls}
         # "enchanted creature assigns combat damage equal to its toughness rather than its power" (Gauntlets of Light)
@@ -7921,6 +7930,12 @@ class Translator:
         if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new AcidicDaggerSacrificeSourceAbility()':
             return {'class': 'AcidicDaggerSacrificeSourceEffect'}
+        if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1 \
+                and canonical(args[0].strip()) == 'new IntellectDevourerReturnCardsAbility()':
+            return {'class': 'InfoEffect'}
+        if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1 \
+                and canonical(args[0].strip()) == 'new ZevlorElturelExileTriggeredAbility()':
+            return {'class': 'ZevlorCreateDelayedEffect'}
         if cls == 'GainAbilityAllEffect' and len(args) == 3 \
                 and 'JubilantSkybonder' in (getattr(self, 'source', '') or ''):
             return {'class': 'JubilantSkybonderTaxEffect'}
@@ -8171,6 +8186,57 @@ class Translator:
             return {'class': 'SorcererClassEffect'}
         if cls == 'CityInABottleCantPlayEffect' and not args:
             return {'class': 'CityInABottleCantPlayEffect'}
+        if cls == 'FireballEffect' and not args:
+            return {'class': 'FireballEffect'}
+        if cls == 'SoundwaveSonicSpyEffect' and not args:
+            return {'class': 'SoundwaveSonicSpyEffect'}
+        if cls == 'SoundwaveSuperiorCaptainEffect' and len(args) == 1:
+            tm = re.fullmatch(r'new (\w+)\(\)', args[0].strip())
+            if tm:
+                return {'class': 'SoundwaveSuperiorCaptainEffect', 'token': token(tm.group(1))}
+        if cls == 'TheGrimCaptainEffect' and not args:
+            return {'class': 'TheGrimCaptainEffect'}
+        if cls in ('LostInThoughtRestrictionEffect', 'VolrathsCurseRestrictionEffect') and not args:
+            return {'class': 'IgnoreableAuraRestrictionEffect'}
+        if cls in ('LostInThoughtCantActivateAbilitiesEffect', 'VolrathsCurseCantActivateAbilitiesEffect') and not args:
+            return {'class': 'IgnoreableAuraCantActivateEffect'}
+        if cls == 'DampingEngineEffect' and not args:
+            return {'class': 'DampingEngineEffect'}
+        if cls == 'TheFourteenthDoctorRevealEffect' and not args:
+            return {'class': 'TheFourteenthDoctorRevealEffect'}
+        if cls == 'TheFourteenthDoctorCopyEffect' and not args:
+            return {'class': 'TheFourteenthDoctorCopyEffect'}
+        if cls == 'ChooseTwoBasicLandTypesEffect' and len(args) == 1:
+            return {'class': 'ChooseTwoBasicLandTypesEffect'}
+        if cls == 'IllusionaryTerrainEffect' and not args:
+            return {'class': 'IllusionaryTerrainEffect'}
+        if cls == 'InvasionOfAlaraEffect' and not args:
+            return {'class': 'InvasionOfAlaraEffect'}
+        if cls == 'AwakenTheMaelstromEffect' and not args:
+            return {'class': 'AwakenTheMaelstromEffect'}
+        if cls == 'WelcomeToEffect' and not args:
+            return {'class': 'CreateTokenEffect', 'amount': 1, 'token': token('DinosaurToken'),
+                    'haste_until_end_of_turn': True}
+        if cls == 'JurassicParkEffect' and not args:
+            return {'class': 'JurassicParkEffect'}
+        if cls == 'ShinryuTranscendentRivalEffect' and not args:
+            return {'class': 'ShinryuChooseOpponentEffect'}
+        if cls == 'IntellectDevourerExileEffect' and not args:
+            return {'class': 'IntellectDevourerExileEffect'}
+        if cls == 'BaneAlleyBrokerDrawExileEffect' and not args:
+            return {'class': 'BaneAlleyBrokerDrawExileEffect'}
+        if cls == 'BaneAlleyBrokerLookAtCardEffect' and not args:
+            return {'class': 'BaneAlleyBrokerLookEffect'}
+        if cls == 'BaneAlleyBrokerReturnToHandEffect' and not args:
+            return {'class': 'BaneAlleyBrokerReturnEffect'}
+        if cls == 'WaytaTrainerProdigyEffect' and not args:
+            return {'class': 'WaytaTrainerProdigyEffect'}
+        if cls == 'BaronHelmutZemoBoastEffect' and not args:
+            return {'class': 'BaronHelmutZemoBoastEffect'}
+        if cls == 'DualNatureCreateTokenEffect' and not args:
+            return {'class': 'DualNatureCreateTokenEffect'}
+        if cls == 'DualNatureCreatureLeavesEffect' and not args:
+            return {'class': 'DualNatureCreatureLeavesEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -9489,6 +9555,8 @@ class Translator:
             if counts and counts != [1, 1]:
                 out['min'], out['max'] = counts
             return out
+        if cls == 'FireballTargetCreatureOrPlayer' and len(args) == 2:
+            return {'class': 'TargetAnyTarget', 'min': 0, 'max': 999}
         if cls == 'TargetAnyTarget' and len(args) == 2 and all(re.fullmatch(r'\d+', a.strip()) for a in args):
             return {'class': cls, 'min': int(args[0]), 'max': int(args[1])}
         # "up to N target cards from target player's graveyard" (Gaea's Blessing): cards that player owns, the
@@ -12782,6 +12850,10 @@ class Translator:
         # sorcery (`SaddleAbility`)
         # craft with <materials> {cost}: exile this and the materials (other permanents you control, cards from your
         # graveyard), then return it transformed, as a sorcery (`CraftAbility`)
+        if cls == 'CraftAbility' and n == 3 and canonical(args[2]) == 'new ThroneOfTheGrimCaptainTarget()':
+            return {'class': 'ActivateAsSorceryActivatedAbility', 'java': cls, 'effects': [{'class': 'CraftEffect'}],
+                    'cost': [{'class': 'ManaCost', 'cost': args[0][1:-1]}, {'class': 'ExileSourceCost'},
+                             {'class': 'ThroneGrimCaptainCraftCost'}], 'targets': []}
         if cls == 'CraftAbility' and n >= 1 and re.fullmatch(r'"(\{[^"]*\})+"', args[0]):
             rest = args[1:]
             lo = hi = 1
@@ -15348,6 +15420,43 @@ class Translator:
                     'effects': [{'class': 'CityInABottleSacrificeEffect'}],
                     'optional': False,
                     'rule': 'Whenever one or more other nontoken permanents with a name originally printed in the <i>Arabian Nights</i> expansion are on the battlefield, their controllers sacrifice them.'}
+        if cls == 'SiegeAbility' and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': 'SiegeAbility', 'effects': [], 'rule': ''}
+        if cls == 'LostInThoughtSpecialAction' and n == 0:
+            return {'class': 'SimpleActivatedAbility', 'java': cls,
+                    'may_activate': 'CONTROLLER_ATTACHED_TO',
+                    'cost': [{'class': 'ExileFromGraveCost', 'amount': 3}],
+                    'effects': [{'class': 'IgnoreSourceEffectEot'}],
+                    'targets': [],
+                    'rule': 'Its controller may exile three cards from their graveyard for that player to ignore this effect until end of turn.'}
+        if cls == 'VolrathsCurseSpecialAction' and n == 0:
+            return {'class': 'SimpleActivatedAbility', 'java': cls,
+                    'may_activate': 'CONTROLLER_ATTACHED_TO',
+                    'cost': [{'class': 'SacrificeTargetCost', 'filter': []}],
+                    'effects': [{'class': 'IgnoreSourceEffectEot'}],
+                    'targets': [],
+                    'rule': "That creature's controller may sacrifice a permanent for that player to ignore this effect until end of turn."}
+        if cls == 'DampingEngineSpecialAction' and n == 0:
+            return {'class': 'SimpleActivatedAbility', 'java': cls,
+                    'may_activate': 'ANY',
+                    'cost': [{'class': 'SacrificeTargetCost', 'filter': []}],
+                    'effects': [{'class': 'IgnoreSourceEffectEot'}],
+                    'targets': [],
+                    'rule': 'That player may sacrifice a permanent for that player to ignore this effect until end of turn.'}
+        if cls == 'BenthicExplorersManaAbility' and n == 0:
+            return {'class': 'ManaAbility', 'java': cls, 'make': {'m': 'benthic_explorers'}, 'cost': []}
+        if cls == 'ShinryuTranscendentRivalTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'chosen_player_loses'},
+                    'effects': [{'class': 'WinGameSourceControllerEffect'}],
+                    'optional': False,
+                    'rule': '<i>Burning Chains</i> -- When the chosen player loses the game, you win the game.'}
+        if cls == 'DualNatureLeavesBattlefieldTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'leaves_battlefield'},
+                    'effects': [{'class': 'DualNatureLeavesEffect'}],
+                    'optional': False,
+                    'rule': 'When {this} leaves the battlefield, exile all tokens created with {this}.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -17341,6 +17450,8 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
             return
         if st == 'this.getSpellAbility().setCostAdjuster(SpoilsOfWarCostAdjuster.instance)':
             return
+        if st == 'this.getSpellAbility().setCostAdjuster(FireballAdjuster.instance)':
+            return
         m = re.fullmatch(r'this\.getSpellAbility\(\)\.setCostAdjuster\((IceOut|HamletGlutton|JohannsStopgap)Adjuster\.instance\)', st)
         if m:
             bargain = [a for a in added if a.get('class') == 'BargainAbility']
@@ -17861,6 +17972,12 @@ def ability_statement(t, st, added):
         ab['on'] = {'e': 'dies_attached_necrotic_plague'}
         ab.setdefault('targets', []).append({'class': 'TargetPermanent',
                                              'filter': [CREATURE, {'p': 'controller', 'who': 'opponent'}]})
+        return True
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new SoundwaveSonicSpyTargetAdjuster\(\)\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        return True
+    m = re.fullmatch(r'(\w+)\.setCostAdjuster\(WaytaTrainerProdigyAdjuster\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
         return True
     m = re.fullmatch(r'(\w+)\.addWatcher\(new MikeyAndDonWatcher\(\)\)', st)
     if m and isinstance(t.vars.get(m.group(1)), dict):
@@ -19424,7 +19541,9 @@ def ability_statement(t, st, added):
                           'effects': [{'class': 'SacrificeSourceEffect'}]})
             return True
         # a Siege: its static reminder, then its "when defeated, exile it and cast it transformed" trigger
-        if ','.join(args).strip() == 'new SiegeAbility()':
+        if ','.join(args).strip() == 'new SiegeAbility()' \
+                or (len(args) == 1 and isinstance(t.vars.get(args[0].strip()), dict)
+                    and t.vars[args[0].strip()].get('java') == 'SiegeAbility'):
             added.append({'class': 'SimpleStaticAbility', 'java': 'SiegeAbility', 'effects': [], 'rule': ''})
             added.append({'class': 'TriggeredAbility', 'java': 'SiegeDefeatedTriggeredAbility',
                           'on': {'e': 'siege_defeated'}, 'optional': True,
