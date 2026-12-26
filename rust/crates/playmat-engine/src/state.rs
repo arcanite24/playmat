@@ -1767,6 +1767,20 @@ pub struct Game {
     pub call_for_aid_cant_attack: Vec<(Seat, Seat)>,
     /// `CallForAidEffect`: `(creature, zcc)` can't be sacrificed this turn
     pub call_for_aid_cant_sac: Vec<(ObjId, u32)>,
+    /// `RideTheAvalancheAsThoughEffect`: seats whose next spell this turn has flash
+    pub ride_avalanche_flash_eot: Vec<Seat>,
+    /// `RideTheAvalancheTriggeredAbility`: `(controller, source, source_zcc)` next spell puts X +1/+1 counters on creature
+    pub ride_avalanche_counters_eot: Vec<(Seat, ObjId, u32)>,
+    /// `OgreGeargrabberEffect1`: `(equipment, eq_zcc)` unattach at end of combat
+    pub unattach_at_eoc: Vec<(ObjId, u32)>,
+    /// `SowerOfDiscord`: `(source, source_zcc, seat_a, seat_b)` chosen player pair
+    pub sower_pairs: Vec<(ObjId, u32, Seat, Seat)>,
+    /// `TheSeaDevilsTrigger`: `(controller, source, source_zcc)` active until EOT
+    pub sea_devils_eot: Vec<(Seat, ObjId, u32)>,
+    /// `ElminsterReductionEffect`: `(seat, amount)` next instant or sorcery spell costs `{amount}` less this turn
+    pub elminster_reduction_eot: Vec<(Seat, u32)>,
+    /// `VodalianWarMachineWatcher`: `(war_machine, wm_zcc, merfolk, m_zcc)` tapped this turn for abilities
+    pub vodalian_merfolk_eot: Vec<(ObjId, u32, ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2273,6 +2287,14 @@ pub struct TurnWatch {
     pub otter_cast_by: Vec<Seat>,
     /// `ZurzothChaosRiderDrawAbility`: seats that already drew a card this turn
     pub drew_card_this_turn: Vec<Seat>,
+    /// `Erayo`: total spells cast this turn (all players)
+    pub total_spells_cast_turn: i32,
+    /// `ErayosEssence`: seats that have cast a spell this turn
+    pub cast_spell_this_turn: Vec<Seat>,
+    /// `ProfessorHojoWatcher`: seats that already activated an ability targeting own creature this turn
+    pub hojo_activated: Vec<Seat>,
+    /// `MoraugFuryOfAkoumWatcher`: attack count per `(creature, zcc)` this turn
+    pub creature_attack_count: Vec<(ObjId, u32)>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2693,6 +2715,13 @@ impl Game {
             garland_control: Vec::new(),
             call_for_aid_cant_attack: Vec::new(),
             call_for_aid_cant_sac: Vec::new(),
+            ride_avalanche_flash_eot: Vec::new(),
+            ride_avalanche_counters_eot: Vec::new(),
+            unattach_at_eoc: Vec::new(),
+            sower_pairs: Vec::new(),
+            sea_devils_eot: Vec::new(),
+            elminster_reduction_eot: Vec::new(),
+            vodalian_merfolk_eot: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3616,6 +3645,16 @@ impl Game {
                     all.len() == 1 && all[0] == Target::Obj(src) && self.obj(src).zcc == sz
                 })
             }),
+            Pred::HasEmbalmOrEternalize => o.def.abilities.iter().any(|a| {
+                a.activated()
+                    .is_some_and(|(_, effs, _, _, _)| effs.iter().any(|e| matches!(e, EffectDef::EmbalmEffect { .. })))
+            }),
+            Pred::ManaValueLessThanSourceLoyalty => {
+                source.is_some_and(|src| (o.def.mana_value() as i32) < self.obj(src).counter("loyalty"))
+            }
+            Pred::ActivatedAbility => {
+                self.stack.iter().rev().find(|st| st.card == id).is_some_and(|st| st.ability.is_some())
+            }
             Pred::InCombat => o.attacking.is_some() || !o.blocking.is_empty(),
             Pred::Token { v } => o.token == *v,
             Pred::FaceDown => o.face_down,
@@ -4164,6 +4203,9 @@ impl Game {
             if self.added_subtypes(id).contains(&s) || crate::rules::cards::has_subtype(self, id, s) {
                 return true;
             }
+            if s == "Island" && o.counter("flood") > 0 && o.def.is(CardType::Land) {
+                return true;
+            }
             let attached_set: Option<Vec<String>> = self
                 .battlefield
                 .iter()
@@ -4493,6 +4535,13 @@ impl Game {
                             r#"{"class":"SimpleActivatedAbility","cost":[{"class":"TapSourceCost"}],"targets":[{"class":"TargetAnyTarget"}],"effects":[{"class":"HankyuShootAimCountersEffect"}],"rule":"{T}, Remove all aim counters from Hankyu: This creature deals damage to any target equal to the number of aim counters removed this way."}"#,
                         ) {
                             add(&a2, &mut out);
+                        }
+                    }
+                    if matches!(e, EffectDef::FishingPoleGrantEffect) && self.attached(*src) == Some(id) {
+                        if let Ok(af) = serde_json::from_str::<AbilityDef>(
+                            r#"{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{1}"},{"class":"TapSourceCost"}],"effects":[{"class":"FishingPoleAddBaitEffect"}],"rule":"{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole."}"#,
+                        ) {
+                            add(&af, &mut out);
                         }
                     }
                     if let Some(given) = given_ability(e) {
@@ -5677,6 +5726,18 @@ impl Game {
                         })
                 }))
             || (o.zone == Zone::Exile
+                && o.exiled_with.is_some_and(|(src, sz)| {
+                    self.obj(src).zone == Zone::Battlefield
+                        && self.obj(src).zcc == sz
+                        && self.obj(src).controller == seat
+                        && self.obj(src).def.abilities.iter().any(|a| match a {
+                            AbilityDef::SimpleStaticAbility { effects, .. } => {
+                                effects.iter().any(|e| matches!(e, EffectDef::KheruPlayExiledEffect))
+                            }
+                            _ => false,
+                        })
+                }))
+            || (o.zone == Zone::Exile
                 && !o.def.is(CardType::Creature)
                 && o.counter("fetch") > 0
                 && self.any_static(|g, src, e| {
@@ -6793,6 +6854,14 @@ impl Game {
                     }
                 }
                 Value::DesertManaSpent => self.obj(source).desert_spent as i32,
+                Value::ForetoldInExileTimesTwo => {
+                    let n = self
+                        .exile
+                        .iter()
+                        .filter(|&&c| self.obj(c).owner == you && self.obj(c).foretold_turn.is_some())
+                        .count() as i32;
+                    n * 2
+                }
                 Value::CaveManaSpent => self.obj(source).cave_spent as i32,
                 Value::Snowblind { is_y } => {
                     let Some(c) = self.attached(source) else { return 0 };
@@ -7195,6 +7264,20 @@ impl Game {
             Condition::SourceAndTwoOtherAttackedThisCombat => {
                 self.attackers_combat.contains(&source)
                     && self.attackers_combat.iter().filter(|&&a| a != source).count() >= 2
+            }
+            Condition::AllLandsAreSubtype { subtype } => {
+                let mut any = false;
+                let mut all = true;
+                for &o in self.battlefield.iter() {
+                    if self.has_type(o, CardType::Land) {
+                        any = true;
+                        if !self.has_subtype(o, subtype) {
+                            all = false;
+                            break;
+                        }
+                    }
+                }
+                any && all
             }
             Condition::IsStep { step, only_yours } => {
                 self.step.is_some_and(|st| st.name() == step.as_str()) && (!*only_yours || self.active == Some(you))
@@ -8095,6 +8178,13 @@ impl Game {
                     && self.obj(src).chosen_color.is_some_and(|c| self.colors(id).contains(&c)) =>
             {
                 (1, 1)
+            }
+            EffectDef::MoraugAttackBoostEffect
+                if self.obj(id).controller == you && self.has_type(id, CardType::Creature) =>
+            {
+                let z = self.obj(id).zcc;
+                let cnt = self.watch.creature_attack_count.iter().filter(|&&(c, cz)| c == id && cz == z).count() as i32;
+                (cnt, 0)
             }
             _ => (0, 0),
         }

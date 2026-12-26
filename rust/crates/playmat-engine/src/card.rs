@@ -781,6 +781,12 @@ pub enum Pred {
     ManaValueXPlusOne,
     /// `BillPottsPredicate` / `BillPottsAbilityPredicate`: spell or ability targets only source
     TargetsOnlySource,
+    /// `VizierOfTheAnointed`: card has Embalm or Eternalize ability
+    HasEmbalmOrEternalize,
+    /// `NahiriLoyaltyPredicate`: mana value less than source's loyalty counters
+    ManaValueLessThanSourceLoyalty,
+    /// `ProfessorHojoPredicate`: stack object is an activated ability
+    ActivatedAbility,
     /// attacking or blocking
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
@@ -2192,6 +2198,16 @@ pub enum Trigger {
     OpponentFirstDrawNotTheirTurn,
     /// `ZurzothChaosRiderAttackAbility`: whenever one or more Devils you control attack one or more players
     DevilsAttackPlayers,
+    /// `ErayoSoratamiAscendantTriggeredAbility`: whenever the fourth spell of a turn is cast
+    FourthSpellOfTurn,
+    /// `ErayosEssenceTriggeredAbility`: whenever an opponent casts their first spell each turn
+    OpponentFirstSpellEachTurn,
+    /// `SowerOfDiscordTriggeredAbility`: whenever damage is dealt to one of the chosen players
+    SowerChosenPlayerDamaged,
+    /// `FishingPoleTriggeredAbility`: whenever equipped creature becomes untapped
+    EquippedBecomesUntapped,
+    /// `VizierOfTheAnointedTriggeredAbility`: whenever you activate an embalm or eternalize ability
+    ActivateEmbalmOrEternalize,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2580,6 +2596,10 @@ pub enum Condition {
     NotActivatedExhaustThisTurn,
     /// `KytheonHeroOfAkrosCondition`: source and at least two other creatures attacked this combat
     SourceAndTwoOtherAttackedThisCombat,
+    /// `AllLandsAreSubtypeCondition`: all lands on the battlefield have `subtype`
+    AllLandsAreSubtype {
+        subtype: String,
+    },
     /// `IsStepCondition`: current step matches `step` (and active player is you when `only_yours`)
     IsStep {
         step: String,
@@ -3827,6 +3847,8 @@ pub enum Value {
     },
     /// `CataclysmicProspectingValue`: amount of mana from Deserts spent to cast source
     DesertManaSpent,
+    /// `NikoDefiesDestinyValue.TWO`: twice the number of foretold cards you own in exile
+    ForetoldInExileTimesTwo,
     /// `BatColonyValue`: amount of mana from Caves spent to cast source
     CaveManaSpent,
     /// `SnowblindValue`: `-X` or `-min(X, toughness-1)` where X is snow lands of defending player (if attacking) or controller
@@ -8593,6 +8615,62 @@ pub enum EffectDef {
     HankyuAddAimCounterEffect,
     /// `Hankyu`: remove all aim counters from attached Hankyu and deal that much damage to any target
     HankyuShootAimCountersEffect,
+    /// `KrrikSonOfYawgmothPhyrexianEffect`: for each `{B}` in a cost, controller may pay 2 life instead
+    KrrikPhyrexianBlackEffect,
+    /// `FblthpLostOnTheRangePlotGivingEffect`: top card of library has plot equal to its mana cost
+    FblthpPlotTopEffect,
+    /// `NahiriTheUnforgivingRestrictionEffect`: target creature attacks a player each combat if able until your next turn
+    NahiriMustAttackEffect,
+    /// `NahiriTheUnforgivingTokenEffect`: exile target creature/Equipment from gy, create token copy with haste, exile at next end step
+    NahiriExileCopyTokenEffect,
+    /// `RideTheAvalancheAsThoughEffect`: next spell you cast this turn has flash
+    RideTheAvalancheFlashEffect,
+    /// `RideTheAvalancheTriggeredAbility`: next spell you cast this turn puts X +1/+1 counters on target creature
+    RideTheAvalancheCountersEffect,
+    /// `OgreGeargrabberEffect1`: attach targeted Equipment to source, unattach at end of combat
+    OgreGeargrabberAttachEffect,
+    /// `SowerOfDiscordEntersBattlefieldEffect`: as enters, choose two players
+    SowerChooseTwoPlayersEffect,
+    /// `AsmodeusTheArchfiendReplacementEffect`: replace draws with exiling top of library face down linked to source
+    AsmodeusDrawReplacementEffect,
+    /// `AsmodeusTheArchfiendReturnEffect`: return all cards exiled with source to owner's hand and lose that much life
+    AsmodeusReturnExiledEffect,
+    /// `GodEternalKefnetDrawCardReplacementEffect`: first draw each turn if instant/sorcery may cast copy for `{2}` less
+    KefnetFirstDrawEffect,
+    /// `GodEternalKefnet`: delayed trigger to reveal and cast copy of drawn instant/sorcery for `{2}` less
+    KefnetCastCopyEffect,
+    /// `ProfessorHojoEffect`: first activated ability during your turn targeting controlled creature costs `{2}` less
+    ProfessorHojoCostEffect,
+    /// `QuicksilverFountainEffect`: put flood counter on target non-Island land; flooded lands are Islands
+    QuicksilverFountainFloodEffect,
+    /// `QuicksilverFountain`: if all lands on battlefield are Islands, remove all flood counters from them
+    QuicksilverFountainClearEffect,
+    /// `FishingPoleEffect`: equipped creature has `{1}, {T}, Tap Fishing Pole: Put a bait counter on Fishing Pole`
+    FishingPoleGrantEffect,
+    /// `FishingPole`: tap attached Fishing Pole and put a bait counter on it
+    FishingPoleAddBaitEffect,
+    /// `NikoDefiesDestiny`: add `{W}{U}` (spend on foretell/foretold)
+    AddManaWUForForetellEffect,
+    /// `TheSeaDevilsTrigger`: until EOT, whenever a Salamander deals combat damage to a player, deal that much to target creature they control
+    TheSeaDevilsDelayedEffect,
+    /// `ElminsterReductionEffect`: next instant or sorcery spell you cast this turn costs `{X}` less
+    ElminsterCostReductionEffect,
+    /// `ElminsterExileEffect`: exile top card of library, create N 1/1 blue Faerie Dragon tokens with flying
+    ElminsterExileTokensEffect,
+    /// `MoraugFuryOfAkoumBoostEffect`: each creature you control gets +1/+0 for each time it has attacked this turn
+    MoraugAttackBoostEffect,
+    /// `MoraugFuryOfAkoumCombatEffect`: additional combat phase after this phase, untapping all creatures you control
+    MoraugExtraCombatEffect,
+    /// `MrHousePresidentAndCEOTriggeredAbility`: create 3/3 colorless Robot; if rolled 6+, also create Treasure
+    MrHouseCreateTokensEffect,
+    /// `MrHousePresidentAndCEODieRollEffect`: roll 1 + treasure-mana-spent d6
+    MrHouseRollDiceEffect,
+    /// `VodalianWarMachineEffect`: destroy all Merfolk tapped this turn to pay for `{this}`'s abilities
+    VodalianDestroyMerfolkEffect,
+    /// `KheruMindEaterExileEffect`: damaged player exiles a card from hand face down linked to source
+    KheruExileHandFaceDownEffect,
+    /// `KheruMindEaterEffect`: controller may play cards exiled with `{this}`
+    KheruPlayExiledEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects

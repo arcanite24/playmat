@@ -1307,6 +1307,10 @@ def predicate(text, subtypes):
         return {'p': 'power_at_most_source'}
     if text in ('BillPottsPredicate.instance', 'BillPottsAbilityPredicate.instance'):
         return {'p': 'targets_only_source'}
+    if text == 'NahiriLoyaltyPredicate.instance':
+        return {'p': 'mana_value_less_than_source_loyalty'}
+    if text == 'ProfessorHojoPredicate.instance':
+        return {'p': 'activated_ability'}
     if text == 'GreatestPowerControlledPredicate.instance':
         return {'p': 'greatest_power_controlled'}
     if text == 'UrzasSagaPredicate.instance':
@@ -2007,6 +2011,8 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'VoltaicVisionaryWatcher', 'CouldAttackThisTurnWatcher', 'MightyServantOfLeukOWatcher',
                  'AttackedOrBlockedThisCombatWatcher', 'AlaniaDivergentStormWatcher',
                  'HopeOfGhirapurCombatDamageWatcher',
+                 'RideTheAvalancheWatcher', 'ProfessorHojoWatcher', 'ElminsterWatcher',
+                 'MoraugFuryOfAkoumWatcher', 'VodalianWarMachineWatcher',
                  'RasputinDreamweaverWatcher', 'ChurningReservoirWatcher', 'AvengeWatcher',
                  'OKagachiVengefulKamiWatcher', 'MarchesaResoluteMonarchWatcher',
                  'TheSpaceFamilyGoblinsonWatcher', 'SpinyStarfishWatcher', 'LifestreamsBlessingWatcher',
@@ -2273,6 +2279,8 @@ class Translator:
         if arg in self.values:
             return self.amount(self.values[arg])
         # the life a "whenever you gain life" trigger saw is its X (The Ooze: the +1/+1 counters on what left)
+        if arg == 'NikoDefiesDestinyValue.TWO':
+            return {'v': 'foretold_in_exile_times_two'}
         if arg in ('GetXValue.instance', 'ManacostVariableValue.REGULAR', 'ManacostVariableValue.ETB',
                    'MorphManacostVariableValue.instance',
                    'ExileFromHandCostCardConvertedMana.instance',
@@ -2606,6 +2614,8 @@ class Translator:
             return {'c': 'source_and_two_other_attacked_this_combat'}
         if arg == 'AlaniaDivergentStormCondition.instance':
             return {'c': 'source_on_battlefield'}
+        if (m := re.fullmatch(r'new AllLandsAreSubtypeCondition\(SubType\.(\w+)\)', arg)):
+            return {'c': 'all_lands_are_subtype', 'subtype': m.group(1).title()}
         if (m := re.fullmatch(r'new KineticOozeXOrMoreCondition\((\d+)\)', arg)):
             return {'c': 'cast_x_at_least', 'n': int(m.group(1))}
         if (m := re.fullmatch(r'new SacrificedWasCondition\((.+)\)', arg)):
@@ -3645,6 +3655,8 @@ class Translator:
                 r'build\(Object\.\.\. options\) \{\s*return new CreatureCastConditionalMana\(this\.mana\);',
                 getattr(self, 'source', '')):
             return {'filter': [type_pred('CREATURE')]}
+        if expr == 'new NikoDefiesDestinyManaBuilder()':
+            return {'filter': []}
         # a builder written in Rust (`Handler::spend`)
         if (h := card_handlers.spend(self, expr)):
             return {'filter': [], 'spend': h}
@@ -7883,6 +7895,61 @@ class Translator:
             return {'class': 'CallForAidEffect'}
         if cls == 'HankyuEffect' and not args:
             return {'class': 'HankyuGrantAbilitiesEffect'}
+        if cls == 'KrrikSonOfYawgmothPhyrexianEffect' and not args:
+            return {'class': 'KrrikPhyrexianBlackEffect'}
+        if cls in ('FblthpLostOnTheRangePlotGivingEffect', 'FblthpLostOnTheRangePermissionEffect') and not args:
+            return {'class': 'FblthpPlotTopEffect'}
+        if cls == 'NahiriTheUnforgivingRestrictionEffect' and not args:
+            return {'class': 'NahiriMustAttackEffect'}
+        if cls == 'NahiriTheUnforgivingTokenEffect' and not args:
+            return {'class': 'NahiriExileCopyTokenEffect'}
+        if cls == 'RideTheAvalancheAsThoughEffect' and not args:
+            return {'class': 'RideTheAvalancheFlashEffect'}
+        if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1 \
+                and canonical(args[0].strip()) == 'new RideTheAvalancheTriggeredAbility()':
+            return {'class': 'RideTheAvalancheCountersEffect'}
+        if cls == 'OgreGeargrabberEffect1' and not args:
+            return {'class': 'OgreGeargrabberAttachEffect'}
+        if cls == 'SowerOfDiscordEntersBattlefieldEffect' and not args:
+            return {'class': 'SowerChooseTwoPlayersEffect'}
+        if cls == 'AsmodeusTheArchfiendReplacementEffect' and not args:
+            return {'class': 'AsmodeusDrawReplacementEffect'}
+        if cls == 'GodEternalKefnetDrawCardReplacementEffect' and not args:
+            return {'class': 'KefnetFirstDrawEffect'}
+        if cls == 'ProfessorHojoEffect' and not args:
+            return {'class': 'ProfessorHojoCostEffect'}
+        if cls == 'QuicksilverFountainEffect' and not args:
+            return {'class': 'QuicksilverFountainFloodEffect'}
+        if cls in ('QuicksilverFountainRemoveCountersEffect', 'QuicksilverFountainEffect2') and not args:
+            return {'class': 'QuicksilverFountainClearEffect'}
+        if cls == 'SearchLibraryPutInGraveyard' and len(args) == 1 \
+                and 'VizierOfTheAnointed' in (getattr(self, 'source', '') or ''):
+            return {'class': 'SearchLibraryEffect', 'filter': [CREATURE, {'p': 'has_embalm_or_eternalize'}],
+                    'min': 0, 'max': 1, 'to': 'GRAVEYARD'}
+        if cls == 'FishingPoleEffect' and not args:
+            return {'class': 'FishingPoleGrantEffect'}
+        if cls == 'AddConditionalManaEffect' and len(args) == 2 \
+                and canonical(args[1].strip()) == 'new NikoDefiesDestinyManaBuilder()':
+            return {'class': 'AddManaWUForForetellEffect'}
+        if cls == 'CreateDelayedTriggeredAbilityEffect' and len(args) == 1 \
+                and canonical(args[0].strip()) == 'new TheSeaDevilsTrigger()':
+            return {'class': 'TheSeaDevilsDelayedEffect'}
+        if cls == 'ElminsterReductionEffect' and not args:
+            return {'class': 'ElminsterCostReductionEffect'}
+        if cls == 'ElminsterExileEffect' and not args:
+            return {'class': 'ElminsterExileTokensEffect'}
+        if cls == 'MoraugFuryOfAkoumBoostEffect' and not args:
+            return {'class': 'MoraugAttackBoostEffect'}
+        if cls == 'MoraugFuryOfAkoumCombatEffect' and not args:
+            return {'class': 'MoraugExtraCombatEffect'}
+        if cls == 'MrHousePresidentAndCEODieRollEffect' and not args:
+            return {'class': 'MrHouseRollDiceEffect'}
+        if cls == 'VodalianWarMachineEffect' and not args:
+            return {'class': 'VodalianDestroyMerfolkEffect'}
+        if cls == 'KheruMindEaterExileEffect' and not args:
+            return {'class': 'KheruExileHandFaceDownEffect'}
+        if cls in ('KheruMindEaterEffect', 'KheruMindEaterLookAtCardEffect') and not args:
+            return {'class': 'KheruPlayExiledEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -14813,6 +14880,50 @@ class Translator:
                     'effects': [{'class': 'ZurzothDrawDiscardEffect'}],
                     'optional': False,
                     'rule': 'Whenever one or more Devils you control attack one or more players, you and those players each draw a card, then discard a card at random.'}
+        if cls == 'ErayoSoratamiAscendantTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'fourth_spell_of_turn'},
+                    'effects': [{'class': 'FlipSourceEffect', 'token': {
+                        'name': "Erayo's Essence",
+                        'supertypes': ['LEGENDARY'],
+                        'types': ['ENCHANTMENT'],
+                        'colors': ['U'],
+                        'abilities': [{'class': 'TriggeredAbility', 'on': {'e': 'opponent_first_spell_each_turn'},
+                                       'effects': [{'class': 'CounterTargetEffect'}],
+                                       'optional': False,
+                                       'rule': 'Whenever an opponent casts a spell for the first time in a turn, counter that spell.'}],
+                    }}],
+                    'optional': False,
+                    'rule': 'Whenever the fourth spell of a turn is cast, flip {this}.'}
+        if cls == 'SowerOfDiscordTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'sower_chosen_player_damaged'},
+                    'effects': [{'class': 'LoseLifeTargetEffect', 'amount': {'v': 'x'}}],
+                    'optional': False,
+                    'rule': 'Whenever damage is dealt to one of the chosen players, the other chosen player also loses that much life.'}
+        if cls == 'AsmodeusTheArchfiendReturnAbility' and n == 0:
+            return {'class': 'SimpleActivatedAbility', 'java': cls,
+                    'cost': [{'class': 'ManaCost', 'cost': '{B}'}],
+                    'effects': [{'class': 'AsmodeusReturnExiledEffect'}],
+                    'rule': "{B}: Return all cards exiled with {this} to their owner's hand and you lose that much life."}
+        if cls == 'FishingPoleTriggeredAbility' and n == 3:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'equipped_becomes_untapped'},
+                    'effects': [self.effect(args[1])],
+                    'optional': False,
+                    'rule': 'Whenever equipped creature becomes untapped, remove a bait counter from this Equipment. If you do, create a 1/1 blue Fish creature token.'}
+        if cls == 'MrHousePresidentAndCEOTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'die_rolled', 'who': 'you', 'min_result': 4},
+                    'effects': [{'class': 'MrHouseCreateTokensEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever you roll a 4 or higher, create a 3/3 colorless Robot artifact creature token. If you rolled 6 or higher, instead create that token and a Treasure token.'}
+        if cls == 'VizierOfTheAnointedTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'activate_embalm_or_eternalize'},
+                    'effects': [{'class': 'DrawCardSourceControllerEffect', 'amount': 1}],
+                    'optional': False,
+                    'rule': 'Whenever you activate an embalm or eternalize ability, draw a card.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -17773,6 +17884,9 @@ def ability_statement(t, st, added):
     if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'SidisiRegentOfTheMireAdjuster':
         t.vars[m.group(1)]['targets'] = [{'class': 'TargetCardInGraveyard', 'min': 1, 'max': 1,
                                           'filter': [CREATURE, {'p': 'owner', 'who': 'you'}, {'p': 'mana_value_x_plus_one'}]}]
+        return True
+    if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'QuicksilverFountainAdjuster':
+        t.vars[m.group(1)]['targets'] = []
         return True
     if m and m.group(1) in t.vars and (m.group(2) or m.group(3)) == 'KineticOozeTargetAdjuster':
         t.vars[m.group(1)]['targets'] = [
