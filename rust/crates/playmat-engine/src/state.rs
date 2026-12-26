@@ -531,6 +531,8 @@ pub struct Obj {
     pub enter_p1p1: i32,
     /// Laquatus's Champion / Soul Scourge: target player remembered by ETB trigger for LTB trigger
     pub linked_player: Option<Seat>,
+    /// `JeweledAmulet`: mana spent to put charge counter on this permanent
+    pub jeweled_mana: Option<Mana>,
     /// Ravenous Wampa: toughness of creature sacrificed to pay monstrous cost
     pub sacrificed_toughness: i32,
     /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
@@ -1793,6 +1795,14 @@ pub struct Game {
     pub arboria_acted_last_turn: Vec<Seat>,
     /// `JaceMultiverseArchitect`: `(opponent, controller)` opponent's creatures can't attack controller's Jaces this turn
     pub jace_cant_attack_eot: Vec<(Seat, Seat)>,
+    /// `RingOfMarufEffect`: seats whose next draw this turn is replaced (skipped in 2p no-sideboard game)
+    pub ring_of_maruf_eot: Vec<Seat>,
+    /// `ChannelEffect`: seats that may pay 1 life for `{C}` until end of turn
+    pub channel_eot: Vec<Seat>,
+    /// `AraumiOfTheDeadTideEffect`: `(card, zcc)` graveyard creatures granted encore until EOT
+    pub araumi_encore_eot: Vec<(ObjId, u32)>,
+    /// `FoodChain`: mana value of last permanent exiled for `ExileControlledPermanentCost`
+    pub last_exiled_cost_mv: u32,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2313,6 +2323,8 @@ pub struct TurnWatch {
     pub fourth_doctor_used: Vec<Seat>,
     /// `Arboria`: whether active player cast a spell or had a nontoken permanent enter this turn
     pub active_acted_for_arboria: bool,
+    /// `SurveilWatcher`: `(card, zcc, seat)` cards put into graveyard by surveil this turn
+    pub surveilled_to_gy: Vec<(ObjId, u32, Seat)>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2745,6 +2757,10 @@ impl Game {
             noctis_returns: Vec::new(),
             arboria_acted_last_turn: Vec::new(),
             jace_cant_attack_eot: Vec::new(),
+            ring_of_maruf_eot: Vec::new(),
+            channel_eot: Vec::new(),
+            araumi_encore_eot: Vec::new(),
+            last_exiled_cost_mv: 0,
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3392,6 +3408,7 @@ impl Game {
             web_slung_mv: 0,
             enter_p1p1: 0,
             linked_player: None,
+            jeweled_mana: None,
             sacrificed_toughness: 0,
             snow_spent: 0,
             snow_spent_colors: [0; 5],
@@ -4749,6 +4766,24 @@ impl Game {
                              that's a copy of it, except it's a white Zombie {subtypes}with no mana cost. Embalm only \
                              as a sorcery.)</i>"
                         ),
+                        sorcery: true,
+                        condition: None,
+                        zones: Vec::new(),
+                    });
+                }
+                if o.def.is(CardType::Creature)
+                    && !o.def.cost.unpayable
+                    && self.araumi_encore_eot.contains(&(id, o.zcc))
+                {
+                    let cost_str = crate::rules::unpaid_text(&o.def.cost);
+                    out.push(AbilityDef::GraveyardActivatedAbility {
+                        effects: vec![EffectDef::EncoreEffect],
+                        cost: vec![
+                            crate::card::CostDef::ManaCost { cost: cost_str.clone() },
+                            crate::card::CostDef::ExileSourceFromGraveCost,
+                        ],
+                        targets: Vec::new(),
+                        rule: format!("Encore {cost_str}"),
                         sorcery: true,
                         condition: None,
                         zones: Vec::new(),
@@ -8436,7 +8471,18 @@ impl Game {
                 .abilities
                 .iter()
                 .any(|a| matches!(a, AbilityDef::PutIntoGraveShuffleIntoLibraryAbility { .. }));
-        let zone = if shuffle_to_lib { Zone::Library } else { zone };
+        let pulmonic_to_top = !shuffle_to_lib
+            && zone == Zone::Graveyard
+            && from == Zone::Battlefield
+            && !self.obj(id).token
+            && self.abilities_lost_at(id).is_none()
+            && self
+                .obj(id)
+                .def
+                .abilities
+                .iter()
+                .any(|a| matches!(a, AbilityDef::PutIntoGraveToTopLibraryAbility { .. }));
+        let zone = if shuffle_to_lib || pulmonic_to_top { Zone::Library } else { zone };
         // a spell's copy its own effect exiles (`ExileSpellEffect` moves the copy's card): it's in exile until the
         // next state check (704.5e), where a copy countered or moved any other way just leaves the stack
         let copy_exiled = from == Zone::Stack && zone == Zone::Exile && self.obj(id).flashback && self.obj(id).token;
@@ -9815,6 +9861,8 @@ impl Game {
                     let mut library = lib.clone();
                     self.rng.shuffle(&mut library);
                     self.player_mut(owner).library = library;
+                } else if pulmonic_to_top {
+                    self.player_mut(owner).library.insert(0, id);
                 } else {
                     self.player_mut(owner).library.push(id);
                 }

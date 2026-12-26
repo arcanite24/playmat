@@ -2218,6 +2218,8 @@ pub enum Trigger {
     OpponentAttacksWhileSourceTapped,
     /// `TheFourthDoctorTriggeredAbility`: when you play a historic card from top of library via The Fourth Doctor
     FourthDoctorPlayed,
+    /// `CAMPTriggeredAbility`: whenever fortified land is tapped for mana
+    FortifiedLandTappedForMana,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -3509,6 +3511,12 @@ pub enum CostDef {
     TargetOpponentDrawsCardCost,
     /// `TheCapitolineTriadCost`: exile historic cards from your graveyard with total mana value 30 or greater
     ExileHistoricGraveTotalMv30Cost,
+    /// `AraumiOfTheDeadTideCost`: exile cards from your graveyard equal to number of opponents
+    ExileGraveCardsPerOpponentCost,
+    /// `ExileTargetCost(TargetControlledPermanent(filter))`: exile a permanent you control matching filter (Food Chain)
+    ExileControlledPermanentCost {
+        filter: Filter,
+    },
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -8733,6 +8741,48 @@ pub enum EffectDef {
     FourthDoctorPlayHistoricTopEffect,
     /// `TetraviteTokenEffect`: this creature can't be enchanted
     CantBeEnchantedSourceEffect,
+    /// `PlaneswalkEffect`: planeswalk (no-op in non-planar 2p game)
+    PlaneswalkEffect,
+    /// `IchorElixirEffect`: planar die replacement (no-op in non-planar 2p game)
+    IchorElixirEffect,
+    /// `FracturedPowerstoneEffect`: roll planar die (no-op in non-planar 2p game)
+    RollPlanarDieEffect,
+    /// `RingOfMarufEffect`: next time you would draw a card this turn, skip it (no sideboard in 2p game)
+    RingOfMarufEffect,
+    /// `ProteanHulk`: search library for any number of creature cards with total MV <= 6 onto battlefield
+    ProteanHulkSearchEffect,
+    /// `MizzixsMasteryOverloadEffect`: exile target (or all) instant/sorcery card(s) from graveyard, copy and may cast free
+    MizzixsMasteryEffect {
+        #[serde(default)]
+        overload: bool,
+    },
+    /// `EyeOfDuskmantlePlayEffect`: play cards surveilled to graveyard this turn, paying life = MV for spells
+    EyeOfDuskmantlePlayEffect,
+    /// `ChannelEffect`: until end of turn, pay 1 life to add `{C}`
+    ChannelEffect,
+    /// `GreenGoblinEffect`: nonland cards in your graveyard have mayhem equal to their mana cost
+    GreenGoblinMayhemEffect,
+    /// `GainEvokeAbilityEffect`: permanent spells matching filter you cast from hand gain evoke `cost`
+    GainEvokeAbilityEffect {
+        cost: String,
+        filter: Filter,
+    },
+    /// `AshlingTheLimitlessEffect`: create token copy of sacrificed Elemental with haste EOT, delayed sac unless WUBRG
+    AshlingCopyEffect,
+    /// `HerigastEruptingNullkiteEffect`: creature spells you cast have emerge equal to their mana cost
+    HerigastGrantEmergeEffect,
+    /// `AraumiOfTheDeadTideEffect`: target creature card in your graveyard gains encore until EOT
+    AraumiGrantEncoreEotEffect,
+    /// `ChoosePlaneswalkerTypeEffect`: as enters, choose a planeswalker subtype into `chosen_type`
+    ChoosePlaneswalkerTypeEffect,
+    /// `DeificationReplacementEffect`: while you control a creature, chosen-type PWs can't drop below 1 loyalty from damage
+    DeificationReplacementEffect,
+    /// `AmazingSpiderManEffect`: colored legendary spells you cast have web-slinging `{G}{W}{U}`
+    AmazingSpiderManGrantWebSlingingEffect,
+    /// `JeweledAmuletAddCounterEffect`: note mana spent to pay this activation
+    JeweledAmuletNoteManaEffect,
+    /// `CAMPEffect`: if target creature shares a color with mana produced by fortified land, create Junk token
+    CampJunkEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9037,6 +9087,12 @@ pub enum AbilityDef {
     /// if this would be put into a graveyard from anywhere, reveal it and shuffle it into its owner's library instead
     /// (`PutIntoGraveFromAnywhereSourceAbility` with `RevealAndShuffleIntoLibrarySourceEffect`)
     PutIntoGraveShuffleIntoLibraryAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `PutIntoGraveFromAnywhereSourceAbility(ReturnToLibraryPermanentEffect(true))` (`Pulmonic Sliver`):
+    /// if this permanent would be put into a graveyard, put it on top of its owner's library instead
+    PutIntoGraveToTopLibraryAbility {
         #[serde(default)]
         rule: String,
     },
@@ -10627,6 +10683,10 @@ pub enum ManaMake {
     EachPlayer { colored: [u32; 5], colorless: u32 },
     /// double each type of unspent mana in controller's mana pool (`Doubling Cube`)
     DoublePool,
+    /// `FoodChainManaEffect`: add `exiled_mv + 1` mana of any one color (creature spells only)
+    FoodChain,
+    /// `JeweledAmuletAddManaEffect`: add one mana of last noted type on `{this}`
+    JeweledAmulet,
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -10908,6 +10968,7 @@ impl AbilityDef {
                 ManaMake::ChoosePlayer { any_color: false } => Mana { colorless: 1, ..Mana::default() },
                 ManaMake::EachPlayer { colored, colorless } => Mana { colored: *colored, colorless: *colorless },
                 ManaMake::DoublePool => Mana::default(),
+                ManaMake::FoodChain | ManaMake::JeweledAmulet => Mana { colored: [1; 5], ..Mana::default() },
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })
