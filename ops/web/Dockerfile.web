@@ -31,6 +31,11 @@ ARG RELEASE_NOTES_URL=
 ENV RELEASE_NOTES_URL=${RELEASE_NOTES_URL}
 RUN npm run build
 
+# Caddy with the per-address rate limit module, pinned to a known commit (2026-06-12)
+FROM --platform=$BUILDPLATFORM caddy:${CADDY_VERSION}-builder-alpine AS caddy
+ARG TARGETOS TARGETARCH
+RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build --with github.com/mholt/caddy-ratelimit@5625512f24f6f59d6f64fb3aafe5eecff0b286db
+
 # In-browser Mana@Home neural AI & pure-local offline solo WASM runtime (+simd128)
 FROM --platform=$BUILDPLATFORM rust:1.94-slim-bookworm AS wasm-ai
 WORKDIR /src/rust
@@ -45,11 +50,6 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
  && mkdir -p /out \
  && cp target/wasm32-unknown-unknown/release/playmat_browser_ai_wasm.wasm /out/playmat_browser_ai.wasm \
  && rm -rf target
-
-# Caddy with the per-address rate limit module, pinned to a known commit (2026-06-12)
-FROM --platform=$BUILDPLATFORM caddy:${CADDY_VERSION}-builder-alpine AS caddy
-ARG TARGETOS TARGETARCH
-RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build --with github.com/mholt/caddy-ratelimit@5625512f24f6f59d6f64fb3aafe5eecff0b286db
 
 FROM caddy:${CADDY_VERSION}-alpine
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
