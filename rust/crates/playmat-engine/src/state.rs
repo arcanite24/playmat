@@ -614,6 +614,8 @@ pub struct Obj {
     pub is_signature_spell: bool,
     /// CR 903.9a/b: zcc at which this commander moved to graveyard/exile/hand/library and awaits return-to-command-zone choice
     pub commander_zone_pending: Option<u32>,
+    /// token created via `EmbalmEffect` (`VizierOfManyFacesCopyApplier`)
+    pub embalmed_token: bool,
 }
 
 impl Obj {
@@ -1105,6 +1107,8 @@ pub struct StackItem {
     pub discarded_cost_mv: i32,
     /// single creature target of an instant/sorcery spell (`Imodane, the Pyrohammer`)
     pub single_creature_target: Option<(ObjId, u32)>,
+    /// targets were changed by `PsychicBattle` (prevents re-triggering Psychic Battle)
+    pub target_changed: bool,
 }
 
 /// An ability a resolved effect gave one object.
@@ -1168,6 +1172,21 @@ pub struct AnimatedUntil {
     pub printed_def: Option<Arc<CardDef>>,
     pub base_pt: Option<(i32, i32)>,
     pub base_pt_at: u64,
+}
+
+/// Entry for `PreventNextDamageFromChosenSourceEffect`
+#[derive(Clone, Debug, PartialEq)]
+pub struct PreventNextChosen {
+    pub src: ObjId,
+    pub zcc: u32,
+    pub only_to: Option<Seat>,
+    pub only_combat: bool,
+    pub gain_life: bool,
+    pub controller: Seat,
+    pub turn: u32,
+    pub effect_src: ObjId,
+    pub effect_zcc: u32,
+    pub applier: Option<String>,
 }
 
 /// A permanent transformed by `BecomesCreatureTargetEffect(..., Duration::UntilSourceLeaves)` (Kitesail Larcenist)
@@ -1259,6 +1278,7 @@ impl StackItem {
             discarded_cost_mv: 0,
             single_creature_target: None,
             damaged_player: None,
+            target_changed: false,
         }
     }
 }
@@ -1669,9 +1689,8 @@ pub struct Game {
     pub prevent_combat_from: Vec<(ObjId, u32, u32)>,
     /// "prevent all damage a source of your choice would deal this turn" (`Burrenton Forge-Tender`)
     pub prevent_all_from: Vec<(ObjId, u32, u32)>,
-    /// `PreventNextDamageFromChosenSourceEffect`: `(src, zcc, only_to_seat, only_combat, gain_life, controller, turn)`
-    #[allow(clippy::type_complexity)]
-    pub prevent_next_from_chosen: Vec<(ObjId, u32, Option<Seat>, bool, bool, Seat, u32)>,
+    /// `PreventNextDamageFromChosenSourceEffect` entries
+    pub prevent_next_from_chosen: Vec<PreventNextChosen>,
     /// `PreventNextDamageFromChosenSourceToTargetEffect`: `(src, src_zcc, target, target_zcc, only_combat, turn)`
     #[allow(clippy::type_complexity)]
     pub prevent_next_from_chosen_to: Vec<(ObjId, u32, Target, u32, bool, u32)>,
@@ -1884,6 +1903,12 @@ pub struct Game {
     pub extra_upkeeps_after_phase: Vec<(Seat, Step)>,
     /// `GluttonousHellkiteDynamicValue`: number of permanents sacrificed by source's `SacrificeAllEffect`
     pub sacrificed_by_source: Vec<(ObjId, i32)>,
+    /// `IllusionOfChoiceEffect`: `(controller, turn)` chooses how each player votes this turn
+    pub illusion_of_choice: Option<(Seat, u32)>,
+    /// `HarvestMageEffect`: seats whose tapped lands produce 1 mana of any color instead until EOT
+    pub harvest_mage_eot: Vec<Seat>,
+    /// internal flag set while `EmbalmEffect` (not eternalize) is creating its token copy
+    pub creating_embalm_token: bool,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2830,6 +2855,9 @@ impl Game {
             extra_upkeeps_after_step: Vec::new(),
             extra_upkeeps_after_phase: Vec::new(),
             sacrificed_by_source: Vec::new(),
+            illusion_of_choice: None,
+            harvest_mage_eot: Vec::new(),
+            creating_embalm_token: false,
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3485,6 +3513,7 @@ impl Game {
             is_commander: false,
             is_signature_spell: false,
             commander_zone_pending: None,
+            embalmed_token: false,
         }));
         id
     }
@@ -3738,6 +3767,23 @@ impl Game {
                     && o.def.abilities.iter().any(|a| a.activated().is_some() || a.mana().is_some())
             }
             Pred::NotAttachedPermanent => source.is_none_or(|src| self.attached(src) != Some(id)),
+            Pred::PiratedCopyMatch => source.is_some_and(|src| {
+                id == src || (self.has_type(id, CardType::Creature) && self.obj(id).name() == self.obj(src).name())
+            }),
+            Pred::RadiantPerformerStackObject => self.stack.iter().rev().find(|st| st.card == id).is_some_and(|st| {
+                let mut distinct: Vec<Target> = Vec::new();
+                for &t in st.targets.iter().flatten() {
+                    if !distinct.contains(&t) {
+                        distinct.push(t);
+                    }
+                }
+                distinct.len() == 1
+                    && match distinct[0] {
+                        Target::Player(_) => true,
+                        Target::Obj(o) => self.obj(o).zone == Zone::Battlefield,
+                    }
+            }),
+            Pred::OwnerSeat { seat } => o.owner == *seat,
             Pred::ManaValueLessThanSourceLoyalty => {
                 source.is_some_and(|src| (o.def.mana_value() as i32) < self.obj(src).counter("loyalty"))
             }

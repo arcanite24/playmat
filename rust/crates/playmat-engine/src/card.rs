@@ -791,6 +791,14 @@ pub enum Pred {
     NonlandWithActivatedAbility,
     /// `BladeOfSharedSoulsPredicate`: not the permanent currently attached to source
     NotAttachedPermanent,
+    /// `PiratedCopyPredicate`: this creature or another creature with the same name as source
+    PiratedCopyMatch,
+    /// `RadiantPerformerPredicate`: stack object that targets only a single permanent or player
+    RadiantPerformerStackObject,
+    /// card owned by a specific seat (`MysteriousStrangerAdjuster`)
+    OwnerSeat {
+        seat: usize,
+    },
     /// attacking or blocking
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
@@ -2238,6 +2246,16 @@ pub enum Trigger {
     LoseCoinFlip,
     /// `AgrusKosEternalSoldierTriggeredAbility`: whenever `{this}` becomes the target of an ability targeting only it
     TargetedByAbilityOnlySource,
+    /// `ArchnemesisAttackTriggeredAbility`: whenever you attack enchanted player
+    YouAttackEnchantedPlayer,
+    /// `ArchnemesisReattachTriggeredAbility`: whenever a player attacks you
+    PlayerAttacksYou,
+    /// `PsychicBattleTriggeredAbility`: whenever a player chooses one or more targets
+    PsychicBattle,
+    /// `GripOfChaosTriggeredAbility`: whenever a spell or ability is put onto the stack with a single target
+    GripOfChaos,
+    /// `CityInABottleStateTriggeredAbility`: nontoken Arabian Nights permanent other than source on battlefield
+    CityInABottleState,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2948,6 +2966,9 @@ pub struct CopyApplierDef {
     /// set base P/T to `(proto, full)` based on whether the entering permanent is prototyped (`HulkingMetamorph`)
     #[serde(default)]
     pub prototype_pt: Option<(i32, i32)>,
+    /// `VizierOfManyFacesCopyApplier`: if embalmed, clear mana cost, set white, add Zombie
+    #[serde(default)]
+    pub vizier_of_many_faces: bool,
 }
 
 /// An applier's "enters with" counters: `counter` (or the X it was cast with of them), if the copy is of
@@ -6473,6 +6494,8 @@ pub enum EffectDef {
         only_combat: bool,
         #[serde(default)]
         gain_life: bool,
+        #[serde(default)]
+        applier: Option<String>,
     },
     /// `MaximumHandSizeControllerEffect` (SET / INCREASE / REDUCE, TargetController, WhileOnBattlefield or UntilYourNextTurn)
     MaximumHandSizeControllerEffect {
@@ -8881,6 +8904,38 @@ pub enum EffectDef {
     MikeyAndMonaCountersEffect,
     /// `MikeyAndMonaGraveyardEffect`: target player returns a creature or land card from graveyard to hand
     MikeyAndMonaGraveyardEffect,
+    /// `IllusionOfChoiceReplacementEffect`: you choose how each player votes this turn
+    IllusionOfChoiceEffect,
+    /// `PulseOfLlanowarReplacementEffect`: basic lands you control tapped for mana produce mana of a color of your choice
+    PulseOfLlanowarEffect,
+    /// `HarvestMageReplacementEffect`: until end of turn, lands you tap for mana produce 1 mana of any color instead
+    HarvestMageEffect,
+    /// `ChoreographedSparks`: copy target creature spell you control; copy gains haste and end-step sacrifice
+    ChoreographedSparksCopyEffect,
+    /// `SarevoksTomeEffect`: exile top cards until nonland, may cast it without paying mana cost
+    SarevoksTomeEffect,
+    /// `TheValeyardChoiceEffect`: opponents facing a villainous choice face it an additional time
+    TheValeyardChoiceEffect,
+    /// `MysteriousStrangerEffect`: exile targeted instant/sorcery from each graveyard; if 2+, random copy cast free
+    MysteriousStrangerEffect,
+    /// `PsychicBattleEffect`: each player reveals top of library; unique highest MV may change targets
+    PsychicBattleEffect,
+    /// `GripOfChaosEffect`: reselect single target of stack object at random
+    GripOfChaosEffect,
+    /// `RadiantPerformerEffect`: copy target spell/ability with single permanent/player target for each other it could target
+    RadiantPerformerEffect,
+    /// `ArchnemesisReattachEffect`: attach source Aura to attacking player
+    ArchnemesisReattachEffect,
+    /// `MimicVatEffect`: exile dying card onto Mimic Vat, return previous imprinted cards to owners' graveyards
+    MimicVatEffect,
+    /// `MimicVatCreateTokenEffect`: create haste token copy of imprinted card, exile at next end step
+    MimicVatCreateTokenEffect,
+    /// `SorcererClassEffect`: cast spell deals damage to each opponent equal to instants/sorceries you cast this turn
+    SorcererClassEffect,
+    /// `CityInABottleSacrificeEffect`: controllers sacrifice other nontoken Arabian Nights permanents
+    CityInABottleSacrificeEffect,
+    /// `CityInABottleCantPlayEffect`: players can't play/cast Arabian Nights cards
+    CityInABottleCantPlayEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9216,6 +9271,13 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `WhileSearchingPlayFromLibraryAbility` (`Panglacial Wurm`)
+    WhileSearchingPlayFromLibraryAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// internal conditional-mana marker for `Snowfall` (spend only to pay cumulative upkeep costs)
+    SnowfallManaMarker,
     /// sneak: the spell cast for `cost` instead, returning an unblocked attacker you control to hand, any time it
     /// could be cast at instant speed but only during the declare blockers step (`SneakAbility`, a spell ability)
     SneakAbility {
@@ -10520,6 +10582,16 @@ pub enum AbilityDef {
         #[serde(default)]
         rule: String,
     },
+    /// `{T}: Add {C}*otherwise_amount. If <condition>, add {C}*amount instead` (Sarevok's Tome)
+    ConditionalColorlessManaAbility {
+        condition: Condition,
+        #[serde(default = "one_u32")]
+        amount: u32,
+        #[serde(default = "one_u32")]
+        otherwise_amount: u32,
+        #[serde(default)]
+        rule: String,
+    },
     /// `{T}: For each color among permanents you control, add one mana of that color`
     /// (`AddEachControlledColorManaAbility`: Bloom Tender)
     AddEachControlledColorManaAbility {
@@ -11056,6 +11128,9 @@ impl AbilityDef {
             AbilityDef::ConditionalColorManaAbility { otherwise, otherwise_amount, .. } => {
                 Some(Mana::of(*otherwise, *otherwise_amount))
             }
+            AbilityDef::ConditionalColorlessManaAbility { otherwise_amount, .. } => {
+                Some(Mana { colorless: *otherwise_amount, ..Mana::default() })
+            }
             // one of each: whichever is needed
             AbilityDef::AnyColorManaAbility { amount, .. }
             | AbilityDef::GraveyardAnyColorManaAbility { amount, .. } => {
@@ -11141,6 +11216,7 @@ impl AbilityDef {
             | AbilityDef::AnyColorLandsProduceManaAbility { .. }
             | AbilityDef::ConditionalManaAbility { .. }
             | AbilityDef::ConditionalColorManaAbility { .. }
+            | AbilityDef::ConditionalColorlessManaAbility { .. }
             | AbilityDef::ManaAbility { .. }
             | AbilityDef::ExhaustManaAbility { .. }
             | AbilityDef::GraveyardAnyColorManaAbility { .. }

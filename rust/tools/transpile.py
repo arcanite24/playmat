@@ -47,7 +47,7 @@ KEYWORDS = {
     'StartYourEnginesAbility', 'StoriedAbility', 'BecomeDayAsEntersAbility',
     # what a creature crews or saddles with (`CrewAbility.getCrewPower`, `SaddleCost.getSaddlePower`)
     'CrewIncreasedPowerAbility', 'CrewSaddleIncreasedPowerAbility', 'CrewWithToughnessAbility',
-    'CrewSaddleWithToughnessAbility',
+    'CrewSaddleWithToughnessAbility', 'WhileSearchingPlayFromLibraryAbility',
 }
 
 def affinity_filter(kind):
@@ -1390,6 +1390,10 @@ def predicate(text, subtypes):
         return {'p': 'nonland_with_activated_ability'}
     if text == 'BladeOfSharedSoulsPredicate.instance':
         return {'p': 'not_attached_permanent'}
+    if text == 'PiratedCopyPredicate.instance':
+        return {'p': 'pirated_copy_match'}
+    if text == 'RadiantPerformerPredicate.instance':
+        return {'p': 'radiant_performer_stack_object'}
     if (m := re.fullmatch(r'Chosen(?:Subtype|PlaneswalkerType)Predicate\.(TRUE|FALSE)', text)):
         return {'p': 'chosen_subtype', 'v': m.group(1) == 'TRUE'}
     if (m := re.fullmatch(r'TokenPredicate\.(TRUE|FALSE)', text)):
@@ -4256,6 +4260,9 @@ class Translator:
         # its targets by `copies_spells_only`)
         if cls == 'CopyTargetStackObjectEffect' and ','.join(args) in ('', 'true', 'false', 'false,false,true'):
             return {'class': 'CopyTargetSpellEffect'}
+        if cls == 'CopyTargetStackObjectEffect' and len(args) == 5 and args[0] == 'false' \
+                and args[4].strip() == 'ChoreographedSparksApplier.instance':
+            return {'class': 'ChoreographedSparksCopyEffect'}
         # `(useController, useLKI, chooseTargets[, amount, applier])`: under your control, once, with new targets or
         # not, the copy not legendary with `RemoveTypeCopyApplier(SuperType.LEGENDARY)`
         if cls == 'CopyTargetStackObjectEffect' and len(args) in (3, 5) and args[0] == 'false' \
@@ -6574,7 +6581,8 @@ class Translator:
             filt = [{'p': 'type', 't': 'CREATURE'}]
             applier = None
             rest = [a.strip() for a in args]
-            if rest and not re.fullmatch(r'new \w*Applier\(.*\)', rest[0], re.S):
+            if rest and not re.fullmatch(r'new \w*Applier\(.*\)', rest[0], re.S) \
+                    and not (len(rest) == 1 and re.search(r'CopyApplier\s+' + re.escape(rest[0]) + r'\s*=', self.source or '')):
                 filt = self.filter(rest.pop(0))
             if rest:
                 applier = rest.pop(0)
@@ -7345,6 +7353,7 @@ class Translator:
                 filt = []
                 only_combat = False
                 gain_life = False
+                applier = None
                 for a in args[2:]:
                     as_ = a.strip()
                     if as_ == 'true':
@@ -7353,10 +7362,17 @@ class Translator:
                         only_combat = False
                     elif 'ON_PREVENT_YOU_GAIN_THAT_MUCH_LIFE' in as_:
                         gain_life = True
+                    elif as_ == 'NewWayForwardPreventionApplier.instance':
+                        applier = 'new_way_forward'
+                    elif as_ == 'BoneMaskEffectPreventionApplier.instance':
+                        applier = 'bone_mask'
                     elif as_ != 'null':
                         filt = self.filter(as_)
-                return {'class': cls, 'to_you': to_you, 'filter': filt,
-                        'only_combat': only_combat, 'gain_life': gain_life}
+                res = {'class': cls, 'to_you': to_you, 'filter': filt,
+                       'only_combat': only_combat, 'gain_life': gain_life}
+                if applier is not None:
+                    res['applier'] = applier
+                return res
         if cls == 'GainAbilityPairedEffect' and len(args) in (1, 2):
             ab = self.ability(args[0])
             if isinstance(ab, dict) and isinstance(ab.get('rule'), str):
@@ -8131,6 +8147,30 @@ class Translator:
             return {'class': 'MikeyAndMonaCountersEffect'}
         if cls == 'MikeyAndMonaGraveyardEffect' and not args:
             return {'class': 'MikeyAndMonaGraveyardEffect'}
+        if cls == 'IllusionOfChoiceReplacementEffect' and not args:
+            return {'class': 'IllusionOfChoiceEffect'}
+        if cls == 'PulseOfLlanowarReplacementEffect' and not args:
+            return {'class': 'PulseOfLlanowarEffect'}
+        if cls == 'HarvestMageReplacementEffect' and not args:
+            return {'class': 'HarvestMageEffect'}
+        if cls == 'SarevoksTomeEffect' and not args:
+            return {'class': 'SarevoksTomeEffect'}
+        if cls == 'TheValeyardChoiceEffect' and not args:
+            return {'class': 'TheValeyardChoiceEffect'}
+        if cls == 'TheValeyardVoteEffect' and not args:
+            return {'class': 'ExtraVoteEffect', 'optional': True}
+        if cls == 'MysteriousStrangerEffect' and not args:
+            return {'class': 'MysteriousStrangerEffect'}
+        if cls == 'RadiantPerformerEffect' and not args:
+            return {'class': 'RadiantPerformerEffect'}
+        if cls == 'MimicVatEffect' and not args:
+            return {'class': 'MimicVatEffect'}
+        if cls == 'MimicVatCreateTokenEffect' and not args:
+            return {'class': 'MimicVatCreateTokenEffect'}
+        if cls == 'SorcererClassEffect' and not args:
+            return {'class': 'SorcererClassEffect'}
+        if cls == 'CityInABottleCantPlayEffect' and not args:
+            return {'class': 'CityInABottleCantPlayEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -9519,6 +9559,8 @@ class Translator:
             a = self.ability(m.group(1))
             a['targets'] = [{'class': 'TargetPermanent', 'filter': [dict(CREATURE), {'p': 'not_attached_to_source'}]}]
             return a
+        if (m := re.fullmatch(r'(.*)\.setTargetAdjuster\(MysteriousStrangerAdjuster\.instance\)', expr.strip(), re.S)):
+            return self.ability(m.group(1))
         if re.fullmatch(r'SagaAbility\.makeGainReadAheadAbility\(\)', self.strip_setters(expr)):
             return {'class': 'SimpleStaticAbility', 'java': 'GainReadAheadAbility',
                     'effects': [{'class': 'GainReadAheadEffect'}]}
@@ -11594,6 +11636,15 @@ class Translator:
         if cls == 'ConditionalColoredManaAbility' and [a.strip() for a in args] == \
                 ['new TapSourceCost()', 'Mana.GreenMana(2)', 'new ElfhameDruidManaBuilder()']:
             return {'class': 'ConditionalManaAbility', 'java': cls, 'color': 'G', 'amount': 2, 'filter': [{'p': 'kicked_spell'}]}
+        # "{T}: Add {C}. If <condition>, add {C}{C} instead" (Sarevok's Tome)
+        if cls == 'SimpleManaAbility' and len(args) in (2, 3) and args[-1].strip() == 'new TapSourceCost()' \
+                and (len(args) == 2 or args[0].strip() == 'Zone.BATTLEFIELD') \
+                and (n := re.fullmatch(r'new ConditionalManaEffect\(new BasicManaEffect\(Mana\.ColorlessMana\((\d+)\)\),'
+                                       r'new BasicManaEffect\(Mana\.ColorlessMana\((\d+)\)\),(.*?),"[^"]*"(?:\+"[^"]*")*\)',
+                                       canonical(args[-2]))):
+            return {'class': 'ConditionalColorlessManaAbility', 'java': cls,
+                    'amount': int(n.group(1)), 'otherwise_amount': int(n.group(2)),
+                    'condition': self.condition(n.group(3))}
         # "{T}: Add {G}. If <condition>, add {G}{G} instead" (Leafkin Druid)
         if cls == 'SimpleManaAbility' and len(args) in (2, 3) and args[-1].strip() == 'new TapSourceCost()' \
                 and (len(args) == 2 or args[0].strip() == 'Zone.BATTLEFIELD') \
@@ -11644,6 +11695,14 @@ class Translator:
                 and args[2].strip().startswith('new TapTargetCost('):
             return {'class': 'ColoredManaAbility', 'java': cls, 'color': 'G', 'amount': 3, 'no_tap': True,
                     'cost': [self.cost(args[2])]}
+        # Sorcerer Class: "{T}: Add {U} or {R}. Spend this mana only to cast an instant or sorcery spell or to gain a Class level."
+        if cls == 'ConditionalColoredManaAbility' and len(args) == 2 \
+                and args[1].strip() == 'new SorcererClassManaBuilder()' \
+                and (n := re.fullmatch(r'Mana\.(White|Blue|Black|Red|Green)Mana\((\d+)\)', args[0].strip())):
+            return {'class': 'ConditionalManaAbility', 'java': cls, 'color': COLOR_LETTERS[n.group(1)],
+                    'amount': int(n.group(2)),
+                    'filter': [{'p': 'or', 'xs': [type_pred('INSTANT'), type_pred('SORCERY')]}],
+                    'class_level_abilities': True}
         # "{T}: Add {R}. Spend this mana only to cast a creature spell."
         if cls in ('ConditionalColoredManaAbility', 'ConditionalAnyColorManaAbility') and len(args) == 2 \
                 and (b := re.fullmatch(r'new ConditionalSpellManaBuilder\((.*)\)', args[1].strip(), re.S)):
@@ -12934,8 +12993,8 @@ class Translator:
                 return out({'e': 'dies_all', 'filter': self.filter(args[3]), 'graveyard': True}, args[1],
                            flag(args[2]))
             if n == 5 and args[0] in ('Zone.BATTLEFIELD', 'Zone.COMMAND') and args[3] not in ('true', 'false'):
-                kind = {'true': 'card', 'false': None, 'SetTargetPointer.PERMANENT': 'card', 'SetTargetPointer.NONE': None,
-                        'SetTargetPointer.PLAYER': 'player'}.get(args[4], '?')
+                kind = {'true': 'card', 'false': None, 'SetTargetPointer.PERMANENT': 'card', 'SetTargetPointer.CARD': 'card',
+                        'SetTargetPointer.NONE': None, 'SetTargetPointer.PLAYER': 'player'}.get(args[4], '?')
                 if kind == '?':
                     raise Unsupported(cls + ' overload')
                 a = out({'e': 'dies_all', 'filter': self.filter(args[3]), 'include_self': True}, args[1],
@@ -13198,6 +13257,9 @@ class Translator:
                     and var_eff.get('colorless', 0) == 0 and sum(var_eff.get('colored', [])) == 1:
                 cidx = var_eff['colored'].index(1)
                 return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': 'WUBRG'[cidx],
+                        'any_player': True}
+            if args[2] == 'SetTargetPointer.PERMANENT' and raw_eff == 'new SnowfallManaEffect()':
+                return {'class': cls, 'java': cls, 'filter': self.filter(args[1]), 'color': 'snowfall',
                         'any_player': True}
             # "whenever a player taps a land for mana, that player adds one mana of any type that land produced"
             # (Zhur-Taa Ancient; the filter as Java matches it, so any player's unless it says "you")
@@ -15254,6 +15316,38 @@ class Translator:
         if cls == 'BellBorcaSpectralSergeantAbility' and n == 0:
             return {'class': 'BellBorcaNoteExileAbility', 'java': cls,
                     'rule': "Note the mana value of each card as it's put into exile."}
+        if cls == 'PsychicBattleTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'psychic_battle'},
+                    'effects': [{'class': 'PsychicBattleEffect'}],
+                    'optional': False,
+                    'rule': "Whenever a player chooses one or more targets, each player reveals the top card of their library. The player who reveals the card with the highest mana value may change the target or targets. If two or more cards are tied for highest, the target or targets remain unchanged. Changing targets this way doesn't trigger abilities of permanents named Psychic Battle."}
+        if cls == 'GripOfChaosTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'grip_of_chaos'},
+                    'effects': [{'class': 'GripOfChaosEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever a spell or ability is put onto the stack, if it has a single target, reselect its target at random.'}
+        if cls == 'ArchnemesisAttackTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'you_attack_enchanted_player'},
+                    'effects': [],
+                    'optional': False,
+                    'set_target_pointer_player': True,
+                    'rule': 'Whenever you attack enchanted player, '}
+        if cls == 'ArchnemesisReattachTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'player_attacks_you'},
+                    'effects': [{'class': 'ArchnemesisReattachEffect'}],
+                    'optional': True,
+                    'set_target_pointer_player': True,
+                    'rule': 'Whenever a player attacks you, you may attach {this} to that player.'}
+        if cls == 'CityInABottleStateTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'city_in_a_bottle_state'},
+                    'effects': [{'class': 'CityInABottleSacrificeEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever one or more other nontoken permanents with a name originally printed in the <i>Arabian Nights</i> expansion are on the battlefield, their controllers sacrifice them.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -16408,6 +16502,8 @@ COPY_APPLIERS = {
     'UndercoverOperativeApplier': {
         'counters': [{'counter': {'name': 'shield', 'amount': 1}, 'if_controlled': True,
                       'rule': 'with a shield counter on it'}]},
+    # Vizier of Many Faces: if embalmed, no mana cost, white, Zombie in addition
+    'VizierOfManyFacesCopyApplier': {'vizier_of_many_faces': True},
 }
 
 SPELL_OVERRIDES = {
