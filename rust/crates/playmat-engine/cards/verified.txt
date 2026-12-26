@@ -1530,6 +1530,7 @@ Assert Authority
 Assert Perfection
 Assimilate Essence
 Assimilate the Wounded
+Assimilation Aegis
 Assimilation Assessor
 Assure // Assemble
 Astarion's Thirst
@@ -4997,6 +4998,7 @@ Coiling Stalker
 Coiling Woodworm
 Coils of the Medusa
 Coin of Fate
+Coin of Mastery
 Cold Case Cracker
 Cold Snap
 Cold Storage
@@ -5363,6 +5365,7 @@ Coral Trickster
 Coralhelm Chronicler
 Coralhelm Commander
 Coralhelm Guide
+Coram, the Undertaker
 Cordial Vampire
 Core Prowler
 Corellian Corvette
@@ -8927,6 +8930,7 @@ Exsanguinate
 Exsanguinator Cavalry
 Extended Absence
 Exterminate!
+Exterminator Magmarch
 Exterminatus
 Extinction
 Extinction Event
@@ -9975,6 +9979,7 @@ Foggy Nelson, On Retainer
 Foggy Swamp Hunters
 Foggy Swamp Spirit Keeper
 Foggy Swamp Vinebender
+Foggy Swamp Visions
 Fogwalker
 Fogwell's Gym
 Foil
@@ -12666,6 +12671,7 @@ Henge of Ramos
 Hengegate Pathway
 Henrika Domnathi
 Henry Wu, InGen Geneticist
+Henzie "Toolbox" Torre
 Herald of Amity
 Herald of Anafenza
 Herald of Anguish
@@ -15161,6 +15167,7 @@ Knights' Charge
 Knockout Blow
 Knockout Maneuver
 Knollspine Dragon
+Knollspine Invocation
 Knotvine Mystic
 Knotvine Paladin
 Knowledge Exploitation
@@ -16726,6 +16733,7 @@ Mandroid Squadron
 Maned Serval
 Mangara of Corondor
 Mangara's Blessing
+Mangara's Equity
 Mangara's Tome
 Mangara, the Diplomat
 Manglehorn
@@ -23849,6 +23857,7 @@ Season of Renewal
 Season of Weaving
 Season of the Bold
 Season of the Burrow
+Season of the Witch
 Season's Beatings
 Seasoned Consultant
 Seasoned Dungeoneer
@@ -28036,6 +28045,7 @@ The Boulder, Ready to Rumble
 The Brothers' War
 The Brute
 The Cabbage Merchant
+The Capitoline Triad
 The Cauldron of Eternity
 The Cave of Two Lovers
 The Caves of Androzani
@@ -28107,6 +28117,7 @@ The Fire Nation Drill
 The First Doctor
 The First Eruption
 The First Iroan Games
+The First Sliver
 The First Tyrannic War
 The Five Doctors
 The Flame of Keld
@@ -30381,6 +30392,7 @@ Vesuva
 Vesuvan Doppelganger
 Vesuvan Drifter
 Vesuvan Duplimancy
+Vesuvan Shapeshifter
 Veteran Adventurer
 Veteran Armorer
 Veteran Armorsmith
