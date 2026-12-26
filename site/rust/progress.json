@@ -277,14 +277,14 @@
   "source": "docs/rust/Engine.md"
  },
  "counted": {
-  "engine_cards": 30848,
-  "verified_cards": 29652,
+  "engine_cards": 32755,
+  "verified_cards": 32436,
   "pioneer": {
    "cards": 15259,
-   "in_engine": 14829,
-   "verified": 14704
+   "in_engine": 15248,
+   "verified": 15190
   },
-  "java_card_files": 32874,
+  "java_card_files": 32897,
   "school": {
    "label": "Pioneer and Standard school decks",
    "decks": 42,
@@ -1042,7 +1042,7 @@
    "checked_in": 1918
   },
   "rust": {
-   "lines": 410842,
+   "lines": 464925,
    "crates": [
     {
      "crate": "playmat-ai",
@@ -1053,16 +1053,24 @@
      "lines": 339
     },
     {
+     "crate": "playmat-catalog-build",
+     "lines": 2933
+    },
+    {
+     "crate": "playmat-desktop",
+     "lines": 739
+    },
+    {
      "crate": "playmat-engine",
-     "lines": 326313
+     "lines": 370721
     },
     {
      "crate": "playmat-gateway",
-     "lines": 4508
+     "lines": 5143
     },
     {
      "crate": "playmat-host",
-     "lines": 8713
+     "lines": 9006
     },
     {
      "crate": "playmat-infer",
@@ -1070,11 +1078,11 @@
     },
     {
      "crate": "playmat-platform",
-     "lines": 31490
+     "lines": 35919
     },
     {
      "crate": "playmat-protocol",
-     "lines": 577
+     "lines": 1223
     },
     {
      "crate": "playmat-statediff",
@@ -1099,6 +1107,6 @@
    ]
   }
  },
- "commit": "7577fdc72321779ae306942f3936983dbf1ce98d",
- "generated": "2026-12-23"
+ "commit": "5de13575a30a690250741157faffa784a3eb4be6",
+ "generated": "2026-12-26"
 }
