@@ -644,6 +644,14 @@ pub struct Obj {
     pub ice_cauldron_castable: Option<Seat>,
     /// `Krovikan Vampire`: `(vampire_id, vampire_zcc, controller)` for sacrifice-on-lose-control
     pub krovikan_owner: Option<(ObjId, u32, Seat)>,
+    /// `Opposition Agent`: card exiled while opponent searched, playable by `Seat` with any color
+    pub opp_agent_playable: Option<Seat>,
+    /// `Shared Fate`: face-down exiled card playable by `Seat`
+    pub shared_fate_for: Option<Seat>,
+    /// `Uvilda, Dean of Perfection`: owner removing hone counters on upkeep while exiled
+    pub uvilda_hone_owner: Option<Seat>,
+    /// `Uvilda, Dean of Perfection`: castable with `{4}` discount after last hone counter removed
+    pub uvilda_cast_discount: bool,
 }
 
 impl Obj {
@@ -1475,6 +1483,16 @@ impl Game {
     }
 }
 
+/// `Tawnos's Coffin`: exiled creature, attached Auras, and noted counters
+#[derive(Clone, Debug)]
+pub struct TawnosCoffinExile {
+    pub coffin: ObjId,
+    pub coffin_zcc: u32,
+    pub creature: ObjId,
+    pub auras: Vec<ObjId>,
+    pub counters: Vec<(String, i32)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Game {
     pub rng: JavaRandom,
@@ -1980,6 +1998,20 @@ pub struct Game {
     pub kaya_exiled_creatures: Vec<ObjId>,
     /// `Martyrdom`: `(dest_creature, dest_zcc, protected_target, amount)` redirect next 1 damage EOT
     pub martyrdom_redirects: Vec<(ObjId, u32, Target, i32)>,
+    /// `Quicksilver Elemental`: `(source_id, source_zcc, target_id, target_zcc)` EOT activated abilities grant
+    pub quicksilver_grants_eot: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `Savage Summoning`: seats whose next creature spell this turn has flash, uncounterable, +1/+1 counter
+    pub savage_summoning_eot: Vec<Seat>,
+    /// `Sen Triplets`: `(controller, opponent)` opponent can't cast/activate EOT, controller may play from opp hand
+    pub sen_triplets_eot: Vec<(Seat, Seat)>,
+    /// `Share the Spoils`: `(src, src_zcc, seat)` already played 1 exiled card this turn
+    pub share_spoils_used: Vec<(ObjId, u32, Seat)>,
+    /// `Takklemaggot`: `(src, src_zcc, cursed_player)` non-Aura Takklemaggot dealing 1 damage on cursed player's upkeep
+    pub takklemaggot_curse: Vec<(ObjId, u32, Seat)>,
+    /// `Tawnos's Coffin`: exiled creature, attached Auras, and noted counters until coffin leaves or untaps
+    pub tawnos_coffins: Vec<TawnosCoffinExile>,
+    /// `Xanathar, Guild Kingpin`: `(controller, opponent)` opp can't cast spells EOT, ctrl may play top of opp library
+    pub xanathar_eot: Vec<(Seat, Seat)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2950,6 +2982,13 @@ impl Game {
             krovikan_died: Vec::new(),
             kaya_exiled_creatures: Vec::new(),
             martyrdom_redirects: Vec::new(),
+            quicksilver_grants_eot: Vec::new(),
+            savage_summoning_eot: Vec::new(),
+            sen_triplets_eot: Vec::new(),
+            share_spoils_used: Vec::new(),
+            takklemaggot_curse: Vec::new(),
+            tawnos_coffins: Vec::new(),
+            xanathar_eot: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3620,6 +3659,10 @@ impl Game {
             ice_cauldron_mana: None,
             ice_cauldron_castable: None,
             krovikan_owner: None,
+            opp_agent_playable: None,
+            shared_fate_for: None,
+            uvilda_hone_owner: None,
+            uvilda_cast_discount: false,
         }));
         id
     }
@@ -4840,6 +4883,37 @@ impl Game {
                 }
             }
         }
+        if !in_gy && o.zone == Zone::Battlefield && !self.quicksilver_grants_eot.is_empty() {
+            for &(qe, qz, tgt, tz) in &self.quicksilver_grants_eot {
+                if qe == id && qz == o.zcc && self.obj(tgt).zone == Zone::Battlefield && self.obj(tgt).zcc == tz {
+                    for ab in &self.obj(tgt).def.abilities {
+                        if ab.activated().is_some() || ab.mana().is_some() {
+                            add(ab, &mut out);
+                        }
+                    }
+                }
+            }
+        }
+        if !in_gy
+            && o.zone == Zone::Battlefield
+            && o.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => {
+                    effects.iter().any(|e| matches!(e, EffectDef::SkillBorrowerEffect))
+                }
+                _ => false,
+            })
+        {
+            if let Some(&top) = self.player(o.controller).library.first() {
+                let td = &self.obj(top).def;
+                if td.is(CardType::Artifact) || td.is(CardType::Creature) {
+                    for ab in &td.abilities {
+                        if ab.activated().is_some() || ab.mana().is_some() {
+                            add(ab, &mut out);
+                        }
+                    }
+                }
+            }
+        }
         out
     }
 
@@ -6029,6 +6103,25 @@ impl Game {
                 || (!self.chiss_goria_cast_used.contains(&(cg_src, cg_turn)) && o.def.is(CardType::Artifact))
         }) && o.may_play_if.is_none_or(|f| f(self, seat))
             || (o.zone == Zone::Exile && o.ice_cauldron_castable == Some(seat))
+            || (o.zone == Zone::Exile && o.opp_agent_playable == Some(seat))
+            || (o.zone == Zone::Exile && o.shared_fate_for == Some(seat))
+            || (o.zone == Zone::Hand && self.sen_triplets_eot.contains(&(seat, o.owner)))
+            || (o.zone == Zone::Library
+                && self.xanathar_eot.contains(&(seat, o.owner))
+                && self.player(o.owner).library.first() == Some(&id))
+            || (o.zone == Zone::Exile
+                && self.active == Some(seat)
+                && o.exiled_with.is_some_and(|(src, sz)| {
+                    self.obj(src).zone == Zone::Battlefield
+                        && self.obj(src).zcc == sz
+                        && !self.share_spoils_used.contains(&(src, sz, seat))
+                        && self.obj(src).def.abilities.iter().any(|a| match a {
+                            AbilityDef::SimpleStaticAbility { effects, .. } => {
+                                effects.iter().any(|e| matches!(e, EffectDef::ShareTheSpoilsPlayEffect))
+                            }
+                            _ => false,
+                        })
+                }))
             || (o.zone == Zone::Exile
                 && self.active == Some(seat)
                 && o.exiled_with.is_some_and(|(src, sz)| {
@@ -7585,6 +7678,14 @@ impl Game {
                 let zcc = self.obj(source).zcc;
                 !self.watch.used_alt_cost_sources.contains(&(source, zcc))
             }
+            Condition::SourceHasOtherActivatedAbility => self.obj(source).def.abilities.iter().any(|a| {
+                a.activated().is_some()
+                    || (a.mana().is_some()
+                        && !matches!(
+                            a,
+                            AbilityDef::ManaAbility { make: crate::card::ManaMake::TazriCreatureColors, .. }
+                        ))
+            }),
             Condition::CitysBlessing => self.player(you).citys_blessing,
             Condition::MaxSpeed => self.player(you).speed >= 4,
             // (Java's `StoriedContinuousEffect` gives it as effects apply, before the engine's next state check)

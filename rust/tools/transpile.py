@@ -2045,7 +2045,8 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'GhostOfRamirezDePietroWatcher', 'BoseijuWhoSheltersAllWatcher', 'WookieeMysticWatcher',
                  'CreatedTokenWatcher', 'StubbornBurrowFiendWatcher', 'BlockedOrBeenBlockedSinceYourLastUpkeepWatcher',
                  'ViviensStampedeWatcher', 'UrzasMiterWatcher', 'CyclopeanTombCounterWatcher',
-                 'DemonOfFatesDesignWatcher', 'AccessMazeWatcher', 'KrovikanVampireWatcher'}
+                 'DemonOfFatesDesignWatcher', 'AccessMazeWatcher', 'KrovikanVampireWatcher',
+                 'SavageSummoningWatcher', 'ShareTheSpoilsWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -3308,6 +3309,8 @@ class Translator:
             return {'class': 'AangTransformSourceCost'}
         if canonical(expr) == 'new JestersScepterCost()':
             return {'class': 'JestersScepterCost'}
+        if canonical(expr) == 'new RevealHandSourceControllerCost()':
+            return {'class': 'RevealHandCost'}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
             c = self.cost('new DiscardXTargetCost(' + m.group(1) + ')')
             c['random'] = True
@@ -5954,6 +5957,8 @@ class Translator:
             return {'class': cls, 'amount': self.amount(args[0]), 'cloak': args[2].strip() == 'true'}
         # "as this is turned face up, put N +1/+1 counters on it" (a replacement of `TURN_FACE_UP`, not optional)
         if cls == 'AsTurnedFaceUpEffect' and len(args) == 2 and args[1].strip() == 'false':
+            if canonical(args[0]) == 'new VesuvanShapeshifterEffect()':
+                return {'class': 'VesuvanShapeshifterCopyEffect'}
             inner = self.effect(args[0])
             if inner.get('class') != 'AddCountersSourceEffect' or inner.get('amount'):
                 raise Unsupported('AsTurnedFaceUpEffect ' + inner.get('class', ''))
@@ -8382,6 +8387,63 @@ class Translator:
             return {'class': 'MuseVesselExileEffect'}
         if cls == 'OneShotNonTargetEffect' and len(args) == 3 and 'MuseVesselAdjuster' in args[2]:
             return {'class': 'MuseVesselPlayEffect'}
+        if cls == 'YouControlYourOpponentsWhileSearchingReplacementEffect' and not args:
+            return {'class': 'OppositionAgentEffect'}
+        if cls == 'OppositionAgentReplacementEffect' and not args:
+            return {'class': 'InfoEffect'}
+        if cls == 'DinosaurHeaddressChooseEffect' and not args:
+            return {'class': 'DinosaurHeaddressChooseEffect'}
+        if cls == 'DinosaurHeaddressEffect' and not args:
+            return {'class': 'DinosaurHeaddressEffect'}
+        if cls == 'QuicksilverElementalEffect' and not args:
+            return {'class': 'QuicksilverElementalEffect'}
+        if cls == 'QuickSilverElementalBlueManaEffect' and not args:
+            return {'class': 'QuicksilverBlueManaEffect'}
+        if cls == 'RealityTwistEffect' and not args:
+            return {'class': 'RealityTwistEffect'}
+        if cls == 'SasayaOrochiAscendantFlipEffect' and not args:
+            return {'class': 'SasayaFlipEffect'}
+        if cls == 'SavageSummoningAsThoughEffect' and not args:
+            return {'class': 'SavageSummoningEffect'}
+        if cls in ('SavageSummoningCantCounterEffect', 'SavageSummoningEntersBattlefieldEffect') and not args:
+            return {'class': 'InfoEffect'}
+        if cls == 'SenTripletsRuleModifyingEffect' and not args:
+            return {'class': 'SenTripletsEffect'}
+        if cls in ('SenTripletsOpponentRevealsHandEffect', 'SenTripletsPlayFromOpponentsHandEffect') and not args:
+            return {'class': 'InfoEffect'}
+        if cls == 'ShareTheSpoilsPlayExiledCardEffect' and not args:
+            return {'class': 'ShareTheSpoilsPlayEffect'}
+        if cls == 'SharedFateReplacementEffect' and not args:
+            return {'class': 'SharedFateReplacementEffect'}
+        if cls == 'SharedFatePlayEffect' and not args:
+            return {'class': 'SharedFatePlayEffect'}
+        if cls == 'SharedFateLookEffect' and not args:
+            return {'class': 'InfoEffect'}
+        if cls == 'TakklemaggotEffect' and not args:
+            return {'class': 'TakklemaggotEffect'}
+        if cls == 'TawnossCoffinEffect' and not args:
+            return {'class': 'TawnossCoffinExileEffect'}
+        if cls == 'TawnossCoffinReturnEffect' and not args:
+            return {'class': 'TawnossCoffinReturnEffect'}
+        if cls == 'TazriStalwartSurvivorMillEffect' and not args:
+            return {'class': 'TazriMillEffect'}
+        if cls == 'UvildaDeanOfPerfectionEffect' and not args:
+            return {'class': 'UvildaExileHoneEffect'}
+        if cls == 'NassariDeanOfExpressionEffect' and not args:
+            return {'class': 'NassariExileOpponentsTopEffect'}
+        if cls == 'VesuvanDoppelgangerCopyEffect' and not args:
+            return {'class': 'VesuvanDoppelgangerCopyEffect'}
+        if cls == 'CopyPermanentEffect' and len(args) == 2 and 'VesuvanShapeShifterFaceUpCopyApplier' in args[1]:
+            return {'class': 'VesuvanShapeshifterCopyEffect'}
+        if cls == 'VolrathsShapeshifterEffect' and not args:
+            return {'class': 'VolrathsShapeshifterEffect'}
+        if cls == 'WordOfCommandEffect' and not args:
+            return {'class': 'WordOfCommandEffect'}
+        if cls == 'XanatharGuildKingpinRuleModifyingEffect' and not args:
+            return {'class': 'XanatharEffect'}
+        if cls in ('XanatharLookAtTopCardOfLibraryEffect', 'XanatharPlayFromTopOfTargetLibraryEffect',
+                   'XanatharGuildKingpinSpendManaAsAnyColorEffect') and not args:
+            return {'class': 'InfoEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -11449,9 +11511,9 @@ class Translator:
                         return {'class': 'EntersBattlefieldTappedAbility', 'java': cls}
                     if len(eb_args) == 3 and eb_args[2].strip() == 'true':
                         e = self.vars.get(inner_eff)
-                        if not isinstance(e, dict) and re.match(r'new CopyPermanentEffect\(', inner_eff):
+                        if not isinstance(e, dict) and re.match(r'new (?:CopyPermanentEffect|VesuvanDoppelgangerCopyEffect)\(', inner_eff):
                             e = self.effect(inner_eff)
-                        if isinstance(e, dict) and e.get('class') == 'CopyPermanentEffect':
+                        if isinstance(e, dict) and e.get('class') in ('CopyPermanentEffect', 'VesuvanDoppelgangerCopyEffect'):
                             return {'class': 'EntersBattlefieldAbility', 'java': cls, 'effects': [e]}
             expanded = self.expand_effects(args[0])
             if len(expanded) > 1 or (expanded and 'CompoundAbility' in args[0]):
@@ -15707,6 +15769,47 @@ class Translator:
                     'effects': [{'class': 'LeoninArbiterIgnoreEffect'}],
                     'targets': [],
                     'rule': 'Any player may pay {2} for that player to ignore this effect until end of turn.'}
+        if cls == 'AsBecomesAttachedToCreatureSourceAbility' and n == 1:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'becomes_attached_to_creature'},
+                    'effects': [self.effect(args[0])],
+                    'optional': False,
+                    'rule': 'As {this} becomes attached to a creature, choose an exiled creature card used to craft {this}.'}
+        if cls == 'ShareTheSpoilsExileETBAndPlayerLossAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enters_or_opponent_loses'},
+                    'effects': [{'class': 'ShareTheSpoilsExileEachEffect'}],
+                    'optional': False,
+                    'rule': "When {this} enters or an opponent loses the game, exile the top card of each player's library."}
+        if cls == 'ShareTheSpoilsExileCardWhenPlayACardAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'share_the_spoils_card_played'},
+                    'effects': [{'class': 'ShareTheSpoilsExileTopEffect'}],
+                    'optional': False,
+                    'rule': "When they do, exile the top card of their library."}
+        if cls == 'SkillBorrowerAbility' and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'SkillBorrowerEffect'}],
+                    'rule': 'As long as the top card of your library is an artifact or creature card, {this} has all activated abilities of that card.'}
+        if cls == 'TawnossCoffinTriggeredAbility' and n == 1:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'leaves_or_untaps_source'},
+                    'effects': [self.effect(args[0])],
+                    'optional': False,
+                    'rule': "When {this} leaves the battlefield or becomes untapped, return the exiled card to the battlefield under its owner's control tapped with the noted number and kind of counters on it, and if you do, return the exiled Aura cards to the battlefield under their owner's control attached to that permanent."}
+        if cls == 'TazriStalwartSurvivorManaAbility' and n == 0:
+            return {'class': 'ManaAbility', 'java': cls,
+                    'make': {'k': 'tazri_creature_colors'},
+                    'cost': [],
+                    'condition': {'c': 'source_has_other_activated_ability'},
+                    'rule': '{T}: Add one mana of any of this creature\'s colors. Spend this mana only to activate an ability of a creature. Activate only if this creature has another activated ability.'}
+        if cls == 'ToralfGodOfFuryTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_excess_noncombat_damage'},
+                    'effects': [{'class': 'ToralfExcessDamageEffect'}],
+                    'targets': [{'class': 'TargetAnyTarget'}],
+                    'optional': False,
+                    'rule': 'Whenever a creature or planeswalker an opponent controls is dealt excess noncombat damage, {this} deals damage equal to the excess to any target other than that permanent.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},

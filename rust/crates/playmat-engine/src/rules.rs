@@ -1880,6 +1880,35 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             }
                         }
                     }
+                    // `Takklemaggot`: non-Aura enchantment deals 1 damage to cursed player on their upkeep
+                    let takkle: Vec<ObjId> = game
+                        .takklemaggot_curse
+                        .iter()
+                        .filter(|&&(src, sz, p)| {
+                            p == active && game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == sz
+                        })
+                        .map(|&(src, _, _)| src)
+                        .collect();
+                    for src in takkle {
+                        deal_damage_with(game, Some(d), src, Target::Player(active), 1, false, false);
+                    }
+                    // `Uvilda, Dean of Perfection`: remove a hone counter from each exiled card owned by active
+                    let honed: Vec<ObjId> = game
+                        .exile
+                        .iter()
+                        .copied()
+                        .filter(|&c| game.obj(c).uvilda_hone_owner == Some(active) && game.obj(c).counter("hone") > 0)
+                        .collect();
+                    for c in honed {
+                        game.obj_mut(c).add_counters("hone", -1);
+                        if game.obj(c).counter("hone") == 0 {
+                            let ob = game.obj_mut(c);
+                            ob.uvilda_hone_owner = None;
+                            ob.uvilda_cast_discount = true;
+                            ob.may_play = Some((active, u32::MAX));
+                            ob.may_play_end_step = false;
+                        }
+                    }
                     "upkeep"
                 }
                 Step::Draw => "draw",
@@ -4923,6 +4952,7 @@ fn can_pay_cost_att(game: &Game, seat: Seat, id: ObjId, c: &CostDef, attached: O
                 cands[i + 1..].iter().any(|&b| game.obj(a).def.types.iter().any(|t| game.obj(b).def.types.contains(t)))
             })
         }
+        CostDef::RevealHandCost => true,
         CostDef::ChooseNumberAdditionalCost { .. } => true,
         CostDef::BackFromTheBrinkCost => {
             game.player(seat).graveyard.iter().any(|&c| game.has_type(c, CardType::Creature))
@@ -7016,6 +7046,13 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
                     }
                     AbilityDef::ManaAbility { make: ManaMake::IceCauldron, .. } => {
                         let m = game.obj(*id).ice_cauldron_mana.unwrap_or_default();
+                        (i, m, ManaKind::Other)
+                    }
+                    AbilityDef::ManaAbility { make: ManaMake::TazriCreatureColors, .. } => {
+                        let mut m = Mana::default();
+                        for c in game.colors(*id) {
+                            m.colored[c.index()] = 1;
+                        }
                         (i, m, ManaKind::Other)
                     }
                     // Heritage Druid: `getNetMana` while checking what's playable, its mana for each three it can tap
@@ -13418,6 +13455,10 @@ fn modified_cost_of_inner(
             .count() as u32;
         reduce += arts;
     }
+    // `Uvilda, Dean of Perfection`: costs {4} less to cast after last hone counter removed
+    if o_ex.uvilda_cast_discount {
+        reduce += 4;
+    }
     // `Jubilant Skybonder`: spells opponents cast targeting a creature you control with flying cost {2} more
     if let Some(st) = game.stack.last().filter(|st| st.card == id) {
         let mut tax = 0u32;
@@ -13565,11 +13606,17 @@ fn spend_as_any_color(game: &Game, seat: Seat, spell: Option<ObjId>, source: Obj
             g.obj(src).controller == seat && spell.is_some_and(|s| g.obj(s).counter("fetch") > 0)
         }
         EffectDef::CelestialDawnSpendAnyManaEffect => g.obj(src).controller == seat,
+        EffectDef::QuicksilverBlueManaEffect => spell.is_none() && src == source && g.obj(src).controller == seat,
+        EffectDef::ShareTheSpoilsPlayEffect => {
+            spell.is_some_and(|s| g.obj(s).exiled_with == Some((src, g.obj(src).zcc)))
+        }
         _ => false,
-    }) || spell.is_some_and(|s| game.obj(s).play_any_color)
-        || (spell.is_none()
-            && game.has_subtype(source, "Horror")
-            && game.grell_grants_eot.iter().any(|&(s, _, _)| s == seat))
+    }) || spell.is_some_and(|s| {
+        game.obj(s).play_any_color
+            || (game.obj(s).zone == Zone::Library && game.xanathar_eot.contains(&(seat, game.obj(s).owner)))
+    }) || (spell.is_none()
+        && game.has_subtype(source, "Horror")
+        && game.grell_grants_eot.iter().any(|&(s, _, _)| s == seat))
         || cards::spend_mana_as_any_color(game, seat, spell.unwrap_or(source))
 }
 
@@ -18099,7 +18146,7 @@ fn pay_cost_att(
             }
         }
         CostDef::CharmedPendantCost => {
-            let Some(&top) = game.player(seat).library.last() else {
+            let Some(&top) = game.player(seat).library.first() else {
                 return false;
             };
             game.move_to(top, Zone::Graveyard);
@@ -18135,6 +18182,7 @@ fn pay_cost_att(
                 game.obj_mut(c).exiled_with = Some((id, target_zcc));
             }
         }
+        CostDef::RevealHandCost => {}
         CostDef::TapOtherCreaturesPowerAtLeastCost { min_power } => {
             let pool: Vec<ObjId> = game
                 .battlefield
@@ -18580,6 +18628,7 @@ fn cost_text(c: &CostDef) -> String {
         CostDef::CelestialReunionCost => "choose a creature type and behold two creatures of that type".into(),
         CostDef::CharmedPendantCost => "mill a card".into(),
         CostDef::EyeOfOjerTaqCraftCost => "exile two permanents or graveyard cards that share a card type".into(),
+        CostDef::RevealHandCost => "reveal your hand".into(),
         CostDef::SacrificeSourceCost | CostDef::SacrificeAttachmentCost => "sacrifice it".into(),
         CostDef::UnattachCost => "unattach it".into(),
         CostDef::ExileSourceCost | CostDef::ExileAttachmentCost => "exile it".into(),
@@ -18918,6 +18967,40 @@ fn search_library_of(
     });
     if leonin_blocked || cards::cant_search_library(game, seat, owner, source) {
         return Some(Vec::new());
+    }
+    // `Opposition Agent`: an opponent controls you while searching your library and exiles found cards
+    if let Some((agent_src, agent_zcc, opp)) = game.battlefield.iter().copied().find_map(|s| {
+        let o = game.obj(s);
+        let is_agent = o.controller != seat
+            && o.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => {
+                    effects.iter().any(|e| matches!(e, EffectDef::OppositionAgentEffect))
+                }
+                _ => false,
+            });
+        is_agent.then_some((s, o.zcc, o.controller))
+    }) {
+        if seat == owner {
+            note_searched_own_library(game, seat);
+        }
+        let mut shown = game.player(owner).library.clone();
+        shown.sort_by(|a, b| game.obj(*a).name().cmp(game.obj(*b).name()));
+        game.searching = Some((shown, Vec::new()));
+        let chosen = search_library_cards_of(game, d, opp, owner, filter, min, max, source);
+        game.searching = None;
+        if let Some(found) = chosen {
+            for c in found {
+                if game.obj(c).zone == Zone::Library {
+                    game.move_to(c, Zone::Exile);
+                    let ob = game.obj_mut(c);
+                    ob.exiled_with = Some((agent_src, agent_zcc));
+                    ob.opp_agent_playable = Some(opp);
+                    ob.play_any_color = true;
+                }
+            }
+            return Some(Vec::new());
+        }
+        return None;
     }
     if seat == owner {
         note_searched_own_library(game, seat);
@@ -21687,6 +21770,17 @@ fn activate_mana_paying(
                 }
             }
             ManaMake::IceCauldron => game.obj(id).ice_cauldron_mana.unwrap_or_default(),
+            ManaMake::TazriCreatureColors => {
+                let cols = game.colors(id);
+                if cols.is_empty() {
+                    Mana::default()
+                } else {
+                    match mana_type_among(game, d, seat, choosing, &cols, false, true) {
+                        Some(Some(c)) => Mana::of(c, 1),
+                        _ => return false,
+                    }
+                }
+            }
             ManaMake::BenthicExplorers => {
                 let mut cols: Vec<Color> = Vec::new();
                 let mut cl = false;
@@ -21842,6 +21936,41 @@ fn activate_mana_paying(
             let n = m.total();
             let Some(c) = any_color(game, d, seat, choosing, n) else { return false };
             m = Mana::of(c, n);
+        } else if m.total() > 0 && game.any_static(|_, _, e| matches!(e, EffectDef::RealityTwistEffect)) {
+            let n = m.total();
+            if game.has_subtype(id, "Plains") {
+                m = Mana::of(Color::R, n);
+            } else if game.has_subtype(id, "Swamp") {
+                m = Mana::of(Color::G, n);
+            } else if game.has_subtype(id, "Mountain") {
+                m = Mana::of(Color::W, n);
+            } else if game.has_subtype(id, "Forest") {
+                m = Mana::of(Color::B, n);
+            }
+        }
+        // `SasayasEssenceManaEffect`: for each other land you control with the same name, add 1 extra mana
+        if m.total() > 0
+            && game
+                .any_static(|g, s, e| matches!(e, EffectDef::SasayasEssenceManaEffect) && g.obj(s).controller == seat)
+        {
+            let lname = game.obj(id).name().to_string();
+            let others = game
+                .battlefield
+                .iter()
+                .filter(|&&b| {
+                    b != id
+                        && game.obj(b).controller == seat
+                        && game.has_type(b, CardType::Land)
+                        && game.obj(b).name() == lname
+                })
+                .count() as u32;
+            if others > 0 {
+                if let Some(c) = Color::ALL.into_iter().find(|c| m.colored[c.index()] > 0) {
+                    m.colored[c.index()] += others;
+                } else {
+                    m.colorless += others;
+                }
+            }
         }
     }
     // `TAPPED_FOR_MANA`: replacements of what it produces (Damping Sphere's {C})
@@ -24309,6 +24438,94 @@ pub(crate) fn refresh_becomes(game: &mut Game) {
                 ob.def = copy;
                 ob.becomes_base = None;
                 game.aegis_copies.push((src, sz, cr, cz));
+            }
+        }
+    }
+    // `DinosaurHeaddressEffect`: equipped creature is a copy of the last chosen exiled craft card
+    {
+        let dino_eqs: Vec<(ObjId, u32, ObjId, ObjId)> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter_map(|src| {
+                let o = game.obj(src);
+                let has_dino = o.def.abilities.iter().any(|a| match a {
+                    AbilityDef::SimpleStaticAbility { effects, .. } => {
+                        effects.iter().any(|e| matches!(e, EffectDef::DinosaurHeaddressEffect))
+                    }
+                    _ => false,
+                });
+                if !has_dino {
+                    return None;
+                }
+                let cr = game.attached(src)?;
+                let (cid, cz) = o.chosen?;
+                if game.obj(cid).zone == Zone::Exile && game.obj(cid).zcc == cz {
+                    Some((src, o.zcc, cr, cid))
+                } else {
+                    None
+                }
+            })
+            .collect();
+        for (src, sz, cr, cid) in dino_eqs {
+            let cz = game.obj(cr).zcc;
+            if !game.aegis_copies.iter().any(|&(e, ez, c, z)| e == src && ez == sz && c == cr && z == cz) {
+                let copy = game.obj(cid).def.clone();
+                let ob = game.obj_mut(cr);
+                if ob.printed_def.is_none() {
+                    ob.printed_def = Some(ob.def.clone());
+                }
+                ob.copied_def = Some(copy.clone());
+                ob.def = copy;
+                ob.becomes_base = None;
+                game.aegis_copies.push((src, sz, cr, cz));
+            }
+        }
+    }
+    // `VolrathsShapeshifterEffect`: while top card of your graveyard is a creature, copy its full text + `{2}: Discard a card.`
+    {
+        let volraths: Vec<(ObjId, Seat)> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|&id| {
+                let d = game.obj(id).printed_def.as_ref().unwrap_or(&game.obj(id).def);
+                d.abilities.iter().any(|a| match a {
+                    AbilityDef::SimpleStaticAbility { effects, .. } => {
+                        effects.iter().any(|e| matches!(e, EffectDef::VolrathsShapeshifterEffect))
+                    }
+                    _ => false,
+                })
+            })
+            .map(|id| (id, game.obj(id).controller))
+            .collect();
+        for (id, ctrl) in volraths {
+            let top_crea =
+                game.player(ctrl).graveyard.last().copied().filter(|&c| game.obj(c).def.is(CardType::Creature));
+            if let Some(tc) = top_crea {
+                let mut new_def = (*game.obj(tc).def).clone();
+                if let Ok(disc) = serde_json::from_str::<AbilityDef>(
+                    r#"{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{2}"}],"effects":[{"class":"DiscardControllerEffect","amount":1}],"rule":"{2}: Discard a card."}"#,
+                ) {
+                    if !new_def.abilities.contains(&disc) {
+                        new_def.abilities.push(disc);
+                    }
+                }
+                let arc = Arc::new(new_def);
+                let ob = game.obj_mut(id);
+                if ob.printed_def.is_none() {
+                    ob.printed_def = Some(ob.def.clone());
+                }
+                ob.copied_def = Some(arc.clone());
+                ob.def = arc;
+                ob.becomes_base = None;
+            } else if game.obj(id).copied_def.is_some() {
+                let ob = game.obj_mut(id);
+                ob.copied_def = None;
+                if let Some(printed) = ob.printed_def.take() {
+                    ob.def = printed;
+                }
+                ob.becomes_base = None;
             }
         }
     }
@@ -40757,7 +40974,17 @@ fn apply_each_effect(
             | EffectDef::AccessMazeEffect
             | EffectDef::DemonOfFatesDesignCastEffect
             | EffectDef::LeoninArbiterCantSearchEffect
-            | EffectDef::MetamorphicAlterationEffect => {}
+            | EffectDef::MetamorphicAlterationEffect
+            | EffectDef::OppositionAgentEffect
+            | EffectDef::DinosaurHeaddressEffect
+            | EffectDef::QuicksilverBlueManaEffect
+            | EffectDef::RealityTwistEffect
+            | EffectDef::SasayasEssenceManaEffect
+            | EffectDef::ShareTheSpoilsPlayEffect
+            | EffectDef::SharedFateReplacementEffect
+            | EffectDef::SharedFatePlayEffect
+            | EffectDef::SkillBorrowerEffect
+            | EffectDef::VolrathsShapeshifterEffect => {}
             EffectDef::GrantEmbalmTargetEotEffect => {
                 if let Some(&c) = objs.first() {
                     if game.obj(c).zone == Zone::Graveyard {
@@ -45691,7 +45918,7 @@ fn apply_each_effect(
                     for c in Color::ALL {
                         m.colored[c.index()] = game.obj(milled).def.cost.colored[c.index()];
                     }
-                    game.player_mut(controller).pool.add(m);
+                    game.player_mut(controller).add_pool_mana_flagged(m, false, false, 0);
                 }
             }
             EffectDef::CrampedVentsEffect => {
@@ -45718,7 +45945,7 @@ fn apply_each_effect(
             EffectDef::DuplicityEtbEffect => {
                 let (src, zcc) = source;
                 for _ in 0..5 {
-                    if let Some(&top) = game.player(controller).library.last() {
+                    if let Some(&top) = game.player(controller).library.first() {
                         game.move_to(top, Zone::Exile);
                         let ob = game.obj_mut(top);
                         ob.exiled_with = Some((src, zcc));
@@ -45885,10 +46112,12 @@ fn apply_each_effect(
                 }
                 let seats = game.seats();
                 for s in 0..seats {
-                    game.player_mut(s).life = 20;
-                    game.player_mut(s).poison = 0;
-                    game.player_mut(s).energy = 0;
-                    game.player_mut(s).pool = Mana::default();
+                    let p = game.player_mut(s);
+                    p.life = 20;
+                    p.counters.clear();
+                    p.mana_pool = Mana::default();
+                    p.pool_units.clear();
+                    p.pool_source_flags.clear();
                     shuffle_library(game, s);
                     draw(game, s, 7);
                 }
@@ -46088,6 +46317,406 @@ fn apply_each_effect(
                             ob.may_play_end_step = false;
                         }
                     }
+                }
+            }
+            EffectDef::DinosaurHeaddressChooseEffect => {
+                let (src, zcc) = source;
+                let mats: Vec<ObjId> = game
+                    .exile
+                    .iter()
+                    .copied()
+                    .filter(|&c| game.obj(c).exiled_with == Some((src, zcc)) && game.obj(c).def.is(CardType::Creature))
+                    .collect();
+                if !mats.is_empty() {
+                    if let Some(chosen) = choose_cards(
+                        game,
+                        d,
+                        controller,
+                        &mats,
+                        &mats,
+                        1,
+                        1,
+                        "exiled creature card used to craft Dinosaur Headdress",
+                    ) {
+                        if let Some(&cid) = chosen.first() {
+                            let cz = game.obj(cid).zcc;
+                            game.obj_mut(src).chosen = Some((cid, cz));
+                            refresh_becomes(game);
+                        }
+                    }
+                }
+            }
+            EffectDef::QuicksilverElementalEffect => {
+                let (src, zcc) = source;
+                if let Some(&tgt) = objs.first() {
+                    if game.obj(src).zone == Zone::Battlefield
+                        && game.obj(src).zcc == zcc
+                        && game.obj(tgt).zone == Zone::Battlefield
+                    {
+                        let tz = game.obj(tgt).zcc;
+                        game.quicksilver_grants_eot.push((src, zcc, tgt, tz));
+                    }
+                }
+            }
+            EffectDef::SasayaFlipEffect => {
+                let (src, zcc) = source;
+                let lands_in_hand = game
+                    .player(controller)
+                    .hand
+                    .iter()
+                    .filter(|&&c| game.obj(c).def.is(CardType::Land))
+                    .count();
+                if lands_in_hand >= 7 && game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    let mut flipped = (*game.obj(src).def).clone();
+                    flipped.name = "Sasaya's Essence".into();
+                    flipped.types = vec![CardType::Enchantment];
+                    flipped.subtypes.clear();
+                    flipped.power = 0;
+                    flipped.toughness = 0;
+                    if let Ok(ab) = serde_json::from_str::<AbilityDef>(
+                        r#"{"class":"SimpleStaticAbility","effects":[{"class":"SasayasEssenceManaEffect"}],"rule":"Whenever a land you control is tapped for mana, for each other land you control with the same name, add one mana of any type that land produced."}"#,
+                    ) {
+                        flipped.abilities = vec![ab];
+                    }
+                    let ob = game.obj_mut(src);
+                    if ob.printed_def.is_none() {
+                        ob.printed_def = Some(ob.def.clone());
+                    }
+                    ob.def = Arc::new(flipped);
+                }
+            }
+            EffectDef::SavageSummoningEffect => {
+                game.savage_summoning_eot.push(controller);
+            }
+            EffectDef::SenTripletsEffect => {
+                if let Some(&opp) = players.first() {
+                    game.sen_triplets_eot.push((controller, opp));
+                }
+            }
+            EffectDef::ShareTheSpoilsExileEachEffect => {
+                let (src, zcc) = source;
+                let seats = game.seats();
+                for offset in 0..seats {
+                    let s = (controller + offset) % seats;
+                    if game.player(s).lost {
+                        continue;
+                    }
+                    if let Some(&top) = game.player(s).library.first() {
+                        game.move_to(top, Zone::Exile);
+                        game.obj_mut(top).exiled_with = Some((src, zcc));
+                    }
+                }
+            }
+            EffectDef::ShareTheSpoilsExileTopEffect => {
+                let (src, zcc) = source;
+                let who = game.active.unwrap_or(controller);
+                if let Some(&top) = game.player(who).library.first() {
+                    game.move_to(top, Zone::Exile);
+                    game.obj_mut(top).exiled_with = Some((src, zcc));
+                }
+            }
+            EffectDef::TakklemaggotEffect => {
+                let (src, _) = source;
+                let chooser = players.first().copied().unwrap_or(controller);
+                if game.obj(src).zone == Zone::Graveyard {
+                    let creatures: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|&c| game.has_type(c, CardType::Creature))
+                        .collect();
+                    let picked = if !creatures.is_empty() {
+                        choose_cards(
+                            game,
+                            d,
+                            chooser,
+                            &creatures,
+                            &creatures,
+                            1,
+                            1,
+                            "creature for Takklemaggot to enchant",
+                        )
+                        .and_then(|v| v.into_iter().next())
+                    } else {
+                        None
+                    };
+                    if let Some(cr) = picked {
+                        enter_battlefield(game, d, src, controller, false);
+                        if game.obj(src).zone == Zone::Battlefield && game.obj(cr).zone == Zone::Battlefield {
+                            let cz = game.obj(cr).zcc;
+                            game.attach_to(src, cr, cz);
+                        }
+                    } else {
+                        enter_battlefield(game, d, src, controller, false);
+                        if game.obj(src).zone == Zone::Battlefield {
+                            let mut non_aura = (*game.obj(src).def).clone();
+                            non_aura.subtypes.retain(|s| s != "Aura");
+                            non_aura.abilities.clear();
+                            let ob = game.obj_mut(src);
+                            if ob.printed_def.is_none() {
+                                ob.printed_def = Some(ob.def.clone());
+                            }
+                            ob.def = Arc::new(non_aura);
+                            let nz = ob.zcc;
+                            game.takklemaggot_curse.push((src, nz, chooser));
+                        }
+                    }
+                }
+            }
+            EffectDef::TawnossCoffinExileEffect => {
+                let (src, zcc) = source;
+                if let Some(&cr) = objs.first() {
+                    if game.obj(cr).zone == Zone::Battlefield {
+                        let auras: Vec<ObjId> = game
+                            .battlefield
+                            .iter()
+                            .copied()
+                            .filter(|&a| game.attached(a) == Some(cr) && game.has_subtype(a, "Aura"))
+                            .collect();
+                        let counters = game.obj(cr).counters.clone();
+                        game.move_to(cr, Zone::Exile);
+                        game.obj_mut(cr).exiled_with = Some((src, zcc));
+                        for &a in &auras {
+                            if game.obj(a).zone == Zone::Battlefield {
+                                game.move_to(a, Zone::Exile);
+                                game.obj_mut(a).exiled_with = Some((src, zcc));
+                            }
+                        }
+                        game.tawnos_coffins.push(crate::state::TawnosCoffinExile {
+                            coffin: src,
+                            coffin_zcc: zcc,
+                            creature: cr,
+                            auras,
+                            counters,
+                        });
+                    }
+                }
+            }
+            EffectDef::TawnossCoffinReturnEffect => {
+                let (src, zcc) = source;
+                let mut entries = Vec::new();
+                let mut rest = Vec::new();
+                for e in std::mem::take(&mut game.tawnos_coffins) {
+                    if e.coffin == src && e.coffin_zcc == zcc {
+                        entries.push(e);
+                    } else {
+                        rest.push(e);
+                    }
+                }
+                game.tawnos_coffins = rest;
+                for entry in entries {
+                    if game.obj(entry.creature).zone == Zone::Exile {
+                        let owner = game.obj(entry.creature).owner;
+                        enter_battlefield(game, d, entry.creature, owner, true);
+                        if game.obj(entry.creature).zone == Zone::Battlefield {
+                            for (cname, n) in entry.counters {
+                                if n > 0 {
+                                    put_counters(game, entry.creature, &cname, n, owner);
+                                }
+                            }
+                            let cz = game.obj(entry.creature).zcc;
+                            for a in entry.auras {
+                                if game.obj(a).zone == Zone::Exile {
+                                    let aowner = game.obj(a).owner;
+                                    enter_battlefield(game, d, a, aowner, false);
+                                    if game.obj(a).zone == Zone::Battlefield
+                                        && game.obj(entry.creature).zone == Zone::Battlefield
+                                    {
+                                        game.attach_to(a, entry.creature, cz);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::TazriMillEffect => {
+                let mut milled: Vec<ObjId> = Vec::new();
+                for _ in 0..5 {
+                    if let Some(&top) = game.player(controller).library.first() {
+                        game.move_to(top, Zone::Graveyard);
+                        milled.push(top);
+                    }
+                }
+                for c in milled {
+                    if game.obj(c).zone == Zone::Graveyard
+                        && game.obj(c).def.is(CardType::Creature)
+                        && game.obj(c).def.abilities.iter().any(|a| a.activated().is_some())
+                    {
+                        game.move_to(c, Zone::Hand);
+                    }
+                }
+            }
+            EffectDef::ToralfExcessDamageEffect => {
+                let amt = item.x.max(0);
+                if amt > 0 {
+                    if let Some(t) = legal_target(0) {
+                        deal_damage_with(game, Some(d), source.0, t, amt, false, false);
+                    }
+                }
+            }
+            EffectDef::UvildaExileHoneEffect => {
+                let cands: Vec<ObjId> = game
+                    .player(controller)
+                    .hand
+                    .iter()
+                    .copied()
+                    .filter(|&c| game.obj(c).def.is(CardType::Instant) || game.obj(c).def.is(CardType::Sorcery))
+                    .collect();
+                if !cands.is_empty() {
+                    if let Some(chosen) = choose_cards(
+                        game,
+                        d,
+                        controller,
+                        &cands,
+                        &cands,
+                        0,
+                        1,
+                        "instant or sorcery card from your hand to exile with three hone counters",
+                    ) {
+                        if let Some(&c) = chosen.first() {
+                            game.move_to(c, Zone::Exile);
+                            let ob = game.obj_mut(c);
+                            ob.add_counters("hone", 3);
+                            ob.uvilda_hone_owner = Some(controller);
+                        }
+                    }
+                }
+            }
+            EffectDef::NassariExileOpponentsTopEffect => {
+                let turn = game.turn;
+                let seats = game.seats();
+                for offset in 1..seats {
+                    let opp = (controller + offset) % seats;
+                    if game.player(opp).lost {
+                        continue;
+                    }
+                    if let Some(&top) = game.player(opp).library.first() {
+                        game.move_to(top, Zone::Exile);
+                        let ob = game.obj_mut(top);
+                        ob.may_play = Some((controller, turn));
+                        ob.may_play_end_step = false;
+                        ob.play_any_color = true;
+                    }
+                }
+            }
+            EffectDef::VesuvanDoppelgangerCopyEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    let creatures: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|&c| c != src && game.has_type(c, CardType::Creature))
+                        .collect();
+                    if !creatures.is_empty()
+                        && matches!(choose_use(game, d, controller, "Copy a creature on the battlefield?"), Some(true))
+                    {
+                        if let Some(chosen) =
+                            choose_cards(game, d, controller, &creatures, &creatures, 1, 1, "creature to copy")
+                        {
+                            if let Some(&tgt) = chosen.first() {
+                                let keep_colors = game.obj(src).def.colors.clone();
+                                let mut new_def = (*game.obj(tgt).copiable()).clone();
+                                new_def.colors = keep_colors;
+                                if let Ok(upkeep) = serde_json::from_str::<AbilityDef>(
+                                    r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"upkeep","who":"you"},"optional":true,"effects":[{"class":"VesuvanDoppelgangerCopyEffect"}],"rule":"At the beginning of your upkeep, you may have this creature become a copy of target creature, except it doesn't copy that creature's color and it has this ability."}"#,
+                                ) {
+                                    new_def.abilities.push(upkeep);
+                                }
+                                let arc = Arc::new(new_def);
+                                let ob = game.obj_mut(src);
+                                if ob.printed_def.is_none() {
+                                    ob.printed_def = Some(ob.def.clone());
+                                }
+                                ob.copied_def = Some(arc.clone());
+                                ob.def = arc;
+                                ob.becomes_base = None;
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::VesuvanShapeshifterCopyEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
+                    let creatures: Vec<ObjId> = game
+                        .battlefield
+                        .iter()
+                        .copied()
+                        .filter(|&c| c != src && game.has_type(c, CardType::Creature))
+                        .collect();
+                    if !creatures.is_empty()
+                        && matches!(choose_use(game, d, controller, "Copy another creature?"), Some(true))
+                    {
+                        if let Some(chosen) =
+                            choose_cards(game, d, controller, &creatures, &creatures, 1, 1, "creature to copy")
+                        {
+                            if let Some(&tgt) = chosen.first() {
+                                let mut new_def = (*game.obj(tgt).copiable()).clone();
+                                if let Ok(upkeep) = serde_json::from_str::<AbilityDef>(
+                                    r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"upkeep","who":"you"},"optional":true,"effects":[{"class":"TurnSourceFaceDownEffect"}],"rule":"At the beginning of your upkeep, you may turn this creature face down."}"#,
+                                ) {
+                                    new_def.abilities.push(upkeep);
+                                }
+                                let arc = Arc::new(new_def);
+                                let ob = game.obj_mut(src);
+                                if ob.printed_def.is_none() {
+                                    ob.printed_def = Some(ob.def.clone());
+                                }
+                                ob.copied_def = Some(arc.clone());
+                                ob.def = arc;
+                                ob.becomes_base = None;
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::TurnSourceFaceDownEffect => {
+                let (src, zcc) = source;
+                if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc && !game.obj(src).face_down {
+                    let ob = game.obj_mut(src);
+                    ob.face_down = true;
+                    ob.copied_def = None;
+                    if let Some(printed) = ob.printed_def.take() {
+                        ob.def = printed;
+                    }
+                    ob.becomes_base = None;
+                }
+            }
+            EffectDef::WordOfCommandEffect => {
+                if let Some(&opp) = players.first() {
+                    let hand = game.player(opp).hand.clone();
+                    if !hand.is_empty() {
+                        if let Some(chosen) = choose_cards(
+                            game,
+                            d,
+                            controller,
+                            &hand,
+                            &hand,
+                            1,
+                            1,
+                            "card in target opponent's hand to play",
+                        ) {
+                            if let Some(&c) = chosen.first() {
+                                if game.obj(c).zone == Zone::Hand {
+                                    if game.obj(c).def.is(CardType::Land) {
+                                        if game.player(opp).lands_played < lands_per_turn(game, opp) {
+                                            game.player_mut(opp).lands_played += 1;
+                                            enter_battlefield(game, d, c, opp, false);
+                                        }
+                                    } else {
+                                        let _ = cast(game, d, opp, c);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            EffectDef::XanatharEffect => {
+                if let Some(&opp) = players.first() {
+                    game.xanathar_eot.push((controller, opp));
                 }
             }
             EffectDef::HeartOfBogardanEffect => {
@@ -48946,7 +49575,8 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         ask_aquamorph_pt(game, d, id, controller);
     }
     if !game.obj(id).face_down {
-        let grell_etb = game.triggers([id], |_, _, _, t| matches!(t, Trigger::EntersOrYourUpkeep));
+        let grell_etb =
+            game.triggers([id], |_, _, _, t| matches!(t, Trigger::EntersOrYourUpkeep | Trigger::EntersOrOpponentLoses));
         game.pending.extend(grell_etb);
     }
     if game.obj(id).jade_orb_hexproof {
@@ -56333,6 +56963,8 @@ fn on_attached_to_creature(game: &mut Game, d: &mut dyn Decider, id: ObjId, to: 
         return;
     }
     let controller = game.obj(id).controller;
+    let att_fired = game.triggers([id], |_, _, _, t| matches!(t, Trigger::BecomesAttachedToCreature));
+    game.pending.extend(att_fired);
     let def = game.obj(id).def.clone();
     for a in &def.abilities {
         let AbilityDef::AsBecomesAttachedToCreatureSourceAbility { effects, .. } = a else { continue };
@@ -57452,6 +58084,11 @@ fn cleanup(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
     game.leonin_paid_eot.clear();
     game.krovikan_died.clear();
     game.martyrdom_redirects.clear();
+    game.quicksilver_grants_eot.clear();
+    game.savage_summoning_eot.clear();
+    game.sen_triplets_eot.clear();
+    game.share_spoils_used.clear();
+    game.xanathar_eot.clear();
     game.melee_delayed.clear();
     end_control(game, true);
     game.must_block_from.clear();

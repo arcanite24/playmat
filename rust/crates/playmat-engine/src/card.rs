@@ -2283,6 +2283,16 @@ pub enum Trigger {
     EntersOrYourUpkeep,
     /// `KayaSpiritsJusticeTriggeredAbility`: whenever 1+ creatures you control and/or creature cards in your gy are exiled
     YourCreaturesExiled,
+    /// `AsBecomesAttachedToCreatureSourceAbility`: as source becomes attached to a creature
+    BecomesAttachedToCreature,
+    /// `ShareTheSpoilsExileETBAndPlayerLossAbility`: when source enters or an opponent loses the game
+    EntersOrOpponentLoses,
+    /// `ShareTheSpoilsExileCardWhenPlayACardAbility`: whenever a player plays a card exiled with source
+    ShareTheSpoilsCardPlayed,
+    /// `TawnossCoffinTriggeredAbility`: when source leaves the battlefield or becomes untapped
+    LeavesOrUntapsSource,
+    /// `ToralfGodOfFuryTriggeredAbility`: whenever an opponent's creature/planeswalker takes excess noncombat damage
+    OpponentExcessNoncombatDamage,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2681,6 +2691,8 @@ pub enum Condition {
     KrovikanVampireDealtDamageDied,
     /// `DemonOfFatesDesignCondition`: haven't used Demon of Fate's Design alt cost this turn
     DemonOfFatesDesignUnused,
+    /// `TazriStalwartSurvivorCondition`: source has another activated ability
+    SourceHasOtherActivatedAbility,
     /// `KytheonHeroOfAkrosCondition`: source and at least two other creatures attacked this combat
     SourceAndTwoOtherAttackedThisCombat,
     /// `AllLandsAreSubtypeCondition`: all lands on the battlefield have `subtype`
@@ -3617,6 +3629,8 @@ pub enum CostDef {
     CharmedPendantCost,
     /// `EyeOfOjerTaqTarget`: exile two other permanents/graveyard cards sharing a card type
     EyeOfOjerTaqCraftCost,
+    /// `RevealHandSourceControllerCost`: reveal your hand as an activation cost
+    RevealHandCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -9187,6 +9201,64 @@ pub enum EffectDef {
     MuseVesselExileEffect,
     /// `MuseVessel`: choose a card exiled with source; you may play it this turn
     MuseVesselPlayEffect,
+    /// `OppositionAgent`: control opponents while searching libraries; exile found cards to play with any color
+    OppositionAgentEffect,
+    /// `DinosaurHeaddressChooseEffect`: choose an exiled creature card used to craft source
+    DinosaurHeaddressChooseEffect,
+    /// `DinosaurHeaddressEffect`: equipped creature is a copy of the last chosen exiled craft card
+    DinosaurHeaddressEffect,
+    /// `QuicksilverElementalEffect`: source gains all activated abilities of target creature EOT
+    QuicksilverElementalEffect,
+    /// `QuickSilverElementalBlueManaEffect`: spend blue mana as any color for source's activated abilities
+    QuicksilverBlueManaEffect,
+    /// `RealityTwistEffect`: Plains->{R}, Swamps->{G}, Mountains->{W}, Forests->{B} when tapped for mana
+    RealityTwistEffect,
+    /// `SasayaOrochiAscendantFlipEffect`: if 7+ land cards in hand, flip into Sasaya's Essence
+    SasayaFlipEffect,
+    /// `SasayasEssenceManaEffect`: whenever a land you control is tapped for mana, add 1 mana per other land with same name
+    SasayasEssenceManaEffect,
+    /// `SavageSummoning`: next creature spell you cast this turn has flash, can't be countered, and enters with +1/+1 counter
+    SavageSummoningEffect,
+    /// `SenTriplets`: target opponent can't cast spells or activate abilities EOT; you may play cards from their hand
+    SenTripletsEffect,
+    /// `ShareTheSpoilsExileCardFromEveryoneEffect`: exile top card of each player's library linked to source
+    ShareTheSpoilsExileEachEffect,
+    /// `ShareTheSpoilsPlayExiledCardEffect`: active player may play a land or cast a spell exiled with source once/turn
+    ShareTheSpoilsPlayEffect,
+    /// `ShareTheSpoilsExileSingleCardEffect`: exile top card of that player's library linked to source
+    ShareTheSpoilsExileTopEffect,
+    /// `SharedFateReplacementEffect`: drawing a card exiles top card of chosen opponent's library face down instead
+    SharedFateReplacementEffect,
+    /// `SharedFatePlayEffect`: players may play cards they exiled with source
+    SharedFatePlayEffect,
+    /// `SkillBorrowerAbility`: if top card of your library is artifact or creature, source has its activated abilities
+    SkillBorrowerEffect,
+    /// `TakklemaggotEffect`: return attached to chosen creature, or as non-Aura dealing 1 damage on that player's upkeep
+    TakklemaggotEffect,
+    /// `TawnossCoffinEffect`: exile target creature and all attached Auras, noting counters
+    TawnossCoffinExileEffect,
+    /// `TawnossCoffinReturnEffect`: return exiled creature tapped with noted counters and attached exiled Auras
+    TawnossCoffinReturnEffect,
+    /// `TazriStalwartSurvivorMillEffect`: mill 5, put creature cards with non-mana activated abilities into hand
+    TazriMillEffect,
+    /// `ToralfGodOfFury`: deal excess noncombat damage (`item.x`) to any target other than that permanent
+    ToralfExcessDamageEffect,
+    /// `UvildaDeanOfPerfectionEffect`: may exile instant/sorcery from hand with 3 hone counters (cast for {4} less when last removed)
+    UvildaExileHoneEffect,
+    /// `NassariDeanOfExpressionEffect`: exile top card of each opponent's library; cast spells EOT with any color
+    NassariExileOpponentsTopEffect,
+    /// `VesuvanDoppelgangerCopyEffect`: may enter/upkeep copy creature keeping color and gaining upkeep copy ability
+    VesuvanDoppelgangerCopyEffect,
+    /// `VesuvanShapeshifterEffect`: may enter/turn-face-up copy another creature gaining upkeep turn-face-down ability
+    VesuvanShapeshifterCopyEffect,
+    /// `VesuvanShapeshifterFaceDownEffect`: turn source face down
+    TurnSourceFaceDownEffect,
+    /// `VolrathsShapeshifterEffect`: while top card of your gy is a creature, copy its full text plus `{2}: Discard a card.`
+    VolrathsShapeshifterEffect,
+    /// `WordOfCommandEffect`: look at target opponent's hand, choose a card, opponent plays/casts it if able
+    WordOfCommandEffect,
+    /// `XanatharGuildKingpin`: target opponent can't cast spells EOT; you may play top card of their library with any color
+    XanatharEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -11138,6 +11210,8 @@ pub enum ManaMake {
     BenthicExplorers,
     /// `IceCauldronAddManaEffect`: add Ice Cauldron's last noted mana
     IceCauldron,
+    /// `TazriStalwartSurvivorManaEffect`: add 1 mana of any of source creature's colors
+    TazriCreatureColors,
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -11427,6 +11501,7 @@ impl AbilityDef {
                 ManaMake::RedshiftPower => Mana { colored: [1; 5], ..Mana::default() },
                 ManaMake::BenthicExplorers => Mana { colored: [1; 5], colorless: 1 },
                 ManaMake::IceCauldron => Mana { colored: [1; 5], colorless: 1 },
+                ManaMake::TazriCreatureColors => Mana { colored: [1; 5], colorless: 0 },
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })
