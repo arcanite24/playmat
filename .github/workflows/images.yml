@@ -153,7 +153,7 @@ jobs:
           - image: server
             cache-mode: min
           - image: web
-            cache-mode: max
+            cache-mode: min
           - image: updater
             cache-mode: max
     steps:

@@ -52,7 +52,8 @@ COPY rust/ .
 COPY --from=build /opt/xmage/.commit /tmp/.after-build
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     CARGO_BUILD_JOBS=2 cargo build --release --locked -p playmat-gateway -p playmat-ai --bin playmat-gateway --bin playmat-ai-bridge \
- && cp target/release/playmat-gateway target/release/playmat-ai-bridge /usr/local/bin/
+ && cp target/release/playmat-gateway target/release/playmat-ai-bridge /usr/local/bin/ \
+ && rm -rf target
 
 FROM ${JAVA_IMAGE}
 ARG JAVA_RUNTIME

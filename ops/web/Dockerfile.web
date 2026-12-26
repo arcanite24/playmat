@@ -36,8 +36,15 @@ FROM --platform=$BUILDPLATFORM rust:1.94-slim-bookworm AS wasm-ai
 WORKDIR /src/rust
 RUN rustup target add wasm32-unknown-unknown
 COPY rust/ ./
-RUN CARGO_BUILD_JOBS=1 RUSTFLAGS="-C target-feature=+simd128" \
-    cargo build --release -p playmat-browser-ai-wasm --target wasm32-unknown-unknown
+# Serialize after web and caddy stages so Node/Go and rustc do not compete for runner RAM.
+COPY --from=build /app/dist/index.html /tmp/.after-web
+COPY --from=caddy /usr/bin/caddy /tmp/.after-caddy
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    CARGO_BUILD_JOBS=1 RUSTFLAGS="-C target-feature=+simd128" \
+    cargo build --release --locked -p playmat-browser-ai-wasm --target wasm32-unknown-unknown \
+ && mkdir -p /out \
+ && cp target/wasm32-unknown-unknown/release/playmat_browser_ai_wasm.wasm /out/playmat_browser_ai.wasm \
+ && rm -rf target
 
 # Caddy with the per-address rate limit module, pinned to a known commit (2026-06-12)
 FROM --platform=$BUILDPLATFORM caddy:${CADDY_VERSION}-builder-alpine AS caddy
@@ -47,5 +54,5 @@ RUN GOOS=$TARGETOS GOARCH=$TARGETARCH xcaddy build --with github.com/mholt/caddy
 FROM caddy:${CADDY_VERSION}-alpine
 COPY --from=caddy /usr/bin/caddy /usr/bin/caddy
 COPY --from=build /app/dist /srv
-COPY --from=wasm-ai /src/rust/target/wasm32-unknown-unknown/release/playmat_browser_ai_wasm.wasm /srv/wasm/playmat_browser_ai.wasm
+COPY --from=wasm-ai /out/playmat_browser_ai.wasm /srv/wasm/playmat_browser_ai.wasm
 COPY ops/web/Caddyfile ops/web/sites-https.caddy ops/web/sites-external.caddy ops/web/sites-external-host.caddy /etc/caddy/
