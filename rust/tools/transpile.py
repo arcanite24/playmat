@@ -1023,6 +1023,8 @@ CONDITIONS = {'KickedCondition.ONCE': {'c': 'kicked'},
               'SourceOnBattlefieldOrCommandZoneCondition.instance': {'c': 'source_on_battlefield_or_command_zone'},
               'YavimayaBloomsageCondition.instance': {'c': 'target_creature_power_at_least', 'n': 7},
               'WeatheredSentinelsCanAttackSomeoneCondition.instance': {'c': 'weathered_sentinels_can_attack_someone'},
+              'KrovikanVampireCondition.instance': {'c': 'krovikan_vampire_dealt_damage_died'},
+              'DemonOfFatesDesignCondition.instance': {'c': 'demon_of_fates_design_unused'},
               'AvatarAangCondition.instance': {'c': 'avatar_aang_all_four_bends'},
               'CitysBlessingCondition.instance': {'c': 'citys_blessing'},
               'EnduringStoryCondition.instance': {'c': 'enduring_story'},
@@ -2042,7 +2044,8 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'JabarisInfluenceWatcher', 'EldaConjurerofSpectacleWatcher', 'CaptainNghathrodWatcher',
                  'GhostOfRamirezDePietroWatcher', 'BoseijuWhoSheltersAllWatcher', 'WookieeMysticWatcher',
                  'CreatedTokenWatcher', 'StubbornBurrowFiendWatcher', 'BlockedOrBeenBlockedSinceYourLastUpkeepWatcher',
-                 'ViviensStampedeWatcher', 'UrzasMiterWatcher'}
+                 'ViviensStampedeWatcher', 'UrzasMiterWatcher', 'CyclopeanTombCounterWatcher',
+                 'DemonOfFatesDesignWatcher', 'AccessMazeWatcher', 'KrovikanVampireWatcher'}
 
 # abilities every card has, which the constructor doesn't add
 IMPLICIT = {'SpellAbility', 'PlayLandAbility', 'AdventureCardSpellAbility', 'OmenCardSpellAbility', 'PrepareCardSpellAbility'}
@@ -2349,6 +2352,8 @@ class Translator:
             return {'v': 'counters_on_permanents', 'counter': '', 'filter': [YOU, dict(CREATURE)]}
         if arg == 'StoneDrakeDynamicValue.instance':
             return {'v': 'controller_spells_cast_this_turn'}
+        if arg == 'CoramTheUndertakerValue.instance':
+            return {'v': 'max_creature_power_all_graveyards'}
         if arg == 'VishKalBloodArbiterDynamicValue.instance':
             return {'v': 'times', 'of': {'v': 'x'}, 'n': -1}
         if arg == 'SarkhansScornValue.instance':
@@ -8315,6 +8320,68 @@ class Translator:
             return {'class': 'GrimoireThiefCounterEffect'}
         if cls == 'WeatheredSentinelsAttackerReplacementEffect' and not args:
             return {'class': 'WeatheredSentinelsRestrictionEffect'}
+        if cls == 'CamouflageEffect' and not args:
+            return {'class': 'CamouflageEffect'}
+        if cls == 'CelestialDawnToPlainsEffect' and not args:
+            return {'class': 'CelestialDawnToPlainsEffect'}
+        if cls == 'CelestialDawnToWhiteEffect' and not args:
+            return {'class': 'CelestialDawnToWhiteEffect'}
+        if cls == 'CelestialDawnSpendAnyManaEffect' and not args:
+            return {'class': 'CelestialDawnSpendAnyManaEffect'}
+        if cls == 'CelestialDawnSpendColorlessManaEffect' and not args:
+            return {'class': 'CelestialDawnSpendColorlessManaEffect'}
+        if cls == 'CelestialReunionEffect' and not args:
+            return {'class': 'CelestialReunionEffect'}
+        if cls == 'ChorusOfTheConclaveReplacementEffect' and not args:
+            return {'class': 'ChorusOfTheConclaveEffect'}
+        if cls == 'ChorusOfTheConclaveReplacementEffect2' and not args:
+            return {'class': 'InfoEffect'}
+        if cls == 'CrampedVentsEffect' and not args:
+            return {'class': 'CrampedVentsEffect'}
+        if cls == 'AccessMazeEffect' and not args:
+            return {'class': 'AccessMazeEffect'}
+        if cls == 'BecomeSwampEffect' and not args:
+            return {'class': 'CyclopeanTombBecomeSwampEffect'}
+        if cls == 'CyclopeanTombCreateTriggeredEffect' and not args:
+            return {'class': 'CyclopeanTombCreateTriggeredEffect'}
+        if cls == 'DemonOfFatesDesignCastEffect' and not args:
+            return {'class': 'DemonOfFatesDesignCastEffect'}
+        if cls == 'DuplicityEffect' and not args:
+            return {'class': 'DuplicityEtbEffect'}
+        if cls == 'DuplicityExileHandEffect' and not args:
+            return {'class': 'DuplicityExileHandEffect'}
+        if cls == 'EntersBattlefieldEffect' and len(args) >= 1:
+            return {'class': '_EntersBattlefieldEffect', 'effects': [self.effect(args[0])]}
+        if cls == 'ChooseCardTypeEffect' and not args:
+            return {'class': 'ApexObservatoryChooseCardTypeEffect'}
+        if cls == 'ApexObservatoryEffect' and not args:
+            return {'class': 'ApexObservatoryFreeCastEffect'}
+        if cls == 'IceCauldronExileEffect' and not args:
+            return {'class': 'IceCauldronExileEffect'}
+        if cls == 'IceCauldronNoteManaEffect' and not args:
+            return {'class': 'IceCauldronNoteManaEffect'}
+        if cls == 'KarnPlayerExileEffect' and not args:
+            return {'class': 'KarnPlayerExileEffect'}
+        if cls == 'KarnLiberatedEffect' and not args:
+            return {'class': 'KarnLiberatedRestartEffect'}
+        if cls == 'KayaSpiritsJusticeExileEffect' and not args:
+            return {'class': 'KayaSpiritsJusticeExileEffect'}
+        if cls == 'KrovikanVampireEffect' and not args:
+            return {'class': 'KrovikanVampireEffect'}
+        if cls == 'LeoninArbiterCantSearchEffect' and len(args) == 1:
+            return {'class': 'LeoninArbiterCantSearchEffect'}
+        if cls == 'MartyrdomGainAbilityTargetEffect' and not args:
+            return {'class': 'MartyrdomGainAbilityTargetEffect'}
+        if cls == 'MasterWarcraftChooseAttackersEffect' and not args:
+            return {'class': 'MasterWarcraftChooseAttackersEffect'}
+        if cls == 'ChooseACreature' and not args:
+            return {'class': 'ChooseCreatureEffect', 'filter': [CREATURE]}
+        if cls == 'MetamorphicAlterationEffect' and not args:
+            return {'class': 'MetamorphicAlterationEffect'}
+        if cls == 'MuseVesselExileEffect' and not args:
+            return {'class': 'MuseVesselExileEffect'}
+        if cls == 'OneShotNonTargetEffect' and len(args) == 3 and 'MuseVesselAdjuster' in args[2]:
+            return {'class': 'MuseVesselPlayEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -10800,6 +10867,10 @@ class Translator:
             return {'class': 'ConditionalManaAbility', 'java': cls, 'amount': 1, 'no_tap': True,
                     'cost': [self.cost(args[2])], 'sacrificed_land_mana': True}
         if cls == 'SimpleManaAbility' and len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD' \
+                and canonical(args[1]) == 'new IceCauldronAddManaEffect()' \
+                and canonical(args[2]) == 'new TapSourceCost()':
+            return {'class': 'ManaAbility', 'java': cls, 'make': {'k': 'ice_cauldron'}, 'cost': []}
+        if cls == 'SimpleManaAbility' and len(args) == 3 and args[0].strip() == 'Zone.BATTLEFIELD' \
                 and canonical(args[1]) == 'new ThroneOfEldraineManaEffect()' \
                 and canonical(args[2]) == 'new TapSourceCost()':
             return {'class': 'ChosenColorManaAbility', 'java': cls, 'amount': 4, 'monocolored_chosen_only': True}
@@ -11363,6 +11434,10 @@ class Translator:
             return a
         # a granted `CompoundAbility(a, b, ...)` (inline or local var) and `EntersBattlefieldEffect` in a `SimpleStaticAbility`
         if cls == 'SimpleStaticAbility' and len(args) == 1:
+            if isinstance(self.vars.get(args[0].strip()), dict) \
+                    and self.vars[args[0].strip()].get('class') == '_EntersBattlefieldEffect':
+                return {'class': 'AsEntersBattlefieldAbility', 'java': cls,
+                        'effects': list(self.vars[args[0].strip()]['effects'])}
             stripped = self.strip_setters(canonical(args[0].strip()))
             if (eb := re.fullmatch(r'new EntersBattlefieldEffect\((.*)\)', stripped, re.S)) \
                     and balanced('x(' + eb.group(1) + ')'):
@@ -12932,6 +13007,10 @@ class Translator:
             return {'class': 'ActivateAsSorceryActivatedAbility', 'java': cls, 'effects': [{'class': 'CraftEffect'}],
                     'cost': [{'class': 'ManaCost', 'cost': args[0][1:-1]}, {'class': 'ExileSourceCost'},
                              {'class': 'ThroneGrimCaptainCraftCost'}], 'targets': []}
+        if cls == 'CraftAbility' and n == 3 and canonical(args[2]) == 'new EyeOfOjerTaqTarget()':
+            return {'class': 'ActivateAsSorceryActivatedAbility', 'java': cls, 'effects': [{'class': 'CraftEffect'}],
+                    'cost': [{'class': 'ManaCost', 'cost': args[0][1:-1]}, {'class': 'ExileSourceCost'},
+                             {'class': 'EyeOfOjerTaqCraftCost'}], 'targets': []}
         if cls == 'CraftAbility' and n >= 1 and re.fullmatch(r'"(\{[^"]*\})+"', args[0]):
             rest = args[1:]
             lo = hi = 1
@@ -15593,6 +15672,41 @@ class Translator:
                     ],
                     'optional': False,
                     'rule': 'Whenever a player plays a card exiled with {this}, you draw a card and convert {this}.'}
+        if cls == 'CharmedPendantAbility' and n == 0:
+            return {'class': 'SimpleActivatedAbility', 'java': cls,
+                    'cost': [{'class': 'TapSourceCost'}, {'class': 'CharmedPendantCost'}],
+                    'effects': [{'class': 'CharmedPendantManaEffect'}],
+                    'targets': [],
+                    'rule': "{T}, Mill a card: For each colored mana symbol in the milled card's mana cost, add one mana of that color. Activate only as an instant."}
+        if cls == 'CoramTheUndertakerStaticAbility' and n == 0:
+            return {'class': 'SimpleStaticAbility', 'java': cls,
+                    'effects': [{'class': 'CoramPlayFromGraveyardEffect'}],
+                    'rule': 'During each of your turns, you may play a land and cast a spell from among cards in graveyards that were put there from libraries this turn.'}
+        if cls == 'DuplicityEntersBattlefieldAbility' and n == 1:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'lost_control_source'},
+                    'effects': [{'class': 'DuplicityLoseControlEffect'}],
+                    'optional': False,
+                    'rule': "When you lose control of {this}, put all cards exiled with {this} into their owner's graveyard."}
+        if cls == 'GrellPhilosopherTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enters_or_your_upkeep'},
+                    'effects': [{'class': 'GrellPhilosopherEffect'}],
+                    'optional': False,
+                    'rule': 'When {this} enters and at the beginning of your upkeep, each Horror you control gains all activated abilities of target artifact an opponent controls until end of turn. You may spend blue mana as though it were mana of any color to activate those abilities.'}
+        if cls == 'KayaSpiritsJusticeTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'your_creatures_exiled'},
+                    'effects': [{'class': 'KayaSpiritsJusticeCopyEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever one or more creatures you control and/or creature cards in your graveyard are put into exile, you may choose a creature card from among them. Until end of turn, target token you control becomes a copy of it, except it has flying.'}
+        if cls == 'LeoninArbiterSpecialAction' and n == 1:
+            return {'class': 'SimpleActivatedAbility', 'java': cls,
+                    'may_activate': 'any',
+                    'cost': [{'class': 'ManaCost', 'cost': '{2}'}],
+                    'effects': [{'class': 'LeoninArbiterIgnoreEffect'}],
+                    'targets': [],
+                    'rule': 'Any player may pay {2} for that player to ignore this effect until end of turn.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -17529,6 +17643,12 @@ def card_statement(t, st, card, added, spell, modes, subtypes):
                           'effects': [],
                           'rule': "Casualty X. The copy isn't legendary and has starting loyalty X. <i>(As you cast this spell, you may sacrifice a creature with power X. When you do, copy this spell. The copy becomes a token.)</i>"})
             return
+        if st == 'this.addAbility(new CelestialReunionAbility())':
+            spell.setdefault('costs', []).append({'class': 'CelestialReunionCost'})
+            added.append({'class': 'SimpleStaticAbility', 'java': 'CelestialReunionAbility',
+                          'effects': [],
+                          'rule': 'As an additional cost to cast this spell, you may choose a creature type and behold two creatures of that type.'})
+            return
         before = len(added)
         if ability_statement(t, st, added):
             # sneak and awaken copy the spell ability as it is when they're made: what the card adds to it after
@@ -18117,6 +18237,12 @@ def ability_statement(t, st, added):
         return True
     m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(new SoundwaveSonicSpyTargetAdjuster\(\)\)', st)
     if m and isinstance(t.vars.get(m.group(1)), dict):
+        return True
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(KayaSpiritsJusticeAdjuster\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        ab = t.vars[m.group(1)]
+        ab['effects'] = [{'class': 'KayaSpiritsJusticeMinus2Effect'}]
+        ab['targets'] = []
         return True
     m = re.fullmatch(r'(\w+)\.setCostAdjuster\(WaytaTrainerProdigyAdjuster\.instance\)', st)
     if m and isinstance(t.vars.get(m.group(1)), dict):
@@ -19042,6 +19168,17 @@ def ability_statement(t, st, added):
     m = re.fullmatch(r'(\w+)\.addKickerCost\("([^"]+)"\)', st)
     if m and t.vars.get(m.group(1), {}).get('class') == 'KickerAbility':
         t.vars[m.group(1)].setdefault('extra_costs', []).append(m.group(2))
+        return True
+    # `EntersBattlefieldEffect var = new EntersBattlefieldEffect(e);` + `var.addEffect(e2);` (Eye of Ojer Taq)
+    m = re.fullmatch(r'EntersBattlefieldEffect (\w+)=new EntersBattlefieldEffect\((.*)\)', st, re.S)
+    if m and balanced('x(' + m.group(2) + ')'):
+        eb_args = split_args(m.group(2))
+        if eb_args:
+            t.vars[m.group(1)] = {'class': '_EntersBattlefieldEffect', 'effects': [t.effect(eb_args[0])]}
+            return True
+    m = re.fullmatch(r'(\w+)\.addEffect\((.*)\)', st, re.S)
+    if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == '_EntersBattlefieldEffect':
+        t.vars[m.group(1)]['effects'].append(t.effect(m.group(2)))
         return True
     # `((EntersBattlefieldEffect) ability.getEffects().get(0)).addEffect(e)` (Volvers): another effect on enter
     m = re.fullmatch(r'\(\(EntersBattlefieldEffect\)(\w+)\.getEffects\(\)\.get\(0\)\)\.addEffect\((.*)\)', st, re.S)

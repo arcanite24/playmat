@@ -634,6 +634,16 @@ pub struct Obj {
     pub jester_last_names: Vec<String>,
     /// starting loyalty override for `Ob Nixilis, the Adversary` Casualty X copy
     pub ob_nixilis_starting_loyalty: Option<i32>,
+    /// `CelestialReunionAbility`: creature type chosen when optional behold cost was paid
+    pub celestial_reunion_type: Option<String>,
+    /// `Apex Observatory`: chosen card type shared among two craft materials
+    pub apex_chosen_type: Option<CardType>,
+    /// `Ice Cauldron`: last noted type and amount of mana spent on activation
+    pub ice_cauldron_mana: Option<Mana>,
+    /// `Ice Cauldron`: exiled nonland card castable by `Seat` while it remains exiled
+    pub ice_cauldron_castable: Option<Seat>,
+    /// `Krovikan Vampire`: `(vampire_id, vampire_zcc, controller)` for sacrifice-on-lose-control
+    pub krovikan_owner: Option<(ObjId, u32, Seat)>,
 }
 
 impl Obj {
@@ -1947,6 +1957,29 @@ pub struct Game {
     pub bending_this_turn: Vec<(Seat, u8)>,
     /// `GuardianAngel`: `CLEANUP_STEP_PRE` delayed trigger triggers a priority pass in `Step::Cleanup`
     pub guardian_angel_cleanup: bool,
+    /// `Camouflage`: defending players assign blockers to random piles this turn
+    pub camouflage_eot: bool,
+    /// `Master Warcraft`: seat choosing attackers this turn
+    pub choose_attackers_eot: Option<Seat>,
+    /// `Chorus of the Conclave`: `(spell_id, zcc, extra_counters)` paid when casting a creature spell
+    pub chorus_extra_counters: Vec<(ObjId, u32, i32)>,
+    /// `Coram, the Undertaker`: `(coram_id, zcc)` used to play a land / cast a spell from graveyard this turn
+    pub coram_used_land: Vec<(ObjId, u32)>,
+    pub coram_used_spell: Vec<(ObjId, u32)>,
+    /// `Cyclopean Tomb`: seats with persistent upkeep triggers removing all mire counters from a land
+    pub cyclopean_tomb_upkeeps: Vec<Seat>,
+    /// `Apex Observatory`: `(seat, card_type)` next spell of that type cast this turn is free
+    pub apex_free_cast_eot: Vec<(Seat, CardType)>,
+    /// `Grell Philosopher`: `(seat, artifact_id, artifact_zcc)` Horrors controlled by `seat` gain its activated abilities EOT
+    pub grell_grants_eot: Vec<(Seat, ObjId, u32)>,
+    /// `Leonin Arbiter`: `(arbiter_id, arbiter_zcc, seat)` paid `{2}` to ignore cant-search EOT
+    pub leonin_paid_eot: Vec<(ObjId, u32, Seat)>,
+    /// `Krovikan Vampire`: `(vampire_id, vampire_zcc, victim_id, victim_zcc)` dealt damage by vampire and died this turn
+    pub krovikan_died: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `Kaya, Spirits' Justice`: most recent batch of exiled creature cards
+    pub kaya_exiled_creatures: Vec<ObjId>,
+    /// `Martyrdom`: `(dest_creature, dest_zcc, protected_target, amount)` redirect next 1 damage EOT
+    pub martyrdom_redirects: Vec<(ObjId, u32, Target, i32)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2905,6 +2938,18 @@ impl Game {
             chiss_goria_cast_used: Vec::new(),
             bending_this_turn: Vec::new(),
             guardian_angel_cleanup: false,
+            camouflage_eot: false,
+            choose_attackers_eot: None,
+            chorus_extra_counters: Vec::new(),
+            coram_used_land: Vec::new(),
+            coram_used_spell: Vec::new(),
+            cyclopean_tomb_upkeeps: Vec::new(),
+            apex_free_cast_eot: Vec::new(),
+            grell_grants_eot: Vec::new(),
+            leonin_paid_eot: Vec::new(),
+            krovikan_died: Vec::new(),
+            kaya_exiled_creatures: Vec::new(),
+            martyrdom_redirects: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3570,6 +3615,11 @@ impl Game {
             prowl_exiled_by: None,
             jester_last_names: Vec::new(),
             ob_nixilis_starting_loyalty: None,
+            celestial_reunion_type: None,
+            apex_chosen_type: None,
+            ice_cauldron_mana: None,
+            ice_cauldron_castable: None,
+            krovikan_owner: None,
         }));
         id
     }
@@ -4402,6 +4452,27 @@ impl Game {
             if s == "Island" && o.counter("flood") > 0 && o.def.is(CardType::Land) {
                 return true;
             }
+            if s == "Swamp" && o.counter("mire") > 0 && o.def.is(CardType::Land) {
+                return true;
+            }
+            if o.def.is(CardType::Land)
+                && self.battlefield.iter().any(|&src| {
+                    self.obj(src).controller == o.controller
+                        && self.obj(src).def.abilities.iter().any(|a| match a {
+                            AbilityDef::SimpleStaticAbility { effects, .. } => {
+                                effects.iter().any(|e| matches!(e, EffectDef::CelestialDawnToPlainsEffect))
+                            }
+                            _ => false,
+                        })
+                })
+            {
+                if s == "Plains" {
+                    return true;
+                }
+                if matches!(s, "Island" | "Swamp" | "Mountain" | "Forest") {
+                    return false;
+                }
+            }
             let attached_set: Option<Vec<String>> = self
                 .battlefield
                 .iter()
@@ -4740,6 +4811,12 @@ impl Game {
                             add(&af, &mut out);
                         }
                     }
+                    if matches!(e, EffectDef::CelestialDawnToPlainsEffect)
+                        && ctrl == o.controller
+                        && o.def.is(CardType::Land)
+                    {
+                        add(&AbilityDef::WhiteManaAbility { cost: Vec::new() }, &mut out);
+                    }
                     if let Some(given) = given_ability(e) {
                         if self.static_gives(e, *src, ctrl, id, given) {
                             add(given, &mut out);
@@ -4750,6 +4827,18 @@ impl Game {
         }
         for given in crate::rules::cards::abilities(self, id, lost_at) {
             add(&given, &mut out);
+        }
+        if !in_gy && o.zone == Zone::Battlefield && !self.grell_grants_eot.is_empty() && self.has_subtype(id, "Horror")
+        {
+            for &(seat, art, az) in &self.grell_grants_eot {
+                if seat == o.controller && self.obj(art).zone == Zone::Battlefield && self.obj(art).zcc == az {
+                    for ab in &self.obj(art).def.abilities {
+                        if ab.activated().is_some() || ab.mana().is_some() {
+                            add(ab, &mut out);
+                        }
+                    }
+                }
+            }
         }
         out
     }
@@ -5939,6 +6028,7 @@ impl Game {
             cg_turn != self.turn
                 || (!self.chiss_goria_cast_used.contains(&(cg_src, cg_turn)) && o.def.is(CardType::Artifact))
         }) && o.may_play_if.is_none_or(|f| f(self, seat))
+            || (o.zone == Zone::Exile && o.ice_cauldron_castable == Some(seat))
             || (o.zone == Zone::Exile
                 && self.active == Some(seat)
                 && o.exiled_with.is_some_and(|(src, sz)| {
@@ -6360,6 +6450,20 @@ impl Game {
             } else {
                 o.def.colors.clone()
             };
+        let celestial_seat = if o.zone == Zone::Battlefield || o.zone == Zone::Stack { o.controller } else { o.owner };
+        if !o.def.is(CardType::Land)
+            && self.battlefield.iter().any(|&src| {
+                self.obj(src).controller == celestial_seat
+                    && self.obj(src).def.abilities.iter().any(|a| match a {
+                        AbilityDef::SimpleStaticAbility { effects, .. } => {
+                            effects.iter().any(|e| matches!(e, EffectDef::CelestialDawnToWhiteEffect))
+                        }
+                        _ => false,
+                    })
+            })
+        {
+            return vec![crate::card::Color::W];
+        }
         for (target, zcc, cols, retain, _) in &self.color_overrides {
             if *target == id && *zcc == o.zcc {
                 if *retain {
@@ -7224,6 +7328,14 @@ impl Game {
                     .filter(|o| self.obj(*o).controller == you)
                     .map(|o| self.obj(o).def.cost.colored[c.index()] as i32)
                     .sum(),
+                Value::MaxCreaturePowerAllGraveyards => self
+                    .players
+                    .iter()
+                    .flat_map(|p| p.graveyard.iter().copied())
+                    .filter(|&c| self.obj(c).def.is(CardType::Creature))
+                    .map(|c| self.obj(c).def.power)
+                    .max()
+                    .unwrap_or(0),
             },
         }
     }
@@ -7465,6 +7577,14 @@ impl Game {
             }
             Condition::WeatheredSentinelsCanAttackSomeone => (0..self.seats())
                 .any(|s| s != you && !self.player(s).lost && self.player(s).attacked_players_last_turn.contains(&you)),
+            Condition::KrovikanVampireDealtDamageDied => {
+                let zcc = self.obj(source).zcc;
+                self.krovikan_died.iter().any(|&(v, vz, _, _)| v == source && vz == zcc)
+            }
+            Condition::DemonOfFatesDesignUnused => {
+                let zcc = self.obj(source).zcc;
+                !self.watch.used_alt_cost_sources.contains(&(source, zcc))
+            }
             Condition::CitysBlessing => self.player(you).citys_blessing,
             Condition::MaxSpeed => self.player(you).speed >= 4,
             // (Java's `StoriedContinuousEffect` gives it as effects apply, before the engine's next state check)

@@ -2279,6 +2279,10 @@ pub enum Trigger {
     AvatarAangBend,
     /// `ProwlStoicStrategistTriggeredAbility`: whenever a player plays a card exiled with source
     ProwlExiledPlayed,
+    /// `GrellPhilosopherTriggeredAbility`: when `{this}` enters or at the beginning of your upkeep
+    EntersOrYourUpkeep,
+    /// `KayaSpiritsJusticeTriggeredAbility`: whenever 1+ creatures you control and/or creature cards in your gy are exiled
+    YourCreaturesExiled,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2673,6 +2677,10 @@ pub enum Condition {
     AvatarAangAllFourBends,
     /// `WeatheredSentinelsCanAttackSomeoneCondition`: some opponent attacked you on their last turn
     WeatheredSentinelsCanAttackSomeone,
+    /// `KrovikanVampireCondition`: a creature dealt damage by source this turn died
+    KrovikanVampireDealtDamageDied,
+    /// `DemonOfFatesDesignCondition`: haven't used Demon of Fate's Design alt cost this turn
+    DemonOfFatesDesignUnused,
     /// `KytheonHeroOfAkrosCondition`: source and at least two other creatures attacked this combat
     SourceAndTwoOtherAttackedThisCombat,
     /// `AllLandsAreSubtypeCondition`: all lands on the battlefield have `subtype`
@@ -3603,6 +3611,12 @@ pub enum CostDef {
     ObNixilisCasualtyCost,
     /// `FishingPoleEffect`: tap Fishing Pole attached to source as an activation cost
     TapFishingPoleAttachmentCost,
+    /// `CelestialReunionAbility`: optional additional cost to choose a creature type and behold two creatures of it
+    CelestialReunionCost,
+    /// `CharmedPendantAbility`: put top card of library into graveyard (recorded in `cost_exiled`)
+    CharmedPendantCost,
+    /// `EyeOfOjerTaqTarget`: exile two other permanents/graveyard cards sharing a card type
+    EyeOfOjerTaqCraftCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -3970,6 +3984,8 @@ pub enum Value {
     },
     /// `ScarletSpiderBenReillyValue`: mana value of creature returned for web-slinging
     WebSlungMv,
+    /// `CoramTheUndertakerValue`: greatest power among creature cards in all graveyards
+    MaxCreaturePowerAllGraveyards,
     /// `VaziKeenNegotiatorNumberOfTokensCreated`: number of tokens with `subtype` you created this turn
     TokensCreatedSubtypeThisTurn {
         subtype: String,
@@ -9099,6 +9115,78 @@ pub enum EffectDef {
     WeatheredSentinelsRestrictionEffect,
     /// `KharnTheBetrayer`: reflexive trigger effect giving control of source to the chosen opponent
     KharnGiveControlEffect,
+    /// `CamouflageEffect`: this turn, defending players assign blockers to random piles
+    CamouflageEffect,
+    /// `CelestialDawnToPlainsEffect`: lands you control are Plains
+    CelestialDawnToPlainsEffect,
+    /// `CelestialDawnToWhiteEffect`: nonland cards/spells/permanents you own/control are white
+    CelestialDawnToWhiteEffect,
+    /// `CelestialDawnSpendAnyManaEffect`: spend white mana as mana of any color
+    CelestialDawnSpendAnyManaEffect,
+    /// `CelestialDawnSpendColorlessManaEffect`: spend nonwhite mana only as colorless
+    CelestialDawnSpendColorlessManaEffect,
+    /// `CelestialReunionEffect`: search for creature with MV <= X, to battlefield if beheld & matches chosen type
+    CelestialReunionEffect,
+    /// `CharmedPendantManaEffect`: add mana for each colored mana symbol in milled card's mana cost
+    CharmedPendantManaEffect,
+    /// `ChorusOfTheConclaveReplacementEffect`: may pay extra generic mana on creature spells for +1/+1 counters
+    ChorusOfTheConclaveEffect,
+    /// `CoramTheUndertakerStaticAbility`: play a land & cast a spell from graveyards put there from libraries this turn
+    CoramPlayFromGraveyardEffect,
+    /// `CrampedVentsEffect`: deal 6 damage to target opponent creature, gain excess damage as life
+    CrampedVentsEffect,
+    /// `AccessMazeEffect`: once each of your turns, cast a spell from hand paying life = MV
+    AccessMazeEffect,
+    /// `CyclopeanTomb.BecomeSwampEffect`: target land with mire counter is a Swamp
+    CyclopeanTombBecomeSwampEffect,
+    /// `CyclopeanTombCreateTriggeredEffect`: each of your upkeeps, remove all mire counters from a mired land
+    CyclopeanTombCreateTriggeredEffect,
+    /// `DemonOfFatesDesignCastEffect`: once each of your turns, cast an enchantment spell paying life = MV
+    DemonOfFatesDesignCastEffect,
+    /// `DuplicityEffect`: exile top 5 cards of your library face down linked to source
+    DuplicityEtbEffect,
+    /// `DuplicityExileHandEffect`: exile hand face down, put other cards you own exiled with source into hand
+    DuplicityExileHandEffect,
+    /// `Duplicity`: when you lose control of source, put all cards exiled with it into owners' graveyards
+    DuplicityLoseControlEffect,
+    /// `Apex Observatory`: choose a card type shared among two exiled craft materials
+    ApexObservatoryChooseCardTypeEffect,
+    /// `ApexObservatoryEffect`: next spell you cast this turn of chosen type can be cast without paying mana cost
+    ApexObservatoryFreeCastEffect,
+    /// `GrellPhilosopherEffect`: Horrors you control gain activated abilities of target opponent artifact EOT
+    GrellPhilosopherEffect,
+    /// `IceCauldronExileEffect`: exile a nonland card from hand; may cast while exiled
+    IceCauldronExileEffect,
+    /// `IceCauldronNoteManaEffect`: note type and amount of mana spent to pay activation cost
+    IceCauldronNoteManaEffect,
+    /// `KarnPlayerExileEffect`: target player exiles a card from their hand linked to source
+    KarnPlayerExileEffect,
+    /// `KarnLiberatedEffect`: restart the game leaving Karn-exiled non-Aura permanents in exile, then put onto bf
+    KarnLiberatedRestartEffect,
+    /// `KayaSpiritsJusticeCopyEffect`: target token becomes copy of exiled creature card with flying EOT
+    KayaSpiritsJusticeCopyEffect,
+    /// `KayaSpiritsJusticeExileEffect`: exile a card from a graveyard
+    KayaSpiritsJusticeExileEffect,
+    /// `KayaSpiritsJusticeAdjuster`: exile target creature you control and up to 1 per other player
+    KayaSpiritsJusticeMinus2Effect,
+    /// `KrovikanVampireEffect`: put creatures dealt damage by source this turn that died onto bf under your control
+    KrovikanVampireEffect,
+    /// `LeoninArbiterCantSearchEffect`: players can't search libraries unless they paid {2} this turn
+    LeoninArbiterCantSearchEffect,
+    /// `LeoninArbiterIgnoreEffect`: activating player ignores source's cant-search effect EOT
+    LeoninArbiterIgnoreEffect,
+    /// `MartyrdomGainAbilityTargetEffect`: target creature gains "{0}: redirect next 1 damage to it" EOT
+    MartyrdomGainAbilityTargetEffect,
+    /// `MartyrdomRedirectDamageTargetEffect`: redirect next 1 damage to any target to source creature
+    MartyrdomRedirectDamageEffect,
+    /// `MasterWarcraftChooseAttackersEffect`: you choose which creatures attack this turn
+    MasterWarcraftChooseAttackersEffect,
+    /// `MetamorphicAlterationEffect`: enchanted creature is a copy of the creature chosen by source
+    MetamorphicAlterationEffect,
+    /// `MuseVesselExileEffect`: target player exiles a card from hand linked to source
+    MuseVesselExileEffect,
+    /// `MuseVessel`: choose a card exiled with source; you may play it this turn
+    MuseVesselPlayEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -11048,6 +11136,8 @@ pub enum ManaMake {
     RedshiftPower,
     /// `BenthicExplorersManaEffect`: add 1 mana of any type the untapped opponent land could produce
     BenthicExplorers,
+    /// `IceCauldronAddManaEffect`: add Ice Cauldron's last noted mana
+    IceCauldron,
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -11336,6 +11426,7 @@ impl AbilityDef {
                 ManaMake::RhysticCave => Mana::default(),
                 ManaMake::RedshiftPower => Mana { colored: [1; 5], ..Mana::default() },
                 ManaMake::BenthicExplorers => Mana { colored: [1; 5], colorless: 1 },
+                ManaMake::IceCauldron => Mana { colored: [1; 5], colorless: 1 },
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })
