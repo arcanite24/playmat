@@ -7145,7 +7145,7 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             // (a handler's with no mana now isn't a source)
             .filter(|(i, m, _)| !matches!(o.def.abilities[*i], AbilityDef::CardManaAbility { .. }) || m.total() > 0)
             .map(|(i, m, k)| {
-                let taps_land = game.has_type(*id, CardType::Land) && !o.def.abilities[i].mana_no_tap();
+                let taps_land = game.has_type(*id, CardType::Land) && o.def.abilities[i].taps_source();
                 if taps_land && game.harvest_mage_eot.contains(&seat) {
                     (i, Mana { colored: [1; 5], ..Mana::default() }, ManaKind::AnyColor)
                 } else if taps_land
@@ -26867,11 +26867,11 @@ fn apply_each_effect(
                     p.printed_def = Some(p.until_end_of_turn_def.clone().unwrap_or_else(|| old.clone()));
                 }
                 p.def = earthbent(&old);
-                record_bend(game, controller, 2);
                 // still one once an animation until end of turn ends (Mutavault's)
                 if let Some(eot) = p.until_end_of_turn_def.take() {
                     p.until_end_of_turn_def = Some(earthbent(&eot));
                 }
+                record_bend(game, controller, 2);
                 if n > 0 {
                     add_counters_by(game, o, "+1/+1", n, Some(item.controller));
                 }
@@ -53836,7 +53836,7 @@ fn attack_taxes(game: &Game, id: ObjId, defender: Seat, pw: Option<(ObjId, u32)>
         let clerics = game.battlefield.iter().filter(|&&b| game.has_subtype(b, "Cleric")).count() as u32;
         if clerics > 0 {
             for _ in 0..whip_count {
-                out.push(cards::AttackBlockTax::Mana(ManaCost { generic: clerics, ..ManaCost::default() }, None));
+                out.push(cards::AttackBlockTax::Mana(format!("{{{clerics}}}"), None));
             }
         }
     }
@@ -54072,7 +54072,7 @@ fn block_taxes(game: &Game, blocker: ObjId, attacker: Option<ObjId>) -> Vec<card
         let clerics = game.battlefield.iter().filter(|&&b| game.has_subtype(b, "Cleric")).count() as u32;
         if clerics > 0 {
             for _ in 0..whip_count {
-                out.push(cards::AttackBlockTax::Mana(ManaCost { generic: clerics, ..ManaCost::default() }, None));
+                out.push(cards::AttackBlockTax::Mana(format!("{{{clerics}}}"), None));
             }
         }
     }
