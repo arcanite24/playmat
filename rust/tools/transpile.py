@@ -2013,6 +2013,10 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'HopeOfGhirapurCombatDamageWatcher',
                  'RideTheAvalancheWatcher', 'ProfessorHojoWatcher', 'ElminsterWatcher',
                  'MoraugFuryOfAkoumWatcher', 'VodalianWarMachineWatcher',
+                 'CastSpellYourLastTurnWatcher', 'PermanentsEnteredBattlefieldYourLastTurnWatcher',
+                 'TheTwelfthDoctorWatcher', 'PanopticProjektorWatcher',
+                 'SylvanLibraryCardsDrawnThisTurnWatcher', 'AttackedLastCombatWatcher',
+                 'TheFourthDoctorWatcher',
                  'RasputinDreamweaverWatcher', 'ChurningReservoirWatcher', 'AvengeWatcher',
                  'OKagachiVengefulKamiWatcher', 'MarchesaResoluteMonarchWatcher',
                  'TheSpaceFamilyGoblinsonWatcher', 'SpinyStarfishWatcher', 'LifestreamsBlessingWatcher',
@@ -3260,6 +3264,8 @@ class Translator:
             return {'class': 'ExileOtherArtifactsTotalMvXCost'}
         if canonical(expr) == 'new AlaniaDivergentStormCost()':
             return {'class': 'TargetOpponentDrawsCardCost'}
+        if canonical(expr) == 'new TheCapitolineTriadCost()':
+            return {'class': 'ExileHistoricGraveTotalMv30Cost'}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
             c = self.cost('new DiscardXTargetCost(' + m.group(1) + ')')
             c['random'] = True
@@ -7950,6 +7956,52 @@ class Translator:
             return {'class': 'KheruExileHandFaceDownEffect'}
         if cls in ('KheruMindEaterEffect', 'KheruMindEaterLookAtCardEffect') and not args:
             return {'class': 'KheruPlayExiledEffect'}
+        if cls == 'TetravusCreateTokensEffect' and not args:
+            return {'class': 'TetravusCreateTokensEffect'}
+        if cls == 'TetraviteTokenEffect' and not args:
+            return {'class': 'CantBeEnchantedSourceEffect'}
+        if cls == 'TetravusAddCountersEffect' and not args:
+            return {'class': 'TetravusAddCountersEffect'}
+        if cls == 'TlincalliHunterAddAltCostEffect' and not args:
+            return {'class': 'TlincalliFreeFromExileEffect'}
+        if cls == 'RetrievePreyEffect' and not args:
+            return {'class': 'RetrievePreyEffect'}
+        if cls == 'TombstoneStairwellCreateTokenEffect' and not args:
+            return {'class': 'TombstoneCreateTokensEffect'}
+        if cls == 'ArboriaEffect' and not args:
+            return {'class': 'ArboriaRestrictionEffect'}
+        if cls == 'IllusionistsGambitRemoveFromCombatEffect' and not args:
+            return {'class': 'IllusionistsGambitEffect'}
+        if cls == 'TheTwelfthDoctorGainDemonstrateEffect' and not args:
+            return {'class': 'TwelfthDoctorGrantDemonstrateEffect'}
+        if cls == 'PanopticProjektorEffect' and not args:
+            return {'class': 'PanopticNextFaceDownDiscountEffect'}
+        if cls == 'PanopticProjektorReplacementEffect' and not args:
+            return {'class': 'PanopticDoubleTurnFaceUpEffect'}
+        if cls == 'MeTheImmortalEffect' and not args:
+            return {'class': 'SkullbriarEffect'}
+        if cls == 'MeTheImmortalCastEffect' and not args:
+            return {'class': 'MeCastFromGraveyardEffect'}
+        if cls == 'NoctisHeirApparentExileEffect' and not args:
+            return {'class': 'NoctisWarpStrikeExileEffect'}
+        if cls == 'SylvanLibraryEffect' and not args:
+            return {'class': 'SylvanLibraryEffect'}
+        if cls == 'ColfenorsPlansExileEffect' and not args:
+            return {'class': 'ColfenorsPlansExileSevenEffect'}
+        if cls in ('ColfenorsPlansPlayCardEffect', 'ColfenorsPlansLookAtCardEffect') and not args:
+            return {'class': 'ColfenorsPlansPlayExiledEffect'}
+        if cls == 'AttackIfAbleTargetRandoOpponentSourceEffect' and not args:
+            return {'class': 'TerritorialHellkiteCombatEffect'}
+        if cls == 'HenzieToolboxTorreGainBlitzEffect' and not args:
+            return {'class': 'HenzieGrantBlitzEffect'}
+        if cls == 'HenzieToolboxTorreBlitzDiscountEffect' and not args:
+            return {'class': 'HenzieBlitzDiscountEffect'}
+        if cls == 'JaceMultiverseArchitectAttackRestrictionEffect' and not args:
+            return {'class': 'JaceCombatTaxEffect'}
+        if cls == 'JaceMultiverseArchitectDrawEffect' and not args:
+            return {'class': 'JaceDrawTwoBottomOneEffect'}
+        if cls == 'TheFourthDoctorPlayFromTopEffect' and not args:
+            return {'class': 'FourthDoctorPlayHistoricTopEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -8606,7 +8658,7 @@ class Translator:
                 and re.fullmatch(pt, args[1]) and args[2] in attachment:
             return {'class': cls, 'power': int(args[0]), 'toughness': int(args[1])}
         if cls == 'SetBasePowerToughnessAllEffect' and len(args) in (3, 4) \
-                and args[2] in ('Duration.EndOfTurn', 'Duration.WhileOnBattlefield'):
+                and args[2] in ('Duration.EndOfTurn', 'Duration.WhileOnBattlefield', 'Duration.EndOfGame'):
             return {'class': cls, 'power': self.amount(args[0]), 'toughness': self.amount(args[1]),
                     'duration': DURATIONS[args[2]], 'filter': self.filter(args[3]) if len(args) == 4 else [CREATURE]}
         return None
@@ -14924,6 +14976,47 @@ class Translator:
                     'effects': [{'class': 'DrawCardSourceControllerEffect', 'amount': 1}],
                     'optional': False,
                     'rule': 'Whenever you activate an embalm or eternalize ability, draw a card.'}
+        if cls == 'TombstoneStairwellTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'end_step_or_source_leaves'},
+                    'effects': [{'class': 'TombstoneDestroyTokensEffect'}],
+                    'optional': False,
+                    'rule': "At the beginning of each end step or when {this} leaves the battlefield, destroy all tokens created with {this}. They can't be regenerated."}
+        if cls == 'FarrelsMantleTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enchanted_attacks_not_blocked'},
+                    'targets': [{'class': 'TargetPermanent', 'filter': [CREATURE]}],
+                    'effects': [{'class': 'FarrelsMantleEffect'}],
+                    'optional': True,
+                    'rule': "Whenever enchanted creature attacks and isn't blocked, its controller may have it deal damage equal to its power plus 2 to another target creature. If that player does, the attacking creature assigns no combat damage this turn."}
+        if cls == 'TheTwelfthDoctorCopyTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'spell_copied'},
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': '+1/+1', 'amount': 1}],
+                    'optional': False,
+                    'rule': 'Whenever you copy a spell, put a +1/+1 counter on {this}.'}
+        if cls == 'TahngarthFirstMateTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_attacks_while_source_tapped'},
+                    'effects': [{'class': 'TahngarthGainControlAttackingEffect'}],
+                    'optional': True,
+                    'rule': 'Whenever an opponent attacks with one or more creatures, if {this} is tapped, you may have that opponent gain control of {this} until end of combat. If you do, choose a player or planeswalker that opponent is attacking. {this} is attacking that player or planeswalker.'}
+        if cls == 'TheFourthDoctorTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'fourth_doctor_played'},
+                    'effects': [{'class': 'CreateTokenEffect', 'amount': 1, 'token': {
+                        'name': 'Food Token',
+                        'types': ['ARTIFACT'],
+                        'subtypes': ['Food'],
+                        'colors': [],
+                        'abilities': [{'class': 'SimpleActivatedAbility',
+                                       'cost': [{'class': 'ManaCost', 'cost': '{2}'},
+                                                {'class': 'TapSourceCost'},
+                                                {'class': 'SacrificeSourceCost'}],
+                                       'effects': [{'class': 'GainLifeEffect', 'amount': 3}]}],
+                    }}],
+                    'optional': False,
+                    'rule': 'When you do, create a Food token.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},

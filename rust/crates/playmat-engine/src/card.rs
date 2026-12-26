@@ -2208,6 +2208,16 @@ pub enum Trigger {
     EquippedBecomesUntapped,
     /// `VizierOfTheAnointedTriggeredAbility`: whenever you activate an embalm or eternalize ability
     ActivateEmbalmOrEternalize,
+    /// `TombstoneStairwellTriggeredAbility`: at beginning of each end step or when `{this}` leaves battlefield
+    EndStepOrSourceLeaves,
+    /// `FarrelsMantleTriggeredAbility`: whenever enchanted creature attacks and isn't blocked
+    EnchantedAttacksNotBlocked,
+    /// `TheTwelfthDoctorCopyTriggeredAbility`: whenever you copy a spell
+    SpellCopied,
+    /// `TahngarthFirstMateTriggeredAbility`: whenever an opponent attacks with 1+ creatures while `{this}` is tapped
+    OpponentAttacksWhileSourceTapped,
+    /// `TheFourthDoctorTriggeredAbility`: when you play a historic card from top of library via The Fourth Doctor
+    FourthDoctorPlayed,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -3497,6 +3507,8 @@ pub enum CostDef {
     ExileOtherArtifactsTotalMvXCost,
     /// `AlaniaDivergentStormCost`: target opponent draws a card
     TargetOpponentDrawsCardCost,
+    /// `TheCapitolineTriadCost`: exile historic cards from your graveyard with total mana value 30 or greater
+    ExileHistoricGraveTotalMv30Cost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -8671,6 +8683,56 @@ pub enum EffectDef {
     KheruExileHandFaceDownEffect,
     /// `KheruMindEaterEffect`: controller may play cards exiled with `{this}`
     KheruPlayExiledEffect,
+    /// `TetravusCreateTokensEffect`: remove any number of +1/+1 counters from `{this}`, create that many 1/1 flying Tetravites
+    TetravusCreateTokensEffect,
+    /// `TetravusAddCountersEffect`: exile any number of tokens created with `{this}`, put that many +1/+1 counters on `{this}`
+    TetravusAddCountersEffect,
+    /// `TlincalliHunterAddAltCostEffect`: once each turn, pay `{0}` for a creature spell cast from exile
+    TlincalliFreeFromExileEffect,
+    /// `RetrievePreyEffect`: exile target creature card from graveyard, castable until end of next turn
+    RetrievePreyEffect,
+    /// `TombstoneStairwellCreateTokenEffect`: each player creates 2/2 black Zombie with haste for each creature card in their graveyard
+    TombstoneCreateTokensEffect,
+    /// `TombstoneStairwellDestroyEffect`: destroy all tokens created with `{this}` (can't be regenerated)
+    TombstoneDestroyTokensEffect,
+    /// `ArboriaEffect`: creatures can't attack a player unless that player cast a spell or put a nontoken permanent onto battlefield on their last turn
+    ArboriaRestrictionEffect,
+    /// `FarrelsMantleEffect`: enchanted creature deals power+2 damage to another target creature, assigns no combat damage this turn
+    FarrelsMantleEffect,
+    /// `IllusionistsGambitRemoveFromCombatEffect`: remove all attacking creatures from combat, untap them, add extra combat phase
+    IllusionistsGambitEffect,
+    /// `TheTwelfthDoctorGainDemonstrateEffect`: first spell cast from non-hand each turn has demonstrate
+    TwelfthDoctorGrantDemonstrateEffect,
+    /// `PanopticProjektorEffect`: next face-down creature spell cast this turn costs `{3}` less
+    PanopticNextFaceDownDiscountEffect,
+    /// `PanopticProjektorReplacementEffect`: turn-face-up triggers of your permanents trigger an additional time
+    PanopticDoubleTurnFaceUpEffect,
+    /// `MeTheImmortalCastEffect`: may cast `{this}` from graveyard by discarding two cards as additional cost
+    MeCastFromGraveyardEffect,
+    /// `NoctisHeirApparentExileEffect`: exile `{this}`, return tapped and attacking at next declare attackers step
+    NoctisWarpStrikeExileEffect,
+    /// `SylvanLibraryEffect`: draw 2 additional cards, then choose 2 drawn this turn: pay 4 life or put on top of library
+    SylvanLibraryEffect,
+    /// `TahngarthFirstMateEffect`: attacking opponent gains control of `{this}` until end of combat, attacking
+    TahngarthGainControlAttackingEffect,
+    /// `ColfenorsPlansExileEffect`: exile top 7 cards of your library face down linked to `{this}`
+    ColfenorsPlansExileSevenEffect,
+    /// `ColfenorsPlansPlayCardEffect`: controller may play cards exiled with `{this}`
+    ColfenorsPlansPlayExiledEffect,
+    /// `AttackIfAbleTargetRandoOpponentSourceEffect`: choose random opponent not attacked last combat -> must attack or tap
+    TerritorialHellkiteCombatEffect,
+    /// `HenzieToolboxTorreGainBlitzEffect`: creature spells you cast with MV 4+ have blitz equal to mana cost
+    HenzieGrantBlitzEffect,
+    /// `HenzieToolboxTorreBlitzDiscountEffect`: blitz costs cost `{1}` less per commander cast
+    HenzieBlitzDiscountEffect,
+    /// `JaceMultiverseArchitectAttackRestrictionEffect`: opponent may pay `{2}`, else their creatures can't attack Jaces you control this turn
+    JaceCombatTaxEffect,
+    /// `JaceMultiverseArchitectDrawEffect`: draw two cards, then put a card from your hand on bottom of library
+    JaceDrawTwoBottomOneEffect,
+    /// `TheFourthDoctorPlayFromTopEffect`: once each turn, play historic land or cast historic spell from top of library -> Food token
+    FourthDoctorPlayHistoricTopEffect,
+    /// `TetraviteTokenEffect`: this creature can't be enchanted
+    CantBeEnchantedSourceEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects

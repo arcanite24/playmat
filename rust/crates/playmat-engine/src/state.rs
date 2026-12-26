@@ -1781,6 +1781,16 @@ pub struct Game {
     pub elminster_reduction_eot: Vec<(Seat, u32)>,
     /// `VodalianWarMachineWatcher`: `(war_machine, wm_zcc, merfolk, m_zcc)` tapped this turn for abilities
     pub vodalian_merfolk_eot: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `Tetravus` / `Tombstone Stairwell`: `(source, source_zcc, token_id, token_zcc)` linked tokens
+    pub linked_tokens: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `PanopticProjektorEffect`: seats whose next face-down creature spell this turn costs `{3}` less
+    pub panoptic_discount_eot: Vec<Seat>,
+    /// `NoctisHeirApparentExileEffect`: `(noctis, zcc, owner)` returning tapped and attacking at next declare attackers
+    pub noctis_returns: Vec<(ObjId, u32, Seat)>,
+    /// `Arboria`: seats that cast a spell or had a nontoken permanent enter on their last turn
+    pub arboria_acted_last_turn: Vec<Seat>,
+    /// `JaceMultiverseArchitect`: `(opponent, controller)` opponent's creatures can't attack controller's Jaces this turn
+    pub jace_cant_attack_eot: Vec<(Seat, Seat)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2295,6 +2305,12 @@ pub struct TurnWatch {
     pub hojo_activated: Vec<Seat>,
     /// `MoraugFuryOfAkoumWatcher`: attack count per `(creature, zcc)` this turn
     pub creature_attack_count: Vec<(ObjId, u32)>,
+    /// `TheTwelfthDoctorWatcher`: seats that cast a spell from non-hand this turn
+    pub cast_from_non_hand: Vec<Seat>,
+    /// `TheFourthDoctorWatcher`: seats that played a historic card from top of library this turn
+    pub fourth_doctor_used: Vec<Seat>,
+    /// `Arboria`: whether active player cast a spell or had a nontoken permanent enter this turn
+    pub active_acted_for_arboria: bool,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2722,6 +2738,11 @@ impl Game {
             sea_devils_eot: Vec::new(),
             elminster_reduction_eot: Vec::new(),
             vodalian_merfolk_eot: Vec::new(),
+            linked_tokens: Vec::new(),
+            panoptic_discount_eot: Vec::new(),
+            noctis_returns: Vec::new(),
+            arboria_acted_last_turn: Vec::new(),
+            jace_cant_attack_eot: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -5731,9 +5752,12 @@ impl Game {
                         && self.obj(src).zcc == sz
                         && self.obj(src).controller == seat
                         && self.obj(src).def.abilities.iter().any(|a| match a {
-                            AbilityDef::SimpleStaticAbility { effects, .. } => {
-                                effects.iter().any(|e| matches!(e, EffectDef::KheruPlayExiledEffect))
-                            }
+                            AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| {
+                                matches!(
+                                    e,
+                                    EffectDef::KheruPlayExiledEffect | EffectDef::ColfenorsPlansPlayExiledEffect
+                                )
+                            }),
                             _ => false,
                         })
                 }))
@@ -7959,7 +7983,7 @@ impl Game {
                 _ => {}
             }
         }
-        for src in self.battlefield.iter() {
+        for src in self.battlefield.iter().chain(self.command.iter()) {
             let s = self.obj(*src);
             for a in &s.def.abilities {
                 if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
@@ -8946,7 +8970,7 @@ impl Game {
             sources.extend(self.delayed_holders());
             self.trigger_cause = Some(TriggerCause::Left(id));
             let fired = self.triggers(sources, |g, src, you, t| match t {
-                Trigger::LeavesBattlefield | Trigger::EntersOrLeaves => src == id,
+                Trigger::LeavesBattlefield | Trigger::EntersOrLeaves | Trigger::EndStepOrSourceLeaves => src == id,
                 Trigger::LeavesAll { filter, to_hand } => {
                     (!*to_hand || zone == Zone::Hand) && g.filter_matches(filter, you, Some(src), id)
                 }
