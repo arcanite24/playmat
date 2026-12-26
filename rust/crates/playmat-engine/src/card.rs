@@ -808,6 +808,8 @@ pub enum Pred {
     ZenosChosenCreature {
         v: bool,
     },
+    /// `NikoDefiesDestinyManaCondition`: card/spell with a foretell ability
+    HasForetell,
     /// attacking or blocking
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell

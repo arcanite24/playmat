@@ -3707,7 +3707,7 @@ class Translator:
                 getattr(self, 'source', '')):
             return {'filter': [type_pred('CREATURE')]}
         if expr == 'new NikoDefiesDestinyManaBuilder()':
-            return {'filter': []}
+            return {'filter': [{'p': 'has_foretell'}], 'filter_abilities': True}
         # a builder written in Rust (`Handler::spend`)
         if (h := card_handlers.spend(self, expr)):
             return {'filter': [], 'spend': h}

@@ -2012,6 +2012,8 @@ pub struct Game {
     pub tawnos_coffins: Vec<TawnosCoffinExile>,
     /// `Xanathar, Guild Kingpin`: `(controller, opponent)` opp can't cast spells EOT, ctrl may play top of opp library
     pub xanathar_eot: Vec<(Seat, Seat)>,
+    /// `AttackedLastCombatWatcher` (`Territorial Hellkite`): `(attacker, zcc, controller, defending_seat)`
+    pub hellkite_last_attacked: Vec<(ObjId, u32, Seat, Seat)>,
     /// each name `ChooseACardNameEffect` chose, by its source (Java's `sourceId + INFO_KEY` state value, which outlives
     /// the object: Comply's "until your next turn" reads it once the spell is gone), the latest last
     pub names_chosen: Vec<(ObjId, String)>,
@@ -2989,6 +2991,7 @@ impl Game {
             takklemaggot_curse: Vec::new(),
             tawnos_coffins: Vec::new(),
             xanathar_eot: Vec::new(),
+            hellkite_last_attacked: Vec::new(),
             names_chosen: Vec::new(),
             resolving: None,
             resolving_item: None,
@@ -3938,6 +3941,7 @@ impl Game {
                 let is_chosen = source.is_some_and(|src| self.obj(src).chosen == Some((id, o.zcc)));
                 *v == is_chosen
             }
+            Pred::HasForetell => o.def.abilities.iter().any(|a| matches!(a, AbilityDef::ForetellAbility { .. })),
             Pred::ManaValueLessThanSourceLoyalty => {
                 source.is_some_and(|src| (o.def.mana_value() as i32) < self.obj(src).counter("loyalty"))
             }

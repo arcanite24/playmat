@@ -1050,6 +1050,8 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 };
                 game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(nid, owner) });
             }
+            // `AttackedLastCombatWatcher` (`Territorial Hellkite`): clear active player's previous combat entries
+            game.hellkite_last_attacked.retain(|&(_, _, ctrl, _)| ctrl != active);
             declare_attackers(game, d, active);
             if log::kept(game) {
                 // `Combat.declareAttackers`
@@ -1469,6 +1471,9 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     let a_zcc = game.obj(att).zcc;
                     game.watch.creature_attack_count.push((att, a_zcc));
                     let a_ctrl = game.obj(att).controller;
+                    if let Some(def_seat) = game.obj(att).attacking {
+                        game.hellkite_last_attacked.push((att, a_zcc, a_ctrl, def_seat));
+                    }
                     let a_mv = game.obj(att).def.mana_value() as i32;
                     let am_sources = game.trigger_sources();
                     let am_fired = game.triggers(am_sources, |_, _, you, tr| {
@@ -10889,7 +10894,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
     }
     // X: `announceX` (AMOUNT) asks until an answer is in range; X's mana is then generic
-    if cost.x > 0 {
+    if cost.x > 0 && !def.spell.costs.iter().any(|c| matches!(c, CostDef::SpoilsOfWarXCost)) {
         let kicked = game.stack.last().is_some_and(|t| t.kicked);
         let kicker_min_x = if kicked {
             def.abilities
@@ -11349,6 +11354,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 top.x = n;
             }
             cost.generic = cost.generic.saturating_add(n.max(0) as u32);
+            cost.x = 0;
         }
         if matches!(c, CostDef::CloseEncounterChooseCreatureCost) {
             let cands: Vec<ObjId> = game
@@ -14324,6 +14330,27 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     let mut mana = adjusted_mana_cost(game, seat, id, &def.abilities[index], costs);
     let untargeted = mana.clone();
     let had_mana_x = mana.x > 0;
+    // `KnollspineInvocationDiscardCost` (`EarlyTargetCost`): choose the card to discard first, setting X = MV
+    let mut knollspine_discard: Option<ObjId> = None;
+    if costs.iter().any(|c| matches!(c, CostDef::DiscardCardWithManaValueXCost)) {
+        let hand = game.player(seat).hand.clone();
+        if hand.is_empty() {
+            return false;
+        }
+        let Some(chosen) = choose_cards(game, d, seat, &hand, &hand, 1, 1, "card to discard (mana value X)") else {
+            return false;
+        };
+        let Some(&card) = chosen.first() else { return false };
+        let x = game.obj(card).def.mana_value() as i32;
+        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
+            top.x = x;
+        }
+        if mana.x > 0 {
+            mana.generic += x.max(0) as u32 * mana.x;
+            mana.x = 0;
+        }
+        knollspine_discard = Some(card);
+    }
     if mana.x > 0 {
         let min = match def.abilities[index] {
             AbilityDef::SimpleActivatedAbility { min_x, .. } => min_x,
@@ -14340,6 +14367,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
                         .filter(|c| **c != id && game.filter_matches(filter, seat, Some(id), **c))
                         .count() as i32,
                 ),
+                CostDef::RemoveXPlusOneCountersSourceNonZeroCost => Some(game.obj(id).counter("+1/+1").max(0)),
                 _ => None,
             })
             .unwrap_or(i32::MAX);
@@ -14483,46 +14511,8 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             return false;
         }
     }
-    if costs.iter().any(|c| matches!(c, CostDef::DiscardCardWithManaValueXCost)) {
-        let hand = game.player(seat).hand.clone();
-        if hand.is_empty() {
-            return false;
-        }
-        let Some(chosen) = choose_cards(game, d, seat, &hand, &hand, 1, 1, "card to discard (mana value X)") else {
-            return false;
-        };
-        let Some(&card) = chosen.first() else { return false };
-        let x = game.obj(card).def.mana_value() as i32;
-        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
-            top.x = x;
-        }
+    if let Some(card) = knollspine_discard {
         discard_card_d(game, Some(d), seat, card, false);
-    }
-    if costs.iter().any(|c| matches!(c, CostDef::RemoveXPlusOneCountersSourceNonZeroCost)) {
-        let max = game.obj(id).counter("+1/+1").max(0);
-        if max < 1 {
-            return false;
-        }
-        let x = if max == 1 {
-            1
-        } else {
-            let q = Query::Amount { min: 1, max };
-            loop {
-                match ask(game, d, seat, &q) {
-                    Answer::Int(n) if (1..=max).contains(&n) => break n,
-                    Answer::Bool(false) | Answer::Stop => return false,
-                    _ => {}
-                }
-            }
-        };
-        if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
-            top.x = x;
-        }
-        let mc = ManaCost { generic: x as u32, ..ManaCost::default() };
-        if !pay_mana(game, d, seat, &mc) {
-            return false;
-        }
-        game.obj_mut(id).add_counters("+1/+1", -x);
     }
     if costs.iter().any(|c| matches!(c, CostDef::UnattachEquipmentCost)) {
         let eqs: Vec<ObjId> = game
@@ -17831,11 +17821,17 @@ fn pay_cost_att(
         CostDef::SpoilsOfWarXCost
         | CostDef::BargainingTableXCost
         | CostDef::DiscardCardWithManaValueXCost
-        | CostDef::RemoveXPlusOneCountersSourceNonZeroCost
         | CostDef::CloseEncounterChooseCreatureCost
         | CostDef::UnattachEquipmentCost
         | CostDef::ExileOtherArtifactsTotalMvXCost
         | CostDef::ChooseNumberAdditionalCost { .. } => {}
+        CostDef::RemoveXPlusOneCountersSourceNonZeroCost => {
+            let x = game.stack.last().map_or(0, |t| t.x);
+            if x < 1 || game.obj(id).counter("+1/+1") < x {
+                return false;
+            }
+            game.obj_mut(id).add_counters("+1/+1", -x);
+        }
         CostDef::TargetOpponentDrawsCardCost => {
             let opps: Vec<Seat> = (0..game.seats()).filter(|&s| s != seat && !game.player(s).lost).collect();
             let chosen_opp = if opps.len() == 1 {
@@ -43101,15 +43097,24 @@ fn apply_each_effect(
                             "creature card to put onto battlefield tapped and attacking",
                         ) {
                             if let Some(&c) = chosen.first() {
-                                enter_battlefield(game, d, c, controller, false);
+                                enter_battlefield(game, d, c, controller, true);
                                 if game.obj(c).zone == Zone::Battlefield {
-                                    game.obj_mut(c).tapped = true;
                                     let defender = game.opponent(controller);
                                     if let Some(pw) = choose_defender(game, d, controller, defender) {
                                         let o = game.obj_mut(c);
                                         o.attacking = Some(defender);
                                         o.attacking_pw = pw;
                                         join_combat(game, c);
+                                        let c_mv = game.obj(c).def.mana_value() as i32;
+                                        let am_sources = game.trigger_sources();
+                                        let am_fired = game.triggers(am_sources, |_, _, you, tr| {
+                                            you == controller
+                                                && matches!(tr, Trigger::ControlledCreatureAttacksOrEntersAttacking)
+                                        });
+                                        for mut tr in am_fired {
+                                            tr.x = c_mv;
+                                            game.pending.push(tr);
+                                        }
                                     }
                                 }
                             }
@@ -43726,8 +43731,22 @@ fn apply_each_effect(
             EffectDef::TerritorialHellkiteCombatEffect => {
                 let (src, zcc) = source;
                 if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
-                    let opps: Vec<Seat> = (0..game.seats()).filter(|&s| s != controller && !game.player(s).lost).collect();
-                    if opps.is_empty() {
+                    let last_opp = game
+                        .hellkite_last_attacked
+                        .iter()
+                        .find_map(|&(a, az, c, def)| (a == src && az == zcc && c == controller).then_some(def));
+                    let opps: Vec<Seat> = (0..game.seats())
+                        .filter(|&s| s != controller && !game.player(s).lost && Some(s) != last_opp)
+                        .collect();
+                    if !opps.is_empty() {
+                        let _chosen = opps[game.rng.next_int_bound(opps.len() as i32) as usize];
+                        game.requirements.push(Requirement {
+                            kind: RequirementKind::Attacks,
+                            obj: (src, zcc),
+                            attacker: None,
+                            end_of_combat: true,
+                        });
+                    } else {
                         tap(game, src);
                     }
                 }
