@@ -48050,7 +48050,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                         }
                         adjusted_targets = Some(ts);
                     }
-                    let targets = adjusted_targets.as_deref().or_else(|| mode_targets.as_deref()).unwrap_or(targets);
+                    let targets = adjusted_targets.as_deref().or(mode_targets.as_deref()).unwrap_or(targets);
                     // (`PlayerImpl.triggerAbility`'s `canChooseTarget`: every target first, so a later "up to one"
                     // isn't asked when an earlier one has none: Invasion of Muraganda with no creature of yours)
                     let card = game.stack.last().map(|t| t.card);
