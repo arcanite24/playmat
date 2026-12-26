@@ -2257,8 +2257,6 @@ pub enum Trigger {
     TargetedByAbilityOnlySource,
     /// `ArchnemesisAttackTriggeredAbility`: whenever you attack enchanted player
     YouAttackEnchantedPlayer,
-    /// `ArchnemesisReattachTriggeredAbility`: whenever a player attacks you
-    PlayerAttacksYou,
     /// `PsychicBattleTriggeredAbility`: whenever a player chooses one or more targets
     PsychicBattle,
     /// `GripOfChaosTriggeredAbility`: whenever a spell or ability is put onto the stack with a single target
