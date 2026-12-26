@@ -4230,7 +4230,14 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             && !(game.active == Some(seat)
                 && !game.watch.exhaust_activated.contains(&seat)
                 && game.any_static(|g, src, e| {
-                    matches!(e, EffectDef::ElvishRefuelerEffect) && g.obj(src).controller == seat
+                    let (inner, cond) = match e {
+                        EffectDef::ConditionalAsThoughEffect { effect, condition }
+                        | EffectDef::ConditionalContinuousEffect { effect, condition } => (&**effect, Some(condition)),
+                        e => (e, None),
+                    };
+                    matches!(inner, EffectDef::ElvishRefuelerEffect)
+                        && g.obj(src).controller == seat
+                        && cond.is_none_or(|c| g.condition_holds(Some(c), seat, src))
                 }))
         {
             continue;
@@ -4244,11 +4251,21 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             continue;
         }
         let attached = o.granted_attachments.iter().find(|(k, _, _)| *k == i).map(|&(_, s, z)| (s, z));
-        let min_x = match a {
+        let mut min_x = match a {
             AbilityDef::SimpleActivatedAbility { min_x, .. } => *min_x,
             AbilityDef::ActivateAsSorceryActivatedAbility { rule, .. } if rule.contains("X can't be 0") => 1,
             _ => 0,
         };
+        if costs.iter().any(|c| matches!(c, CostDef::DiscardCardWithManaValueXCost)) {
+            let hand_min = game
+                .player(seat)
+                .hand
+                .iter()
+                .map(|&c| game.obj(c).def.printed().mana_value() as i32)
+                .min()
+                .unwrap_or(0);
+            min_x = min_x.max(hand_min);
+        }
         let payable = costs.iter().all(|c| match c {
             CostDef::ManaCost { .. } => {
                 // the playable check counts conditional mana here too (the payment then enforces it)
@@ -4998,7 +5015,27 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
             } else {
                 0
             };
-            let pays = |cost: ManaCost| {
+            let spoils_min_x = if def.spell.costs.iter().any(|c| matches!(c, CostDef::SpoilsOfWarXCost)) {
+                (0..game.seats())
+                    .filter(|&s| s != seat && !game.player(s).lost)
+                    .map(|opp| {
+                        game.player(opp)
+                            .graveyard
+                            .iter()
+                            .filter(|&&c| {
+                                game.obj(c).def.is(CardType::Artifact) || game.obj(c).def.is(CardType::Creature)
+                            })
+                            .count() as u32
+                    })
+                    .min()
+                    .unwrap_or(0)
+            } else {
+                0
+            };
+            let pays = |mut cost: ManaCost| {
+                if spoils_min_x > 0 && cost.x > 0 {
+                    cost.generic += spoils_min_x * cost.x;
+                }
                 let mut c = exile_from_hand_reduced(
                     game,
                     seat,
@@ -12260,6 +12297,66 @@ fn modified_cost_of_inner(
             reduce += *amt as u32;
         }
     }
+    for a in &face.abilities {
+        if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
+            for e in effects {
+                if let EffectDef::ExplosiveSingularityCostReductionEffect = e {
+                    let tapped_x =
+                        game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(|| {
+                            game.battlefield
+                                .iter()
+                                .filter(|&&p| {
+                                    game.obj(p).controller == seat
+                                        && game.has_type(p, CardType::Creature)
+                                        && !game.obj(p).tapped
+                                })
+                                .count() as u32
+                        });
+                    reduce += tapped_x;
+                }
+                if let EffectDef::DargoCostReductionEffect = e {
+                    let sac_earlier =
+                        game.watch.artifacts_or_creatures_sacrificed.iter().filter(|&&s| s == seat).count() as u32;
+                    let sac_x =
+                        game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(|| {
+                            game.battlefield
+                                .iter()
+                                .filter(|&&p| {
+                                    game.obj(p).controller == seat
+                                        && (game.has_type(p, CardType::Artifact)
+                                            || game.has_type(p, CardType::Creature))
+                                        && !cant_be_sacrificed(game, p)
+                                        && !cant_sacrifice_for_cost(game, p)
+                                })
+                                .count() as u32
+                        });
+                    reduce += (sac_earlier + sac_x) * 2;
+                }
+                if let EffectDef::GorexCostReductionEffect = e {
+                    let ex_x =
+                        game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(|| {
+                            game.player(seat)
+                                .graveyard
+                                .iter()
+                                .filter(|&&c| c != id && game.obj(c).def.is(CardType::Creature))
+                                .count() as u32
+                        });
+                    reduce += ex_x * 2;
+                }
+                if let EffectDef::HierophantBioTitanCostReductionEffect = e {
+                    let removed_x =
+                        game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(|| {
+                            game.battlefield
+                                .iter()
+                                .filter(|&&p| game.obj(p).controller == seat && game.has_type(p, CardType::Creature))
+                                .map(|&p| game.obj(p).counter("+1/+1").max(0) as u32)
+                                .sum()
+                        });
+                    reduce += removed_x * 2;
+                }
+            }
+        }
+    }
     for src in game.battlefield.iter() {
         let s = game.obj(*src);
         for a in &s.def.abilities {
@@ -12307,79 +12404,6 @@ fn modified_cost_of_inner(
                             && face.abilities.iter().any(|ab| matches!(ab, AbilityDef::TurnFaceUpAbility { .. }))
                         {
                             reduce += *amount;
-                        }
-                    }
-                    if let EffectDef::ExplosiveSingularityCostReductionEffect = e {
-                        if *src == id {
-                            let tapped_x =
-                                game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(
-                                    || {
-                                        game.battlefield
-                                            .iter()
-                                            .filter(|&&p| {
-                                                game.obj(p).controller == seat
-                                                    && game.has_type(p, CardType::Creature)
-                                                    && !game.obj(p).tapped
-                                            })
-                                            .count() as u32
-                                    },
-                                );
-                            reduce += tapped_x;
-                        }
-                    }
-                    if let EffectDef::DargoCostReductionEffect = e {
-                        if *src == id {
-                            let sac_earlier =
-                                game.watch.artifacts_or_creatures_sacrificed.iter().filter(|&&s| s == seat).count()
-                                    as u32;
-                            let sac_x =
-                                game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(
-                                    || {
-                                        game.battlefield
-                                            .iter()
-                                            .filter(|&&p| {
-                                                game.obj(p).controller == seat
-                                                    && (game.has_type(p, CardType::Artifact)
-                                                        || game.has_type(p, CardType::Creature))
-                                                    && !cant_be_sacrificed(game, p)
-                                                    && !cant_sacrifice_for_cost(game, p)
-                                            })
-                                            .count() as u32
-                                    },
-                                );
-                            reduce += (sac_earlier + sac_x) * 2;
-                        }
-                    }
-                    if let EffectDef::GorexCostReductionEffect = e {
-                        if *src == id {
-                            let ex_x =
-                                game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(
-                                    || {
-                                        game.player(seat)
-                                            .graveyard
-                                            .iter()
-                                            .filter(|&&c| c != id && game.obj(c).def.is(CardType::Creature))
-                                            .count() as u32
-                                    },
-                                );
-                            reduce += ex_x * 2;
-                        }
-                    }
-                    if let EffectDef::HierophantBioTitanCostReductionEffect = e {
-                        if *src == id {
-                            let removed_x =
-                                game.stack.last().filter(|t| t.card == id).map(|t| t.x.max(0) as u32).unwrap_or_else(
-                                    || {
-                                        game.battlefield
-                                            .iter()
-                                            .filter(|&&p| {
-                                                game.obj(p).controller == seat && game.has_type(p, CardType::Creature)
-                                            })
-                                            .map(|&p| game.obj(p).counter("+1/+1").max(0) as u32)
-                                            .sum()
-                                    },
-                                );
-                            reduce += removed_x * 2;
                         }
                     }
                     if let EffectDef::SpellsCostReductionAllEffect { filter, amount } = e {
@@ -39784,7 +39808,7 @@ fn apply_each_effect(
                         }
                         if !created.is_empty() {
                             let delayed = Delayed {
-                                rule: "Exile it at the beginning of the next end step.".into(),
+                                rule: "At the beginning of the next end step, exile the token copies.".into(),
                                 sacrifice: Vec::new(),
                                 warp_exile: Vec::new(),
                                 effects: vec![EffectDef::ExileTargetEffect],
@@ -40161,34 +40185,30 @@ fn apply_each_effect(
             }
             EffectDef::CarpetOfFlowersEffect => {
                 if let Some(&opp) = players.first() {
-                    let islands = game
-                        .battlefield
-                        .iter()
-                        .filter(|&&p| game.obj(p).controller == opp && game.has_subtype(p, "Island"))
-                        .count() as i32;
-                    if islands > 0 && matches!(choose_use(game, d, controller, "Add mana with Carpet of Flowers?"), Some(true)) {
-                        let q = Query::Amount { min: 0, max: islands };
-                        let n = loop {
-                            match ask(game, d, controller, &q) {
-                                Answer::Int(n) if (0..=islands).contains(&n) => break n,
-                                Answer::Bool(false) | Answer::Stop => return,
-                                _ => {}
-                            }
+                    if matches!(choose_use(game, d, controller, "Add mana with Carpet of Flowers?"), Some(true)) {
+                        game.carpet_used_this_turn.push((source.0, source.1));
+                        let choices: Vec<String> =
+                            ["White", "Blue", "Black", "Red", "Green"].iter().map(|s| (*s).to_string()).collect();
+                        let cq = Query::Choice { message: "Choose color".into(), choices };
+                        let col = match ask(game, d, controller, &cq) {
+                            Answer::Text(s) if s.eq_ignore_ascii_case("White") => Color::W,
+                            Answer::Text(s) if s.eq_ignore_ascii_case("Blue") => Color::U,
+                            Answer::Text(s) if s.eq_ignore_ascii_case("Black") => Color::B,
+                            Answer::Text(s) if s.eq_ignore_ascii_case("Red") => Color::R,
+                            Answer::Stop => return,
+                            _ => Color::G,
                         };
-                        if n > 0 {
-                            let choices: Vec<String> =
-                                ["White", "Blue", "Black", "Red", "Green"].iter().map(|s| (*s).to_string()).collect();
-                            let cq = Query::Choice { message: "Choose color".into(), choices };
-                            let col = match ask(game, d, controller, &cq) {
-                                Answer::Text(s) if s.eq_ignore_ascii_case("White") => Color::W,
-                                Answer::Text(s) if s.eq_ignore_ascii_case("Blue") => Color::U,
-                                Answer::Text(s) if s.eq_ignore_ascii_case("Black") => Color::B,
-                                Answer::Text(s) if s.eq_ignore_ascii_case("Red") => Color::R,
-                                Answer::Stop => return,
-                                _ => Color::G,
-                            };
-                            game.player_mut(controller).add_pool_mana_flagged(Mana::of(col, n as u32), false, false, 0);
-                            game.carpet_used_this_turn.push((source.0, source.1));
+                        let islands = game
+                            .battlefield
+                            .iter()
+                            .filter(|&&p| {
+                                game.obj(p).controller == opp
+                                    && game.has_type(p, CardType::Land)
+                                    && game.has_subtype(p, "Island")
+                            })
+                            .count() as u32;
+                        if islands > 0 {
+                            game.player_mut(controller).add_pool_mana_flagged(Mana::of(col, islands), false, false, 0);
                         }
                     }
                 }
@@ -45332,6 +45352,18 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     game.dont_cause_triggers(id, false, &mut sources);
     for p in game.players.iter() {
         sources.extend(p.graveyard.iter().copied());
+    }
+    for &c in game.command.iter() {
+        let co = game.obj(c);
+        if co.def.emblem
+            || co
+                .def
+                .abilities
+                .iter()
+                .any(|a| matches!(a.intervening_if(), Some(Condition::SourceOnBattlefieldOrCommandZone)))
+        {
+            sources.push(c);
+        }
     }
     // the cards' delayed triggers ("whenever a creature you control enters this turn": Thunder of Unity), after
     // the others as Java checks its delayed triggered abilities
