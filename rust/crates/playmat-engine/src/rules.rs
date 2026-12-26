@@ -2099,8 +2099,11 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             // "at the beginning of the next end step" delayed triggers: `GameState.handleEvent` checks the delayed
             // ones before the others
             if step == Step::EndTurn {
-                let delayed = std::mem::take(&mut game.at_next_end_step);
-                game.pending.extend(delayed);
+                let (ready, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut game.at_next_end_step)
+                    .into_iter()
+                    .partition(|i| i.damaged_player.is_none_or(|p| p == active));
+                game.at_next_end_step = rest;
+                game.pending.extend(ready);
                 let (mine, rest): (Vec<_>, Vec<_>) =
                     std::mem::take(&mut game.at_your_next_end_step).into_iter().partition(|i| i.controller == active);
                 game.at_your_next_end_step = rest;
@@ -4343,6 +4346,9 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             continue;
         }
         if matches!(a, AbilityDef::LoyaltyAbility { .. }) && game.revel_in_silence_eot.iter().any(|&s| s != seat) {
+            continue;
+        }
+        if is_locus_granted(game, id, i) && game.activated_this_turn.contains(&(id, i)) {
             continue;
         }
         if let AbilityDef::EquipAbility { limit, .. } = a {
@@ -7039,13 +7045,18 @@ fn mana_sources_with_kinds(game: &Game, seat: Seat) -> Vec<(ObjId, ManaAbilities
             .filter(|(_, a)| a.mana_condition().is_none_or(|c| game.condition_holds(Some(c), seat, *id)))
             // `LimitedTimesPerTurnActivatedManaAbility`: not once it's been activated its times this turn
             // `ExhaustManaAbility`: once per object
-            .filter(|(i, a)| match a {
-                AbilityDef::ManaAbility { per_turn: Some(n), .. }
-                | AbilityDef::ConditionalManaAbility { per_turn: Some(n), .. } => {
-                    (game.activated_this_turn.iter().filter(|x| **x == (*id, *i)).count() as u32) < *n
+            .filter(|(i, a)| {
+                if is_locus_granted(game, *id, *i) && game.activated_this_turn.contains(&(*id, *i)) {
+                    return false;
                 }
-                AbilityDef::ExhaustManaAbility { .. } => !o.marks.contains(&format!("exhaust{i}")),
-                _ => true,
+                match a {
+                    AbilityDef::ManaAbility { per_turn: Some(n), .. }
+                    | AbilityDef::ConditionalManaAbility { per_turn: Some(n), .. } => {
+                        (game.activated_this_turn.iter().filter(|x| **x == (*id, *i)).count() as u32) < *n
+                    }
+                    AbilityDef::ExhaustManaAbility { .. } => !o.marks.contains(&format!("exhaust{i}")),
+                    _ => true,
+                }
             })
             .filter(|(_, a)| match a {
                 AbilityDef::ConditionalManaAbility { .. } => game
@@ -7466,7 +7477,14 @@ fn can_pay(game: &Game, seat: Seat, cost: &ManaCost) -> bool {
 /// that land produced", any kind `made` has)
 /// (`made` is what the tapping makes, any of them for the playable check; `taps`: the ability taps `id`, as the
 /// `TAPPED_FOR_MANA` event needs)
-fn tap_for_mana_extra(game: &Game, seat: Seat, id: ObjId, made: &[Mana], taps: bool) -> Vec<Vec<Mana>> {
+fn tap_for_mana_extra(
+    game: &Game,
+    seat: Seat,
+    id: ObjId,
+    made: &[Mana],
+    taps: bool,
+    include_snowfall: bool,
+) -> Vec<Vec<Mana>> {
     let mut extra = Vec::new();
     let one = |k: usize| if k == 5 { Mana { colorless: 1, ..Mana::default() } } else { Mana::of(Color::ALL[k], 1) };
     for b in game.battlefield.iter() {
@@ -7494,6 +7512,9 @@ fn tap_for_mana_extra(game: &Game, seat: Seat, id: ObjId, made: &[Mana], taps: b
                     continue;
                 }
                 if color == "snowfall" {
+                    if include_snowfall {
+                        extra.push(vec![Mana::of(Color::U, if game.is_snow(id) { 2 } else { 1 })]);
+                    }
                     continue;
                 }
                 if color == "produced" {
@@ -7888,7 +7909,7 @@ fn mana_options(
         };
         // the mana its tapping triggers: one more source each
         let made: Vec<Mana> = a.iter().map(|(_, m)| *m).collect();
-        options.extend(tap_for_mana_extra(game, seat, id, &made, true));
+        options.extend(tap_for_mana_extra(game, seat, id, &made, true, true));
         // "whenever enchanted land is tapped for mana": its Auras' mana, each one more source
         options.extend(enchanted_tapped_extra(game, id).into_iter().map(|(_, m)| m));
         // Nykthos: its {2} and itself spent, the rest of its devotion more sources of that color
@@ -14427,13 +14448,15 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     // (a permanent's ability whose cost exiles it: `getPermanentOrLKIBattlefield` still finds it, as it was)
     let on_battlefield = game.obj(id).zone == Zone::Battlefield;
     let from_graveyard = game.obj(id).zone == Zone::Graveyard;
-    if matches!(
-        def.abilities[index],
-        AbilityDef::LimitedTimesPerTurnActivatedAbility { .. }
-            | AbilityDef::ModalLimitedActivatedAbility { .. }
-            | AbilityDef::FilterLimitActivatedAbility { .. }
-            | AbilityDef::ForecastAbility { .. }
-    ) {
+    if is_locus_granted(game, id, index)
+        || matches!(
+            def.abilities[index],
+            AbilityDef::LimitedTimesPerTurnActivatedAbility { .. }
+                | AbilityDef::ModalLimitedActivatedAbility { .. }
+                | AbilityDef::FilterLimitActivatedAbility { .. }
+                | AbilityDef::ForecastAbility { .. }
+        )
+    {
         game.activated_this_turn.push((id, index));
     }
     if matches!(def.abilities[index], AbilityDef::ForecastAbility { .. }) {
@@ -18224,33 +18247,27 @@ fn pay_cost_att(
                 .into_iter()
                 .filter(|&c| !cant_be_sacrificed(game, c) && !cant_sacrifice_for_cost(game, c))
                 .collect();
-            if !cands.is_empty() {
-                let Some(chosen) =
-                    choose_cards(game, d, seat, &cands, &cands, 0, 1, "creature to sacrifice for Casualty X")
-                else {
-                    return false;
+            let Some(chosen) =
+                choose_cards(game, d, seat, &cands, &cands, 0, 1, "creature to sacrifice for Casualty X")
+            else {
+                return false;
+            };
+            if let Some(&c) = chosen.first() {
+                let pow = game.power_toughness(c).0.max(0);
+                sacrifice(game, c);
+                let zcc = game.obj(id).zcc;
+                let delayed = Delayed {
+                    rule: "When you do, copy this spell.".into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::ObNixilisCasualtyCopyEffect],
+                    source_zcc: zcc,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
                 };
-                if let Some(&c) = chosen.first() {
-                    let pow = game.power_toughness(c).0.max(0);
-                    sacrifice(game, c);
-                    let zcc = game.obj(id).zcc;
-                    let delayed = Delayed {
-                        rule: "When you do, copy this spell.".into(),
-                        sacrifice: Vec::new(),
-                        warp_exile: Vec::new(),
-                        effects: vec![EffectDef::ObNixilisCasualtyCopyEffect],
-                        source_zcc: zcc,
-                        fixed: Vec::new(),
-                        return_tapped: Vec::new(),
-                        targets: Vec::new(),
-                        condition: None,
-                    };
-                    game.pending.push(StackItem {
-                        delayed: Some(Arc::new(delayed)),
-                        x: pow,
-                        ..StackItem::spell(id, seat)
-                    });
-                }
+                game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), x: pow, ..StackItem::spell(id, seat) });
             }
         }
         CostDef::TapFishingPoleAttachmentCost => {
@@ -21065,7 +21082,9 @@ fn pay_mana_from(game: &mut Game, d: &mut dyn Decider, seat: Seat, cost: &ManaCo
                             if sac_cancelled {
                                 continue;
                             }
-                            if matches!(ability, AbilityDef::ConditionalManaAbility { per_turn: Some(_), .. }) {
+                            if is_locus_granted(game, id, i)
+                                || matches!(ability, AbilityDef::ConditionalManaAbility { per_turn: Some(_), .. })
+                            {
                                 game.activated_this_turn.push((id, i));
                             }
                             mana_spent_riders(game, id, i, None);
@@ -21804,6 +21823,9 @@ fn activate_mana_paying(
         }
     }
     // `ManaAbility` and `ExhaustManaAbility`: what it makes, asked as its Java effect asks
+    if is_locus_granted(game, id, i) {
+        game.activated_this_turn.push((id, i));
+    }
     let mut mana_recipient = seat;
     let mut add_each_player = false;
     let make_opt = match def.abilities[i].clone() {
@@ -22192,7 +22214,7 @@ fn activate_mana_paying(
     } else {
         game.player_mut(mana_recipient).add_pool_mana_flagged(m, snow, treasure, source_flags);
     }
-    let extra = tap_for_mana_extra(game, seat, id, &[m], taps);
+    let extra = tap_for_mana_extra(game, seat, id, &[m], taps, false);
     if taps {
         if game.has_type(id, CardType::Land) {
             if !game.watch.tapped_land_for_mana_this_turn.contains(&seat) {
@@ -24603,7 +24625,16 @@ pub(crate) fn refresh_becomes(game: &mut Game) {
         for (src, sz, cr, tgt) in meta_auras {
             let cz = game.obj(cr).zcc;
             if !game.aegis_copies.iter().any(|&(e, ez, c, z)| e == src && ez == sz && c == cr && z == cz) {
-                let copy = game.obj(tgt).copiable();
+                let mut copy = game.obj(tgt).copiable();
+                // `MetamorphicAlterationEffect` calls `permanent.removeAllCardTypes(game)` before reading
+                // `copied.getCardType(game)`: when the enchanted creature chose itself (`tgt == cr`), both share
+                // the same `MageObjectAttribute`, leaving `cr` typeless so SBA 704.5m puts the Aura in the graveyard.
+                if tgt == cr {
+                    let mut def = (*copy).clone();
+                    def.types.clear();
+                    def.subtypes.clear();
+                    copy = Arc::new(def);
+                }
                 let ob = game.obj_mut(cr);
                 if ob.printed_def.is_none() {
                     ob.printed_def = Some(ob.def.clone());
@@ -25500,6 +25531,25 @@ fn refresh_land_types(game: &mut Game) {
                     }
                 }
             }
+            // Locus of Enlightenment: has each activated ability of the exiled cards used to craft it (once per turn)
+            let is_locus = own_def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => {
+                    effects.iter().any(|e| matches!(e, EffectDef::LocusOfEnlightenmentEffect))
+                }
+                _ => false,
+            });
+            if is_locus {
+                let zcc = game.obj(id).zcc;
+                for &c in game.exile.iter() {
+                    if game.obj(c).exiled_with == Some((id, zcc)) {
+                        for ab in &game.obj(c).def.abilities {
+                            if ab.activated().is_some() || ab.mana().is_some() {
+                                granted.push((id, ab.clone(), None));
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     // GiveManaAbilityAndCastSourceAbility: kept while the land is on the battlefield and the card is in exile
@@ -25803,6 +25853,22 @@ fn refresh_land_types(game: &mut Game) {
     if reapply {
         game.update_guildpact();
     }
+}
+
+/// Whether `index` on `id` is an activated/mana ability granted by `LocusOfEnlightenmentEffect` (once per turn).
+fn is_locus_granted(game: &Game, id: ObjId, index: usize) -> bool {
+    let o = game.obj(id);
+    if o.zone != Zone::Battlefield {
+        return false;
+    }
+    let Some((base, _, _)) = &o.land_type_base else { return false };
+    index >= base.abilities.len()
+        && base.abilities.iter().any(|a| match a {
+            AbilityDef::SimpleStaticAbility { effects, .. } => {
+                effects.iter().any(|e| matches!(e, EffectDef::LocusOfEnlightenmentEffect))
+            }
+            _ => false,
+        })
 }
 
 /// A basic land type's mana ability
@@ -43092,10 +43158,14 @@ fn apply_each_effect(
                             "creature for Traveling Plague to enchant",
                         ) {
                             if let Some(&tgt) = chosen.first() {
-                                enter_battlefield(game, d, src, chooser, false);
-                                if game.obj(src).zone == Zone::Battlefield && game.obj(tgt).zone == Zone::Battlefield {
-                                    let tz = game.obj(tgt).zcc;
-                                    game.attach_to(src, tgt, tz);
+                                if can_attach_to(game, src, tgt) && !game.protected_from(tgt, src) {
+                                    enter_battlefield(game, d, src, chooser, false);
+                                    if game.obj(src).zone == Zone::Battlefield
+                                        && game.obj(tgt).zone == Zone::Battlefield
+                                    {
+                                        let tz = game.obj(tgt).zcc;
+                                        game.attach_to(src, tgt, tz);
+                                    }
                                 }
                             }
                         }
@@ -46041,9 +46111,7 @@ fn apply_each_effect(
                         continue;
                     }
                     let crs = controlled_creatures(game, s);
-                    if crs.len() == 1 {
-                        kept.push(crs[0]);
-                    } else if !crs.is_empty() {
+                    if !crs.is_empty() {
                         if let Some(chosen) = choose_cards(
                             game,
                             d,
@@ -46052,7 +46120,8 @@ fn apply_each_effect(
                             &crs,
                             1,
                             1,
-                            "creature for that player to keep",
+                            "For each player, choose a creature that player controls. Each player sacrifices all \
+                             creatures they control not chosen this way.",
                         ) {
                             if let Some(&c) = chosen.first() {
                                 kept.push(c);
@@ -59963,11 +60032,28 @@ pub fn eliminate_player(game: &mut Game, seat: Seat) {
 
 /// True: one was performed.
 pub fn state_based_actions(game: &mut Game) -> bool {
-    refresh_becomes(game);
+    // `TravelingPlagueTriggeredAbility` has `Zone.BATTLEFIELD` and `isLeavesTheBattlefieldTrigger() == false`:
+    // if the Aura already left the battlefield simultaneously with the enchanted creature (e.g. Warp World or
+    // Planar Cleansing), it does not trigger.
+    if !game.pending.is_empty() {
+        let pending = std::mem::take(&mut game.pending);
+        game.pending = pending
+            .into_iter()
+            .filter(|t| {
+                if matches!(game.trigger_of(t), Some(Trigger::EnchantedLeavesReturnFromGraveyard)) {
+                    let o = game.obj(t.card);
+                    o.zone == Zone::Battlefield && t.ability.is_none_or(|(_, zcc)| o.zcc == zcc)
+                } else {
+                    true
+                }
+            })
+            .collect();
+    }
     day_night(game);
     update_speed_and_stories(game);
     let mut happened = false;
     loop {
+        refresh_becomes(game);
         let mut any = false;
         // 704.5e: a copy of a card outside the stack and battlefield ceases to exist (one that may be cast stays)
         if game.exile.iter().any(|c| game.obj(*c).token && game.obj(*c).may_play.is_none()) {

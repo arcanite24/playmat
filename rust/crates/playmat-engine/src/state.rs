@@ -3199,7 +3199,8 @@ impl Game {
             Trigger::PhaseInAll { filter } => g.filter_matches(filter, you, Some(src), id),
             _ => false,
         });
-        self.pending.extend(fired);
+        // `PermanentImpl.phaseIn` queues `PHASED_IN` via `addSimultaneousEvent`, so it fires after `UPKEEP_STEP_PRE`.
+        self.batch_pending.extend(fired);
         for a in attached {
             self.phase_in(a);
         }
@@ -4912,6 +4913,24 @@ impl Game {
                 let td = &self.obj(top).def;
                 if td.is(CardType::Artifact) || td.is(CardType::Creature) {
                     for ab in &td.abilities {
+                        if ab.activated().is_some() || ab.mana().is_some() {
+                            add(ab, &mut out);
+                        }
+                    }
+                }
+            }
+        }
+        if o.zone == Zone::Battlefield
+            && o.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => {
+                    effects.iter().any(|e| matches!(e, EffectDef::LocusOfEnlightenmentEffect))
+                }
+                _ => false,
+            })
+        {
+            for &c in self.exile.iter() {
+                if self.obj(c).exiled_with == Some((id, o.zcc)) {
+                    for ab in &self.obj(c).def.abilities {
                         if ab.activated().is_some() || ab.mana().is_some() {
                             add(ab, &mut out);
                         }
