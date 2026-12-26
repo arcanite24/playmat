@@ -4858,7 +4858,7 @@ impl Game {
                         && ctrl == o.controller
                         && o.def.is(CardType::Land)
                     {
-                        add(&AbilityDef::WhiteManaAbility { cost: Vec::new() }, &mut out);
+                        add(&AbilityDef::WhiteManaAbility { effects: Vec::new(), cost: Vec::new() }, &mut out);
                     }
                     if let Some(given) = given_ability(e) {
                         if self.static_gives(e, *src, ctrl, id, given) {

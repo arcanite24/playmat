@@ -5625,7 +5625,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                 && !g.watch.used_alt_cost_sources.contains(&(src, sz))
             {
                 let mv = def.mana_value() as i32;
-                let life_cost = CostDef::PayLifeCost { amount: Amount::Fixed(mv) };
+                let life_cost = CostDef::PayLifeCost { amount: mv };
                 if can_pay_cost(g, seat, id, &life_cost) {
                     found = Some((
                         vec![life_cost],
@@ -5643,7 +5643,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                 && !g.watch.used_alt_cost_sources.contains(&(src, sz))
             {
                 let mv = def.mana_value() as i32;
-                let life_cost = CostDef::PayLifeCost { amount: Amount::Fixed(mv) };
+                let life_cost = CostDef::PayLifeCost { amount: mv };
                 if can_pay_cost(g, seat, id, &life_cost) {
                     found = Some((
                         vec![life_cost],
@@ -46060,9 +46060,7 @@ fn apply_each_effect(
                 let (src, zcc) = source;
                 if game.obj(src).zone == Zone::Battlefield && game.obj(src).zcc == zcc {
                     let mut m = Mana::default();
-                    for idx in 0..5 {
-                        m.colored[idx] = game.spent_tally[idx];
-                    }
+                    m.colored.copy_from_slice(&game.spent_tally[..5]);
                     m.colorless = game.spent_tally[5];
                     game.obj_mut(src).ice_cauldron_mana = Some(m);
                 }
@@ -46097,7 +46095,7 @@ fn apply_each_effect(
                     .collect();
                 Arc::make_mut(&mut game.stack).clear();
                 game.pending.clear();
-                let all_objs: Vec<ObjId> = (0..game.objects.len()).map(ObjId).collect();
+                let all_objs: Vec<ObjId> = (0..game.objs.len()).map(|i| ObjId(i as u32)).collect();
                 for o in all_objs {
                     if kept.contains(&o) {
                         continue;
