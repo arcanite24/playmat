@@ -406,7 +406,7 @@ fn advance(game: &mut Game, step: Step) -> Option<Step> {
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
                     effects: vec![EffectDef::UntapAllEffect {
-                        filter: Filter::of(vec![
+                        filter: crate::card::Filter::of(vec![
                             Pred::Type { t: CardType::Creature },
                             Pred::Controller { who: "you".into() },
                         ]),
