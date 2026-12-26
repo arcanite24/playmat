@@ -535,6 +535,8 @@ pub struct Obj {
     pub jeweled_mana: Option<Mana>,
     /// `VolosJournalToken`: creature types noted on this artifact
     pub noted_types: Vec<String>,
+    /// `KaitoDancingShadow`: turn on which this planeswalker may activate loyalty abilities twice
+    pub extra_loyalty_turn: Option<u32>,
     /// Ravenous Wampa: toughness of creature sacrificed to pay monstrous cost
     pub sacrificed_toughness: i32,
     /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
@@ -1813,6 +1815,16 @@ pub struct Game {
     pub soul_sculptor: Vec<(ObjId, u32)>,
     /// `AssimilationAegis`: `(equipment, e_zcc, creature, c_zcc)` copies active while attached
     pub aegis_copies: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `AquamorphEntity`: `(id, zcc, power, toughness)` chosen base P/T
+    pub aquamorph_pt: Vec<(ObjId, u32, i32, i32)>,
+    /// `OptimusPrime`: `(bolstered, b_zcc, optimus, o_zcc, controller)` convert on combat damage to player EOT
+    pub optimus_convert_eot: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `GiantOyster`: `(oyster, o_zcc, target, t_zcc, controller)`
+    pub giant_oyster: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `Seraph`: `(seraph, s_zcc, returned, r_zcc, controller)`
+    pub seraph_links: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `UltimaOriginOfOblivion`: `(land, l_zcc)` blighted lands
+    pub ultima_blighted: Vec<(ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2337,6 +2349,12 @@ pub struct TurnWatch {
     pub surveilled_to_gy: Vec<(ObjId, u32, Seat)>,
     /// `BlockedAttackerWatcher`: `(blocker, b_zcc, attacker, a_zcc, attacker_ctrl)` pairs this turn
     pub blocked_pairs: Vec<(ObjId, u32, ObjId, u32, Seat)>,
+    /// `BellBorcaSpectralSergeantWatcher`: greatest MV among face-up cards put into exile this turn
+    pub max_exiled_mv_this_turn: i32,
+    /// `CaptainAmericaLivingLegendWatcher`: tapped count per `(obj, zcc)` this turn
+    pub tapped_count: Vec<(ObjId, u32)>,
+    /// `TheHolodeckWatcher`: `(holodeck, zcc)` used this turn
+    pub holodeck_used: Vec<(ObjId, u32)>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2777,6 +2795,11 @@ impl Game {
             whipgrass_tax_eot: Vec::new(),
             soul_sculptor: Vec::new(),
             aegis_copies: Vec::new(),
+            aquamorph_pt: Vec::new(),
+            optimus_convert_eot: Vec::new(),
+            giant_oyster: Vec::new(),
+            seraph_links: Vec::new(),
+            ultima_blighted: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3426,6 +3449,7 @@ impl Game {
             linked_player: None,
             jeweled_mana: None,
             noted_types: Vec::new(),
+            extra_loyalty_turn: None,
             sacrificed_toughness: 0,
             snow_spent: 0,
             snow_spent_colors: [0; 5],
@@ -3710,6 +3734,7 @@ impl Game {
                 !o.def.is(CardType::Land)
                     && o.def.abilities.iter().any(|a| a.activated().is_some() || a.mana().is_some())
             }
+            Pred::NotAttachedPermanent => source.is_none_or(|src| self.attached(src) != Some(id)),
             Pred::ManaValueLessThanSourceLoyalty => {
                 source.is_some_and(|src| (o.def.mana_value() as i32) < self.obj(src).counter("loyalty"))
             }
@@ -6956,6 +6981,7 @@ impl Game {
                         })
                         .count() as i32
                 }
+                Value::BellBorcaMaxExiledMv => self.watch.max_exiled_mv_this_turn,
                 Value::CaveManaSpent => self.obj(source).cave_spent as i32,
                 Value::Snowblind { is_y } => {
                     let Some(c) = self.attached(source) else { return 0 };
@@ -7355,6 +7381,14 @@ impl Game {
                     .any(|s| self.battlefield.iter().filter(|&&o| self.obj(o).controller == s).count() == mine)
             }
             Condition::NotActivatedExhaustThisTurn => !self.watch.exhaust_activated.contains(&you),
+            Condition::TargetCreaturePowerAtLeast { n } => {
+                self.resolving_item.as_ref().and_then(|i| i.targets.first()?.first().copied()).is_some_and(
+                    |t| match t {
+                        Target::Obj(o) => self.obj(o).zone == Zone::Battlefield && self.power_toughness(o).0 >= *n,
+                        Target::Player(_) => false,
+                    },
+                )
+            }
             Condition::SourceAndTwoOtherAttackedThisCombat => {
                 self.combat_groups.iter().any(|g| g.attacker == source)
                     && self.combat_groups.iter().filter(|g| g.attacker != source).count() >= 2
@@ -8074,6 +8108,11 @@ impl Game {
                 (Some(bp), None) if power_only.is_none_or(|(s, _)| at >= s) => power_only = Some((at, bp)),
                 _ => {}
             }
+        }
+        if let Some((_, _, bp, bt)) =
+            self.aquamorph_pt.iter().rev().find(|&&(aid, az, _, _)| aid == id && az == self.obj(id).zcc)
+        {
+            (p, t) = (*bp, *bt);
         }
         if let Some((_, bp, bt)) = set {
             (p, t) = (bp, bt);
@@ -9655,6 +9694,12 @@ impl Game {
                 ..GameEvent::new(EventKind::Zone)
             });
         }
+        if zone == Zone::Exile && !self.obj(id).exiled_face_down {
+            let mv = self.obj(id).def.mana_value() as i32;
+            if mv > self.watch.max_exiled_mv_this_turn {
+                self.watch.max_exiled_mv_this_turn = mv;
+            }
+        }
         if from == Zone::Graveyard && zone != Zone::Graveyard {
             self.left_graveyard.push(id);
             self.watch.left_graveyard.push(owner);
@@ -9885,6 +9930,12 @@ impl Game {
                 }
             }
             return;
+        }
+        if zone == Zone::Exile && !self.obj(id).exiled_face_down {
+            let mv = self.obj(id).def.mana_value() as i32;
+            if mv > self.watch.max_exiled_mv_this_turn {
+                self.watch.max_exiled_mv_this_turn = mv;
+            }
         }
         if from == Zone::Graveyard && zone != Zone::Graveyard {
             self.graveyard_statics.retain(|x| *x != id);

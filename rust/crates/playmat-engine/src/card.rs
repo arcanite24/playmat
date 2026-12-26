@@ -789,6 +789,8 @@ pub enum Pred {
     ActivatedAbility,
     /// `TheEnigmaJewelPredicate`: nonland with an activated ability
     NonlandWithActivatedAbility,
+    /// `BladeOfSharedSoulsPredicate`: not the permanent currently attached to source
+    NotAttachedPermanent,
     /// attacking or blocking
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
@@ -2226,6 +2228,16 @@ pub enum Trigger {
     DiesAttachedNecroticPlague,
     /// `ArceeAcrobaticCoupeTriggeredAbility`: whenever you cast a spell targeting 1+ creatures or Vehicles you control
     CastSpellTargetingOwnCreatureOrVehicle,
+    /// `EmetSelchOfTheThirdSeatAbility`: whenever one or more opponents lose life
+    OpponentsLoseLifeBatch,
+    /// `CaptainAmericaLivingLegendTriggeredAbility`: whenever a creature you control becomes tapped for first time during your turn
+    ControlledCreatureBecomesTappedFirstTimeYourTurn,
+    /// `UltimaOriginOfOblivionTriggeredManaAbility`: whenever you tap a land for `{C}`
+    TapLandForColorless,
+    /// `KarplusanMinotaurFlipLoseTriggeredAbility`: whenever you lose a coin flip
+    LoseCoinFlip,
+    /// `AgrusKosEternalSoldierTriggeredAbility`: whenever `{this}` becomes the target of an ability targeting only it
+    TargetedByAbilityOnlySource,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2612,6 +2624,10 @@ pub enum Condition {
     EqualPermanentsAsOpponent,
     /// `ActivatedExhaustCondition`: you haven't activated an exhaust ability this turn
     NotActivatedExhaustThisTurn,
+    /// `YavimayaBloomsageCondition`: first target permanent has power `n` or greater
+    TargetCreaturePowerAtLeast {
+        n: i32,
+    },
     /// `KytheonHeroOfAkrosCondition`: source and at least two other creatures attacked this combat
     SourceAndTwoOtherAttackedThisCombat,
     /// `AllLandsAreSubtypeCondition`: all lands on the battlefield have `subtype`
@@ -3523,6 +3539,10 @@ pub enum CostDef {
     ExileControlledPermanentCost {
         filter: Filter,
     },
+    /// `MerseineCost`: pay enchanted creature's mana cost
+    PayEnchantedManaCost,
+    /// `KarplusanMinotaurCost`: flip a coin
+    FlipCoinCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -3879,6 +3899,8 @@ pub enum Value {
     ChargeCountersPlusThree,
     /// `ManaCacheValue`: number of untapped lands active player controls
     ActivePlayerUntappedLands,
+    /// `BellBorcaSpectralSergeantValue`: greatest mana value among cards exiled face-up this turn
+    BellBorcaMaxExiledMv,
     /// `BatColonyValue`: amount of mana from Caves spent to cast source
     CaveManaSpent,
     /// `SnowblindValue`: `-X` or `-min(X, toughness-1)` where X is snow lands of defending player (if attacking) or controller
@@ -8827,6 +8849,38 @@ pub enum EffectDef {
     AssimilationAegisCopyEffect,
     /// `TivitSellerOfSecretsEffect`: each player votes Evidence (investigate) or Bribery (Treasure)
     TivitVoteEffect,
+    /// `AquamorphEntityReplacementEffect`: as enters or turned face up, becomes 5/1 or 1/5
+    AquamorphChoiceEffect,
+    /// `EmetSelchOfTheThirdSeatEffect`: cast target instant/sorcery from graveyard, exile it if it would go to graveyard
+    EmetSelchCastGraveyardEffect,
+    /// `OptimusPrimeAutobotLeader`: bolster 2, chosen creature gains trample EOT, when it deals combat damage to a player convert `{this}`
+    OptimusBolsterTrampleTransformEffect,
+    /// `BladeOfSharedSoulsEffect`: may have attached creature become a copy of target creature while attached
+    BladeOfSharedSoulsCopyEffect,
+    /// `GuardianAngelEffect`: prevent next X damage to any target this turn
+    GuardianAngelEffect,
+    /// `TheHolodeckPlayEffect`: once during each of your turns, play a permanent card from your graveyard
+    HolodeckPlayEffect,
+    /// `RedshiftRocketeerChiefEffect`: put any number of permanent cards from hand onto battlefield
+    RedshiftPutPermanentsFromHandEffect,
+    /// `KaitoDancingShadowEffect`: may return one of your creatures that dealt combat damage to player, Kaito gets 2 loyalty activations this turn
+    KaitoReturnAndTwiceLoyaltyEffect,
+    /// `GiantOysterCreateDelayedTriggerEffects`: at your draw step put -1/-1 counter on target; when leaves/untaps remove all -1/-1 counters
+    GiantOysterEffect,
+    /// `TezzeretCruelMachinistEffect`: put any number of cards from hand onto bf face down as 5/5 artifact creatures
+    TezzeretPutFaceDown55Effect,
+    /// `SeraphEffect`: return target creature card from graveyard to bf under your control; sac when lose control of Seraph
+    SeraphReturnEffect,
+    /// `NinjaTeenAbilityEffect` / `NinjaTeenCastEffect`: creature cards in graveyard have sneak `{3}{B}` and can be cast from graveyard
+    NinjaTeenGrantSneakEffect,
+    /// `UltimaOriginOfOblivionEffect`: while target land has blight counter, loses land types/abilities and has `{T}: Add {C}`
+    UltimaBlightLandEffect,
+    /// `AgrusKosEternalSoldierEffect`: copy targeting ability for each other creature you control it could target
+    AgrusKosCopyAbilityEffect,
+    /// `MikeyAndMonaCountersEffect`: target player chooses a creature they control and puts two +1/+1 counters on it
+    MikeyAndMonaCountersEffect,
+    /// `MikeyAndMonaGraveyardEffect`: target player returns a creature or land card from graveyard to hand
+    MikeyAndMonaGraveyardEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9154,6 +9208,11 @@ pub enum AbilityDef {
     RepairAbility {
         #[serde(default)]
         amount: u32,
+        #[serde(default)]
+        rule: String,
+    },
+    /// `BellBorcaSpectralSergeantAbility`: note mana value of each card exiled
+    BellBorcaNoteExileAbility {
         #[serde(default)]
         rule: String,
     },
@@ -10750,6 +10809,8 @@ pub enum ManaMake {
     JeweledAmulet,
     /// `RhysticCaveManaEffect`: add one mana of any color unless any opponent pays `{1}`
     RhysticCave,
+    /// `RedshiftRocketeerChiefManaEffect`: add X mana of any one color where X is source's power
+    RedshiftPower,
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -11033,6 +11094,7 @@ impl AbilityDef {
                 ManaMake::DoublePool => Mana::default(),
                 ManaMake::FoodChain | ManaMake::JeweledAmulet => Mana { colored: [1; 5], ..Mana::default() },
                 ManaMake::RhysticCave => Mana::default(),
+                ManaMake::RedshiftPower => Mana { colored: [1; 5], ..Mana::default() },
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })
