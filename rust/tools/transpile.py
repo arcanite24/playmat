@@ -2005,6 +2005,8 @@ KEPT_WATCHERS = {'ScryOrSurveilWatcher', 'SpellsCastWatcher', 'PermanentsSacrifi
                  'OpalPalaceWatcher', 'ElvishRefuelerWatcher', 'TaleOfKataraAndTophWatcher',
                  'AnheloThePainterWatcher', 'AdvancingTheSpiritWatcher',
                  'VoltaicVisionaryWatcher', 'CouldAttackThisTurnWatcher', 'MightyServantOfLeukOWatcher',
+                 'AttackedOrBlockedThisCombatWatcher', 'AlaniaDivergentStormWatcher',
+                 'HopeOfGhirapurCombatDamageWatcher',
                  'RasputinDreamweaverWatcher', 'ChurningReservoirWatcher', 'AvengeWatcher',
                  'OKagachiVengefulKamiWatcher', 'MarchesaResoluteMonarchWatcher',
                  'TheSpaceFamilyGoblinsonWatcher', 'SpinyStarfishWatcher', 'LifestreamsBlessingWatcher',
@@ -2281,6 +2283,7 @@ class Translator:
                    'MoltenHydraDynamicValue.instance',
                    'GeometricNexusMVValue.instance', 'GeometricNexusRemovedCounterValue.instance',
                    'TevalArbiterOfVirtueValue.instance', 'CattiBrieRemovedCounterValue.instance',
+                   'CloseEncounterValue.instance', 'CaptainAmericaFirstAvengerValue.instance',
                    'AlchemistsTalentValue.instance', 'TheLordOfPainValue.instance'):
             return {'v': 'x'}
         if arg == 'TheMotherlodeExcavatorCount.instance':
@@ -2599,6 +2602,10 @@ class Translator:
             return {'c': 'source_on_battlefield'}
         if arg == 'ActivatedExhaustCondition.instance':
             return {'c': 'not_activated_exhaust_this_turn'}
+        if arg == 'KytheonHeroOfAkrosCondition.instance':
+            return {'c': 'source_and_two_other_attacked_this_combat'}
+        if arg == 'AlaniaDivergentStormCondition.instance':
+            return {'c': 'source_on_battlefield'}
         if (m := re.fullmatch(r'new KineticOozeXOrMoreCondition\((\d+)\)', arg)):
             return {'c': 'cast_x_at_least', 'n': int(m.group(1))}
         if (m := re.fullmatch(r'new SacrificedWasCondition\((.+)\)', arg)):
@@ -3233,6 +3240,16 @@ class Translator:
             return {'class': 'SacrificeThreeDifferentNameArtifactTokensCost'}
         if re.fullmatch(r'new ExileFromGraveCost\(new NethergoyfTarget\(\)(?:,"[^"]*")?\)', canonical(expr)):
             return {'class': 'ExileGraveFourCardTypesCost'}
+        if canonical(expr) == 'new MarathWillOfTheWildRemoveCountersCost()':
+            return {'class': 'RemoveXPlusOneCountersSourceNonZeroCost'}
+        if canonical(expr) == 'new CloseEncounterCost()':
+            return {'class': 'CloseEncounterChooseCreatureCost'}
+        if canonical(expr) == 'new CaptainAmericaFirstAvengerUnattachCost()':
+            return {'class': 'UnattachEquipmentCost'}
+        if canonical(expr) == 'new ExileTargetsTotalManaValueCost()':
+            return {'class': 'ExileOtherArtifactsTotalMvXCost'}
+        if canonical(expr) == 'new AlaniaDivergentStormCost()':
+            return {'class': 'TargetOpponentDrawsCardCost'}
         if (m := re.fullmatch(r'new DiscardXTargetCost\((.+)\)\.withRandom\(\)', canonical(expr))):
             c = self.cost('new DiscardXTargetCost(' + m.group(1) + ')')
             c['random'] = True
@@ -7842,6 +7859,30 @@ class Translator:
         if cls == 'GainAbilityAllEffect' and len(args) == 3 \
                 and 'JubilantSkybonder' in (getattr(self, 'source', '') or ''):
             return {'class': 'JubilantSkybonderTaxEffect'}
+        if cls == 'GideonBattleForgedEffect' and not args:
+            return {'class': 'GideonBattleForgedMustAttackEffect'}
+        if cls == 'MarathWillOfTheWildCreateTokenEffect' and not args:
+            return {'class': 'CreateXXElementalTokenEffect'}
+        if cls == 'HopeOfGhirapurCantCastEffect' and not args:
+            return {'class': 'HopeOfGhirapurCantCastEffect'}
+        if cls == 'CemeteryGatekeeperEffect' and not args:
+            return {'class': 'CemeteryGatekeeperExileEffect'}
+        if cls == 'GarlandRoyalKidnapperSacrificeEffect' and not args:
+            return {'class': 'GarlandCantSacrificeNotOwnedEffect'}
+        if cls == 'GrenzoHavocRaiserEffect' and not args:
+            return {'class': 'GrenzoChoiceEffect'}
+        if cls == 'TheTemporalAnchorPlayEffect' and not args:
+            return {'class': 'TemporalAnchorPlayExiledEffect'}
+        if cls == 'ParapetThrasherDamageEffect' and not args:
+            return {'class': 'ParapetThrasherDamageOtherOpponentsEffect'}
+        if cls == 'NightDealingsSearchEffect' and not args:
+            return {'class': 'NightDealingsSearchEffect'}
+        if cls == 'MangarasEquityColorChoiceEffect' and not args:
+            return {'class': 'ChooseBlackOrRedEffect'}
+        if cls == 'CallForAidEffect' and not args:
+            return {'class': 'CallForAidEffect'}
+        if cls == 'HankyuEffect' and not args:
+            return {'class': 'HankyuGrantAbilitiesEffect'}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -8894,10 +8935,16 @@ class Translator:
         if cls == 'TargetPlayer' and len(args) == 1 and re.fullmatch(r'\d+', args[0].strip()):
             n = int(args[0])
             return {'class': cls} if n == 1 else {'class': cls, 'min': n, 'max': n}
+        if cls == 'TargetPlayer' and len(args) == 4 and args[0].strip() == '1' and args[1].strip() == '1' \
+                and args[2].strip() == 'false' and 'HopeOfGhirapur' in (getattr(self, 'source', '') or ''):
+            return {'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'dealt_damage_by_source'}
         if cls == 'TargetPlayer' and len(args) == 1 \
                 and re.search(r'\b' + re.escape(args[0].strip()) + r'\.add\(LucyMacLeanPositivelyArmedPredicate\.instance\)',
                               getattr(self, 'source', '') or ''):
             return {'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'not_entering_controller'}
+        if cls == 'TargetPlayer' and len(args) == 4 and args[0].strip() == '1' and args[1].strip() == '1' \
+                and args[2].strip() == 'false' and 'HopeOfGhirapur' in (getattr(self, 'source', '') or ''):
+            return {'class': 'TargetFilteredPlayer', 'min': 1, 'max': 1, 'kind': 'dealt_damage_by_source'}
         if cls == 'TargetPlayer' and len(args) == 1 \
                 and re.search(r'FilterPlayer\s+' + re.escape(args[0].strip()) + r'\s*=\s*new FilterOpponent\(\)',
                               getattr(self, 'source', '') or '') \
@@ -9033,8 +9080,8 @@ class Translator:
             return {'class': 'TargetAnyTarget', 'min': fewest(amount), 'max': 99, 'distribute': amount}
         # (amount, min, max): a fixed amount divided among `min` to `max` targets (Sundering Stroke's 7 among one to
         # three)
-        if cls == 'TargetAnyTargetAmount' and len(args) == 3 and all(re.fullmatch(r'\d+', a.strip()) for a in args):
-            return {'class': 'TargetAnyTarget', 'min': int(args[1]), 'max': int(args[2]), 'distribute': int(args[0])}
+        if cls == 'TargetAnyTargetAmount' and len(args) == 3 and all(re.fullmatch(r'\d+', a.strip()) for a in args[1:]):
+            return {'class': 'TargetAnyTarget', 'min': int(args[1]), 'max': int(args[2]), 'distribute': self.amount(args[0])}
         if cls == 'TargetCreaturePermanentAmount' and len(args) == 1:
             amount = self.amount(args[0])
             return {'class': 'TargetPermanent', 'filter': [dict(CREATURE)], 'min': fewest(amount), 'max': 99,
@@ -11439,6 +11486,14 @@ class Translator:
         if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 4 \
                 and args[0].strip() == 'new SharkTyphoonCastEffect()' and args[3].strip() == 'SetTargetPointer.SPELL':
             args = args[:3] + ['SetTargetPointer.NONE']
+        if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 4 \
+                and args[1].strip() == 'null' and 'AlaniaDivergentStorm' in (getattr(self, 'source', '') or ''):
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'cast_first_instant_sorcery_or_otter'},
+                    'effects': [self.effect(args[0])],
+                    'optional': False,
+                    'set_target_pointer': True,
+                    'rule': "Whenever you cast a spell, if it's the first instant spell, the first sorcery spell, or the first Otter spell other than {this} you've cast this turn, you may have target opponent draw a card. If you do, copy that spell. You may choose new targets for the copy."}
         # `SetTargetPointer.SPELL` or `SetTargetPointer.CARD`: its effects point at the spell cast
         if cls == 'SpellCastControllerTriggeredAbility' and len(args) == 4 \
                 and args[3].strip() in ('SetTargetPointer.SPELL', 'SetTargetPointer.CARD'):
@@ -12554,6 +12609,9 @@ class Translator:
                 and args[2] in ('true', 'false'):
             return out({'e': 'crews_vehicle', 'mounts': flag(args[1]), 'main_phase': flag(args[2])}, args[0])
         # "whenever you cast a spell of the filter, … that spell …": a target pointer at the spell
+        if cls == 'SpellCastControllerTriggeredAbility' and n == 4 and args[3] == 'SetTargetPointer.SPELL' \
+                and args[1].strip() == 'null' and 'AlaniaDivergentStorm' in (getattr(self, 'source', '') or ''):
+            return out({'e': 'cast_first_instant_sorcery_or_otter'}, args[0], flag(args[2]), True)
         if cls == 'SpellCastControllerTriggeredAbility' and n == 4 and args[3] == 'SetTargetPointer.SPELL':
             return out({'e': 'spell_cast', 'filter': self.filter(args[1]), 'who': 'you'}, args[0], flag(args[2]), True)
         # "when this dies, return it to its owner's hand at the beginning of the next end step"
@@ -14661,6 +14719,100 @@ class Translator:
                     }}],
                     'optional': False,
                     'rule': 'Whenever {this} becomes crewed for the first time each turn, if it was crewed by exactly two creatures, it gains "Whenever this creature deals combat damage to a player, draw two cards" until end of turn.'}
+        if cls == 'CemeteryGatekeeperTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'play_land_or_cast_spell_shares_exiled_type'},
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': 2}],
+                    'optional': False,
+                    'rule': 'Whenever a player plays a land or casts a spell, if it shares a card type with the exiled card, {this} deals 2 damage to that player.'}
+        if cls == 'DereviEmpyrialTacticianTriggeredAbility' and n in (0, 1):
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'enters_or_controlled_creature_combat_damage_to_player'},
+                    'effects': [self.effect(args[0])] if n == 1 else [{'class': 'MayTapOrUntapTargetEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever {this} enters or a creature you control deals combat damage to a player, you may tap or untap target permanent.'}
+        if cls == 'DereviEmpyrialTacticianAbility' and n == 0:
+            return {'class': 'CommandZoneActivatedAbility', 'java': cls,
+                    'cost': [{'class': 'ManaCost', 'cost': '{1}{G}{W}{U}'}],
+                    'effects': [{'class': 'PutSourceFromCommandZoneEffect'}],
+                    'rule': '{1}{G}{W}{U}: Put {this} onto the battlefield from the command zone.'}
+        if cls == 'GrenzoHavocRaiserTriggeredAbility' and n in (0, 1):
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'controlled_creature_combat_damage_to_player'},
+                    'targets': [{'class': 'TargetPermanent', 'min': 1, 'max': 1, 'filter': [CREATURE, OPPONENT]}],
+                    'effects': [self.effect(args[0])] if n == 1 else [{'class': 'GrenzoChoiceEffect'}],
+                    'optional': False,
+                    'rule': "Whenever a creature you control deals combat damage to a player, choose one -- Goad target creature that player controls; or exile the top card of that player's library. Until end of turn, you may cast that card and you may spend mana as though it were mana of any color to cast it."}
+        if cls == 'ZurgoAndOjutaiTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'dragons_combat_damage_to_player_or_battle'},
+                    'effects': [{'class': 'ZurgoAndOjutaiEffect'}],
+                    'optional': False,
+                    'rule': "Whenever one or more Dragons you control deal combat damage to a player or battle, look at the top three cards of your library. Put one of them into your hand and the rest on the bottom of your library in any order. You may return one of those Dragons to its owner's hand."}
+        if cls == 'GarlandRoyalKidnapperTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_becomes_monarch'},
+                    'targets': [{'class': 'TargetPermanent', 'min': 1, 'max': 1, 'filter': [CREATURE, OPPONENT]}],
+                    'effects': [{'class': 'GarlandControlWhileMonarchEffect'}],
+                    'optional': False,
+                    'rule': "Whenever an opponent becomes the monarch, gain control of target creature that player controls for as long as they're the monarch."}
+        if cls == 'TheTemporalAnchorTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'scry_bottom'},
+                    'effects': [{'class': 'TemporalAnchorExileBottomEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever you choose to put one or more cards on the bottom of your library while scrying, exile that many cards from the bottom of your library.'}
+        if cls == 'ParapetThrasherTriggeredAbility' and n == 2:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'dragons_combat_damage_to_opponent'},
+                    'targets': [{'class': 'TargetPermanent', 'min': 1, 'max': 1, 'filter': [type_pred('ARTIFACT'), OPPONENT]}],
+                    'effects': [self.effect(args[0])],
+                    'optional': False,
+                    'rule': "Whenever one or more Dragons you control deal combat damage to an opponent, choose one that hasn't been chosen this turn."}
+        if cls == 'ArniMetalbrowTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'controlled_creature_attacks_or_enters_attacking'},
+                    'effects': [{'class': 'ArniMetalbrowEffect'}],
+                    'optional': False,
+                    'rule': "Whenever a creature you control attacks or a creature you control enters attacking, you may pay {1}{R}. If you do, you may put a creature card with mana value less than that creature's mana value from your hand onto the battlefield tapped and attacking."}
+        if cls == 'GaleaKindlerOfHopeTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'cast_equipment_from_library'},
+                    'effects': [{'class': 'GaleaGrantAttachEtbEffect'}],
+                    'optional': False,
+                    'rule': 'When you cast an Equipment spell from the top of your library, it gains "When this Equipment enters the battlefield, attach it to target creature you control."'}
+        if cls == 'NightDealingsTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'controlled_source_deals_damage_to_other_player'},
+                    'effects': [{'class': 'AddCountersSourceEffect', 'counter': {'name': 'theft', 'amount': 1}, 'amount': {'v': 'x'}}],
+                    'optional': False,
+                    'rule': 'Whenever a source you control deals damage to another player, put that many theft counters on {this}.'}
+        if cls == 'MangarasEquityTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'chosen_color_creature_damages_you_or_white_creature'},
+                    'effects': [{'class': 'DamageTargetEffect', 'amount': {'v': 'x'}}],
+                    'optional': False,
+                    'rule': 'Whenever a creature of the chosen color deals damage to you or a white creature you control, {this} deals that much damage to that creature.'}
+        if cls == 'ZurzothChaosRiderDrawAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'opponent_first_draw_not_their_turn'},
+                    'effects': [{'class': 'CreateTokenEffect', 'amount': 1, 'token': {
+                        'name': 'Devil Token', 'types': ['CREATURE'], 'subtypes': ['Devil'],
+                        'colors': ['R'], 'power': 1, 'toughness': 1,
+                        'abilities': [{'class': 'TriggeredAbility', 'on': {'e': 'dies'},
+                                       'targets': [{'class': 'TargetAnyTarget'}],
+                                       'effects': [{'class': 'DamageTargetEffect', 'amount': 1}],
+                                       'optional': False,
+                                       'rule': 'When this creature dies, it deals 1 damage to any target.'}],
+                    }}],
+                    'optional': False,
+                    'rule': "Whenever an opponent draws their first card each turn, if it's not their turn, you create a 1/1 red Devil creature token with \"When this creature dies, it deals 1 damage to any target.\""}
+        if cls == 'ZurzothChaosRiderAttackAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'devils_attack_players'},
+                    'effects': [{'class': 'ZurzothDrawDiscardEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever one or more Devils you control attack one or more players, you and those players each draw a card, then discard a card at random.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -15887,7 +16039,7 @@ def copies_spells_only(card):
             # a spell or an ability (`TargetStackObject`): the engine copies whichever it is
             if x.get('class') == 'CreateNextSpellDelayedEffect' or on.get('e') in (
                     'creature_targeted_by_backup', 'ashnod_activated_sacrifice', 'kalamax_first_instant',
-                    'opponent_creature_enters_triggers'):
+                    'opponent_creature_enters_triggers', 'cast_first_instant_sorcery_or_otter'):
                 spell_trigger = True
             if len(targets) == 1 and targets[0].get('class') == 'TargetStackObject':
                 mark_abilities(x['effects'])
@@ -17247,6 +17399,13 @@ def ability_statement(t, st, added):
             ]
             rest = m.group(3).strip().rstrip(';')
             return ability_statement(t, rest, added) if rest else True
+    m = re.fullmatch(r'for\(VariableCost cost : (\w+)\.getManaCosts\(\)\.getVariableCosts\(\)\)\{if\(cost instanceof VariableManaCost\)\{\(\(VariableManaCost\)cost\)\.setMinX\((\d+)\);\s*break;\}\}(.*)', st, re.S)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        t.vars[m.group(1)]['min_x'] = int(m.group(2))
+        rest = m.group(3).strip()
+        if rest == f'this.addAbility({m.group(1)})':
+            added.append(t.vars[m.group(1)])
+        return True
     m = re.fullmatch(r'for\(Object cost : (\w+)\)\{if\(cost instanceof VariableManaCost\)\{\(\(VariableManaCost\)cost\)\.setMinX\((\d+)\);\s*break;\}\}(.*)', st, re.S)
     if m and m.group(1) in t.vars:
         t.min_x = int(m.group(2))

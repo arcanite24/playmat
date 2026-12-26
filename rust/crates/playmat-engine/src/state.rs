@@ -295,6 +295,8 @@ pub struct Obj {
     pub mavinda_cast: bool,
     /// marked by Goliath Daydreamer: exile with a dream counter instead of graveyard on resolution
     pub goliath_dream: bool,
+    /// marked by Galea, Kindler of Hope: attach to target creature you control when it enters
+    pub galea_attach: bool,
     /// it entered the battlefield by resolving as a spell
     pub cast: bool,
     /// `cast` as it last left the battlefield (an ability of it that resolves later looks back)
@@ -1757,6 +1759,14 @@ pub struct Game {
     pub acidic_dagger_damage: Vec<(ObjId, u32)>,
     /// `AcidicDagger`: `(target, target_zcc, source, source_zcc)` sacrifice source when target leaves this turn
     pub acidic_dagger_leave: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `HopeOfGhirapurCantCastEffect`: `(target_player, controller)` target_player can't cast noncreature spells until controller's next turn
+    pub hope_of_ghirapur_cant_cast: Vec<(Seat, Seat)>,
+    /// `GarlandRoyalKidnapperControlEffect`: `(creature, zcc, monarch_seat, prev_controller)` reverts when monarch_seat loses monarch
+    pub garland_control: Vec<(ObjId, u32, Seat, Seat)>,
+    /// `CallForAidEffect`: `(attacker_seat, protected_player)` can't attack protected_player this turn
+    pub call_for_aid_cant_attack: Vec<(Seat, Seat)>,
+    /// `CallForAidEffect`: `(creature, zcc)` can't be sacrificed this turn
+    pub call_for_aid_cant_sac: Vec<(ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2257,6 +2267,12 @@ pub struct TurnWatch {
     pub powerup_activated: Vec<Seat>,
     /// `MightyServantOfLeukOWatcher`: `(vehicle, zcc)` already crewed this turn
     pub crewed_vehicles: Vec<(ObjId, u32)>,
+    /// `AlaniaDivergentStormWatcher`: seats that cast an instant, sorcery, or Otter spell this turn
+    pub instant_cast_by: Vec<Seat>,
+    pub sorcery_cast_by: Vec<Seat>,
+    pub otter_cast_by: Vec<Seat>,
+    /// `ZurzothChaosRiderDrawAbility`: seats that already drew a card this turn
+    pub drew_card_this_turn: Vec<Seat>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2673,6 +2689,10 @@ impl Game {
             palace_jailer_exiles: Vec::new(),
             acidic_dagger_damage: Vec::new(),
             acidic_dagger_leave: Vec::new(),
+            hope_of_ghirapur_cant_cast: Vec::new(),
+            garland_control: Vec::new(),
+            call_for_aid_cant_attack: Vec::new(),
+            call_for_aid_cant_sac: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3209,6 +3229,7 @@ impl Game {
             gandalf_suspend: false,
             mavinda_cast: false,
             goliath_dream: false,
+            galea_attach: false,
             cast: false,
             cast_lki: false,
             suspected_lki: false,
@@ -4462,6 +4483,18 @@ impl Game {
                     continue;
                 }
                 for e in effects {
+                    if matches!(e, EffectDef::HankyuGrantAbilitiesEffect) && self.attached(*src) == Some(id) {
+                        if let Ok(a1) = serde_json::from_str::<AbilityDef>(
+                            r#"{"class":"SimpleActivatedAbility","cost":[{"class":"TapSourceCost"}],"effects":[{"class":"HankyuAddAimCounterEffect"}],"rule":"{T}: Put an aim counter on Hankyu."}"#,
+                        ) {
+                            add(&a1, &mut out);
+                        }
+                        if let Ok(a2) = serde_json::from_str::<AbilityDef>(
+                            r#"{"class":"SimpleActivatedAbility","cost":[{"class":"TapSourceCost"}],"targets":[{"class":"TargetAnyTarget"}],"effects":[{"class":"HankyuShootAimCountersEffect"}],"rule":"{T}, Remove all aim counters from Hankyu: This creature deals damage to any target equal to the number of aim counters removed this way."}"#,
+                        ) {
+                            add(&a2, &mut out);
+                        }
+                    }
                     if let Some(given) = given_ability(e) {
                         if self.static_gives(e, *src, ctrl, id, given) {
                             add(given, &mut out);
@@ -5630,6 +5663,19 @@ impl Game {
             let s = self.obj(src);
             s.zone == Zone::Battlefield && s.zcc == zcc && s.controller == seat
         }) && o.may_play_if.is_none_or(|f| f(self, seat))
+            || (o.zone == Zone::Exile
+                && self.active == Some(seat)
+                && o.exiled_with.is_some_and(|(src, sz)| {
+                    self.obj(src).zone == Zone::Battlefield
+                        && self.obj(src).zcc == sz
+                        && self.obj(src).controller == seat
+                        && self.obj(src).def.abilities.iter().any(|a| match a {
+                            AbilityDef::SimpleStaticAbility { effects, .. } => {
+                                effects.iter().any(|e| matches!(e, EffectDef::TemporalAnchorPlayExiledEffect))
+                            }
+                            _ => false,
+                        })
+                }))
             || (o.zone == Zone::Exile
                 && !o.def.is(CardType::Creature)
                 && o.counter("fetch") > 0
@@ -7146,6 +7192,10 @@ impl Game {
                     .any(|s| self.battlefield.iter().filter(|&&o| self.obj(o).controller == s).count() == mine)
             }
             Condition::NotActivatedExhaustThisTurn => !self.watch.exhaust_activated.contains(&you),
+            Condition::SourceAndTwoOtherAttackedThisCombat => {
+                self.attackers_combat.contains(&source)
+                    && self.attackers_combat.iter().filter(|&&a| a != source).count() >= 2
+            }
             Condition::IsStep { step, only_yours } => {
                 self.step.is_some_and(|st| st.name() == step.as_str()) && (!*only_yours || self.active == Some(you))
             }

@@ -2164,6 +2164,34 @@ pub enum Trigger {
     FirstCrewedByExactCount {
         count: usize,
     },
+    /// `AlaniaDivergentStorm`: first instant, first sorcery, or first other Otter spell you cast this turn
+    CastFirstInstantSorceryOrOtter,
+    /// `CemeteryGatekeeperTriggeredAbility`: whenever a player plays a land or casts a spell sharing a card type with exiled card
+    PlayLandOrCastSpellSharesExiledType,
+    /// `DereviEmpyrialTacticianTriggeredAbility`: enters or controlled creature deals combat damage to a player
+    EntersOrControlledCreatureCombatDamageToPlayer,
+    /// `GrenzoHavocRaiserTriggeredAbility`: controlled creature deals combat damage to a player
+    ControlledCreatureCombatDamageToPlayer,
+    /// `ZurgoAndOjutaiTriggeredAbility`: one or more Dragons you control deal combat damage to a player or battle
+    DragonsCombatDamageToPlayerOrBattle,
+    /// `GarlandRoyalKidnapperTriggeredAbility`: whenever an opponent becomes the monarch
+    OpponentBecomesMonarch,
+    /// `TheTemporalAnchorTriggeredAbility`: whenever you put 1+ cards on bottom while scrying (`t.x = count`)
+    ScryBottom,
+    /// `ParapetThrasherTriggeredAbility`: one or more Dragons you control deal combat damage to an opponent
+    DragonsCombatDamageToOpponent,
+    /// `ArniMetalbrowTriggeredAbility`: controlled creature attacks or enters attacking (`t.x = mana_value`)
+    ControlledCreatureAttacksOrEntersAttacking,
+    /// `GaleaKindlerOfHopeTriggeredAbility`: whenever you cast an Equipment spell from your library
+    CastEquipmentFromLibrary,
+    /// `NightDealingsTriggeredAbility`: whenever a source you control deals damage to another player (`t.x = amount`)
+    ControlledSourceDealsDamageToOtherPlayer,
+    /// `MangarasEquityTriggeredAbility`: whenever a creature of chosen color damages you or a white creature you control
+    ChosenColorCreatureDamagesYouOrWhiteCreature,
+    /// `ZurzothChaosRiderDrawAbility`: whenever an opponent draws their first card on a turn that isn't theirs
+    OpponentFirstDrawNotTheirTurn,
+    /// `ZurzothChaosRiderAttackAbility`: whenever one or more Devils you control attack one or more players
+    DevilsAttackPlayers,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -2550,6 +2578,8 @@ pub enum Condition {
     EqualPermanentsAsOpponent,
     /// `ActivatedExhaustCondition`: you haven't activated an exhaust ability this turn
     NotActivatedExhaustThisTurn,
+    /// `KytheonHeroOfAkrosCondition`: source and at least two other creatures attacked this combat
+    SourceAndTwoOtherAttackedThisCombat,
     /// `IsStepCondition`: current step matches `step` (and active player is you when `only_yours`)
     IsStep {
         step: String,
@@ -3437,6 +3467,16 @@ pub enum CostDef {
     SacrificeThreeDifferentNameArtifactTokensCost,
     /// `NethergoyfTarget`: exile any number of other cards from your graveyard with 4+ card types among them
     ExileGraveFourCardTypesCost,
+    /// `MarathWillOfTheWildRemoveCountersCost`: announce X >= 1 and remove X +1/+1 counters from `{this}`
+    RemoveXPlusOneCountersSourceNonZeroCost,
+    /// `CloseEncounterCost`: choose a creature you control or warped creature card in exile (`item.x = power`)
+    CloseEncounterChooseCreatureCost,
+    /// `CaptainAmericaFirstAvengerUnattachCost`: unattach an Equipment from `{this}` (`item.x = mana_value`)
+    UnattachEquipmentCost,
+    /// `ExileTargetsTotalManaValueCost` (`Fabrication Foundry`): exile 1+ other controlled artifacts with total MV == X
+    ExileOtherArtifactsTotalMvXCost,
+    /// `AlaniaDivergentStormCost`: target opponent draws a card
+    TargetOpponentDrawsCardCost,
     /// `LiquidFireAdditionalCost`: choose a number between `min` and `max` as an additional cost (stored in `item.x`)
     ChooseNumberAdditionalCost {
         min: i32,
@@ -8511,6 +8551,48 @@ pub enum EffectDef {
     TransmutationFontTokenEffect,
     /// `HawkeyeMasterMarksmanEffect`: pay `{1}` up to 3 times; choose that many distinct modes (Net / Explosive / Boomerang)
     HawkeyeTrickArrowsEffect,
+    /// `GideonBattleForgedEffect`: target creature an opponent controls attacks `{this}` during its controller's next turn
+    GideonBattleForgedMustAttackEffect,
+    /// `MarathWillOfTheWildCreateTokenEffect`: create an X/X green Elemental creature token
+    CreateXXElementalTokenEffect,
+    /// `HopeOfGhirapurCantCastEffect`: until your next turn, target player can't cast noncreature spells
+    HopeOfGhirapurCantCastEffect,
+    /// `CemeteryGatekeeperEffect`: exile a card from a graveyard linked to source
+    CemeteryGatekeeperExileEffect,
+    /// `Derevi`: put `{this}` onto the battlefield from the command zone
+    PutSourceFromCommandZoneEffect,
+    /// `GrenzoHavocRaiserEffect`: goad target creature damaged player controls OR exile top of their library castable EOT
+    GrenzoChoiceEffect,
+    /// `ZurgoAndOjutaiEffect`: look at top 3, 1 to hand, rest bottom, may return a Dragon you control to hand
+    ZurgoAndOjutaiEffect,
+    /// `GarlandRoyalKidnapperControlEffect`: gain control of target creature that player controls while they're monarch
+    GarlandControlWhileMonarchEffect,
+    /// `GarlandRoyalKidnapperSacrificeEffect`: creatures you control but don't own can't be sacrificed
+    GarlandCantSacrificeNotOwnedEffect,
+    /// `TheTemporalAnchorExileEffect`: exile `item.x` cards from bottom of library linked to source
+    TemporalAnchorExileBottomEffect,
+    /// `TheTemporalAnchorPlayEffect`: during your turn, may play cards exiled with `{this}`
+    TemporalAnchorPlayExiledEffect,
+    /// `ParapetThrasherDamageEffect`: deal 4 damage to each opponent other than damaged opponent
+    ParapetThrasherDamageOtherOpponentsEffect,
+    /// `ArniMetalbrowEffect`: may pay `{1}{R}` to put creature from hand with MV < `item.x` tapped and attacking
+    ArniMetalbrowEffect,
+    /// `GaleaKindlerOfHopeEffect`: mark cast Equipment spell to attach to target creature you control on ETB
+    GaleaGrantAttachEtbEffect,
+    /// `NightDealingsSearchEffect`: search library for nonland card with MV == `item.x`, reveal, put in hand, shuffle
+    NightDealingsSearchEffect,
+    /// `MangarasEquityColorChoiceEffect`: as enters, choose black or red
+    ChooseBlackOrRedEffect,
+    /// `ZurzothChaosRiderEffect`: you and each attacked player draw 1 then discard 1 at random
+    ZurzothDrawDiscardEffect,
+    /// `CallForAidEffect`: gain control of all creatures target opponent controls EOT, untap, haste, can't sacrifice/attack
+    CallForAidEffect,
+    /// `HankyuEffect`: equipped creature has aim-counter tap abilities
+    HankyuGrantAbilitiesEffect,
+    /// `Hankyu`: put an aim counter on attached Hankyu
+    HankyuAddAimCounterEffect,
+    /// `Hankyu`: remove all aim counters from attached Hankyu and deal that much damage to any target
+    HankyuShootAimCountersEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
