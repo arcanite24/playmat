@@ -9,34 +9,65 @@ pub const HANDLERS: &[Handler] = &[Handler::effect("TivitSellerOfSecrets.TivitSe
     .tokens(&["TreasureToken"])];
 
 /// Runs a two-choice vote starting with the controller (true = Evidence/investigate, false = Bribery/Treasure),
-/// then investigates for each evidence vote and creates a Treasure token for each bribery vote.
+/// honoring `ExtraVoteEffect` (including Tivit's optional extra vote) per `VoteHandler.java`, then investigates
+/// for each evidence vote and creates a Treasure token for each bribery vote.
 fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let controller = cx.controller();
     let seats = game.seats();
+    let voters: Vec<Seat> =
+        (0..seats).map(|offset| (controller + offset) % seats).filter(|&s| !game.player(s).lost).collect();
+    let step_total = voters.len();
     let mut evidence_count = 0usize;
     let mut bribery_count = 0usize;
-    for offset in 0..seats {
-        let voter = (controller + offset) % seats;
-        if game.player(voter).lost {
-            continue;
-        }
-        let vote_evidence = ask_choice_bool(
-            game,
-            d,
-            voter,
-            format!("Vote, step {} of {}", offset + 1, seats),
-            "Evidence (investigate)",
-            "Bribery (treasure)",
-        )?;
-        if vote_evidence {
-            evidence_count += 1;
-            if log::kept(game) {
-                log::inform(game, format!("{} votes for Evidence (investigate)", log::player(voter)));
+    for (idx, &voter) in voters.iter().enumerate() {
+        let step_current = idx + 1;
+        let mut mandatory = 0usize;
+        let mut optional = 0usize;
+        for &b in game.battlefield.iter() {
+            let o = game.obj(b);
+            if o.controller != voter {
+                continue;
             }
-        } else {
-            bribery_count += 1;
-            if log::kept(game) {
-                log::inform(game, format!("{} votes for Bribery (treasure)", log::player(voter)));
+            let lost = game.abilities_lost_at(b).is_some();
+            let granted = game.granted_abilities(b);
+            for a in o.def.abilities.iter().filter(|_| !lost).chain(granted.iter()) {
+                if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
+                    for e in effects {
+                        if let EffectDef::ExtraVoteEffect { optional: is_opt } = e {
+                            if *is_opt {
+                                optional += 1;
+                            } else {
+                                mandatory += 1;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let vote_count = 1 + mandatory + optional;
+        for i in 0..vote_count {
+            if i > mandatory && !choose_use(game, d, voter, "Use an extra vote?")? {
+                continue;
+            }
+            let step_name = if i > 0 { "extra step" } else { "step" };
+            let vote_evidence = ask_choice_bool(
+                game,
+                d,
+                voter,
+                format!("Vote, {step_name} {step_current} of {step_total}"),
+                "Evidence (investigate)",
+                "Bribery (treasure)",
+            )?;
+            if vote_evidence {
+                evidence_count += 1;
+                if log::kept(game) {
+                    log::inform(game, format!("{} votes for Evidence (investigate)", log::player(voter)));
+                }
+            } else {
+                bribery_count += 1;
+                if log::kept(game) {
+                    log::inform(game, format!("{} votes for Bribery (treasure)", log::player(voter)));
+                }
             }
         }
     }
