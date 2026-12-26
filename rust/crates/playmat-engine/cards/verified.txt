@@ -157,6 +157,7 @@ Achilles Davenport
 Acid Rain
 Acid Web Spider
 Acid-Spewer Dragon
+Acidic Dagger
 Acidic Slime
 Acidic Sliver
 Acidic Soil
@@ -2460,6 +2461,7 @@ Bile Urchin
 Bile-Vial Boggart
 Bilious Skulldweller
 Bill Ferny, Bree Swindler
+Bill Potts
 Bill the Pony
 Billiard Room
 Billowing Shriekmass
@@ -8522,6 +8524,7 @@ Eriette's Whisper
 Eriette, the Beguiler
 Erinis, Gloom Stalker
 Eris, Roar of the Storm
+Erithizon
 Erkenbrand, Lord of Westfold
 Erode
 Eroded Canyon
@@ -8544,6 +8547,7 @@ Erratic Visionary
 Ersatz Gnomes
 Erstwhile Trooper
 Ertai Resurrected
+Ertai's Familiar
 Ertai's Scorn
 Ertai's Trickery
 Ertai, Wizard Adept
@@ -9167,6 +9171,7 @@ Fatehold Charm
 Fatehold Chronologist
 Fates' Reversal
 Fateshaper Aspirant
+Fatespinner
 Fatestitcher
 Fathier
 Fathom Feeder
@@ -10016,6 +10021,7 @@ Forest Bear
 Forethought Amulet
 Forever Young
 Forfend
+Forge Anew
 Forge Armor
 Forge Boss
 Forge Devil
@@ -11462,6 +11468,7 @@ Goliath Truck
 Goliath, Mass Manipulator
 Gollum the Abandoned
 Gollum's Bite
+Gollum, Obsessed Stalker
 Gollum, Patient Plotter
 Gollum, Scheming Guide
 Gollum, Silent Slinker
@@ -14104,6 +14111,7 @@ Jace, Cunning Castaway
 Jace, Ingenious Mind-Mage
 Jace, Memory Adept
 Jace, Mirror Mage
+Jace, Reality Sculptor
 Jace, Unraveler of Secrets
 Jace, Vryn's Prodigy
 Jace, Wielder of Mysteries
@@ -14374,6 +14382,7 @@ Jovial Evil
 Joyful Stormsculptor
 Joyous Respite
 Jubilant Mascot
+Jubilant Skybonder
 Jubilation
 Judge Magister Gabranth
 Judge Unworthy
@@ -16204,6 +16213,7 @@ Luck Bobblehead
 Lucky Clover
 Lucky Offering
 Lucky the Pizza Dog
+Lucy MacLean, Positively Armed
 Ludevic's Test Subject
 Ludevic, Necro-Alchemist
 Ludevic, Necrogenius
@@ -17241,6 +17251,7 @@ Mightstone's Animation
 Mighty Emergence
 Mighty Leap
 Mighty Mutanimals
+Mighty Servant of Leuk-o
 Migloz, Maze Crusher
 Migrating Ketradon
 Migration Path
@@ -17529,6 +17540,7 @@ Mist Raven
 Mist of Stagnation
 Mist-Cloaked Herald
 Mist-Syndicate Naga
+Mistbind Clique
 Mistblade Shinobi
 Mistbreath Elder
 Mistcaller
@@ -19702,6 +19714,7 @@ Parish-Blade Trainee
 Park Heights Maverick
 Park Heights Pegasus
 Parker Luck
+Parnesse, the Subtle Brush
 Paroxysm
 Part Water
 Part in Friendship
@@ -24871,6 +24884,7 @@ Skull Skaab
 Skull Storm
 Skull of Orm
 Skull of Ramos
+Skullbriar, the Walking Grave
 Skullcage
 Skullcap Snail
 Skullclamp
@@ -25656,6 +25670,7 @@ Spellgorger Barbarian
 Spellgorger Weird
 Spellgyre
 Spellheart Chimera
+Spelljack
 Spellkeeper Weird
 Spellpyre Phoenix
 Spellrune Painter
@@ -26814,6 +26829,7 @@ Sunken City
 Sunken Field
 Sunken Hollow
 Sunken Hope
+Sunken Palace
 Sunken Ruins
 Sunlance
 Sunlit Hoplite
@@ -27265,6 +27281,7 @@ Talas Merchant
 Talas Researcher
 Talas Scout
 Talas Warrior
+Tale of Katara and Toph
 Tale of Momo
 Tale of Tinuviel
 Tale's End
@@ -29653,6 +29670,7 @@ Unnerve
 Unnerving Assault
 Unnerving Grasp
 Unpleasant Discovery
+Unpredictable Cyclone
 Unquenchable Fury
 Unquenchable Thirst
 Unquestioned Authority
@@ -31957,6 +31975,7 @@ Yukora, the Prisoner
 Yuma, Proud Protector
 Yuna's Decision
 Yuna's Whistle
+Yuna, Grand Summoner
 Yuna, Hope of Spira
 Yuriko, Blade of the Mighty
 Yuriko, Hope from the Shadows
@@ -32073,6 +32092,7 @@ Zimone, Infinite Analyst
 Zimone, Mystery Unraveler
 Zimone, Paradox Sculptor
 Zimone, Quandrix Prodigy
+Zinnia, Valley's Voice
 Zirda, the Dawnwaker
 Zirilan of the Claw
 Zndrsplt's Judgment
