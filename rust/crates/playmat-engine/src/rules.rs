@@ -40468,7 +40468,7 @@ fn apply_each_effect(
                     let owed = ManaCost { colored: [1; 5], ..ManaCost::default() };
                     loop {
                         game.paying_for.set(Some(ANY_SPELL));
-                        let lands: Vec<(ObjId, Vec<(usize, Mana, ManaKind)>)> = mana_sources_with_kinds(game, def_p)
+                        let lands: Vec<_> = mana_sources_with_kinds(game, def_p)
                             .into_iter()
                             .filter(|(l, abs)| {
                                 game.obj(*l).controller == def_p
