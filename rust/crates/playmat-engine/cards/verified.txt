@@ -565,6 +565,7 @@ Aladdin
 Aladdin's Ring
 Alandra, Sky Dreamer
 Alania's Pathmaker
+Alania, Divergent Storm
 Alarum
 Albino Troll
 Alchemax Slayer-Bots
@@ -1481,6 +1482,7 @@ Ashnod, Flesh Mechanist
 Ashroot Animist
 Asinine Antics
 Asmira, Holy Avenger
+Asmodeus the Archfiend
 Aspect of Gorgon
 Aspect of Hydra
 Aspect of Lamprey
@@ -1767,6 +1769,7 @@ Avenging Arrow
 Avenging Druid
 Avenging Huntbonder
 Avenging Hunter
+Averna, the Chaos Bloom
 Avian Changeling
 Avian Oddity
 Aviary Mechanic
@@ -2485,6 +2488,7 @@ Bioessence Hydra
 Biogenic Ooze
 Biogenic Upgrade
 Biolume Egg
+Biomancer's Familiar
 Biomantic Mastery
 Biomass Mutation
 Biomathematician
@@ -3751,6 +3755,7 @@ Cactuar
 Cactus Preserve
 Cactusfolk Sureshot
 Cadaver Imp
+Cadaverous Bloom
 Cadaverous Knight
 Cadira, Caller of the Small
 Cadric, Soul Kindler
@@ -3935,6 +3940,7 @@ Captain Mar-Vell, Space-Born
 Captain Marvel, Earth's Protector
 Captain Marvel, Shooting Star
 Captain Michael Burnham
+Captain N'ghathrod
 Captain Phasma
 Captain Pike, Fullness of Time
 Captain Ripley Vance
@@ -6725,6 +6731,7 @@ Desiccated Naga
 Desmond Miles
 Desolate Lighthouse
 Desolate Mire
+Desolation
 Desolation Angel
 Desolation Giant
 Desolation Prowler
@@ -9049,6 +9056,7 @@ Fall of the Impostor
 Fall of the Thran
 Fall of the Titans
 Fall to Earth
+Fallaji Antiquarian
 Fallaji Archaeologist
 Fallaji Chaindancer
 Fallaji Dragon Engine
@@ -10147,6 +10155,7 @@ Fractalize
 Fracture
 Fractured Identity
 Fractured Loyalty
+Fractured Powerstone
 Fractured Sanity
 Fracturing Gust
 Fragmentize
@@ -10591,6 +10600,7 @@ Gavony Trapper
 Gavony Unhallowed
 Gaze of Adamaro
 Gaze of Granite
+Gaze of Pain
 Gaze of the Gorgon
 Gearbane Orangutan
 Gearseeker Serpent
@@ -13293,6 +13303,7 @@ Icewrought Sentry
 Ich-Tekik, Salvage Splicer
 Ichneumon Druid
 Ichor Drinker
+Ichor Elixir
 Ichor Explosion
 Ichor Rats
 Ichor Shade
@@ -14795,6 +14806,7 @@ Kenku Artificer
 Kenrith's Transformation
 Kenrith, the Returned King
 Keral Keep Disciples
+Keranos, God of Storms
 Keruga, the Macrosage
 Keskit, the Flesh Sculptor
 Kess, Dissident Mage
@@ -16478,6 +16490,7 @@ Magnigoth Treefolk
 Magnivore
 Magnus the Red
 Magosi, the Waterveil
+Magus Lucea Kane
 Magus of the Abyss
 Magus of the Arena
 Magus of the Balance
@@ -16586,6 +16599,7 @@ Mammoth Umbra
 Man-o'-War
 Mana Bloom
 Mana Breach
+Mana Cache
 Mana Cannons
 Mana Chains
 Mana Clash
@@ -16809,6 +16823,7 @@ Martok, Hero of the Empire
 Marton Stromgald
 Martyr for the Cause
 Martyr of Ashes
+Martyr of Bones
 Martyr of Dusk
 Martyr of Frost
 Martyr of Sands
@@ -16928,6 +16943,7 @@ Matzalantli, the Great Door
 Mauhur, Uruk-hai Captain
 Maul Splicer
 Maul of the Skyclaves
+Maular, the Next Evolution
 Maulfist Doorbuster
 Maulfist Revolutionary
 Maulfist Squad
@@ -16937,6 +16953,7 @@ Mausoleum Secrets
 Mausoleum Turnkey
 Mausoleum Wanderer
 Maverick Thopterist
+Mavinda, Students' Advocate
 Mavren Fein, Dusk Apostle
 Maw of Kozilek
 Maw of the Mire
@@ -18793,6 +18810,7 @@ Nori, Teller of Tales
 Norika Yamazaki, the Poet
 Norin the Wary
 Norin, Swift Survivalist
+Norman Osborn
 Norn's Annex
 Norn's Choirmaster
 Norn's Decree
@@ -22255,6 +22273,7 @@ Riddlemaster Sphinx
 Riddles in the Dark
 Riddlesmith
 Ride Down
+Ride the Avalanche
 Ride the Shoopuf
 Ride's End
 Riders of Gavony
@@ -25272,6 +25291,7 @@ Snow Fortress
 Snow Hound
 Snow Trooper
 Snow Villiers
+Snowblind
 Snowfield Sinkhole
 Snowhorn Rider
 Snowmelt Stag
@@ -28601,6 +28621,7 @@ Time Reversal
 Time Sieve
 Time Spiral
 Time Stop
+Time Vault
 Time Walk
 Time Warp
 Time Wipe
