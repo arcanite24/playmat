@@ -1753,8 +1753,8 @@ pub struct Game {
     pub suncleanser_perms: Vec<(ObjId, u32, ObjId, u32)>,
     /// `Suncleanser`: `(source, source_zcc, target_seat)` player can't get counters
     pub suncleanser_players: Vec<(ObjId, u32, Seat)>,
-    /// `PygmyHippoEffect`: `(seat, amount)` colorless mana to add at next main phase this turn
-    pub pygmy_hippo_mana: Vec<(Seat, u32)>,
+    /// `PygmyHippoEffect`: `(source, source_zcc, seat, amount)` colorless mana to add at next main phase this turn
+    pub pygmy_hippo_mana: Vec<(ObjId, u32, Seat, u32)>,
     /// `PalaceJailerExileEffect`: `(source, source_zcc, controller)` whose exiled cards return when an opponent becomes monarch
     pub palace_jailer_exiles: Vec<(ObjId, u32, Seat)>,
     /// `AcidicDagger`: creatures whose combat damage to non-Wall creatures destroys them this turn
@@ -4820,7 +4820,9 @@ impl Game {
                                             crate::card::CostDef::ManaCost { cost: cost.clone() },
                                             crate::card::CostDef::ReturnAttackerToHandTargetCost,
                                         ],
-                                        rule: format!("Ninjutsu {cost}"),
+                                        rule: format!(
+                                            "Ninjutsu {cost} <i>({cost} Return an unblocked attacker you control to hand: Put this card onto the battlefield from your hand tapped and attacking.)</i>"
+                                        ),
                                     });
                                 }
                             }

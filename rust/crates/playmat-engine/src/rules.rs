@@ -1446,33 +1446,6 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         fired.push(tr);
                     }
                 }
-                // `SaviorOfOllenbockTriggeredAbility`: whenever this creature trains
-                for t in fired.clone() {
-                    if matches!(game.trigger_of(&t), Some(Trigger::Training)) {
-                        let train_src = t.card;
-                        let so_fired = game.triggers([train_src], |_, _, _, tr| matches!(tr, Trigger::SourceTrains));
-                        fired.extend(so_fired);
-                    }
-                }
-                // `FirebenderAscensionTriggeredAbility`: whenever a creature you control attacking triggers one of its own abilities
-                let mut fb_extra = Vec::new();
-                for t in &fired {
-                    if all.contains(&t.card) {
-                        let t_ctrl = t.controller;
-                        let t_card = t.card;
-                        let tz = game.obj(t_card).zcc;
-                        let fb_sources = game.trigger_sources();
-                        let fb_fired = game.triggers(fb_sources, |_, _, you, tr| {
-                            you == t_ctrl && matches!(tr, Trigger::ControlledCreatureAttackTriggers)
-                        });
-                        for mut fbt in fb_fired {
-                            fbt.targets = vec![vec![Target::Obj(t_card)]];
-                            fbt.target_zcc = vec![vec![tz]];
-                            fb_extra.push(fbt);
-                        }
-                    }
-                }
-                fired.extend(fb_extra);
                 // `DeathKissAdjusterTriggeredAbility`: per creature an opponent controls attacking another opponent
                 for &att in &all {
                     if let Some(def) = game.obj(att).attacking {
@@ -1880,17 +1853,36 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                 _ => "end",
             };
             if (name == "main1" || name == "main2") && !game.pygmy_hippo_mana.is_empty() {
-                let mut add_c = 0u32;
-                game.pygmy_hippo_mana.retain(|&(s, amt)| {
+                let mut due = Vec::new();
+                game.pygmy_hippo_mana.retain(|&(src, sz, s, amt)| {
                     if s == active {
-                        add_c += amt;
+                        due.push((src, sz, s, amt));
                         false
                     } else {
                         true
                     }
                 });
-                if add_c > 0 {
-                    game.player_mut(active).mana_pool.colorless += add_c;
+                for (src, sz, s, amt) in due {
+                    let rule = format!(
+                        "At the beginning of your next main phase this turn, add {}.",
+                        "{C}".repeat(amt as usize)
+                    );
+                    let delayed = Delayed {
+                        rule,
+                        sacrifice: Vec::new(),
+                        warp_exile: Vec::new(),
+                        effects: vec![EffectDef::BasicManaEffect {
+                            colored: [0; 5],
+                            colorless: amt,
+                            until_end_of_turn: false,
+                        }],
+                        source_zcc: sz,
+                        fixed: Vec::new(),
+                        return_tapped: Vec::new(),
+                        targets: Vec::new(),
+                        condition: None,
+                    };
+                    game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(src, s) });
                 }
             }
             let mut sources: Vec<ObjId> = game.trigger_sources();
@@ -20365,8 +20357,16 @@ fn activate_mana_paying(
                 let Some(Target::Player(p)) = chosen.first().copied() else { return false };
                 mana_recipient = p;
                 if any_color {
-                    let owed = (p == seat).then_some(choosing);
-                    let Some(c) = any_color_owed(game, d, p, owed, "Choose color") else { return false };
+                    // XMage `ManaEffect.apply` calls `getPlayer` for the recipient, then
+                    // `SpectralSearchlightManaEffect.produceMana` calls `getPlayer` a second time for color choice.
+                    game.choosing_player = true;
+                    let chosen2 =
+                        choose_target(game, d, seat, &TargetDef::TargetPlayer { min: 1, max: 1 }, Some(id), "", false);
+                    game.choosing_player = false;
+                    let Some(chosen2) = chosen2 else { return false };
+                    let Some(Target::Player(p2)) = chosen2.first().copied() else { return false };
+                    let owed = (p2 == seat).then_some(choosing);
+                    let Some(c) = any_color_owed(game, d, p2, owed, "Choose color") else { return false };
                     Mana::of(c, 1)
                 } else {
                     Mana { colorless: 1, ..Mana::default() }
@@ -40463,29 +40463,58 @@ fn apply_each_effect(
             }
             EffectDef::PygmyHippoEffect => {
                 if let Some(Target::Player(def_p)) = legal_target(0) {
-                    let lands: Vec<ObjId> = game
-                        .battlefield
-                        .iter()
-                        .copied()
-                        .filter(|&l| {
-                            game.obj(l).controller == def_p
-                                && game.has_type(l, CardType::Land)
-                                && !game.obj(l).tapped
-                        })
-                        .collect();
-                    for l in lands {
-                        let m_opt = game
-                            .obj(l)
-                            .def
-                            .abilities
+                    let mut ignore: Vec<ObjId> = Vec::new();
+                    let mut prompted_target = false;
+                    let owed = ManaCost { colored: [1; 5], ..ManaCost::default() };
+                    loop {
+                        game.paying_for.set(Some(ANY_SPELL));
+                        let lands: Vec<(ObjId, Vec<(usize, Mana, ManaKind)>)> = mana_sources_with_kinds(game, def_p)
+                            .into_iter()
+                            .filter(|(l, abs)| {
+                                game.obj(*l).controller == def_p
+                                    && game.has_type(*l, CardType::Land)
+                                    && !ignore.contains(l)
+                                    && !abs.is_empty()
+                            })
+                            .collect();
+                        game.paying_for.set(None);
+                        if lands.is_empty() {
+                            break;
+                        }
+                        let chosen_land =
+                            if lands.len() > 1 || (prompted_target && game.player(def_p).auto_target_off) {
+                                prompted_target = true;
+                                let land_ids: Vec<ObjId> = lands.iter().map(|(l, _)| *l).collect();
+                                let q = Query::Target { players: Vec::new(), objs: land_ids.clone(), required: true };
+                                loop {
+                                    match ask(game, d, def_p, &q) {
+                                        Answer::Obj(o) if land_ids.contains(&o) => break o,
+                                        Answer::Stop => return,
+                                        _ => {}
+                                    }
+                                }
+                            } else {
+                                lands[0].0
+                            };
+                        let abs = lands
                             .iter()
-                            .find_map(|a| a.taps_source().then(|| a.mana()).flatten());
-                        if let Some(m) = m_opt {
-                            tap(game, l);
-                            for c in Color::ALL {
-                                game.player_mut(def_p).mana_pool.colored[c.index()] += m.colored[c.index()];
+                            .find(|(l, _)| *l == chosen_land)
+                            .map(|(_, a)| a.clone())
+                            .unwrap_or_default();
+                        let mut activated = false;
+                        for (idx, &(ab_i, m, k)) in abs.iter().enumerate() {
+                            if idx + 1 >= abs.len()
+                                || matches!(choose_use(game, d, def_p, "Activate mana ability?"), Some(true))
+                            {
+                                if activate_mana(game, d, def_p, chosen_land, ab_i, m, k, &owed) {
+                                    ignore.push(chosen_land);
+                                    activated = true;
+                                }
+                                break;
                             }
-                            game.player_mut(def_p).mana_pool.colorless += m.colorless;
+                        }
+                        if !activated {
+                            ignore.push(chosen_land);
                         }
                     }
                     let lost = game.player(def_p).mana_pool.total();
@@ -40496,7 +40525,7 @@ fn apply_each_effect(
                         game.no_combat_damage.push((source.0, source.1, false));
                     }
                     if lost > 0 {
-                        game.pygmy_hippo_mana.push((controller, lost));
+                        game.pygmy_hippo_mana.push((source.0, source.1, controller, lost));
                     }
                 }
             }
@@ -40733,16 +40762,10 @@ fn apply_each_effect(
                 let one = ManaCost::parse("{1}").unwrap();
                 let mut paid_n = 0usize;
                 for _ in 0..3 {
-                    if !can_pay(game, controller, &one) {
+                    if !can_pay(game, controller, &one) || !pay_mana(game, d, controller, &one) {
                         break;
                     }
-                    if matches!(choose_use(game, d, controller, "Pay {1} for Trick Arrows?"), Some(true))
-                        && pay_mana(game, d, controller, &one)
-                    {
-                        paid_n += 1;
-                    } else {
-                        break;
-                    }
+                    paid_n += 1;
                 }
                 let labels = [
                     "Net -- Target creature can't block this turn",
@@ -46788,6 +46811,46 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                             for mut st in sp {
                                 st.ward_of = Some(ward_key);
                                 game.pending.push(st);
+                            }
+                        }
+                        if matches!(trig, Trigger::Training) {
+                            let so = game.triggers([pushed.card], |_, _, _, t| matches!(t, Trigger::SourceTrains));
+                            game.pending.extend(so);
+                        }
+                        let is_attack_trig = game.step == Some(Step::DeclareAttackers)
+                            && game.obj(pushed.card).zone == Zone::Battlefield
+                            && game.has_type(pushed.card, CardType::Creature)
+                            && game.combat_groups.iter().any(|g| g.attacker == pushed.card)
+                            && matches!(
+                                trig,
+                                Trigger::Attacks
+                                    | Trigger::AttacksOrBlocks
+                                    | Trigger::EntersOrAttacks
+                                    | Trigger::EntersOrFilterAttacks { .. }
+                                    | Trigger::AttackerDeclared
+                                    | Trigger::AttacksFirstTime
+                                    | Trigger::AttacksWhileSaddled
+                                    | Trigger::AttacksAlone
+                                    | Trigger::AttacksWith { .. }
+                                    | Trigger::AttacksPlayerWith { .. }
+                                    | Trigger::AttacksOpponentWithMostLife
+                                    | Trigger::AttacksAll { .. }
+                                    | Trigger::AttacksAloneAll { .. }
+                                    | Trigger::EntersOrAttacksAll { .. }
+                                    | Trigger::Training
+                                    | Trigger::Dethrone
+                            );
+                        if is_attack_trig {
+                            let p_ctrl = game.obj(pushed.card).controller;
+                            let tz = game.obj(pushed.card).zcc;
+                            let fb_sources = game.trigger_sources();
+                            let fb_fired = game.triggers(fb_sources, |_, _, you, tr| {
+                                you == p_ctrl && matches!(tr, Trigger::ControlledCreatureAttackTriggers)
+                            });
+                            for mut fbt in fb_fired {
+                                fbt.targets = vec![vec![Target::Obj(pushed.card)]];
+                                fbt.target_zcc = vec![vec![tz]];
+                                game.pending.push(fbt);
                             }
                         }
                     }
