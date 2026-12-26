@@ -2181,6 +2181,11 @@ pub enum Trigger {
     PiratesDealDamageToOpponents,
     /// `RikuOfManyPathsTriggeredAbility`: whenever you cast a modal spell (`item.x = modes_chosen`)
     CastModalSpell,
+    /// `FacedDilemmaTriggeredAbility`: whenever you face a dilemma (CR 700.17: choose one or more modes)
+    FacedDilemma {
+        #[serde(default)]
+        graveyard: bool,
+    },
     /// `ZinniaOffspringTriggeredAbility`: whenever a creature enters under your control whose offspring cost was paid
     OffspringCreatureEnters,
     /// `CaptainMarvelApexAvengerTriggeredAbility`: whenever you put one or more counters on another non-Kree creature
@@ -2897,6 +2902,8 @@ pub enum Condition {
     TargetWasAttacking,
     /// `OnceUponATimeCondition`: you have cast no spells this game yet
     FirstSpellCastGame,
+    /// `FacedDilemmaCondition`: you have faced a dilemma this turn (CR 700.17)
+    FacedDilemma,
     /// `OpponentSearchesLibCondition`: an opponent searched their own library this turn
     OpponentSearchedLibraryThisTurn,
     /// `CobraTrapCondition`: a noncreature permanent you controlled was destroyed this turn by an opponent's spell or ability
@@ -3728,6 +3735,8 @@ pub enum Value {
     },
     /// `EnergySpentOrLostThisTurnCount`: total energy you paid or lost this turn (`Blaster Hulk`)
     EnergySpentOrLostThisTurn,
+    /// `FacedDilemmaCount`: number of times you faced a dilemma this turn (CR 700.17)
+    FacedDilemma,
     /// `TargetPermanentToughnessMinus1Value`: first target creature's toughness minus 1 (`Blood Lust`)
     TargetToughnessMinusOne,
     /// `TargetPermanentToughnessCount`: first target creature's toughness (`World War Hulk`)

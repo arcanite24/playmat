@@ -11147,6 +11147,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         };
         let max_paws = def.spell.max_paw_prints;
         let repeat = def.spell.repeat_modes;
+        let mut dilemma_chooser = seat;
         if n == min && !repeat && max_paws == 0 {
             modes = (0..n).filter(|k| possible(game, *k)).collect();
         } else {
@@ -11161,6 +11162,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             } else {
                 seat
             };
+            dilemma_chooser = mode_chooser;
             let mut paws_used: u32 = 0;
             while (max_paws == 0 && modes.len() < max) || (max_paws > 0 && paws_used < max_paws) {
                 let available: Vec<usize> = (0..n)
@@ -11205,6 +11207,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         modes.sort();
         if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
             top.modes = modes.clone();
+        }
+        if !modes.is_empty() {
+            note_faced_dilemma(game, dilemma_chooser);
         }
     }
     // spree: each chosen mode's cost
@@ -14971,8 +14976,12 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             mode_targets.extend(modes[*k].1.iter().cloned());
             mode_ends.push(mode_targets.len());
         }
+        let chose_any = !chosen.is_empty();
         if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
             top.modes = if chosen.is_empty() { vec![NO_MODE] } else { chosen };
+        }
+        if chose_any {
+            note_faced_dilemma(game, seat);
         }
         &mode_targets[..]
     };
@@ -22448,6 +22457,31 @@ fn activate_mana_paying(
 
 /// A mana ability's mana cost (Castle Garenbrig's {2}{G}{G}), paid as for a land's ability. Some(false): not paid,
 /// and what paying it did is undone; None: stopped.
+/// CR 700.17: A player faces a dilemma whenever they choose one or more modes for a spell or ability.
+fn note_faced_dilemma(game: &mut Game, seat: Seat) {
+    game.watch.faced_dilemma.push(seat);
+    let mut sources = game.trigger_sources();
+    for p in game.players.iter() {
+        sources.extend(p.graveyard.iter().copied());
+    }
+    let fired = game.triggers(sources, |g, src, you, t| {
+        if you != seat {
+            return false;
+        }
+        match t {
+            Trigger::FacedDilemma { graveyard } => {
+                if g.obj(src).zone == Zone::Graveyard {
+                    *graveyard
+                } else {
+                    !*graveyard
+                }
+            }
+            _ => false,
+        }
+    });
+    game.pending.extend(fired);
+}
+
 /// A mana ability's exert cost, and what its mana does for the spell it pays for (Arena of Glory: a creature spell
 /// gains haste until end of turn, on the permanent it becomes)
 fn mana_spent_riders(game: &mut Game, id: ObjId, i: usize, unpaid: Option<&ManaCost>) {
@@ -22669,6 +22703,24 @@ fn mana_spent_riders(game: &mut Game, id: ObjId, i: usize, unpaid: Option<&ManaC
                         game.pending
                             .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, controller) });
                     }
+                }
+            }
+        }
+    }
+    // `Animal Attendant`: if this mana is spent to cast a non-Human creature spell, it enters with an additional
+    // +1/+1 counter on it (`AnimalAttendantWatcher`).
+    if matches!(&ability, AbilityDef::ManaAbility { make: ManaMake::AnyOneColor { .. }, .. })
+        && game.obj(id).def.name == "Animal Attendant"
+    {
+        let usable = unpaid.is_some_and(|u| u.generic > 0 || u.colored.iter().any(|&c| c > 0));
+        if usable {
+            if let Some(s) = game.paying_for.get().filter(|_| !game.paying_ability.get()) {
+                if s != ANY_SPELL
+                    && game.obj(s).zone == Zone::Stack
+                    && game.has_type(s, CardType::Creature)
+                    && !game.has_subtype(s, "Human")
+                {
+                    game.obj_mut(s).enter_p1p1 += 1;
                 }
             }
         }
@@ -52230,7 +52282,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let Some(chosen) = chosen else { return happened };
                     let Some(chosen) = chosen else { continue };
                     mode_targets = Some(chosen.iter().flat_map(|k| modes[*k].1.iter().cloned()).collect::<Vec<_>>());
+                    let chose_any = !chosen.is_empty();
                     t.modes = if chosen.is_empty() { vec![NO_MODE] } else { chosen };
+                    if chose_any {
+                        note_faced_dilemma(game, seat);
+                    }
                 } else if !modes.is_empty() {
                     // (`canChooseTarget` before the push, as above)
                     if !modes.iter().any(|m| m.1.iter().all(|x| target_possible(game, seat, x, Some(t.card)))) {
@@ -52264,6 +52320,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let Some(k) = k else { continue };
                     t.modes = vec![k];
                     mode_targets = Some(modes[k].1.to_vec());
+                    note_faced_dilemma(game, seat);
                 }
                 if let Some(rm) = t.reflexive_modes.clone() {
                     let (all_modes, mc) = (&rm.0, &rm.1);
@@ -52342,7 +52399,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let Some(mut delayed) = t.delayed.as_deref().cloned() else { continue };
                     delayed.targets = mode_targets;
                     t.delayed = Some(Arc::new(delayed));
+                    let chose_any = !chosen.is_empty();
                     t.modes = if chosen.is_empty() { vec![NO_MODE] } else { chosen };
+                    if chose_any {
+                        note_faced_dilemma(game, seat);
+                    }
                 }
                 if !t.delayed_modes.is_empty() {
                     let available: Vec<usize> = t
@@ -52383,6 +52444,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     t.delayed = Some(Arc::new(delayed));
                     t.modes = vec![k];
                     t.delayed_modes.clear();
+                    note_faced_dilemma(game, seat);
                 }
                 let reflexive = t
                     .delayed

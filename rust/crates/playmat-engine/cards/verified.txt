@@ -2436,6 +2436,7 @@ Bestial Fury
 Bestial Incursion
 Bestial Menace
 Bestow Greatness
+Beta Ray Bill
 Betor, Ancestor's Voice
 Betor, Kin to All
 Betray
@@ -8141,6 +8142,7 @@ Elfsworn Giant
 Elgaud Inquisitor
 Elgaud Shieldmate
 Eligeth, Crossroads Augur
+Elim Garak, Simple Tailor
 Eliminate
 Eliminate the Competition
 Eliminate the Impossible
@@ -9684,6 +9686,7 @@ Firja's Retribution
 Firja, Judge of Valor
 Firkraag, Cunning Instigator
 Firmament Sage
+First Contact
 First Day of Class
 First Little Pig
 First Order Dreadnought
@@ -10463,6 +10466,7 @@ Fynn, the Fangbearer
 G'raha Tia
 G'raha Tia, Scion Reborn
 Gabriel Angelfire
+Gabriel Lorca, Mirror Menace
 Gaddock Teeg
 Gadget Technician
 Gadrak, the Crown-Scourge
@@ -19157,6 +19161,7 @@ Obsidian Charmaw
 Obsidian Fireheart
 Obsidian Giant
 Obsidian Obelisk
+Obsidian Order Operative
 Obstinate Baloth
 Obstinate Familiar
 Obstinate Gargoyle
@@ -19680,6 +19685,7 @@ Overlord of the Mistmoors
 Overmaster
 Overpowering Attack
 Overprotect
+Override
 Overrule
 Overrun
 Overseer of Vault 76
@@ -24228,6 +24234,7 @@ Settle the Wreckage
 Settlement Blacksmith
 Setzer, Wandering Gambler
 Seven Dwarves
+Seven of Nine
 Seven of Nine, Unassimilated
 Seven-Tail Mentor
 Sever Soul
@@ -26966,6 +26973,7 @@ Summon: Esper Ramuh
 Summon: Esper Valigarmanda
 Summon: Fat Chocobo
 Summon: Fenrir
+Summon: G.F. Cerberus
 Summon: G.F. Ifrit
 Summon: Ixion
 Summon: Knights of Round
@@ -27759,6 +27767,7 @@ Telethopter
 Telim'Tor
 Telim'Tor's Darts
 Telim'Tor's Edict
+Tell Me What You See
 Tellah, Great Sage
 Teller of Tales
 Telling Time
@@ -28083,6 +28092,7 @@ The Brothers' War
 The Brute
 The Cabbage Merchant
 The Capitoline Triad
+The Caretaker
 The Cauldron of Eternity
 The Cave of Two Lovers
 The Caves of Androzani
@@ -30247,6 +30257,7 @@ Vault 101: Birthday Party
 Vault 112: Sadistic Simulation
 Vault 11: Voter's Dilemma
 Vault 12: The Necropolis
+Vault 13: Dweller's Journey
 Vault 21: House Gambit
 Vault 75: Middle School
 Vault 87: Forced Evolution

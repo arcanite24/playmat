@@ -2406,6 +2406,8 @@ class Translator:
             return {'v': 'source_mutated_count'}
         if arg == 'EnergySpentOrLostThisTurnCount.instance':
             return {'v': 'energy_spent_or_lost_this_turn'}
+        if arg == 'FacedDilemmaCount.instance':
+            return {'v': 'faced_dilemma'}
         if arg == 'TargetPermanentToughnessMinus1Value.instance':
             return {'v': 'target_toughness_minus_one'}
         if arg == 'TargetPermanentToughnessCount.instance':
@@ -2817,6 +2819,8 @@ class Translator:
             return {'c': 'target_was_attacking'}
         if arg == 'OnceUponATimeCondition.instance':
             return {'c': 'first_spell_cast_game'}
+        if arg == 'FacedDilemmaCondition.instance':
+            return {'c': 'faced_dilemma'}
         if arg == 'OpponentSearchesLibCondition.instance':
             return {'c': 'opponent_searched_library_this_turn'}
         if arg == 'CobraTrapCondition.instance':
@@ -7019,17 +7023,22 @@ class Translator:
                 return {'class': 'CreateNextSpellDelayedEffect', 'filter': self.filter(cm.group(1)),
                         'effects': [{'class': 'CopyTargetSpellEffect', 'keep_targets': False, 'not_legendary': True}],
                         'rule': "When you next cast a creature spell this turn, copy it, except the copy isn't legendary."}
-            # `CopyNextSpellDelayedTriggeredAbility(filter)`: the next spell of the filter this turn
-            m = re.fullmatch(r'new CopyNextSpellDelayedTriggeredAbility\(([^,()]+|StaticFilters\.\w+)\)', canonical(args[0].strip()))
+            # `CopyNextSpellDelayedTriggeredAbility(filter[, copies])`: the next spell of the filter this turn
+            m = re.fullmatch(r'new CopyNextSpellDelayedTriggeredAbility\(([^,()]+|StaticFilters\.\w+)(?:,(\d+))?\)', canonical(args[0].strip()))
             if m:
                 f = m.group(1).strip()
+                copies = int(m.group(2)) if m.group(2) else None
                 try:
                     msg = self.filter_message(f)
                 except Unsupported:
                     msg = 'an instant or sorcery spell'
-                return {'class': 'CreateCopyNextSpellDelayedEffect', 'filter': self.filter(f),
-                        'rule': 'When you next cast %s this turn, copy that spell. You may choose new targets for the '
-                                'copy.' % msg}
+                out = {'class': 'CreateCopyNextSpellDelayedEffect', 'filter': self.filter(f),
+                       'rule': 'When you next cast %s this turn, copy that spell%s. You may choose new targets for the %s.' % (
+                           msg, '' if not copies or copies == 1 else (' twice' if copies == 2 else f' {copies} times'),
+                           'copy' if not copies or copies == 1 else 'copies')}
+                if copies and copies > 1:
+                    out['copies'] = copies
+                return out
             # "at the beginning of the next combat, …" (Legion's Initiative; XMage AtTheBeginOfCombatDelayedTriggeredAbility has leading space)
             m = re.fullmatch(r'new AtTheBeginOfCombatDelayedTriggeredAbility\((.*)\)', canonical(args[0].strip()), re.S)
             if m and balanced('x(' + m.group(1) + ')') and len(args) == 1:
@@ -11649,6 +11658,27 @@ class Translator:
                     'effects': [self.effect(args[0])],
                     'optional': len(args) == 2 and args[1].strip() == 'true',
                     'rule': 'Whenever you roll one or more dice, '}
+        if cls == 'FacedDilemmaTriggeredAbility' and len(args) in (1, 3):
+            if len(args) == 1:
+                eff_arg, zone, optional = args[0], 'Zone.BATTLEFIELD', False
+            else:
+                zone, eff_arg = args[0].strip(), args[1]
+                optional = args[2].strip() == 'true'
+            if zone == 'Zone.GRAVEYARD':
+                self.trigger_zone = 'Zone.GRAVEYARD'
+            try:
+                ab = {'class': 'TriggeredAbility',
+                      'java': cls,
+                      'on': {'e': 'faced_dilemma'},
+                      'effects': [self.effect(eff_arg)],
+                      'optional': optional,
+                      'rule': 'Whenever you face a dilemma, '}
+                if zone == 'Zone.GRAVEYARD':
+                    ab['on']['graveyard'] = True
+                return ab
+            finally:
+                if zone == 'Zone.GRAVEYARD':
+                    self.trigger_zone = None
         if cls == 'EntersBattlefieldAllTriggeredAbility' and len(args) == 4 and args[0].strip() in ('Zone.BATTLEFIELD', 'Zone.COMMAND') \
                 and args[3].strip() in ('true', 'false'):
             args = args[1:]

@@ -16,6 +16,7 @@ from_file() {
   if [ -n "$file" ]; then
     [ -r "$file" ] || die "${1}_FILE=$file is not readable"
     eval "$1=\$(cat \"\$file\")"
+    # shellcheck disable=SC2163 # $1 names the secret variable to export
     export "$1"
   fi
 }
@@ -110,6 +111,7 @@ export XMAGE_GATEWAY_JAVA_URL=none
 export XMAGE_GATEWAY_LISTEN=${XMAGE_GATEWAY_LISTEN:-0.0.0.0:17180}
 export XMAGE_GATEWAY_TRUSTED_PROXIES=${XMAGE_GATEWAY_TRUSTED_PROXIES:-${XMAGE_TRUSTED_PROXIES:-127.0.0.1,::1}}
 export XMAGE_ROUTE_DEFAULT=${XMAGE_ROUTE_DEFAULT:-rust}
+export XMAGE_ROUTE_CAREERPAYOUTS=${XMAGE_ROUTE_CAREERPAYOUTS:-rust}
 export XMAGE_RUST_HOST=${XMAGE_RUST_HOST:-on}
 
 export XMAGE_PLATFORM_DB_DIR="$DB_DIR"

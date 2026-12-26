@@ -40,6 +40,7 @@ if [ -n "${CAPTURED_GATEWAY_ENV:-}" ]; then
     echo "XMAGE_GATEWAY_JAVA_URL=${XMAGE_GATEWAY_JAVA_URL:-}"
     echo "XMAGE_GATEWAY_LISTEN=${XMAGE_GATEWAY_LISTEN:-}"
     echo "XMAGE_ROUTE_DEFAULT=${XMAGE_ROUTE_DEFAULT:-}"
+    echo "XMAGE_ROUTE_CAREERPAYOUTS=${XMAGE_ROUTE_CAREERPAYOUTS:-}"
     echo "XMAGE_RUST_HOST=${XMAGE_RUST_HOST:-}"
     echo "XMAGE_PLATFORM_DB_DIR=${XMAGE_PLATFORM_DB_DIR:-}"
     echo "XMAGE_CAREER_EXPORT=${XMAGE_CAREER_EXPORT:-<unset>}"
@@ -130,6 +131,7 @@ if run_entry gateway-standalone \
     fail "standalone mode invoked java"
   elif grep -qx 'XMAGE_GATEWAY_JAVA_URL=none' "$gw_env" \
     && grep -qx 'XMAGE_ROUTE_DEFAULT=rust' "$gw_env" \
+    && grep -qx 'XMAGE_ROUTE_CAREERPAYOUTS=rust' "$gw_env" \
     && grep -qx 'XMAGE_RUST_HOST=on' "$gw_env" \
     && grep -qx "XMAGE_PLATFORM_DB_DIR=$app/db" "$gw_env" \
     && grep -qx 'XMAGE_CAREER_EXPORT=<unset>' "$gw_env" \

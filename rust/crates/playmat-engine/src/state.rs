@@ -2506,6 +2506,8 @@ pub struct TurnWatch {
     pub creature_left_gy: Vec<Seat>,
     /// `TheSpaceFamilyGoblinsonWatcher`: who rolled a die this turn (one entry per roll)
     pub dice_rolled: Vec<Seat>,
+    /// `FacedDilemmaWatcher`: who faced a dilemma this turn (one entry per dilemma, CR 700.17)
+    pub faced_dilemma: Vec<Seat>,
     /// `SpinyStarfishWatcher`: `(obj, zcc)` each time a permanent regenerated this turn
     pub regenerated: Vec<(ObjId, u32)>,
     /// `JandorsRingWatcher`: cards drawn this turn
@@ -6861,6 +6863,7 @@ impl Game {
                         as i32
                 }
                 Value::EnergySpentOrLostThisTurn => self.player(you).energy_spent_this_turn,
+                Value::FacedDilemma => self.watch.faced_dilemma.iter().filter(|&&s| s == you).count() as i32,
                 Value::TargetToughnessMinusOne => {
                     match self.resolving_item.as_ref().and_then(|i| i.targets.first()?.first().copied()) {
                         Some(Target::Obj(o)) => self.power_toughness(o).1 - 1,
@@ -7562,6 +7565,7 @@ impl Game {
                 })
             }
             Condition::FirstSpellCastGame => self.player(you).cast_this_game.is_empty(),
+            Condition::FacedDilemma => self.watch.faced_dilemma.contains(&you),
             Condition::OpponentSearchedLibraryThisTurn => self.watch.searched_own_library.iter().any(|&s| s != you),
             Condition::NoncreatureDestroyedByOpponentThisTurn => {
                 self.watch.noncreature_destroyed_by_opponent.contains(&you)

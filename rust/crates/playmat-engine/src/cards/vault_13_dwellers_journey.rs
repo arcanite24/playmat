@@ -10,7 +10,11 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let src = cx.source_id();
     let zcc = cx.source.1;
     let mut cards: Vec<ObjId> = Vec::new();
-    for &(s, z, c) in &game.exiled_for_source {
+    for &(s, z, c) in game
+        .exiled_until_leaves
+        .iter()
+        .chain(game.exiled_for_source.iter())
+    {
         if s == src && (z == zcc || z + 1 == zcc) && game.obj(c).zone == Zone::Exile && !cards.contains(&c) {
             cards.push(c);
         }
@@ -27,24 +31,44 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     }
     let you = cx.controller();
     let to_play = if cards.len() > 2 {
-        choose_cards(game, d, you, &cards, &cards, 2, 2, "Choose two cards to return to the battlefield")?
+        choose_cards(
+            game,
+            d,
+            you,
+            &cards,
+            &cards,
+            2,
+            2,
+            "Choose two cards to return to the battlefield",
+        )?
     } else {
         cards.clone()
     };
     let to_play: Vec<ObjId> =
         to_play.into_iter().filter(|&c| game.obj(c).zone == Zone::Exile).collect();
-    if !to_play.is_empty() {
-        put_cards(game, d, you, &to_play, crate::card::PutCards::Battlefield);
-        if d.stopped() {
-            return None;
+    for c in to_play {
+        if game.obj(c).zone == Zone::Exile {
+            let owner = game.obj(c).owner;
+            put_cards(game, d, owner, &[c], crate::card::PutCards::Battlefield);
+            if d.stopped() {
+                return None;
+            }
         }
     }
-    let rest: Vec<ObjId> = cards.into_iter().filter(|&c| game.obj(c).zone == Zone::Exile).collect();
+    let rest: Vec<ObjId> =
+        cards.into_iter().filter(|&c| game.obj(c).zone == Zone::Exile).collect();
     if !rest.is_empty() {
         put_cards(game, d, you, &rest, crate::card::PutCards::BottomAny);
         if d.stopped() {
             return None;
         }
     }
+    let keep: Vec<_> = game
+        .exiled_until_leaves
+        .iter()
+        .copied()
+        .filter(|&(s, z, c)| !(s == src && (z == zcc || z + 1 == zcc) && game.obj(c).zone != Zone::Exile))
+        .collect();
+    game.exiled_until_leaves = keep;
     Some(())
 }
