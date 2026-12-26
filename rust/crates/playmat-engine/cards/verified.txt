@@ -1093,6 +1093,7 @@ Arashin Sovereign
 Arashin Sunshield
 Arashin War Beast
 Arasta of the Endless Web
+Araumi of the Dead Tide
 Arbaaz Mir
 Arbalest Elite
 Arbalest Engineers
@@ -1421,6 +1422,7 @@ Arwen, Mortal Queen
 Arwen, Weaver of Hope
 Aryel, Knight of Windgrace
 Arzakon
+As Foretold
 As Luck Would Have It
 Asajj Ventress
 Asari Captain
@@ -2071,6 +2073,7 @@ Barktooth Warbeard
 Barkweave Crusher
 Barl's Cage
 Baron Bertram Graywater
+Baron Helmut Zemo
 Baron Sengir
 Baron Strucker, HYDRA Overlord
 Baron Vladimir Harkonnen
@@ -3047,6 +3050,7 @@ Bolas's Citadel
 Bold Biochemist
 Bold Defense
 Bold Impaler
+Bold Plagiarist
 Boldwyr Aggressor
 Boldwyr Heavyweights
 Boldwyr Intimidator
@@ -3808,6 +3812,7 @@ Call Damage Control
 Call Forth the Tempest
 Call In a Professional
 Call a Surprise Witness
+Call for Aid
 Call for Blood
 Call for Unity
 Call of the Conclave
@@ -4575,6 +4580,7 @@ Chimney Rabble
 Chirrut Imwe
 Chisei, Heart of Oceans
 Chishiro, the Shattered Blade
+Chiss-Goria, Forge Tyrant
 Chitin Gravestalker
 Chitinous Cloak
 Chitinous Graspling
@@ -5231,6 +5237,7 @@ Consign to the Pit
 Conspicuous Snoop
 Conspiracy
 Conspiracy Theorist
+Conspiracy Unraveler
 Constable Odo
 Constable of the Realm
 Constant Mists
@@ -8959,6 +8966,7 @@ Eye of Jace
 Eye of Malcator
 Eye of Nidhogg
 Eye of Nowhere
+Eye of Ojer Taq
 Eye of Ramos
 Eye of Singularity
 Eye of Ugin
@@ -12071,6 +12079,7 @@ Guildmages' Forum
 Guildpact Informant
 Guildscorn Ward
 Guildsworn Prowler
+Guile
 Guiltfeeder
 Guilty Conscience
 Guinan, Ancient Advisor
@@ -14349,6 +14358,7 @@ Jeskai Windscout
 Jessica Jones, Private Eye
 Jester's Cap
 Jester's Mask
+Jester's Scepter
 Jet Medallion
 Jet's Brainwashing
 Jet, Freedom Fighter
@@ -14548,6 +14558,7 @@ Jwari Shapeshifter
 Jyn Erso and Cassian Andor
 Jyoti, Moag Ancient
 K'Vort-Class Raider
+K'rrik, Son of Yawgmoth
 K't'inga-Class Battle Cruiser
 K'un-Lun Warrior
 K-9, Mark I
@@ -14812,6 +14823,7 @@ Keeper of the Dead
 Keeper of the Flame
 Keeper of the Lens
 Keeper of the Light
+Keeper of the Mind
 Keeper of the Nine Gales
 Keeper of the Quiet Hour
 Keepers of the Faith
@@ -15376,6 +15388,7 @@ Kumena's Awakening
 Kumena's Speaker
 Kumena, Tyrant of Orazca
 Kunoros, Hound of Athreos
+Kuon, Ogre Ascendant
 Kura, the Boundless Sky
 Kurbis, Harvest Celebrant
 Kurgadon
@@ -16583,6 +16596,7 @@ Mai and Zuko
 Mai, Jaded Edge
 Mai, Scornful Striker
 Maintenance Droid
+Maintenance Hangar
 Mairsil, the Pretender
 Maja, Bretagard Protector
 Majestic Auricorn
@@ -18163,6 +18177,7 @@ Muscle Burst
 Muscle Sliver
 Muse Drake
 Muse Seeker
+Muse Vessel
 Muse Vortex
 Muse's Encouragement
 Museum Nightwatch
@@ -19765,6 +19780,7 @@ Panic Spellbomb
 Panicked Altisaur
 Panicked Bystander
 Panoptic Mirror
+Panoptic Projektor
 Panther Habit
 Panther Pounce
 Panther Robot
@@ -20572,6 +20588,7 @@ Power Leak
 Power Matrix
 Power Plant Worker
 Power Sink
+Power Surge
 Power Taint
 Power Word Kill
 Power of Fire
@@ -22212,6 +22229,7 @@ Retributive Wand
 Retrieval Agent
 Retrieve
 Retrieve the Esper
+Retriever Phoenix
 Retro-Mutation
 Retrofitted Transmogrant
 Retrofitter Foundry
@@ -23078,6 +23096,7 @@ Sadistic Augermage
 Sadistic Glee
 Sadistic Hypnotist
 Sadistic Obsession
+Sadistic Sacrament
 Sadistic Shell Game
 Sadistic Skymarcher
 Sadistic Slash
@@ -25594,6 +25613,7 @@ Soul Reap
 Soul Rend
 Soul Salvage
 Soul Scourge
+Soul Sculptor
 Soul Sear
 Soul Search
 Soul Seizer
@@ -26148,6 +26168,7 @@ Sprite Dragon
 Sprite Noble
 Sprout
 Sprout Swarm
+Sproutback Trudge
 Sprouting Goblin
 Sprouting Phytohydra
 Sprouting Renewal
@@ -27464,6 +27485,7 @@ Tallyman of Nurgle
 Talon Gates of Madara
 Talon Sliver
 Talon Trooper
+Talon of Pain
 Talonrend
 Talons of Falkenrath
 Talons of Wildwood
@@ -27524,6 +27546,7 @@ Tangleweave Armor
 Taniwha
 Tank Droid
 Tannuk, Memorial Ensign
+Tannuk, Steadfast Second
 Tanufel Rimespeaker
 Tanuki Transplanter
 Taoist Hermit
@@ -28484,6 +28507,7 @@ Thran Forge
 Thran Foundry
 Thran Golem
 Thran Lens
+Thran Portal
 Thran Power Suit
 Thran Quarry
 Thran Spider
@@ -28561,6 +28585,7 @@ Throne of Empires
 Throne of Geth
 Throne of Makindi
 Throne of the God-Pharaoh
+Throne of the Grim Captain
 Throne of the High City
 Thror's Map
 Throttle
@@ -28883,6 +28908,7 @@ Tomb of Urami
 Tomb of the Spirit Dragon
 Tombfire
 Tombstalker
+Tombstone Stairwell
 Tombstone, Career Criminal
 Tome Anima
 Tome Blast
@@ -30352,6 +30378,7 @@ Vessel of Paramnesia
 Vessel of Volatility
 Vestige of Emrakul
 Vesuva
+Vesuvan Doppelganger
 Vesuvan Drifter
 Vesuvan Duplimancy
 Veteran Adventurer
