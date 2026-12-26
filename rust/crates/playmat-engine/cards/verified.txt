@@ -426,6 +426,7 @@ Agonizing Remorse
 Agonizing Syphon
 Agony Warp
 Agoraphobia
+Agrus Kos, Eternal Soldier
 Agrus Kos, Spirit of Justice
 Agrus Kos, Wojek Veteran
 Ahn-Crop Champion
@@ -1077,6 +1078,7 @@ Arachnus Web
 Aradara Express
 Aradesh, the Founder
 Aragorn and Arwen, Wed
+Aragorn, Company Leader
 Aragorn, Hornburg Hero
 Aragorn, King of Gondor
 Aragorn, the Uniter
@@ -1213,6 +1215,7 @@ Archmage of Echoes
 Archmage of Runes
 Archmage's Charm
 Archmage's Newt
+Archnemesis
 Archon of Absolution
 Archon of Coronation
 Archon of Cruelty
@@ -2747,6 +2750,7 @@ Blink
 Blink Dog
 Blink of an Eye
 Blinking Spirit
+Blinkmoth Infusion
 Blinkmoth Nexus
 Blinkmoth Urn
 Blinkmoth Well
@@ -3083,6 +3087,7 @@ Bone Devourer
 Bone Dragon
 Bone Flute
 Bone Harvest
+Bone Mask
 Bone Miser
 Bone Picker
 Bone Pit Brute
@@ -3623,6 +3628,7 @@ Buoyancy
 Burakos, Party Leader
 Burden of Greed
 Burden of Guilt
+Burden of Proof
 Burdened Aerialist
 Burdened Stoneback
 Bureau Headmaster
@@ -3766,6 +3772,7 @@ Caduceus, Staff of Hermes
 Caelorna, Coral Tyrant
 Caesar, Legion's Emperor
 Cage of Hands
+Caged Sun
 Caged Zombie
 Cagemail
 Cairn Wanderer
@@ -3845,6 +3852,7 @@ Camaraderie
 Camel
 Camellia, the Seedmiser
 Camera Launcher
+Camouflage
 Campaign of Vengeance
 Campfire
 Campsite Cuisine
@@ -3927,6 +3935,7 @@ Captain America's Motorcycle
 Captain America's Shield
 Captain America, First Avenger
 Captain America, Liberator
+Captain America, Living Legend
 Captain America, Skybound
 Captain America, Steve Rogers
 Captain America, Super-Soldier
@@ -9353,6 +9362,7 @@ Feral Appetite
 Feral Contest
 Feral Deathgorger
 Feral Deceiver
+Feral Encounter
 Feral Ferocity
 Feral Ghoul
 Feral Hydra
@@ -9585,6 +9595,7 @@ Fire-Field Ogre
 Fire-Lit Thicket
 Fire-Omen Crane
 Fire-Rim Form
+Fireball
 Firebending Lesson
 Firebending Student
 Firebird, Blazing Ranger
@@ -10062,6 +10073,7 @@ Forge Devil
 Forge of Heroes
 Forgeborn Oreads
 Forgehammer Centurion
+Forger's Foundry
 Forgestoker Dragon
 Forget
 Forging the Anchor
@@ -11853,6 +11865,7 @@ Grimdancer
 Grime Gorger
 Grimgrin, Corpse-Born
 Grimlock, Dinobot Leader
+Grimoire Thief
 Grimoire of the Dead
 Grind // Dust
 Grindclock
@@ -11862,6 +11875,7 @@ Grinning Demon
 Grinning Ignus
 Grinning Totem
 Grip of Amnesia
+Grip of Chaos
 Grip of Desolation
 Grip of the Roil
 Griptide
@@ -13407,6 +13421,7 @@ Illusionary Forces
 Illusionary Informant
 Illusionary Presence
 Illusionary Servant
+Illusionary Terrain
 Illusionary Wall
 Illusionist's Bracers
 Illusionist's Stratagem
@@ -15707,6 +15722,7 @@ Let the Galaxy Burn
 Let's Play a Game
 Lethal Exploit
 Lethal Protection
+Lethal Scheme
 Lethal Sting
 Lethal Throwdown
 Lethal Vapors
@@ -17012,6 +17028,7 @@ McCoy, Not a Bricklayer
 Me, the Immortal
 Meadowboon
 Meandering River
+Meandering Towershell
 Meanders Guide
 Measure of Wickedness
 Meat Locker // Drowned Diner
@@ -17325,6 +17342,7 @@ Mikaeus, the Lunarch
 Mikaeus, the Unhallowed
 Mikey & Don, Party Planners
 Mikey & Leo, Chaos & Order
+Mikey & Mona, Mutant Sitters
 Mikokoro, Center of the Sea
 Mila, Crafty Companion
 Mild-Mannered Librarian
@@ -18393,6 +18411,7 @@ Naya Hushblade
 Naya Panorama
 Naya Sojourners
 Naya Soulbeast
+Nazahn, Revered Bladesmith
 Nazar, the Velvet Fang
 Nazgul
 Nazgul Battle-Mace
@@ -19322,6 +19341,7 @@ Opportunist
 Opportunistic Dragon
 Opportunity
 Opposition
+Opposition Agent
 Oppression
 Oppressive Rays
 Oppressive Will
@@ -20825,6 +20845,7 @@ Prosperous Pirates
 Prosperous Thief
 Prossh, Skyraider of Kher
 Prosthetic Injector
+Protean Hulk
 Protean Hydra
 Protean Raider
 Protean Thaumaturge
@@ -20879,6 +20900,7 @@ Psionic Snoop
 Psychatog
 Psychic Allergy
 Psychic Barrier
+Psychic Battle
 Psychic Corrosion
 Psychic Drain
 Psychic Frog
@@ -20931,9 +20953,11 @@ Pull from Tomorrow
 Pull from the Deep
 Pull from the Grave
 Pulling Teeth
+Pulmonic Sliver
 Pulsar Squadron Ace
 Pulsating Illusion
 Pulse Tracker
+Pulse of Llanowar
 Pulse of Murasa
 Pulse of the Dross
 Pulse of the Fields
@@ -22069,6 +22093,7 @@ Reservoir Kraken
 Reservoir Walker
 Reset
 Reshape
+Reshape the Earth
 Resilient Khenra
 Resilient Roadrunner
 Resilient Wanderer
@@ -22369,6 +22394,7 @@ Ring of Evos Isle
 Ring of Gix
 Ring of Immortals
 Ring of Kalonia
+Ring of Ma'ruf
 Ring of Renewal
 Ring of Three Wishes
 Ring of Thune
@@ -23317,6 +23343,7 @@ Saruman the White
 Saruman's Trickery
 Saruman, the White Hand
 Saryth, the Viper's Fang
+Sasaya, Orochi Ascendant
 Saskia the Unyielding
 Satoru Umezawa
 Satoru, the Infiltrator
@@ -23360,6 +23387,7 @@ Savage Punch
 Savage Silhouette
 Savage Smash
 Savage Stomp
+Savage Summoning
 Savage Surge
 Savage Swipe
 Savage Thallid
@@ -25480,6 +25508,7 @@ Soratami Mirror-Mage
 Soratami Rainshaper
 Soratami Savant
 Soraya the Falconer
+Sorcerer Class
 Sorcerer of the Fang
 Sorcerer's Broom
 Sorcerer's Strongbox
@@ -26256,6 +26285,7 @@ Starstorm
 Start // Finish
 Start Your Engines
 Start from Scratch
+Start the TARDIS
 Starting Column
 Starting Town
 Startle
@@ -30572,6 +30602,7 @@ Vivisurgeon's Insight
 Vizier of Deferment
 Vizier of Remedies
 Vizier of Tumbling Sands
+Vizier of the Anointed
 Vizier of the Menagerie
 Vizier of the Scorpion
 Vizier of the True
@@ -31303,6 +31334,7 @@ Whip of Erebos
 Whip-Spine Drake
 Whipcorder
 Whipflare
+Whipgrass Entangler
 Whipkeeper
 Whiplash Trap
 Whiplash Wordsmith
@@ -31974,6 +32006,7 @@ Yathan Tombguard
 Yavimaya Ancients
 Yavimaya Ants
 Yavimaya Barbarian
+Yavimaya Bloomsage
 Yavimaya Coast
 Yavimaya Dryad
 Yavimaya Elder
@@ -32269,4 +32302,5 @@ Zurgo Helmsmasher
 Zurgo's Vanguard
 Zurgo, Thunder's Decree
 Zuri, Warrior of Wakanda
+Zurzoth, Chaos Rider
 Zzzyxas's Abyss
