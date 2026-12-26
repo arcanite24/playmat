@@ -1006,6 +1006,8 @@ pub struct Start {
     /// the game's lines (`HOST_TURN`): at each turn's start, what a save of it needs (Java asks for them at solo
     /// tables)
     pub lines: bool,
+    /// allow cards present in `cards.json` that are not yet listed in `verified.txt` (used in standalone zero-Java mode)
+    pub allow_unverified: bool,
 }
 
 impl Start {
@@ -1130,7 +1132,8 @@ impl HostedGame {
                     return Err(format!("card not in the engine: {c}"));
                 }
                 // a card the engine has but that isn't checked against Java yet keeps the game on Java
-                if !playmat_engine::is_verified(c) {
+                // unless standalone mode explicitly allows unverified translated cards
+                if !playmat_engine::is_verified(c) && !start.allow_unverified {
                     return Err(format!("card not verified: {c}"));
                 }
             }
@@ -3742,6 +3745,7 @@ mod tests {
             drop_stale: false,
             prelude: None,
             lines: false,
+            allow_unverified: false,
         };
         let db = playmat_engine::cards();
         let (calls, calls_in) = channel();
@@ -3890,6 +3894,7 @@ mod tests {
             drop_stale: false,
             prelude: None,
             lines: false,
+            allow_unverified: false,
         };
         let db = playmat_engine::cards();
         let (calls, calls_in) = channel();

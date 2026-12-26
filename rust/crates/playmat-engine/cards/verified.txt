@@ -7191,6 +7191,7 @@ Doctor Doom, Unrivaled
 Doctor Jane Foster
 Doctor Octopus, Master Planner
 Doctor Spectrum
+Doctor Strange, Master of Magic
 Doctor Strange, Surgeon
 Dodecapod
 Dodgy Jalopy
@@ -10653,6 +10654,7 @@ Gatstaf Shepherd
 Gatta and Luzzu
 Gau, Feral Youth
 Gauntlet of Might
+Gauntlet of Power
 Gauntlets of Chaos
 Gauntlets of Light
 Gavel of the Righteous
@@ -26146,6 +26148,7 @@ Splitting Slime
 Splitting the Powerstone
 Spock, Always Your Friend
 Spock, Logical Choice
+Spock, Voice of Reason
 Spoils of Adventure
 Spoils of Blood
 Spoils of Evil
@@ -27603,6 +27606,7 @@ Tar Snare
 Taranika, Akroan Veteran
 Tarfire
 Targ Nar, Demon-Fang Gnoll
+Targ Wrangler
 Target Minotaur
 Tariel, Reckoner of Souls
 Tariff
@@ -29683,6 +29687,7 @@ Ultima Weapon
 Ultima, Origin of Oblivion
 Ultimate Alliance
 Ultimate Green Goblin
+Ultimate Magic: Holy
 Ultimate Magic: Meteor
 Ultimate Nullification
 Ultimate Price
@@ -30241,6 +30246,7 @@ Vat of Rebirth
 Vault 101: Birthday Party
 Vault 112: Sadistic Simulation
 Vault 11: Voter's Dilemma
+Vault 12: The Necropolis
 Vault 21: House Gambit
 Vault 75: Middle School
 Vault 87: Forced Evolution
@@ -31962,6 +31968,7 @@ Words of Worship
 Worf, Chief Tactical Officer
 Worf, Defiant Commander
 Worf, Honor-Bound Warrior
+Worf, Intelligence Contractor
 Worf, Son of Mogh
 Worf, Still Not Merry
 Workhorse

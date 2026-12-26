@@ -143,6 +143,7 @@ pub fn start_of(v: &Value) -> Option<Start> {
             None => None,
         },
         lines: false,
+        allow_unverified: false,
     })
 }
 
@@ -388,6 +389,7 @@ mod tests {
             drop_stale: false,
             prelude: None,
             lines: false,
+            allow_unverified: false,
         };
         let (tx, _rx) = channel();
         let (export_tx, _export_rx) = channel();

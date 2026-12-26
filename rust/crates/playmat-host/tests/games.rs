@@ -224,6 +224,7 @@ fn start(human_deck: &Deck, ai_deck: &Deck, seed: i64, chooser: Option<&str>) ->
         rules: playmat_host::TableRules::default(),
         prelude: None,
         lines: false,
+        allow_unverified: false,
     }
 }
 
@@ -316,10 +317,14 @@ fn a_deck_with_an_unverified_card_is_refused() {
     let Some(unverified) = unverified else { return };
     let (mut company, zombies) = (deck("gw-company.txt"), deck("b-zombies.txt"));
     company.cards[0] = unverified.clone();
-    match HostedGame::start(start(&company, &zombies, 1, None), db) {
+    match HostedGame::start(start(&company, &zombies, 1, None), db.clone()) {
         Ok(_) => panic!("{unverified} isn't verified, the host must refuse the deck"),
         Err(e) => assert_eq!(e, format!("card not verified: {unverified}")),
     }
+    let allowed = Start { allow_unverified: true, ..start(&company, &zombies, 1, None) };
+    let game = HostedGame::start(allowed, db).expect("allow_unverified should start translated card");
+    game.call(Call::Quit);
+    let _ = game.join();
 }
 
 /// A match's next game: the last game's loser chooses who plays first (`MatchImpl.getChooser`)

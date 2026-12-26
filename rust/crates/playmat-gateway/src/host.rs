@@ -858,6 +858,11 @@ impl Hosts {
             tournament_id: data["tournamentId"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
             career: data.get("career").filter(|v| v.is_object()).cloned(),
         };
+        let allow_unverified = match std::env::var("XMAGE_RUST_HOST_ALLOW_UNVERIFIED") {
+            Ok(v) if matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "on" | "yes") => true,
+            Ok(v) if matches!(v.trim().to_ascii_lowercase().as_str(), "false" | "0" | "off" | "no") => false,
+            _ => java_url.is_none(),
+        };
         let start = Start {
             game_id: game_id.clone(),
             seed,
@@ -871,6 +876,7 @@ impl Hosts {
             drop_stale: true,
             prelude,
             lines: data["lines"].as_bool().unwrap_or(false),
+            allow_unverified,
         };
         // known before the game starts, so its calls (the client joins at once) wait for it
         let chat_id = playmat_host::ids::Ids::chat_of(&game_id);
@@ -903,6 +909,16 @@ impl Hosts {
         std::thread::Builder::new()
             .name(format!("host events {game_id}"))
             .spawn(move || {
+                if start.allow_unverified {
+                    let mut warned = std::collections::HashSet::new();
+                    for s in start.seats.iter().chain(start.prelude.iter().flat_map(|p| p.start.seats.iter())) {
+                        for c in s.deck.iter().chain(s.commanders.iter()).chain(s.sideboard.iter()) {
+                            if !playmat_engine::is_verified(c) && warned.insert(c.as_str()) {
+                                warn!("Rust host: allowing unverified translated card in standalone mode: {c}");
+                            }
+                        }
+                    }
+                }
                 let game = match HostedGame::start_with(start, db(), (calls, calls_in)) {
                     Ok(g) => g,
                     Err(why) => {

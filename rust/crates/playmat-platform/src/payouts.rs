@@ -96,9 +96,9 @@ pub struct Moment {
 }
 
 impl Event {
-    /// `CareerPayouts.rustPays`: roster duels and every game outside Career tables (Unicode usernames included).
+    /// `CareerPayouts.rustPays`: all Career matchEnded events and every game outside Career tables (Unicode usernames included).
     pub fn rust_pays(&self) -> bool {
-        self.event == "gameEnded" || self.career.as_ref().is_some_and(|c| c.kind == "duel")
+        self.event == "gameEnded" || self.career.is_some()
     }
 
     pub fn users(&self) -> Vec<String> {
@@ -2050,5 +2050,60 @@ mod tests {
             moments: Vec::new(),
         };
         assert!(ev.rust_pays());
+    }
+
+    #[tokio::test]
+    async fn rust_pays_handles_commander_and_challenge_match_ended() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/payouts/cases.json");
+        let fixture: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let content = CareerContent::load(&content_dir()).unwrap();
+        let book_json = &fixture["book"];
+        let schema: Vec<String> = serde_json::from_value(book_json["schema"].clone()).unwrap();
+        let book = Book {
+            content: &content,
+            quests: &book_json["quests"],
+            achievements: &book_json["achievements"],
+            roster: &book_json["opponents"],
+            cosmetics: &book_json["cosmetics"],
+            secret: book_json["secret"].as_str().unwrap(),
+        };
+        let base_case =
+            fixture["cases"].as_array().unwrap().iter().find(|c| c["event"]["event"] == "matchEnded").unwrap();
+        let base_user = base_case["event"]["career"]["user"].as_str().unwrap();
+        for (idx, (kind, opponent, tier)) in
+            [("commander", "cmdr-ghalta", 1), ("challenge", "challenge:2026-W52", 2)].into_iter().enumerate()
+        {
+            let event = Event {
+                event: "matchEnded".into(),
+                key: format!("non-duel-{idx}"),
+                at: 1_798_299_526_794,
+                day: "2026-12-26".into(),
+                xp_percent: 100,
+                coin_percent: 100,
+                career: Some(CareerTable {
+                    user: base_user.into(),
+                    kind: kind.into(),
+                    opponent: Some(opponent.into()),
+                    tier,
+                    assisted: None,
+                }),
+                finished: None,
+                won: true,
+                turns: 8,
+                counters: Default::default(),
+                moments: Vec::new(),
+            };
+            assert!(event.rust_pays(), "{kind} must be accepted by rust_pays()");
+            let mut db = copy(&schema, book.secret, base_case["before"].as_object().unwrap()).await.unwrap();
+            let mut nemeses = Nemeses::Copy(HashMap::new());
+            let res = pay(&mut db, &book, &mut nemeses, &event).await;
+            assert!(matches!(res, Ok(true)), "{kind} payout failed: {res:?}");
+            let paid_by: Option<String> = sqlx::query_scalar("SELECT opponent FROM payouts WHERE match_key = ?")
+                .bind(&event.key)
+                .fetch_optional(&mut db)
+                .await
+                .unwrap();
+            assert_eq!(paid_by.as_deref(), Some(opponent));
+        }
     }
 }
