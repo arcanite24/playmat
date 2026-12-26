@@ -1167,6 +1167,7 @@ Arcbound Tracker
 Arcbound Wanderer
 Arcbound Whelp
 Arcbound Worker
+Arcee, Sharpshooter
 Arch of Orazca
 Archaeological Dig
 Archaeomancer
@@ -4445,6 +4446,7 @@ Chant of the Skifsang
 Chaos Channeler
 Chaos Charm
 Chaos Defiler
+Chaos Dragon
 Chaos Harlequin
 Chaos Imps
 Chaos Lord
@@ -9685,6 +9687,7 @@ First Sliver's Chosen
 First Volley
 First-Sphere Gargantua
 First-Time Flyer
+Fisher's Talent
 Fishing Gear
 Fishliver Oil
 Fisk Tower
@@ -13868,6 +13871,7 @@ Insult // Injury
 Insurrection
 Intangible Virtue
 Integrity // Intervention
+Intellect Devourer
 Intellectual Offering
 Intelligence Bobblehead
 Interceptor Mechan
@@ -14882,6 +14886,7 @@ Kemuri-Onna
 Kenku Artificer
 Kenrith's Transformation
 Kenrith, the Returned King
+Kentaro, the Smiling Cat
 Keral Keep Disciples
 Keranos, God of Storms
 Keruga, the Macrosage
@@ -20723,6 +20728,7 @@ Priest of the Haunted Edge
 Priest of the Wakening Sun
 Priests of Norn
 Primal Adversary
+Primal Amulet
 Primal Bellow
 Primal Beyond
 Primal Boost
@@ -21084,6 +21090,7 @@ Putrid Pals
 Putrid Raptor
 Putrid Warrior
 Pygmy Allosaurus
+Pygmy Hippo
 Pygmy Kavu
 Pygmy Pyrosaur
 Pygmy Razorback
@@ -22681,6 +22688,7 @@ Rocksteady, Mutant Marauder
 Rocky Rebuke
 Rocky Roads
 Rocky Tar Pit
+Rod of Absorption
 Rod of Ruin
 Rod of Spanking
 Rodeo Pyromancers
@@ -27379,6 +27387,7 @@ T'Chaka, Venerable King
 T'Challa, the Black Panther
 T'Pol, Vulcan Representative
 T-45 Power Armor
+TARDIS
 TCRI Building
 TIE Bomber
 TIE Interceptor
@@ -29159,6 +29168,7 @@ Transmogrify
 Transmogrifying Licid
 Transmogrifying Wand
 Transmutation
+Transmutation Font
 Transmute Artifact
 Transplant Theorist
 Transporter Malfunction
@@ -30807,6 +30817,7 @@ Voltaic Brawler
 Voltaic Construct
 Voltaic Key
 Voltaic Servant
+Voltaic Visionary
 Voltaic Whip
 Voltstorm Angel
 Volunteer Militia
