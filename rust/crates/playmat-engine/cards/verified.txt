@@ -618,6 +618,7 @@ All Will Be One
 All of History, All at Once
 All-Fates Scroll
 All-Fates Stalker
+All-Out Assault
 All-Seeing Arbiter
 Allay
 Allegiant General Pryde
@@ -1109,6 +1110,7 @@ Arborea Pegasus
 Arboreal Alliance
 Arboreal Grazer
 Arboretum Elemental
+Arboria
 Arc Blade
 Arc Lightning
 Arc Mage
@@ -4943,6 +4945,7 @@ Coalition Flag
 Coalition Honor Guard
 Coalition Relic
 Coalition Skyknight
+Coalition Victory
 Coalition Warbrute
 Coalstoke Gearhulk
 Coast Watcher
@@ -5099,6 +5102,7 @@ Commandeer
 Commander Cody
 Commander Eesha
 Commander Greven il-Vec
+Commander Liara Portyr
 Commander Mustard
 Commander Raffi Musiker
 Commander Sofia Daguerre
@@ -9127,6 +9131,7 @@ Fallow Earth
 Fallow Wurm
 Fallowsage
 False Cure
+False Dawn
 False Defeat
 False Demise
 False Floor
@@ -9224,6 +9229,7 @@ Fate Forgotten
 Fate Transfer
 Fate Unraveler
 Fate of the Sun-Cryst
+Fated Clash
 Fated Conflagration
 Fated Firepower
 Fated Infatuation
@@ -11579,6 +11585,7 @@ Gorehorn Minotaurs
 Gorehorn Raider
 Goremand
 Goretusk Firebeast
+Gorex, the Tombshell
 Gorger Wurm
 Gorging Vulture
 Gorgon Flail
@@ -11829,6 +11836,7 @@ Greenweaver Druid
 Greenwheel Liberator
 Greenwood Sentinel
 Gregor, Shrewd Magistrate
+Grell Philosopher
 Gremlin Infestation
 Gremlin Mine
 Gremlin Tamer
@@ -12711,6 +12719,7 @@ Herd Migration
 Herdchaser Dragon
 Here Comes a New Hero!
 Heretic's Punishment
+Herigast, Erupting Nullkite
 Heritage Druid
 Heritage Reclamation
 Hermes, Overseer of Elpis
@@ -13937,6 +13946,7 @@ Invasion Plans
 Invasion Reinforcements
 Invasion Submersible
 Invasion Tactics
+Invasion of Alara
 Invasion of Amonkhet
 Invasion of Arcavios
 Invasion of Azgol
@@ -14716,6 +14726,7 @@ Karoo Meerkat
 Karplusan Forest
 Karplusan Giant
 Karplusan Hound
+Karplusan Minotaur
 Karplusan Strider
 Karplusan Wolverine
 Karplusan Yeti
@@ -14883,6 +14894,7 @@ Kemba's Skyguard
 Kemba, Kha Enduring
 Kemba, Kha Regent
 Kemuri-Onna
+Kenessos, Priest of Thassa
 Kenku Artificer
 Kenrith's Transformation
 Kenrith, the Returned King
@@ -16014,6 +16026,7 @@ Lion Vulture
 Lion's Eye Diamond
 Lionheart Glimmer
 Lionheart Maverick
+Liquid Fire
 Liquify
 Liquimetal Coating
 Liquimetal Torque
@@ -16251,6 +16264,7 @@ Lost Order of Jarkeld
 Lost Soul
 Lost in Memories
 Lost in Space
+Lost in Thought
 Lost in a Labyrinth
 Lost in the Maze
 Lost in the Mist
@@ -17110,6 +17124,7 @@ Medusa, Inhuman Queen
 Meek Attack
 Meekstone
 Meeting of Minds
+Meeting of the Five
 Mega Flare
 Megantic Sliver
 Megatherium
@@ -17142,6 +17157,7 @@ Meltstrider Eulogist
 Meltstrider's Gear
 Meltstrider's Resolve
 Memnarch
+Memnarch, the Warden
 Memnite
 Memorial Team Leader
 Memorial Vault
@@ -17975,6 +17991,7 @@ Moorland Rescuer
 Morale
 Morality Shift
 Moratorium Stone
+Moraug, Fury of Akoum
 Morbid Bloom
 Morbid Curiosity
 Morbid Hunger
@@ -18689,6 +18706,7 @@ Nicanzil, Current Conductor
 Nick Fury, Agent of S.H.I.E.L.D.
 Nick Valentine, Private Eye
 Nico Minoru, Runaway
+Nicol Bolas
 Nicol Bolas, Dragon-God
 Nicol Bolas, God-Pharaoh
 Nicol Bolas, Planeswalker
@@ -18934,6 +18952,7 @@ Nostalgic Dreams
 Nosy Goblin
 Not Dead After All
 Not Forgotten
+Not of This World
 Not on My Watch
 Nothic
 Notion Rain
@@ -19446,6 +19465,7 @@ Orcish Bowmasters
 Orcish Cannonade
 Orcish Cannoneers
 Orcish Captain
+Orcish Conscripts
 Orcish Farmer
 Orcish Healer
 Orcish Hellraiser
@@ -19785,6 +19805,7 @@ Pallimud
 Panacea
 Pandemonium
 Pang Tong, "Young Phoenix"
+Panglacial Wurm
 Pangosaur
 Panharmonicon
 Panic
@@ -20348,6 +20369,7 @@ Pirate Ship
 Pirate's Cutlass
 Pirate's Pillage
 Pirate's Prize
+Pirated Copy
 Piru, the Volatile
 Piston Sledge
 Piston-Fist Cyclops
@@ -21312,6 +21334,7 @@ Radiant Grace
 Radiant Grove
 Radiant Kavu
 Radiant Lotus
+Radiant Performer
 Radiant Purge
 Radiant Scrollwielder
 Radiant Solar
@@ -26127,6 +26150,7 @@ Spoils of Adventure
 Spoils of Blood
 Spoils of Evil
 Spoils of Victory
+Spoils of War
 Spoils of the Hunt
 Spoils of the Vault
 Spontaneous Artist
@@ -28104,6 +28128,7 @@ The Eleventh Doctor
 The Emperor of Palamecia
 The End
 The Endstone
+The Enigma Jewel
 The Eternity Elevator
 The Ever-Changing 'Dane
 The Everflowing Well
@@ -28311,6 +28336,7 @@ The Unbeatable Squirrel Girl
 The Underworld Cookbook
 The Unicomplex
 The Unspeakable
+The Ur-Dragon
 The Ur-Sphinx
 The Valeyard
 The Vision
@@ -28859,6 +28885,7 @@ Titanic Pelagosaur
 Titanium Golem
 Titanium Man
 Titanoth Rex
+Titans' Nest
 Titans' Vanguard
 Tithe
 Tithe Drinker
@@ -29653,6 +29680,7 @@ Ulrich of the Krallenhorde
 Ulrich's Kindred
 Ultima
 Ultima Weapon
+Ultima, Origin of Oblivion
 Ultimate Alliance
 Ultimate Green Goblin
 Ultimate Magic: Meteor
@@ -30440,6 +30468,7 @@ Vexing Scuttler
 Vexing Shusher
 Vexing Sphinx
 Vexis
+Veyran, Voice of Duality
 Vhal, Candlekeep Researcher
 Vhati il-Dal
 Vial Smasher the Fierce
@@ -30767,6 +30796,7 @@ Volatile Claws
 Volatile Fault
 Volatile Fjord
 Volatile Rig
+Volatile Stormdrake
 Volatile Wanderglyph
 Volcanic Awakening
 Volcanic Dragon
@@ -31322,6 +31352,7 @@ Weather Maker
 Weather the Storm
 Weathered Bodyguards
 Weathered Runestone
+Weathered Sentinels
 Weathered Wayfarer
 Weatherlight
 Weatherlight Compleated
