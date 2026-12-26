@@ -45,7 +45,9 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     for i in first..game.objs.len() {
         let id = ObjId(i as u32);
         if game.obj(id).token && game.obj(id).zone == Zone::Battlefield {
+            let tz = game.obj(id).zcc;
             game.obj_mut(id).marks.push(mark.clone());
+            game.linked_tokens.push((src, cx.source.1, id, tz));
         }
     }
     Some(())
