@@ -3721,6 +3721,15 @@ pub fn playable(game: &Game, seat: Seat) -> Vec<ObjId> {
             out.push(cid);
         }
     }
+    for item in game.stack.iter() {
+        if item.ability.is_none()
+            && item.delayed.is_none()
+            && !out.contains(&item.card)
+            && !activatable(game, seat, item.card).is_empty()
+        {
+            out.push(item.card);
+        }
+    }
     for id in game.battlefield.iter() {
         if !activatable(game, seat, *id).is_empty() {
             out.push(*id);
@@ -3837,6 +3846,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                                 out.push((id, def.abilities.len() + k, PlayKind::Land, Some(1)));
                             }
                         }
+                        LibraryPlay::Plot => out.push((id, def.abilities.len(), PlayKind::Other, face)),
                     }
                 }
             }
@@ -3906,9 +3916,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     };
                     if o.zone == Zone::Exile && o.plotted_turn.is_some() && exile_cast(game, seat, id).is_some() {
                         // (`PlotAbility` gives the card its cast from exile after its own abilities)
-                        if def.plot().is_some() {
-                            out.push((id, def.abilities.len(), PlayKind::Plotted, None));
-                        }
+                        out.push((id, def.abilities.len(), PlayKind::Plotted, None));
                     }
                     // (`ForetellAbility` gives the card its cast from exile after its own abilities)
                     if o.zone == Zone::Exile
@@ -4038,6 +4046,11 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     out.push((id, k, PlayKind::Other, None));
                 }
             }
+            Zone::Stack => {
+                for k in activatable(game, seat, id) {
+                    out.push((id, k, PlayKind::Other, None));
+                }
+            }
             Zone::Outside if can_activate_companion(game, seat, id) => {
                 out.push((id, 0, PlayKind::Other, None));
             }
@@ -4160,8 +4173,12 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
     // a card in a graveyard is its owner's; on the battlefield, an ability with `may_activate` may be activated by
     // another player (`ActivatedAbilityImpl.checkTargetController`)
     let non_controller_bf = o.zone == Zone::Battlefield && o.controller != seat;
+    let stack_any = o.zone == Zone::Stack
+        && o.def.abilities.iter().any(
+            |a| matches!(a, AbilityDef::GraveyardActivatedAbility { zones, .. } if zones.iter().any(|z| z == "STACK")),
+        );
     if (matches!(o.zone, Zone::Graveyard | Zone::Exile) && o.owner != seat)
-        || (!matches!(o.zone, Zone::Graveyard | Zone::Exile | Zone::Battlefield) && o.controller != seat)
+        || (!matches!(o.zone, Zone::Graveyard | Zone::Exile | Zone::Battlefield) && !stack_any && o.controller != seat)
         || (non_controller_bf && !o.def.abilities.iter().any(|a| a.may_activate().is_some()))
     {
         return Vec::new();
@@ -4225,7 +4242,7 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
             Some("NOT_YOU") | Some("OPPONENT") => o.controller != seat,
             Some("OWNER") => o.owner == seat,
             Some("CONTROLLER_ATTACHED_TO") => o.attached_to.is_some_and(|(att, _)| game.obj(att).controller == seat),
-            Some("YOU") | None => matches!(o.zone, Zone::Graveyard | Zone::Exile) || o.controller == seat,
+            Some("YOU") | None => matches!(o.zone, Zone::Graveyard | Zone::Exile | Zone::Stack) || o.controller == seat,
             Some(_) => o.controller == seat,
         };
         if !allowed_seat {
@@ -6301,6 +6318,7 @@ enum LibraryPlay {
     Cast,
     Adventure,
     Back,
+    Plot,
 }
 
 /// Whether `face` of the top card can be cast with one of the effects that let `seat` cast it: for its mana cost,
@@ -6342,6 +6360,21 @@ fn top_of_library_plays(game: &Game, seat: Seat, id: ObjId) -> Vec<LibraryPlay> 
                 || !play_ways_now(game, seat, id, back).is_empty())
         {
             out.push(LibraryPlay::Back);
+        }
+    }
+    if !def.is(CardType::Land)
+        && sorcery_speed(game, seat)
+        && !split_second_on_stack(game)
+        && !def.printed().unpayable
+        && game.any_static(|g, src, e| matches!(e, EffectDef::FblthpPlotTopEffect) && g.obj(src).controller == seat)
+    {
+        let cost = def.printed().clone();
+        let paying = game.paying_for.get();
+        game.paying_for.set(Some(ANY_SPELL));
+        let ok = can_pay(game, seat, &cost);
+        game.paying_for.set(paying);
+        if ok {
+            out.push(LibraryPlay::Plot);
         }
     }
     out
@@ -6420,6 +6453,7 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
                     .and_then(|bk| bk.abilities.iter().position(|a| *a == AbilityDef::PlayLandAbility))
                     .unwrap_or(0)
             }
+            LibraryPlay::Plot => b,
         }
     };
     // (a prepare card's creature too, a1: upstream 31c3adcc8cf)
@@ -6427,7 +6461,8 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
         || def.adventure.is_some()
         || def.prepare.is_some()
         || def.back.is_some()
-        || (plays[0] == LibraryPlay::Cast && def.cost.mana_value() == 0);
+        || (plays[0] == LibraryPlay::Cast && def.cost.mana_value() == 0)
+        || (plays[0] == LibraryPlay::Plot && def.printed().mana_value() == 0);
     let play = if picker {
         let abilities: Vec<usize> = plays.iter().map(|p| index(*p)).collect();
         match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: abilities.clone() }) {
@@ -6440,8 +6475,21 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
     } else {
         plays[0]
     };
+    if play == LibraryPlay::Plot {
+        let cost = def.printed().clone();
+        let before = game.clone();
+        if !pay_special_action(game, d, seat, id, b, &cost) {
+            *game = before;
+            return;
+        }
+        plot_card(game, id);
+        for s in 0..game.seats() {
+            game.player_mut(s).passed = false;
+        }
+        return;
+    }
     let face: Arc<CardDef> = match play {
-        LibraryPlay::Land | LibraryPlay::Cast => def.clone(),
+        LibraryPlay::Land | LibraryPlay::Cast | LibraryPlay::Plot => def.clone(),
         LibraryPlay::Adventure => def.adventure.clone().expect("an adventure"),
         LibraryPlay::Back => def.back.clone().expect("a back"),
     };
@@ -6482,6 +6530,7 @@ fn play_from_library(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId
     });
     let way = chosen_source.and_then(|cs| ways.iter().find(|(s, _)| *s == cs).map(|(_, w)| w.clone()));
     match play {
+        LibraryPlay::Plot => {}
         LibraryPlay::Land | LibraryPlay::Back => {
             if play == LibraryPlay::Back {
                 let o = game.obj_mut(id);
@@ -7460,6 +7509,15 @@ fn tap_for_mana_extra(game: &Game, seat: Seat, id: ObjId, made: &[Mana], taps: b
                     extra.push((0..5).map(one).collect());
                 } else {
                     extra.push(vec![one(if color == "C" { 5 } else { "WUBRG".find(color.as_str()).unwrap_or(4) })]);
+                }
+            }
+            if let AbilityDef::TriggeredAbility { trigger: Trigger::TapLandForColorless, .. } = a {
+                if taps
+                    && s.controller == seat
+                    && game.has_type(id, CardType::Land)
+                    && made.iter().any(|m| m.colorless > 0)
+                {
+                    extra.push(vec![one(5)]);
                 }
             }
             if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
@@ -8657,6 +8715,32 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
         }
         return;
     }
+    // Stack-zone activated abilities (Lightning Storm)
+    if game.obj(id).zone == Zone::Stack {
+        let abilities = activatable(game, seat, id);
+        if abilities.is_empty() {
+            return;
+        }
+        let direct = abilities.len() == 1
+            && game.obj(id).def.abilities[abilities[0]]
+                .activated()
+                .is_some_and(|(_, _, _, costs, _)| ability_mana_cost(costs).mana_value() > 0);
+        let chosen = if direct {
+            Some(abilities[0])
+        } else {
+            match ask(game, d, seat, &Query::ChooseAbility { source: id, abilities: abilities.clone() }) {
+                Answer::Ability(o, i) if o == id && abilities.contains(&i) => Some(i),
+                _ => None,
+            }
+        };
+        if let Some(i) = chosen {
+            let before = game.clone();
+            if !activate(game, d, seat, id, i) {
+                *game = before;
+            }
+        }
+        return;
+    }
     if game.obj(id).zone == Zone::Battlefield {
         let activatable = activatable(game, seat, id);
         // `getPlayableActivatedAbilities` offers its mana abilities too
@@ -8679,12 +8763,13 @@ fn play(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId) {
                         | AbilityDef::TurnFaceUpAbility { .. }
                 )
                 || {
-                    let (_, _, _, costs, _) = game.obj(id).def.abilities[abilities[0]].activated().unwrap();
+                    let (_, effs, _, costs, _) = game.obj(id).def.abilities[abilities[0]].activated().unwrap();
                     // (waterbend is a mana cost in Java: `WaterbendCost` is among `getManaCosts`)
                     ability_mana_cost(costs).mana_value() > 0
                         || costs
                             .iter()
                             .any(|c| matches!(c, CostDef::WaterbendCost { .. } | CostDef::WaterbendXCost { .. }))
+                        || effs.iter().any(|e| matches!(e, EffectDef::IgnoreSourceEffectEot))
                 });
         let index = if direct {
             abilities[0]
@@ -13650,7 +13735,6 @@ fn spend_as_any_color(game: &Game, seat: Seat, spell: Option<ObjId>, source: Obj
             g.obj(src).controller == seat && spell.is_some_and(|s| g.obj(s).counter("fetch") > 0)
         }
         EffectDef::CelestialDawnSpendAnyManaEffect => g.obj(src).controller == seat,
-        EffectDef::QuicksilverBlueManaEffect => spell.is_none() && src == source && g.obj(src).controller == seat,
         EffectDef::ShareTheSpoilsPlayEffect => spell.is_some_and(|s| {
             let key = (src, g.obj(src).zcc);
             g.obj(s).exiled_with == Some(key) || g.obj(s).last_exiled_with == Some(key)
@@ -15894,6 +15978,22 @@ fn adjusted_mana_cost_own(game: &Game, seat: Seat, id: ObjId, a: &AbilityDef, co
         cost.hybrid.clear();
         cost.hybrid_phyrexian.clear();
         cost.colorless_hybrid.clear();
+    } else if game.any_static(|g, src, e| {
+        matches!(e, EffectDef::QuicksilverBlueManaEffect) && src == id && g.obj(src).controller == seat
+    }) {
+        // Quicksilver Elemental: only blue mana (not any mana) can be spent as mana of any color
+        let blue = Color::U.index();
+        for k in 0..5 {
+            if k != blue {
+                let n = cost.colored[k].saturating_sub(cost.phyrexian[k]);
+                if n > 0 {
+                    cost.colored[k] -= n;
+                    for _ in 0..n {
+                        cost.hybrid.push((k, blue));
+                    }
+                }
+            }
+        }
     }
     // power-up the turn it entered: less its own mana cost
     if matches!(a, AbilityDef::PowerUpAbility { .. }) && game.obj(id).entered_turn == game.turn {
@@ -22271,12 +22371,6 @@ fn activate_mana_paying(
             t.x = fort_mask;
             game.pending.push(t);
         }
-        if game.has_type(id, CardType::Land) && m.colorless > 0 {
-            let ult_fired = game.triggers(game.trigger_sources(), |g, src, you, t| {
-                g.obj(src).zone == Zone::Battlefield && you == seat && matches!(t, Trigger::TapLandForColorless)
-            });
-            game.pending.extend(ult_fired);
-        }
     }
     // mana abilities also fire `ACTIVATED_ABILITY` for Ceaseless Searblades, Elrond, Powerleech, Haunting Wind,
     // Artifact Possession, and Avalanche of Sector 7
@@ -23174,7 +23268,7 @@ fn resolve_top(game: &mut Game, d: &mut dyn Decider) {
         // its owner's graveyard)
         let ended = |i: &StackItem| {
             (i.ability.is_some() || i.delayed.is_some() || game.obj(i.card).zone == Zone::Stack)
-                && (game.player(i.controller).lost || game.player(i.controller).won)
+                && (game.player(i.controller).lost || game.player(i.controller).won || game.player(i.controller).drew)
         };
         if let Some(item) = game.resolving_item.clone().filter(ended) {
             for s in 0..game.seats() {
@@ -23188,17 +23282,20 @@ fn resolve_top(game: &mut Game, d: &mut dyn Decider) {
                 game.move_to(item.card, Zone::Graveyard);
             }
             let alive: Vec<Seat> = (0..game.seats()).filter(|s| !game.player(*s).lost).collect();
-            if let [w] = alive[..] {
-                game.player_mut(w).won = true;
-                // the losers' cards have left their hands, libraries and graveyards by then, and the effects Java
-                // applies as the game ends no longer count them (Song of Stupefaction's -X/-0 after Marina
-                // Vendrell's Grimoire made its controller lose)
-                for s in 0..game.seats() {
-                    if game.player(s).lost {
-                        let p = game.player_mut(s);
-                        p.hand.clear();
-                        p.library.clear();
-                        p.graveyard.clear();
+            let any_drew = (0..game.seats()).any(|s| game.player(s).drew);
+            if !any_drew {
+                if let [w] = alive[..] {
+                    game.player_mut(w).won = true;
+                    // the losers' cards have left their hands, libraries and graveyards by then, and the effects Java
+                    // applies as the game ends no longer count them (Song of Stupefaction's -X/-0 after Marina
+                    // Vendrell's Grimoire made its controller lose)
+                    for s in 0..game.seats() {
+                        if game.player(s).lost {
+                            let p = game.player_mut(s);
+                            p.hand.clear();
+                            p.library.clear();
+                            p.graveyard.clear();
+                        }
                     }
                 }
             }
@@ -25347,6 +25444,63 @@ fn refresh_land_types(game: &mut Game) {
                 granted.push((id, a, None));
             }
         }
+        // Grell Philosopher: Horrors you control have all activated abilities of the targeted artifact until EOT
+        if !game.grell_grants_eot.is_empty() && game.has_subtype(id, "Horror") {
+            let ctrl = game.obj(id).controller;
+            for &(seat, art, az) in &game.grell_grants_eot {
+                if seat == ctrl && art != id && game.obj(art).zone == Zone::Battlefield && game.obj(art).zcc == az {
+                    let art_obj = game.obj(art);
+                    let art_def = art_obj.land_type_base.as_ref().map_or(&art_obj.def, |(b, _, _)| b);
+                    for ab in &art_def.abilities {
+                        if (ab.activated().is_some() || ab.mana().is_some())
+                            && !granted.iter().any(|(t, x, _)| *t == id && x == ab)
+                        {
+                            granted.push((id, ab.clone(), None));
+                        }
+                    }
+                }
+            }
+        }
+        // Quicksilver Elemental: gains all activated abilities of target creature until EOT
+        if !game.quicksilver_grants_eot.is_empty() {
+            let zcc = game.obj(id).zcc;
+            for &(qe, qz, tgt, tz) in &game.quicksilver_grants_eot {
+                if qe == id && qz == zcc && game.obj(tgt).zone == Zone::Battlefield && game.obj(tgt).zcc == tz {
+                    let tgt_obj = game.obj(tgt);
+                    let tgt_def = tgt_obj.land_type_base.as_ref().map_or(&tgt_obj.def, |(b, _, _)| b);
+                    for ab in &tgt_def.abilities {
+                        if (ab.activated().is_some() || ab.mana().is_some())
+                            && !granted.iter().any(|(t, x, _)| *t == id && x == ab)
+                        {
+                            granted.push((id, ab.clone(), None));
+                        }
+                    }
+                }
+            }
+        }
+        // Skill Borrower: has all activated abilities of the top card of your library if it is an artifact or creature
+        if lost_at.is_none() {
+            let own_def = game.obj(id).land_type_base.as_ref().map_or(&game.obj(id).def, |(b, _, _)| b);
+            let is_skill_borrower = own_def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => {
+                    effects.iter().any(|e| matches!(e, EffectDef::SkillBorrowerEffect))
+                }
+                _ => false,
+            });
+            if is_skill_borrower {
+                if let Some(&top) = game.player(game.obj(id).controller).library.first() {
+                    if game.obj(top).is(CardType::Artifact) || game.obj(top).is(CardType::Creature) {
+                        for ab in &game.obj(top).def.abilities {
+                            if (ab.activated().is_some() || ab.mana().is_some())
+                                && !granted.iter().any(|(t, x, _)| *t == id && x == ab)
+                            {
+                                granted.push((id, ab.clone(), None));
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
     // GiveManaAbilityAndCastSourceAbility: kept while the land is on the battlefield and the card is in exile
     if game.exile_mana_grants.iter().any(|(land, lz, card, cz, _)| {
@@ -25407,6 +25561,15 @@ fn refresh_land_types(game: &mut Game) {
             .cloned()
             .collect();
         game.land_becomes = kept;
+    }
+    if game.ultima_blighted.iter().any(|&(l, lz)| !here(game, l, lz) || game.obj(l).counter("blight") <= 0) {
+        let kept: Vec<_> = game
+            .ultima_blighted
+            .iter()
+            .copied()
+            .filter(|&(l, lz)| here(game, l, lz) && game.obj(l).counter("blight") > 0)
+            .collect();
+        game.ultima_blighted = kept;
     }
     // `BecomesCreatureTargetEffect(..., Duration::UntilSourceLeaves | WhileControlled)`: revert when source leaves or changes controller
     if game.animated_until_source_leaves.iter().any(|a| {
@@ -25512,6 +25675,11 @@ fn refresh_land_types(game: &mut Game) {
                 given.extend(b.land_types.iter().cloned());
             }
         }
+        let ultima_blighted = game.ultima_blighted.iter().any(|&(l, _)| l == id);
+        if ultima_blighted {
+            given.retain(|x| !x.starts_with('=') && !BASIC_LAND_TYPES.contains(&x.as_str()));
+            given.push("=".into());
+        }
         if cards::abilities_lost_at(game, id).is_some() {
             given.push("~lose_all".into());
         }
@@ -25520,6 +25688,18 @@ fn refresh_land_types(game: &mut Game) {
         let printed = o.land_type_base.as_ref().map(|(b, _, _)| b.clone()).unwrap_or_else(|| o.def.clone());
         let mut gained: Vec<AbilityDef> = Vec::new();
         let mut gained_srcs: Vec<Option<(ObjId, u32)>> = Vec::new();
+        if ultima_blighted {
+            gained.push(AbilityDef::ColorlessManaAbility {
+                effects: Vec::new(),
+                cost: Vec::new(),
+                no_tap: false,
+                amount: 1,
+                two_if_exiled: false,
+                any_color_with: None,
+                rule: "{T}: Add {C}.".into(),
+            });
+            gained_srcs.push(None);
+        }
         for (_, a, src) in granted.iter().filter(|(to, _, _)| *to == id) {
             if !(singleton_keyword(a) && (printed.abilities.contains(a) || gained.contains(a))) {
                 gained.push(a.clone());
@@ -40791,12 +40971,23 @@ fn apply_each_effect(
                 game.entering_together = saved;
             }
             EffectDef::GameIsDrawEffect => {
-                for s in 0..game.seats() {
-                    let p = game.player_mut(s);
-                    p.lost = true;
-                    p.hand.clear();
-                    p.library.clear();
-                    p.graveyard.clear();
+                // `GameImpl.setDraw(controller)` calls `PlayerImpl.drew` -> `leave` in seating order from
+                // `controller`; once `alive <= 1`, Java ends the game and traces `(end)` before the next player draws.
+                let n = game.seats();
+                for offset in 0..n {
+                    let s = (controller + offset) % n;
+                    if !game.player(s).lost {
+                        game.player_mut(s).drew = true;
+                        if log::kept(game) {
+                            let line = format!("For {} the game is a draw.", log::player(s));
+                            log::inform(game, line);
+                        }
+                        let alive = (0..n).filter(|k| !game.player(*k).lost && !game.player(*k).drew).count();
+                        if alive <= 1 {
+                            game.over = true;
+                            break;
+                        }
+                    }
                 }
                 game.over = true;
             }
@@ -41605,12 +41796,13 @@ fn apply_each_effect(
                 if let Some(opp) = opp {
                     let x = game.player(opp).hand.len() as u32;
                     let cost = ManaCost { generic: x, ..ManaCost::default() };
-                    let paid = if can_pay(game, opp, &cost) {
-                        pay_mana(game, d, opp, &cost)
-                    } else {
-                        false
-                    };
+                    let before = game.clone();
+                    let paid = pay_mana(game, d, opp, &cost);
                     if !paid {
+                        if d.stopped() {
+                            return;
+                        }
+                        *game = before;
                         game.cant_attack_player_eoc.push((opp, controller));
                     }
                 }
@@ -43627,6 +43819,7 @@ fn apply_each_effect(
                                 && sz == zcc
                                 && game.obj(t).zone == Zone::Battlefield
                                 && game.obj(t).zcc == tz
+                                && game.obj(t).controller == controller
                         })
                         .map(|&(_, _, t, _)| t)
                         .collect();
@@ -44211,33 +44404,8 @@ fn apply_each_effect(
                 let (src, zcc) = source;
                 if game.obj(src).zone == Zone::Stack && game.obj(src).zcc == zcc {
                     game.obj_mut(src).add_counters("charge", 2);
-                    let any_t = TargetDef::TargetAnyTarget {
-                        min: 1,
-                        max: 1,
-                        another: false,
-                        not_first: false,
-                        distribute: None,
-                        x_count: false,
-                        count: None,
-                    };
-                    if matches!(choose_use(game, d, controller, "Choose new target for Lightning Storm?"), Some(true)) {
-                        if let Some(new_t) = choose_target(game, d, controller, &any_t, Some(src), "", false) {
-                            let new_zcc: Vec<u32> = new_t
-                                .iter()
-                                .map(|t| match t {
-                                    Target::Obj(o) => game.obj(*o).zcc,
-                                    Target::Player(_) => 0,
-                                })
-                                .collect();
-                            if let Some(si) = Arc::make_mut(&mut game.stack)
-                                .iter_mut()
-                                .rev()
-                                .find(|si| si.card == src && si.ability.is_none())
-                            {
-                                si.targets = vec![new_t];
-                                si.target_zcc = vec![new_zcc];
-                            }
-                        }
+                    if let Some(at) = game.stack.iter().rposition(|si| si.card == src && si.ability.is_none()) {
+                        choose_new_targets(game, d, at, controller, false);
                     }
                 }
             }
@@ -44607,29 +44775,10 @@ fn apply_each_effect(
                 if let Some(&tgt) = objs.first() {
                     if game.obj(tgt).zone == Zone::Battlefield && game.obj(tgt).counter("blight") > 0 {
                         let tz = game.obj(tgt).zcc;
-                        let old_def = game.obj(tgt).def.clone();
-                        let mut new_def = (*old_def).clone();
-                        new_def.subtypes.retain(|st| {
-                            !matches!(
-                                st.as_str(),
-                                "Plains" | "Island" | "Swamp" | "Mountain" | "Forest" | "Cave" | "Desert" | "Gate"
-                                    | "Lair" | "Locus" | "Mine" | "Power-Plant" | "Sphere" | "Tower" | "Urza's"
-                            )
-                        });
-                        new_def.abilities = vec![AbilityDef::ColorlessManaAbility {
-                            effects: Vec::new(),
-                            cost: Vec::new(),
-                            no_tap: false,
-                            amount: 1,
-                            two_if_exiled: false,
-                            any_color_with: None,
-                            rule: "{T}: Add {C}.".into(),
-                        }];
-                        let o = game.obj_mut(tgt);
-                        o.lost_abilities = Some((source.0, source.1, old_def.clone()));
-                        o.becomes_base = Some(old_def);
-                        o.def = Arc::new(new_def);
-                        game.ultima_blighted.push((tgt, tz));
+                        if !game.ultima_blighted.contains(&(tgt, tz)) {
+                            game.ultima_blighted.push((tgt, tz));
+                        }
+                        refresh_land_types(game);
                     }
                 }
             }
@@ -46210,6 +46359,7 @@ fn apply_each_effect(
                     if game.obj(art).zone == Zone::Battlefield {
                         let az = game.obj(art).zcc;
                         game.grell_grants_eot.push((controller, art, az));
+                        refresh_land_types(game);
                     }
                 }
             }
@@ -46550,6 +46700,7 @@ fn apply_each_effect(
                     {
                         let tz = game.obj(tgt).zcc;
                         game.quicksilver_grants_eot.push((src, zcc, tgt, tz));
+                        refresh_land_types(game);
                     }
                 }
             }
