@@ -1059,6 +1059,7 @@ April O'Neil, Live on the Scene
 April, Reporter of the Weird
 Aqualish Bounty Hunter
 Aquamoeba
+Aquamorph Entity
 Aquastrand Spider
 Aquatic Alchemist
 Aquatic Incursion
@@ -2640,6 +2641,7 @@ Blast-Furnace Hellkite
 Blasted Landscape
 Blaster Hulk
 Blaster Mage
+Blaster, Combat DJ
 Blastfire Bolt
 Blasting Station
 Blastoderm
@@ -3396,6 +3398,7 @@ Breathless Knight
 Breathstealer
 Breathstealer's Crypt
 Bred for the Hunt
+Breeches, Brazen Plunderer
 Breeches, Eager Pillager
 Breeches, the Blastmaker
 Breeding Pit
@@ -3721,6 +3724,7 @@ Byway Barterer
 Byway Courier
 C-3PO and R2D2
 C-Pillar of the Paruns
+C.A.M.P.
 Cabal Archon
 Cabal Coffers
 Cabal Conditioning
@@ -3951,6 +3955,7 @@ Captain Kathryn Janeway
 Captain Kirk, Boldly Going
 Captain Lannery Storm
 Captain Mar-Vell, Space-Born
+Captain Marvel, Apex Avenger
 Captain Marvel, Earth's Protector
 Captain Marvel, Shooting Star
 Captain Michael Burnham
@@ -4422,6 +4427,7 @@ Changeling Titan
 Changeling Wayfinder
 Changing Loyalty
 Chani, Blade of Sietch Tabr
+Channel
 Channel Harm
 Channel the Suns
 Channeled Dragonfire
@@ -5971,6 +5977,7 @@ Cyclonus, the Saboteur
 Cyclopean Giant
 Cyclopean Mummy
 Cyclopean Snare
+Cyclopean Tomb
 Cyclops Electromancer
 Cyclops Gladiator
 Cyclops Superconductor
@@ -6630,6 +6637,7 @@ Demon Wall
 Demon of Catastrophes
 Demon of Dark Schemes
 Demon of Death's Gate
+Demon of Fate's Design
 Demon of Loathing
 Demon of Wailing Agonies
 Demon's Disciple
@@ -11207,6 +11215,7 @@ Gluttonous Troll
 Gluttonous Zombie
 Glyph Elemental
 Glyph Keeper
+Glyph of Life
 Gnarlback Rhino
 Gnarlbark Elm
 Gnarled Effigy
@@ -12339,6 +12348,7 @@ Haru-Onna
 Haruspex
 Harvest Gwyllion
 Harvest Hand
+Harvest Mage
 Harvest Pyre
 Harvest Season
 Harvest Wurm
@@ -13683,6 +13693,7 @@ Infiltrator il-Kor
 Infiltrator's Magemark
 Infinite Authority
 Infinite Coursework
+Infinite Diversity
 Infinite Guideline Station
 Infinite Hourglass
 Infinite Obliteration
@@ -15394,6 +15405,7 @@ Kyren Toy
 Kyscu Drake
 Kytheon's Irregulars
 Kytheon's Tactics
+Kytheon, Hero of Akros
 L'Rell, Fierce Visionary
 LAAT Gunship
 La Forge, Perceptive Engineer
@@ -15730,6 +15742,7 @@ Lethargy Trap
 Letter of Acceptance
 Level Up
 Leveler
+Leviathan
 Levitating Statue
 Levitation
 Ley Druid
@@ -18830,6 +18843,7 @@ Noble Templar
 Noble Vestige
 Noble's Purse
 Nobody
+Noctis, Heir Apparent
 Noctis, Prince of Lucis
 Nocturnal Feeder
 Nocturnal Hunger
@@ -19131,6 +19145,7 @@ Ogre Berserker
 Ogre Chitterlord
 Ogre Errant
 Ogre Gatecrasher
+Ogre Geargrabber
 Ogre Jailbreaker
 Ogre Leadfoot
 Ogre Marauder
@@ -22369,6 +22384,7 @@ Righteousness
 Rigo, Streetwise Mentor
 Rikala, Homarid King
 Rikku, Resourceful Guardian
+Riku of Many Paths
 Riku of Two Reflections
 Rile
 Riling Dawnbreaker
@@ -23310,6 +23326,7 @@ Sarcophagus, Ship of the Dead
 Sardian Avenger
 Sardian Cliffstomper
 Sarek, Federation Ambassador
+Sarevok's Tome
 Sarevok, Deathbringer
 Sarinth Greatwurm
 Sarinth Steelseeker
@@ -23405,6 +23422,7 @@ Savanti Romero, Time's Exile
 Saved by the Shell
 Saving Grace
 Saving Grasp
+Savior of Ollenbock
 Savior of the Sleeping
 Savior of the Small
 Savor
@@ -24613,6 +24631,7 @@ Sidewinder Sliver
 Sidisi's Faithful
 Sidisi's Pet
 Sidisi, Brood Tyrant
+Sidisi, Regent of the Mire
 Sidisi, Undead Vizier
 Siege Behemoth
 Siege Dragon
@@ -25536,6 +25555,7 @@ Sosuke, Son of Seshiro
 Sothera, the Supervoid
 Soul Barrier
 Soul Bleed
+Soul Burn
 Soul Channeling
 Soul Charmer
 Soul Collector
@@ -25637,6 +25657,7 @@ Soulsworn Spirit
 Soultether Golem
 Sound the Call
 Sound the Trumpets
+Soundwave, Sonic Spy
 Sourbread Auntie
 Soured Springs
 South Pole Voyager
@@ -25978,6 +25999,7 @@ Spirit of the Aldergard
 Spirit of the Hearth
 Spirit of the Hunt
 Spirit of the Labyrinth
+Spirit of the Night
 Spirit of the Spires
 Spirit-Sister's Call
 Spiritcall Enthusiast
@@ -27958,6 +27980,7 @@ The Beamtown Bullies
 The Bears of Littjara
 The Beast, Deathless Prince
 The Belligerent
+The Best of Both Worlds
 The Biblioplex
 The Binding of the Titans
 The Birth of Meletis
@@ -28208,6 +28231,7 @@ The Sword of Kahless
 The Tabernacle at Pendrell Vale
 The Tale of Tamiyo
 The Tarrasque
+The Temporal Anchor
 The Ten Rings
 The Tenth Doctor
 The Terror of Serpent's Pass
@@ -28229,6 +28253,7 @@ The Underworld Cookbook
 The Unicomplex
 The Unspeakable
 The Ur-Sphinx
+The Valeyard
 The Vision
 The Vision and Scarlet Witch
 The Walls of Ba Sing Se
@@ -28782,6 +28807,7 @@ Tithing Blade
 Tivadar of Thorn
 Tivadar's Crusade
 Tivash, Gloom Summoner
+Tivit, Seller of Secrets
 Tizerus Charger
 Tlincalli Hunter
 To Arms!
@@ -30600,6 +30626,7 @@ Vivisection
 Vivisection Evangelist
 Vivisurgeon's Insight
 Vizier of Deferment
+Vizier of Many Faces
 Vizier of Remedies
 Vizier of Tumbling Sands
 Vizier of the Anointed
@@ -30707,7 +30734,9 @@ Volition Reins
 Volley Veteran
 Volley of Boulders
 Volo, Guide to Monsters
+Volo, Itinerant Scholar
 Volrath the Fallen
+Volrath's Curse
 Volrath's Dungeon
 Volrath's Gardens
 Volrath's Laboratory
@@ -31274,6 +31303,7 @@ Weirded Vampire
 Weirding Shaman
 Weirding Wood
 Welcome the Dead
+Welcome to . . .
 Welcome to Sweettooth
 Welcome to the Fold
 Welcoming Vampire
