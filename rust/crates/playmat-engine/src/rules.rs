@@ -6134,10 +6134,11 @@ fn graveyard_once_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
             }
         } else if matches!(e, EffectDef::CoramPlayFromGraveyardEffect) {
             let s = g.obj(src);
+            let pair = (id, g.obj(id).zcc);
             if s.controller == seat
                 && g.active == Some(seat)
                 && !g.coram_used_spell.contains(&(src, s.zcc))
-                && g.library_to_gy_this_turn.contains(&(id, g.obj(id).zcc))
+                && (g.library_to_gy_this_turn.contains(&pair) || g.watch.library_to_gy_cards.contains(&pair))
                 && !out.contains(&src)
             {
                 out.push(src);
@@ -6182,8 +6183,10 @@ fn graveyard_play_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
                             || face.has_subtype("Saga")
                     }
                     EffectDef::CoramPlayFromGraveyardEffect => {
+                        let pair = (id, g.obj(id).zcc);
                         !g.coram_used_land.contains(&(src, s.zcc))
-                            && g.library_to_gy_this_turn.contains(&(id, g.obj(id).zcc))
+                            && (g.library_to_gy_this_turn.contains(&pair)
+                                || g.watch.library_to_gy_cards.contains(&pair))
                     }
                     _ => false,
                 };
@@ -18088,8 +18091,7 @@ fn pay_cost_att(
                     sacrifice(game, c);
                     let zcc = game.obj(id).zcc;
                     let delayed = Delayed {
-                        rule: "When you do, copy this spell. The copy isn't legendary and has starting loyalty X."
-                            .into(),
+                        rule: "When you do, copy this spell.".into(),
                         sacrifice: Vec::new(),
                         warp_exile: Vec::new(),
                         effects: vec![EffectDef::ObNixilisCasualtyCopyEffect],
@@ -18123,10 +18125,23 @@ fn pay_cost_att(
             tap(game, eq);
         }
         CostDef::CelestialReunionCost => {
-            if matches!(
-                choose_use(game, d, seat, "Choose a creature type and behold two creatures of that type?"),
-                Some(true)
-            ) {
+            let mut all_crea: Vec<ObjId> = game
+                .battlefield
+                .iter()
+                .copied()
+                .filter(|&c| game.obj(c).controller == seat && game.has_type(c, CardType::Creature))
+                .collect();
+            all_crea.extend(game.player(seat).hand.iter().copied().filter(|&c| game.obj(c).def.is(CardType::Creature)));
+            let can_behold_two = all_crea
+                .iter()
+                .enumerate()
+                .any(|(i, &a)| all_crea[i + 1..].iter().any(|&b| shares_creature_type(game, a, b)));
+            if can_behold_two
+                && matches!(
+                    choose_use(game, d, seat, "Choose a creature type and behold two creatures of that type?"),
+                    Some(true)
+                )
+            {
                 let q = Query::Choice { message: "Choose a creature type".into(), choices: Vec::new() };
                 let ctype = loop {
                     match ask(game, d, seat, &q) {
@@ -43097,8 +43112,9 @@ fn apply_each_effect(
                             "creature card to put onto battlefield tapped and attacking",
                         ) {
                             if let Some(&c) = chosen.first() {
-                                enter_battlefield(game, d, c, controller, true);
+                                enter_battlefield(game, d, c, controller, false);
                                 if game.obj(c).zone == Zone::Battlefield {
+                                    game.obj_mut(c).tapped = true;
                                     let defender = game.opponent(controller);
                                     if let Some(pw) = choose_defender(game, d, controller, defender) {
                                         let o = game.obj_mut(c);
@@ -44611,7 +44627,7 @@ fn apply_each_effect(
                             return;
                         };
                         let sac_end: Option<AbilityDef> = serde_json::from_str(
-                            r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"end","who":"any"},"effects":[{"class":"SacrificeSourceEffect"}],"rule":"At the beginning of the end step, sacrifice this token."}"#,
+                            r#"{"class":"TriggeredAbility","on":{"e":"step_begins","step":"end","who":"any"},"effects":[{"class":"SacrificeSourceEffect"}],"rule":"At the beginning of each end step, sacrifice {this}."}"#,
                         )
                         .ok();
                         let def = Arc::make_mut(&mut game.obj_mut(copy).def);
@@ -45716,8 +45732,8 @@ fn apply_each_effect(
                         if game.obj(perm).zone == Zone::Exile && !game.obj(perm).token {
                             let pz = game.obj(perm).zcc;
                             let delayed = Delayed {
-                                rule: "Return that card to the battlefield under its owner's control at the beginning \
-                                       of that player's next end step."
+                                rule: "At the beginning of its owners next end step, return that card to the \
+                                       battlefield under its owner's control."
                                     .into(),
                                 sacrifice: Vec::new(),
                                 warp_exile: Vec::new(),
@@ -46555,8 +46571,9 @@ fn apply_each_effect(
                 for entry in entries {
                     if game.obj(entry.creature).zone == Zone::Exile {
                         let owner = game.obj(entry.creature).owner;
-                        enter_battlefield(game, d, entry.creature, owner, true);
+                        enter_battlefield(game, d, entry.creature, owner, false);
                         if game.obj(entry.creature).zone == Zone::Battlefield {
+                            game.obj_mut(entry.creature).tapped = true;
                             for (cname, n) in entry.counters {
                                 if n > 0 {
                                     put_counters(game, entry.creature, &cname, n, owner);
@@ -46771,8 +46788,9 @@ fn apply_each_effect(
                 if let Some(&nid) = objs.first() {
                     if game.obj(nid).zone == Zone::Exile {
                         let owner = game.obj(nid).owner;
-                        enter_battlefield(game, d, nid, owner, true);
+                        enter_battlefield(game, d, nid, owner, false);
                         if game.obj(nid).zone == Zone::Battlefield {
+                            game.obj_mut(nid).tapped = true;
                             let nz = game.obj(nid).zcc;
                             let defender = game.opponent(owner);
                             if let Some(pw) = choose_defender(game, d, owner, defender) {
@@ -48690,7 +48708,9 @@ fn enter_as_copy(game: &mut Game, d: &mut dyn Decider, id: ObjId, controller: Se
             .iter()
             .copied()
             .filter(|&c| {
-                game.obj(c).def.has_subtype("Doctor") && game.library_to_gy_this_turn.contains(&(c, game.obj(c).zcc))
+                let pair = (c, game.obj(c).zcc);
+                game.obj(c).def.has_subtype("Doctor")
+                    && (game.library_to_gy_this_turn.contains(&pair) || game.watch.library_to_gy_cards.contains(&pair))
             })
             .collect();
         if !cands.is_empty() {

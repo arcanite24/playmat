@@ -12768,7 +12768,9 @@ class Translator:
             return {'class': 'GrantMadnessInHandEffect', 'filter': [CREATURE, {'p': 'subtype', 's': 'Vampire'}]}
         if cls == 'MaelstromNexusGainCascadeFirstSpellEffect' and n == 0:
             return {'class': 'GainAbilityFirstSpellEffect',
-                    'ability': {'class': 'CascadeAbility', 'rule': 'cascade'}, 'from_exile': False}
+                    'ability': {'class': 'CascadeAbility',
+                                'rule': 'cascade <i>(When you cast this spell, exile cards from the top of your library until you exile a nonland card that costs less. You may cast it without paying its mana cost. Put the exiled cards on the bottom of your library in a random order.)</i>'},
+                    'from_exile': False}
         if cls == 'WildMagicSorcererGainCascadeFirstSpellCastFromExileEffect' and n == 0:
             return {'class': 'GainAbilityFirstSpellEffect',
                     'ability': {'class': 'CascadeAbility', 'rule': 'cascade'}, 'from_exile': True}
