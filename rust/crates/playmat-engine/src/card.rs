@@ -787,6 +787,8 @@ pub enum Pred {
     ManaValueLessThanSourceLoyalty,
     /// `ProfessorHojoPredicate`: stack object is an activated ability
     ActivatedAbility,
+    /// `TheEnigmaJewelPredicate`: nonland with an activated ability
+    NonlandWithActivatedAbility,
     /// attacking or blocking
     InCombat,
     /// face down (`FaceDownPredicate`): a face-down permanent or spell
@@ -2220,6 +2222,10 @@ pub enum Trigger {
     FourthDoctorPlayed,
     /// `CAMPTriggeredAbility`: whenever fortified land is tapped for mana
     FortifiedLandTappedForMana,
+    /// `NecroticPlague`: when enchanted creature dies (reassigned to dead creature's controller)
+    DiesAttachedNecroticPlague,
+    /// `ArceeAcrobaticCoupeTriggeredAbility`: whenever you cast a spell targeting 1+ creatures or Vehicles you control
+    CastSpellTargetingOwnCreatureOrVehicle,
     /// a Career timed twist (`CareerTimedTwists.AtLife`): a state trigger, `seat`'s life is `life` or less; once each
     /// game, and held back while another of its source's waits or is on the stack (`StateTriggeredAbility`)
     CareerLife {
@@ -3869,6 +3875,10 @@ pub enum Value {
     DesertManaSpent,
     /// `NikoDefiesDestinyValue.TWO`: twice the number of foretold cards you own in exile
     ForetoldInExileTimesTwo,
+    /// `LightningStormCountCondition`: 3 plus number of charge counters on source
+    ChargeCountersPlusThree,
+    /// `ManaCacheValue`: number of untapped lands active player controls
+    ActivePlayerUntappedLands,
     /// `BatColonyValue`: amount of mana from Caves spent to cast source
     CaveManaSpent,
     /// `SnowblindValue`: `-X` or `-min(X, toughness-1)` where X is snow lands of defending player (if attacking) or controller
@@ -8783,6 +8793,40 @@ pub enum EffectDef {
     JeweledAmuletNoteManaEffect,
     /// `CAMPEffect`: if target creature shares a color with mana produced by fortified land, create Junk token
     CampJunkEffect,
+    /// `GlyphOfReincarnationEffect`: destroy creatures blocked by target Wall, return creature from controller's graveyard
+    GlyphOfReincarnationEffect,
+    /// `NecroticPlagueEffect`: return `{this}` from owner's graveyard attached to target creature
+    NecroticPlagueEffect,
+    /// `InvasionPlansEffect`: attacking player chooses how each creature blocks
+    InvasionPlansEffect,
+    /// `VolosJournalTokenEffect`: note one of cast creature spell's creature types not yet noted
+    VolosJournalNoteTypeEffect,
+    /// `VoloItinerantScholarEffect`: draw a card per creature type noted for target Volo's Journal
+    VoloDrawNotedTypesEffect,
+    /// `ZygonInfiltratorEffect`: `{this}` becomes a copy of target creature while it remains tapped
+    ZygonCopyWhileTappedEffect,
+    /// `TheAethersparkEffect`: while attached to a creature, `{this}` can't be attacked
+    AethersparkCantBeAttackedEffect,
+    /// `WhipgrassEntangler`: target creature can't attack or block unless controller pays `{1}` per Cleric until EOT
+    WhipgrassTaxEotEffect,
+    /// `MjolnirHammerOfThorEffect`: double all damage equipped creature would deal
+    MjolnirDoubleEquippedDamageEffect,
+    /// `LightningStormAddCounterEffect`: put 2 charge counters on `{this}` on stack, may choose new target
+    LightningStormAddCountersRetargetEffect,
+    /// `RemoveCounterMaintenanceHangarEffect`: remove 1 repair counter from each card in your graveyard
+    MaintenanceHangarRemoveRepairEffect,
+    /// `MaintenanceHangarEffect`: starship creature cards in your graveyard have Repair 6
+    MaintenanceHangarGrantRepairEffect,
+    /// `CapricopianEffect`: defending player may reselect which player `{this}` is attacking
+    CapricopianReselectEffect,
+    /// `SoulSculptorEffect`: target creature becomes an enchantment and loses all abilities until a creature spell is cast
+    SoulSculptorEffect,
+    /// `LocusOfEnlightenmentEffect`: `{this}` has activated abilities of exiled cards used to craft it
+    LocusOfEnlightenmentEffect,
+    /// `AssimilationAegisEffect`: equipped creature becomes a copy of a creature card exiled with `{this}`
+    AssimilationAegisCopyEffect,
+    /// `TivitSellerOfSecretsEffect`: each player votes Evidence (investigate) or Bribery (Treasure)
+    TivitVoteEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
@@ -9093,6 +9137,23 @@ pub enum AbilityDef {
     /// `PutIntoGraveFromAnywhereSourceAbility(ReturnToLibraryPermanentEffect(true))` (`Pulmonic Sliver`):
     /// if this permanent would be put into a graveyard, put it on top of its owner's library instead
     PutIntoGraveToTopLibraryAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `ControllerAssignCombatDamageToBlockersAbility` (`Defensive Formation`)
+    ControllerAssignCombatDamageToBlockersAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `ControllerDivideCombatDamageAbility` (`Butcher Orgg`)
+    ControllerDivideCombatDamageAbility {
+        #[serde(default)]
+        rule: String,
+    },
+    /// `RepairAbility` (`Maintenance Hangar`)
+    RepairAbility {
+        #[serde(default)]
+        amount: u32,
         #[serde(default)]
         rule: String,
     },
@@ -10687,6 +10748,8 @@ pub enum ManaMake {
     FoodChain,
     /// `JeweledAmuletAddManaEffect`: add one mana of last noted type on `{this}`
     JeweledAmulet,
+    /// `RhysticCaveManaEffect`: add one mana of any color unless any opponent pays `{1}`
+    RhysticCave,
 }
 
 /// An activated ability's parts: rule text, effects, targets, costs, sorcery speed.
@@ -10969,6 +11032,7 @@ impl AbilityDef {
                 ManaMake::EachPlayer { colored, colorless } => Mana { colored: *colored, colorless: *colorless },
                 ManaMake::DoublePool => Mana::default(),
                 ManaMake::FoodChain | ManaMake::JeweledAmulet => Mana { colored: [1; 5], ..Mana::default() },
+                ManaMake::RhysticCave => Mana::default(),
             }),
             AbilityDef::ConditionalManaAbility { colorless: true, amount, .. } => {
                 Some(Mana { colorless: *amount, ..Mana::default() })

@@ -533,6 +533,8 @@ pub struct Obj {
     pub linked_player: Option<Seat>,
     /// `JeweledAmulet`: mana spent to put charge counter on this permanent
     pub jeweled_mana: Option<Mana>,
+    /// `VolosJournalToken`: creature types noted on this artifact
+    pub noted_types: Vec<String>,
     /// Ravenous Wampa: toughness of creature sacrificed to pay monstrous cost
     pub sacrificed_toughness: i32,
     /// of it, the mana a snow source made (`ManaPaidSourceWatcher.getSnowPaid`)
@@ -1803,6 +1805,14 @@ pub struct Game {
     pub araumi_encore_eot: Vec<(ObjId, u32)>,
     /// `FoodChain`: mana value of last permanent exiled for `ExileControlledPermanentCost`
     pub last_exiled_cost_mv: u32,
+    /// `ZygonInfiltrator`: `(zygon, z_zcc, target, t_zcc)` copies active while target remains tapped
+    pub zygon_copies: Vec<(ObjId, u32, ObjId, u32)>,
+    /// `WhipgrassEntangler`: `(creature, zcc)` taxed `{1}` per Cleric to attack/block until EOT
+    pub whipgrass_tax_eot: Vec<(ObjId, u32)>,
+    /// `SoulSculptor`: `(creature, zcc)` turned into enchantment losing all abilities until a creature spell is cast
+    pub soul_sculptor: Vec<(ObjId, u32)>,
+    /// `AssimilationAegis`: `(equipment, e_zcc, creature, c_zcc)` copies active while attached
+    pub aegis_copies: Vec<(ObjId, u32, ObjId, u32)>,
     /// `CantAttackBlockTargetEffect(Duration.WhileControlled)`: `(target, target_zcc, src, src_zcc, controller)`
     pub cant_attack_block_while_controlled: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `SpellsCostIncreasingUntilYourNextTurnEffect`: `(controller, amount, filter, who, source)`
@@ -2325,6 +2335,8 @@ pub struct TurnWatch {
     pub active_acted_for_arboria: bool,
     /// `SurveilWatcher`: `(card, zcc, seat)` cards put into graveyard by surveil this turn
     pub surveilled_to_gy: Vec<(ObjId, u32, Seat)>,
+    /// `BlockedAttackerWatcher`: `(blocker, b_zcc, attacker, a_zcc, attacker_ctrl)` pairs this turn
+    pub blocked_pairs: Vec<(ObjId, u32, ObjId, u32, Seat)>,
     /// `DiscardedCardWatcher`: who discarded, once a card
     pub discarded: Vec<Seat>,
     /// who discarded one or more cards together, once each `DISCARDED_CARDS` event (Rielle's watcher)
@@ -2761,6 +2773,10 @@ impl Game {
             channel_eot: Vec::new(),
             araumi_encore_eot: Vec::new(),
             last_exiled_cost_mv: 0,
+            zygon_copies: Vec::new(),
+            whipgrass_tax_eot: Vec::new(),
+            soul_sculptor: Vec::new(),
+            aegis_copies: Vec::new(),
             cant_attack_block_while_controlled: Vec::new(),
             cost_increases_until_turn: Vec::new(),
             remove_counters_at_eot: Vec::new(),
@@ -3409,6 +3425,7 @@ impl Game {
             enter_p1p1: 0,
             linked_player: None,
             jeweled_mana: None,
+            noted_types: Vec::new(),
             sacrificed_toughness: 0,
             snow_spent: 0,
             snow_spent_colors: [0; 5],
@@ -3689,6 +3706,10 @@ impl Game {
                 a.activated()
                     .is_some_and(|(_, effs, _, _, _)| effs.iter().any(|e| matches!(e, EffectDef::EmbalmEffect { .. })))
             }),
+            Pred::NonlandWithActivatedAbility => {
+                !o.def.is(CardType::Land)
+                    && o.def.abilities.iter().any(|a| a.activated().is_some() || a.mana().is_some())
+            }
             Pred::ManaValueLessThanSourceLoyalty => {
                 source.is_some_and(|src| (o.def.mana_value() as i32) < self.obj(src).counter("loyalty"))
             }
@@ -6925,6 +6946,16 @@ impl Game {
                         .count() as i32;
                     n * 2
                 }
+                Value::ChargeCountersPlusThree => self.obj(source).counter("charge") + 3,
+                Value::ActivePlayerUntappedLands => {
+                    let act = self.active.unwrap_or(you);
+                    self.battlefield
+                        .iter()
+                        .filter(|&&p| {
+                            self.obj(p).controller == act && self.has_type(p, CardType::Land) && !self.obj(p).tapped
+                        })
+                        .count() as i32
+                }
                 Value::CaveManaSpent => self.obj(source).cave_spent as i32,
                 Value::Snowblind { is_y } => {
                     let Some(c) = self.attached(source) else { return 0 };
@@ -8920,7 +8951,9 @@ impl Game {
                 }
                 Trigger::PeltCollector => src != id && died_controller == you,
                 Trigger::SyrKonrad => src != id && g.has_type(id, CardType::Creature),
-                Trigger::DiesAttached { .. } => g.obj(src).attached_to.is_some_and(|(a, _)| a == id),
+                Trigger::DiesAttached { .. } | Trigger::DiesAttachedNecroticPlague => {
+                    g.obj(src).attached_to.is_some_and(|(a, _)| a == id)
+                }
                 Trigger::DealtDamageAttachedAndDied { filter, .. } => {
                     g.filter_matches(filter, you, Some(src), id)
                         && g.obj(src).attached_to.or(g.obj(src).lki_attached_to).is_some_and(|(a, _)| {
@@ -9776,6 +9809,9 @@ impl Game {
             if t.card != id && self.trigger_of(&t) == Some(&Trigger::DiesAttached { no_card: false }) {
                 t.targets = vec![vec![Target::Obj(id)]];
                 t.target_zcc = vec![vec![self.obj(id).zcc]];
+            }
+            if matches!(self.trigger_of(&t), Some(Trigger::DiesAttachedNecroticPlague)) {
+                t.controller = died_controller;
             }
             if matches!(self.trigger_of(&t), Some(Trigger::ArtifactDiesToGyWithMv)) {
                 t.x = lki_mv;

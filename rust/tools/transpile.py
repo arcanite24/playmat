@@ -1385,6 +1385,8 @@ def predicate(text, subtypes):
         return {'p': 'to_graveyard_this_turn'}
     if text == 'CrewedSourceThisTurnPredicate.instance':
         return {'p': 'crewed_source_this_turn'}
+    if text == 'TheEnigmaJewelPredicate.instance':
+        return {'p': 'nonland_with_activated_ability'}
     if (m := re.fullmatch(r'Chosen(?:Subtype|PlaneswalkerType)Predicate\.(TRUE|FALSE)', text)):
         return {'p': 'chosen_subtype', 'v': m.group(1) == 'TRUE'}
     if (m := re.fullmatch(r'TokenPredicate\.(TRUE|FALSE)', text)):
@@ -2286,6 +2288,10 @@ class Translator:
         # the life a "whenever you gain life" trigger saw is its X (The Ooze: the +1/+1 counters on what left)
         if arg == 'NikoDefiesDestinyValue.TWO':
             return {'v': 'foretold_in_exile_times_two'}
+        if arg == 'new LightningStormCountCondition(CounterType.CHARGE)':
+            return {'v': 'charge_counters_plus_three'}
+        if arg == 'ManaCacheValue.instance':
+            return {'v': 'active_player_untapped_lands'}
         if arg in ('GetXValue.instance', 'ManacostVariableValue.REGULAR', 'ManacostVariableValue.ETB',
                    'MorphManacostVariableValue.instance',
                    'ExileFromHandCostCardConvertedMana.instance',
@@ -8047,6 +8053,44 @@ class Translator:
             return {'class': 'AmazingSpiderManGrantWebSlingingEffect'}
         if cls == 'JeweledAmuletAddCounterEffect' and not args:
             return {'class': 'JeweledAmuletNoteManaEffect'}
+        if cls == 'GlyphOfReincarnationEffect' and not args:
+            return {'class': 'GlyphOfReincarnationEffect'}
+        if cls == 'NecroticPlagueEffect' and not args:
+            return {'class': 'NecroticPlagueEffect'}
+        if cls == 'InvasionPlansEffect' and not args:
+            return {'class': 'InvasionPlansEffect'}
+        if cls == 'VolosJournalTokenEffect' and not args:
+            return {'class': 'VolosJournalNoteTypeEffect'}
+        if cls == 'VoloItinerantScholarEffect' and not args:
+            return {'class': 'VoloDrawNotedTypesEffect'}
+        if cls == 'ZygonInfiltratorEffect' and not args:
+            return {'class': 'ZygonCopyWhileTappedEffect'}
+        if cls == 'TheAethersparkEffect' and not args:
+            return {'class': 'AethersparkCantBeAttackedEffect'}
+        if cls == 'GainAbilityTargetEffect' and len(args) >= 2 \
+                and isinstance(self.vars.get(args[0].strip()), dict) \
+                and self.vars[args[0].strip()].get('class') == '_WhipgrassTax':
+            return {'class': 'WhipgrassTaxEotEffect'}
+        if cls == 'MjolnirHammerOfThorEffect' and not args:
+            return {'class': 'MjolnirDoubleEquippedDamageEffect'}
+        if cls == 'LightningStormAddCounterEffect' and not args:
+            return {'class': 'LightningStormAddCountersRetargetEffect'}
+        if cls == 'RemoveCounterMaintenanceHangarEffect' and not args:
+            return {'class': 'MaintenanceHangarRemoveRepairEffect'}
+        if cls == 'MaintenanceHangarEffect' and not args:
+            return {'class': 'MaintenanceHangarGrantRepairEffect'}
+        if cls == 'ConditionalContinuousEffect' and len(args) >= 2 \
+                and canonical(args[0].strip()) == 'new SoulSculptorEffect()' \
+                and canonical(args[1].strip()) == 'SoulSculptorCondition.instance':
+            return {'class': 'SoulSculptorEffect'}
+        if cls == 'LocusOfEnlightenmentEffect' and not args:
+            return {'class': 'LocusOfEnlightenmentEffect'}
+        if cls == 'AssimilationAegisEffect' and not args:
+            return {'class': 'AssimilationAegisCopyEffect'}
+        if cls == 'TivitSellerOfSecretsEffect' and not args:
+            return {'class': 'TivitVoteEffect'}
+        if cls == 'TivitSellerOfSecretsReplacementEffect' and not args:
+            return {'class': 'ExtraVoteEffect', 'optional': True}
         if cls == 'CreateTokenEffect' and len(args) == 1 \
                 and canonical(args[0].strip()) == 'new SeizeTheStormElementalToken(SeizeTheStormValue.instance,hint)':
             return {'class': 'CreateTokenEffect', 'amount': 1, 'token': {
@@ -11002,9 +11046,9 @@ class Translator:
                     'rule': f'Prowl {mc}, you may pay {mc} rather than pay this spell\'s mana cost'}
         if cls == 'SimpleStaticAbility' and len(args) == 2 and args[0].strip() == 'Zone.GRAVEYARD':
             return {'class': 'SimpleStaticAbility', 'java': cls, 'graveyard': True, 'effects': [self.effect(args[1])]}
-        if cls == 'ChannelAbility' and len(args) == 3 and re.fullmatch(r'"((?:\{[^"]*\})+)"', args[0].strip()) \
-                and args[2].strip() == 'TimingRule.SORCERY':
-            return {'class': 'ChannelAbility', 'java': cls, 'sorcery': True,
+        if cls == 'ChannelAbility' and len(args) in (3, 4) and re.fullmatch(r'"((?:\{[^"]*\})+)"', args[0].strip()) \
+                and args[2].strip() in ('TimingRule.SORCERY', 'TimingRule.INSTANT'):
+            return {'class': 'ChannelAbility', 'java': cls, 'sorcery': args[2].strip() == 'TimingRule.SORCERY',
                     'cost': [{'class': 'ManaCost', 'cost': args[0].strip()[1:-1]}, {'class': 'DiscardSourceCost'}],
                     'effects': [self.effect(args[1])]}
         if cls == 'ControllerPlaysLandTriggeredAbility' and len(args) in (1, 2):
@@ -15083,6 +15127,48 @@ class Translator:
                                 {'class': 'CampJunkEffect'}],
                     'optional': False,
                     'rule': 'Whenever fortified land is tapped for mana, put a +1/+1 counter on target creature you control. If that creature shares a color with the mana that land produced, create a Junk token.'}
+        if cls == 'ControllerAssignCombatDamageToBlockersAbility' and n == 0:
+            return {'class': 'ControllerAssignCombatDamageToBlockersAbility', 'java': cls}
+        if cls == 'ControllerDivideCombatDamageAbility' and n == 0:
+            return {'class': 'ControllerDivideCombatDamageAbility', 'java': cls}
+        if cls == 'LinkedEffectIdStaticAbility' and n == 1 \
+                and canonical(args[0]) == 'new WhipgrassEntanglerCantAttackUnlessYouPayEffect()':
+            return {'class': '_WhipgrassTax', 'java': cls}
+        if cls == 'RhysticCaveManaAbility' and n == 0:
+            return {'class': 'ManaAbility', 'java': cls,
+                    'make': {'k': 'rhystic_cave'},
+                    'cost': [], 'no_tap': False,
+                    'rule': '{T}: Choose a color. Add one mana of that color unless any player pays {1}. Activate only as an instant.'}
+        if cls == 'SimpleActivatedAbility' and n == 3 and args[0] == 'Zone.STACK' \
+                and canonical(args[1]) == 'new LightningStormAddCounterEffect()':
+            return {'class': 'GraveyardActivatedAbility', 'java': cls,
+                    'zones': ['STACK'],
+                    'cost': [self.cost(args[2])],
+                    'effects': [{'class': 'LightningStormAddCountersRetargetEffect'}],
+                    'rule': 'Discard a land card: Put two charge counters on {this}. You may choose a new target for it. Any player may activate this ability but only if {this} is on the stack.'}
+        if cls == 'RepairAbility' and n == 1 and args[0].isdigit():
+            return {'class': 'RepairAbility', 'java': cls, 'amount': int(args[0])}
+        if cls == 'CapricopianActivatedAbility' and n == 0:
+            return {'class': 'LimitedTimesPerTurnActivatedAbility', 'java': cls,
+                    'limit': 4294967295, 'may_activate': 'ANY',
+                    'condition': self.condition('new IsStepCondition(PhaseStep.DECLARE_ATTACKERS)'),
+                    'cost': [{'class': 'ManaCost', 'cost': '{2}'}],
+                    'effects': [self.effect('new AddCountersSourceEffect(CounterType.P1P1.createInstance())'),
+                                {'class': 'CapricopianReselectEffect'}],
+                    'rule': '{2}: Put a +1/+1 counter on {this}, then you may reselect which player {this} is attacking. Only the player {this} is attacking may activate this ability and only during the declare attackers step.'}
+        if cls == 'ManaCacheManaAbility' and n == 0:
+            return {'class': 'ManaAbility', 'java': cls,
+                    'make': {'k': 'fixed', 'mana': {'colorless': 1}},
+                    'cost': [self.cost('new RemoveCountersSourceCost(CounterType.CHARGE.createInstance(1))')],
+                    'no_tap': True,
+                    'rule': 'Remove a charge counter from {this}: Add {C}. Any player may activate this ability but only during their turn before the end step.'}
+        if cls == 'ArceeAcrobaticCoupeTriggeredAbility' and n == 0:
+            return {'class': 'TriggeredAbility', 'java': cls,
+                    'on': {'e': 'cast_spell_targeting_own_creature_or_vehicle'},
+                    'effects': [self.effect('new AddCountersSourceEffect(CounterType.P1P1.createInstance(0),GetXValue.instance)'),
+                                {'class': 'TransformSourceEffect'}],
+                    'optional': False,
+                    'rule': 'Whenever you cast a spell that targets one or more creatures or Vehicles you control, put that many +1/+1 counters on {this}. Convert {this}.'}
         if cls == 'SoulherderTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'exiled_from_battlefield', 'filter': [CREATURE]},
@@ -17583,6 +17669,16 @@ CHAPTERS = {'I': 1, 'II': 2, 'III': 3, 'IV': 4, 'V': 5, 'VI': 6}
 
 
 def ability_statement(t, st, added):
+    m = re.fullmatch(r'(\w+)\.setMayActivate\(TargetController\.ANY\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict) and t.vars[m.group(1)].get('class') == 'GraveyardActivatedAbility':
+        return True
+    m = re.fullmatch(r'(\w+)\.setTargetAdjuster\(NecroticPlagueAdjuster\.instance\)', st)
+    if m and isinstance(t.vars.get(m.group(1)), dict):
+        ab = t.vars[m.group(1)]
+        ab['on'] = {'e': 'dies_attached_necrotic_plague'}
+        ab.setdefault('targets', []).append({'class': 'TargetPermanent',
+                                             'filter': [CREATURE, {'p': 'controller', 'who': 'opponent'}]})
+        return True
     m = re.fullmatch(r'(\w+)\.addWatcher\(new MikeyAndDonWatcher\(\)\)', st)
     if m and isinstance(t.vars.get(m.group(1)), dict):
         for e in t.vars[m.group(1)].get('effects', []):
@@ -19715,7 +19811,7 @@ def balanced_args(source, start):
 NAMED_HINTS = {'CanPlayAdditionalLandsHint', 'DayNightHint', 'ClassLevelHint', 'OpenSideboardHint',
                'OpponentsLostLifeHint', 'CreaturesYouControlHint', 'RaidHint', 'MyTurnHint', 'MorbidHint',
                'FerociousHint', 'LandsYouControlHint', 'BargainCostWasPaidHint', 'TeamworkCostWasPaidHint',
-               'ProwlCostWasPaidHint', 'CurrentDungeonHint'}
+               'ProwlCostWasPaidHint', 'CurrentDungeonHint', 'VolosJournalTokenHint'}
 
 
 def _cond_hint(c, text):
