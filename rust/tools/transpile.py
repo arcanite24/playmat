@@ -15355,17 +15355,7 @@ class Translator:
         if cls == 'TheFourthDoctorTriggeredAbility' and n == 0:
             return {'class': 'TriggeredAbility', 'java': cls,
                     'on': {'e': 'fourth_doctor_played'},
-                    'effects': [{'class': 'CreateTokenEffect', 'amount': 1, 'token': {
-                        'name': 'Food Token',
-                        'types': ['ARTIFACT'],
-                        'subtypes': ['Food'],
-                        'colors': [],
-                        'abilities': [{'class': 'SimpleActivatedAbility',
-                                       'cost': [{'class': 'ManaCost', 'cost': '{2}'},
-                                                {'class': 'TapSourceCost'},
-                                                {'class': 'SacrificeSourceCost'}],
-                                       'effects': [{'class': 'GainLifeEffect', 'amount': 3}]}],
-                    }}],
+                    'effects': [{'class': 'CreateTokenEffect', 'amount': 1, 'token': token('FoodToken')}],
                     'optional': False,
                     'rule': 'When you do, create a Food token.'}
         if cls == 'TitansNestManaAbility' and n == 0:

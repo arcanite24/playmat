@@ -24043,7 +24043,12 @@ pub(crate) fn refresh_becomes(game: &mut Game) {
             if active {
                 kept.push((z, zz, tgt, tz));
             } else if game.obj(z).zone == Zone::Battlefield && game.obj(z).zcc == zz {
-                game.obj_mut(z).copied_def = None;
+                let ob = game.obj_mut(z);
+                ob.copied_def = None;
+                if let Some(printed) = ob.printed_def.take() {
+                    ob.def = printed;
+                }
+                ob.becomes_base = None;
             }
         }
         game.zygon_copies = kept;
@@ -24060,7 +24065,12 @@ pub(crate) fn refresh_becomes(game: &mut Game) {
             if active {
                 kept.push((eq, ez, cr, cz));
             } else if game.obj(cr).zone == Zone::Battlefield && game.obj(cr).zcc == cz {
-                game.obj_mut(cr).copied_def = None;
+                let ob = game.obj_mut(cr);
+                ob.copied_def = None;
+                if let Some(printed) = ob.printed_def.take() {
+                    ob.def = printed;
+                }
+                ob.becomes_base = None;
             }
         }
         game.aegis_copies = kept;
@@ -42297,13 +42307,13 @@ fn apply_each_effect(
                 };
                 let json = match pick.as_str() {
                     "Blood" => {
-                        r#"{"class":"CreateTokenEffect","amount":1,"token":{"name":"Blood Token","types":["ARTIFACT"],"subtypes":["Blood"],"colors":[],"abilities":[{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{1}"},{"class":"TapSourceCost"},{"class":"DiscardCardCost"},{"class":"SacrificeSourceCost"}],"effects":[{"class":"DrawCardSourceControllerEffect","amount":1}]}]}}"#
+                        r#"{"class":"CreateTokenEffect","amount":1,"token":{"name":"Blood Token","types":["ARTIFACT"],"subtypes":["Blood"],"colors":[],"abilities":[{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{1}"},{"class":"TapSourceCost"},{"class":"DiscardCardCost"},{"class":"SacrificeSourceCost"}],"effects":[{"class":"DrawCardSourceControllerEffect","amount":1}],"rule":"{1}, {T}, Discard a card, Sacrifice this artifact: Draw a card."}]}}"#
                     }
                     "Food" => {
-                        r#"{"class":"CreateTokenEffect","amount":1,"token":{"name":"Food Token","types":["ARTIFACT"],"subtypes":["Food"],"colors":[],"abilities":[{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{2}"},{"class":"TapSourceCost"},{"class":"SacrificeSourceCost"}],"effects":[{"class":"GainLifeEffect","amount":3}]}]}}"#
+                        r#"{"class":"CreateTokenEffect","amount":1,"token":{"name":"Food Token","types":["ARTIFACT"],"subtypes":["Food"],"colors":[],"abilities":[{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{2}"},{"class":"TapSourceCost"},{"class":"SacrificeSourceCost"}],"effects":[{"class":"GainLifeEffect","amount":3}],"rule":"{2}, {T}, Sacrifice {this}: You gain 3 life."}]}}"#
                     }
                     _ => {
-                        r#"{"class":"CreateTokenEffect","amount":1,"token":{"name":"Clue Token","types":["ARTIFACT"],"subtypes":["Clue"],"colors":[],"abilities":[{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{2}"},{"class":"SacrificeSourceCost"}],"effects":[{"class":"DrawCardSourceControllerEffect","amount":1}]}]}}"#
+                        r#"{"class":"CreateTokenEffect","amount":1,"token":{"name":"Clue Token","types":["ARTIFACT"],"subtypes":["Clue"],"colors":[],"abilities":[{"class":"SimpleActivatedAbility","cost":[{"class":"ManaCost","cost":"{2}"},{"class":"SacrificeSourceCost"}],"effects":[{"class":"DrawCardSourceControllerEffect","amount":1}],"rule":"{2}, Sacrifice this artifact: Draw a card."}]}}"#
                     }
                 };
                 if let Ok(eff) = serde_json::from_str::<EffectDef>(json) {
@@ -42319,83 +42329,62 @@ fn apply_each_effect(
                     }
                     paid_n += 1;
                 }
-                let labels = [
-                    "Net -- Target creature can't block this turn",
-                    "Explosive -- Deal 2 damage to target player",
-                    "Boomerang -- Discard a card, then draw a card",
+                if paid_n == 0 {
+                    return;
+                }
+                let all_modes = vec![
+                    crate::card::ModeDef {
+                        effects: vec![EffectDef::GainAbilityTargetEffect {
+                            ability: Box::new(AbilityDef::CantBlockAbility),
+                            duration: Duration::EndOfTurn,
+                        }],
+                        targets: vec![TargetDef::TargetPermanent {
+                            filter: crate::card::Filter(vec![Pred::Type { t: CardType::Creature }]),
+                            min: 1,
+                            max: 1,
+                            distribute: None,
+                            x_count: false,
+                            count: None,
+                        }],
+                        cost: None,
+                        paw_print: 0,
+                    },
+                    crate::card::ModeDef {
+                        effects: vec![EffectDef::DamageTargetEffect { amount: Amount::Fixed(2) }],
+                        targets: vec![TargetDef::TargetPlayer { min: 1, max: 1 }],
+                        cost: None,
+                        paw_print: 0,
+                    },
+                    crate::card::ModeDef {
+                        effects: vec![
+                            EffectDef::DiscardControllerEffect { amount: Amount::Fixed(1), random: false },
+                            EffectDef::DrawCardSourceControllerEffect { amount: Amount::Fixed(1) },
+                        ],
+                        targets: Vec::new(),
+                        cost: None,
+                        paw_print: 0,
+                    },
                 ];
-                let mut picked = Vec::new();
-                for _ in 0..paid_n {
-                    let mut choices: Vec<String> = labels
-                        .iter()
-                        .enumerate()
-                        .filter(|(idx, _)| !picked.contains(idx))
-                        .map(|(_, s)| (*s).to_string())
-                        .collect();
-                    choices.push("Done".into());
-                    let q = Query::Choice { message: "Choose a Trick Arrows mode".into(), choices };
-                    let sel = match ask(game, d, controller, &q) {
-                        Answer::Text(t) => labels.iter().position(|l| *l == t),
-                        _ => None,
-                    };
-                    let Some(m) = sel else { break };
-                    picked.push(m);
-                }
-                for m in picked {
-                    match m {
-                        0 => {
-                            let cands: Vec<ObjId> = game
-                                .battlefield
-                                .iter()
-                                .copied()
-                                .filter(|&c| game.has_type(c, CardType::Creature))
-                                .collect();
-                            if !cands.is_empty() {
-                                if let Some(chosen) = choose_cards(
-                                    game,
-                                    d,
-                                    controller,
-                                    &cands,
-                                    &cands,
-                                    1,
-                                    1,
-                                    "creature that can't block this turn",
-                                ) {
-                                    if let Some(&c) = chosen.first() {
-                                        let cz = game.obj(c).zcc;
-                                        Arc::make_mut(&mut game.grants).push(Grant {
-                                            target: c,
-                                            zcc: cz,
-                                            ability: AbilityDef::CantBlockAbility,
-                                            until_end_of_turn: true,
-                                            until_turn_of: None,
-                                        });
-                                    }
-                                }
-                            }
-                        }
-                        1 => {
-                            if let Some(chosen) = choose_target(
-                                game,
-                                d,
-                                controller,
-                                &TargetDef::TargetPlayer { min: 1, max: 1 },
-                                Some(source.0),
-                                "player to deal 2 damage to",
-                                false,
-                            ) {
-                                if let Some(Target::Player(p)) = chosen.first().copied() {
-                                    deal_damage_with(game, Some(d), source.0, Target::Player(p), 2, false, false);
-                                }
-                            }
-                        }
-                        2 => {
-                            let _ = discard(game, d, controller, 1);
-                            dredge_or_draw(game, d, controller, 1);
-                        }
-                        _ => {}
-                    }
-                }
+                let mc = crate::card::ModeCount { min: 0, max: paid_n, none: true, ..crate::card::ModeCount::default() };
+                let delayed = Delayed {
+                    rule: "choose up to that many<br>&bull <i>Net</i> &mdash; Target creature can't block this \
+                           turn.<br>&bull <i>Explosive</i> &mdash; {this} deals 2 damage to target player.<br>&bull \
+                           <i>Boomerang</i> &mdash; Discard a card, then draw a card.<br>"
+                        .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: Vec::new(),
+                    source_zcc: source.1,
+                    fixed: Vec::new(),
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem {
+                    delayed: Some(Arc::new(delayed)),
+                    reflexive_modes: Some(Arc::new((all_modes, mc))),
+                    ..StackItem::spell(source.0, controller)
+                });
             }
             EffectDef::GideonBattleForgedMustAttackEffect => {
                 if let Some(&tgt) = objs.first() {
@@ -43271,6 +43260,7 @@ fn apply_each_effect(
                 if !game.channel_eot.contains(&controller) {
                     game.channel_eot.push(controller);
                 }
+                game.guardian_angel_cleanup = true;
             }
             EffectDef::ProteanHulkSearchEffect => {
                 let mut rem = 6u32;
@@ -43560,8 +43550,14 @@ fn apply_each_effect(
                         && game.obj(tgt).tapped
                     {
                         let tz = game.obj(tgt).zcc;
-                        let copy = game.obj(tgt).def.clone();
-                        game.obj_mut(src).copied_def = Some(copy);
+                        let copy = game.obj(tgt).copiable();
+                        let ob = game.obj_mut(src);
+                        if ob.printed_def.is_none() {
+                            ob.printed_def = Some(ob.def.clone());
+                        }
+                        ob.copied_def = Some(copy.clone());
+                        ob.def = copy;
+                        ob.becomes_base = None;
                         game.zygon_copies.push((src, zcc, tgt, tz));
                     }
                 }
@@ -43685,7 +43681,13 @@ fn apply_each_effect(
                                     if let Some(&cid) = chosen.first() {
                                         let cz = game.obj(cr).zcc;
                                         let copy = game.obj(cid).def.clone();
-                                        game.obj_mut(cr).copied_def = Some(copy);
+                                        let ob = game.obj_mut(cr);
+                                        if ob.printed_def.is_none() {
+                                            ob.printed_def = Some(ob.def.clone());
+                                        }
+                                        ob.copied_def = Some(copy.clone());
+                                        ob.def = copy;
+                                        ob.becomes_base = None;
                                         game.aegis_copies.push((src, zcc, cr, cz));
                                     }
                                 }
@@ -43737,7 +43739,7 @@ fn apply_each_effect(
                 }
                 if evidence > 0 {
                     let json = format!(
-                        r#"{{"class":"CreateTokenEffect","amount":{evidence},"token":{{"name":"Clue Token","types":["ARTIFACT"],"subtypes":["Clue"],"colors":[],"abilities":[{{"class":"SimpleActivatedAbility","cost":[{{"class":"ManaCost","cost":"{{2}}"}},{{"class":"SacrificeSourceCost"}}],"effects":[{{"class":"DrawCardSourceControllerEffect","amount":1}}]}}]}}}}"#
+                        r#"{{"class":"CreateTokenEffect","amount":{evidence},"token":{{"name":"Clue Token","types":["ARTIFACT"],"subtypes":["Clue"],"colors":[],"abilities":[{{"class":"SimpleActivatedAbility","cost":[{{"class":"ManaCost","cost":"{{2}}"}},{{"class":"SacrificeSourceCost"}}],"effects":[{{"class":"DrawCardSourceControllerEffect","amount":1}}],"rule":"{{2}}, Sacrifice this artifact: Draw a card."}}]}}}}"#
                     );
                     if let Ok(eff) = serde_json::from_str::<EffectDef>(&json) {
                         apply_effects(game, d, item, std::slice::from_ref(&eff), legal, source);
@@ -43801,8 +43803,14 @@ fn apply_each_effect(
                                 && matches!(choose_use(game, d, controller, "Copy the creature?"), Some(true))
                             {
                                 let cz = game.obj(cr).zcc;
-                                let copy = game.obj(tgt).def.clone();
-                                game.obj_mut(cr).copied_def = Some(copy);
+                                let copy = game.obj(tgt).copiable();
+                                let ob = game.obj_mut(cr);
+                                if ob.printed_def.is_none() {
+                                    ob.printed_def = Some(ob.def.clone());
+                                }
+                                ob.copied_def = Some(copy.clone());
+                                ob.def = copy;
+                                ob.becomes_base = None;
                                 game.aegis_copies.push((src, zcc, cr, cz));
                             }
                         }
@@ -50572,6 +50580,26 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                             }
                         }
                         adjusted_targets = Some(ts);
+                    } else if matches!(ability.as_ref().and_then(|a| a.trigger()), Some(Trigger::LoseCoinFlip)) {
+                        let opps = game.opponents_of(seat);
+                        if opps.len() > 1 {
+                            if let Some(chosen) = choose_target(
+                                game,
+                                d,
+                                seat,
+                                &TargetDef::TargetOpponent,
+                                Some(game.stack[at - 1].card),
+                                "opponent to choose target",
+                                false,
+                            ) {
+                                if let Some(Target::Player(opp)) = chosen.first().copied() {
+                                    target_chooser = opp;
+                                }
+                            }
+                        } else if let Some(&opp) = opps.first() {
+                            target_chooser = opp;
+                        }
+                        adjusted_targets = Some(mode_targets.as_deref().unwrap_or(targets).to_vec());
                     } else if effs.iter().any(|e| matches!(e, EffectDef::QuicksilverFountainFloodEffect)) {
                         let active = game.active.unwrap_or(seat);
                         target_chooser = active;
@@ -52657,7 +52685,7 @@ fn deal_damage_with<'a>(
             });
             for (opt, oz, ctrl) in due {
                 let delayed = Delayed {
-                    rule: "When that creature deals combat damage to a player this turn, convert Optimus Prime.".into(),
+                    rule: "When that creature deals combat damage to a player this turn, convert {this}.".into(),
                     sacrifice: Vec::new(),
                     warp_exile: Vec::new(),
                     effects: vec![EffectDef::TransformSourceEffect],
