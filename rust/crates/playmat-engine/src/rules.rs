@@ -6143,7 +6143,7 @@ fn emerge(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef, Vec<Obj
         (
             o.def.abilities.len(),
             CardDef { cost: o.def.cost.clone(), printed_cost: Some(o.def.printed().clone()), ..(*o.def).clone() },
-            Filter::of(vec![Pred::Type { t: CardType::Creature }]),
+            crate::card::Filter::of(vec![Pred::Type { t: CardType::Creature }]),
         )
     } else {
         return None;
@@ -6255,7 +6255,7 @@ fn web_slinging(game: &Game, seat: Seat, id: ObjId) -> Option<(usize, CardDef)> 
     {
         let mut spell = o.def.spell.clone();
         spell.costs.push(CostDef::ReturnToHandChosenControlledPermanentCost {
-            filter: Filter(vec![
+            filter: crate::card::Filter(vec![
                 Pred::Type { t: CardType::Creature },
                 Pred::Controller { who: "you".into() },
                 Pred::Tapped { v: true },
@@ -17194,7 +17194,7 @@ fn pay_cost_att(
             }
         }
         CostDef::FlipCoinCost => {
-            let win = game.rng.next_u32().is_multiple_of(2);
+            let win = game.rng.next_boolean();
             let sources = game.trigger_sources();
             if win {
                 let fired = game.triggers(sources, |g, src, you, t| {
@@ -42874,7 +42874,7 @@ fn apply_each_effect(
             }
             EffectDef::SeraphReturnEffect => {
                 let (src, zcc) = source;
-                for &c in objs {
+                for &c in &objs {
                     if game.obj(c).zone == Zone::Graveyard {
                         enter_battlefield(game, d, c, controller, false);
                         if game.obj(c).zone == Zone::Battlefield {
@@ -52198,14 +52198,13 @@ fn declare_blockers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
 /// before `acceptBlockers`' block events
 fn unblocked_triggers(game: &mut Game) {
     // Record `(blocker, b_zcc, attacker, a_zcc, attacker_ctrl)` pairs for `BlockedAttackerWatcher` (`Glyph of Reincarnation`)
-    let blocked_now: Vec<(ObjId, u32, ObjId, u32, Seat)> = game
-        .battlefield
-        .iter()
-        .flat_map(|&b| {
-            let bz = game.obj(b).zcc;
-            game.obj(b).blocking.iter().map(move |&a| (b, bz, a, game.obj(a).zcc, game.obj(a).controller))
-        })
-        .collect();
+    let mut blocked_now: Vec<(ObjId, u32, ObjId, u32, Seat)> = Vec::new();
+    for &b in game.battlefield.iter() {
+        let bz = game.obj(b).zcc;
+        for &a in &game.obj(b).blocking {
+            blocked_now.push((b, bz, a, game.obj(a).zcc, game.obj(a).controller));
+        }
+    }
     game.watch.blocked_pairs.extend(blocked_now);
     let unblocked: Vec<ObjId> = game
         .combat_groups
