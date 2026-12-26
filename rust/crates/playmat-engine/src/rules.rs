@@ -1020,6 +1020,36 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(cid, ctrl) });
                 }
             }
+            // `NoctisHeirApparentTriggeredAbility`: delayed return tapped and attacking at DECLARE_ATTACKERS_STEP_PRE
+            let mut noctis_due = Vec::new();
+            let noctis = std::mem::take(&mut game.noctis_returns);
+            game.noctis_returns = noctis
+                .into_iter()
+                .filter(|&(nid, nz, owner)| {
+                    if owner == active && game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz {
+                        noctis_due.push((nid, nz, owner));
+                        false
+                    } else {
+                        game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz
+                    }
+                })
+                .collect();
+            for (nid, nz, owner) in noctis_due {
+                let delayed = Delayed {
+                    rule: "Return it to the battlefield under its owner's control tapped and attacking at the \
+                           beginning of that player's next declare attackers step. It can't be blocked that combat."
+                        .into(),
+                    sacrifice: Vec::new(),
+                    warp_exile: Vec::new(),
+                    effects: vec![EffectDef::NoctisReturnAttackingEffect],
+                    source_zcc: nz,
+                    fixed: vec![(nid, nz)],
+                    return_tapped: Vec::new(),
+                    targets: Vec::new(),
+                    condition: None,
+                };
+                game.pending.push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(nid, owner) });
+            }
             declare_attackers(game, d, active);
             if log::kept(game) {
                 // `Combat.declareAttackers`
@@ -1408,10 +1438,6 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                                 all.iter().any(|a| g.obj(*a).attacking == Some(p) && g.obj(*a).attacking_pw.is_none())
                             })
                     }
-                    Trigger::PlayerAttacksYou => {
-                        g.obj(src).zone == Zone::Battlefield
-                            && all.iter().any(|a| g.obj(*a).attacking == Some(you) && g.obj(*a).attacking_pw.is_none())
-                    }
                     Trigger::DefenderAttackedOpponent => {
                         g.obj(src).zone == Zone::Battlefield
                             && all.iter().any(|a| {
@@ -1438,33 +1464,6 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                     _ => false,
                 });
                 let mut fired = fired;
-                // `NoctisHeirApparentExileEffect`: return Noctis tapped and attacking at declare attackers
-                let mut noctis_due = Vec::new();
-                let noctis = std::mem::take(&mut game.noctis_returns);
-                game.noctis_returns = noctis
-                    .into_iter()
-                    .filter(|&(nid, nz, owner)| {
-                        if owner == active && game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz {
-                            noctis_due.push((nid, owner));
-                            false
-                        } else {
-                            game.obj(nid).zone == Zone::Exile && game.obj(nid).zcc == nz
-                        }
-                    })
-                    .collect();
-                for (nid, owner) in noctis_due {
-                    enter_battlefield(game, d, nid, owner, false);
-                    if game.obj(nid).zone == Zone::Battlefield {
-                        game.obj_mut(nid).tapped = true;
-                        let defender = game.opponent(owner);
-                        if let Some(pw) = choose_defender(game, d, owner, defender) {
-                            let o = game.obj_mut(nid);
-                            o.attacking = Some(defender);
-                            o.attacking_pw = pw;
-                            join_combat(game, nid);
-                        }
-                    }
-                }
                 // `ArniMetalbrowTriggeredAbility`: whenever a creature you control attacks
                 for &att in &all {
                     let a_zcc = game.obj(att).zcc;
@@ -1553,10 +1552,6 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             t.targets = vec![vec![Target::Player(p)]];
                             t.target_zcc = vec![vec![0]];
                         }
-                    }
-                    if let Some(Trigger::PlayerAttacksYou) = game.trigger_of(t).cloned() {
-                        t.targets = vec![vec![Target::Player(active)]];
-                        t.target_zcc = vec![vec![0]];
                     }
                     if let Some(Trigger::AttacksPlayerWith { filter, .. }) = game.trigger_of(t).cloned() {
                         let defending = game.opponent(active);
@@ -1679,9 +1674,13 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                             game.pending.push(t);
                         }
                         let pay_sources = game.trigger_sources();
-                        let pay_fired = game.triggers(pay_sources, |_, _, you, t| {
+                        let mut pay_fired = game.triggers(pay_sources, |_, _, you, t| {
                             you == defender && matches!(t, Trigger::PlayerAttacksYou)
                         });
+                        for t in &mut pay_fired {
+                            t.targets = vec![vec![Target::Player(active)]];
+                            t.target_zcc = vec![vec![0]];
+                        }
                         game.pending.extend(pay_fired);
                     }
                 }
@@ -14982,6 +14981,16 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     if !game.discarded.is_empty() {
         game.discarded_cards();
     }
+    // `SpecialAction`s (`VolrathsCurseSpecialAction`, `DampingEngineSpecialAction`, `LeoninArbiterSpecialAction`):
+    // resolve immediately without using the stack
+    if let Some((_, effs, _, _, _)) = def.abilities[index].activated() {
+        if effs.iter().any(|e| matches!(e, EffectDef::IgnoreSourceEffectEot | EffectDef::LeoninArbiterIgnoreEffect)) {
+            if let Some(item) = Arc::make_mut(&mut game.stack).pop() {
+                apply_effects(game, d, &item, effs, &[], (id, zcc));
+            }
+            return true;
+        }
+    }
     if from_graveyard && !game.watch.used_graveyard.contains(&seat) {
         game.watch.used_graveyard.push(seat);
     }
@@ -17937,7 +17946,20 @@ fn pay_cost_att(
             }
         }
         CostDef::FlipCoinCost => {
-            let win = game.rng.next_boolean();
+            let Some(chosen) = choose_use(game, d, seat, "Heads or tails?") else { return false };
+            let mut result = game.rng.next_boolean();
+            if cards::any_replacement(game, cards::EventType::FlipCoins) {
+                let mut ev = cards::Event {
+                    amount: i32::from(result),
+                    combat: chosen,
+                    source: Some(id),
+                    ..cards::Event::new(cards::EventType::FlipCoins, seat)
+                };
+                if cards::replace_event(game, &mut ev, 0) {
+                    result = chosen;
+                }
+            }
+            let win = result == chosen;
             let sources = game.trigger_sources();
             if win {
                 let fired = game.triggers(sources, |g, src, you, t| {
@@ -42311,20 +42333,44 @@ fn apply_each_effect(
             }
             EffectDef::FeralEncounterEffect => {
                 let top: Vec<ObjId> = game.player(controller).library.iter().take(5).copied().collect();
+                if !top.is_empty() {
+                    let zcc = game.obj(source.0).zcc;
+                    game.looked_at.push(crate::state::LookedAt {
+                        viewer: controller,
+                        source: source.0,
+                        zcc,
+                        bare: false,
+                        cards: top.clone(),
+                    });
+                }
                 let creatures: Vec<ObjId> =
                     top.iter().copied().filter(|&c| game.obj(c).def.is(CardType::Creature)).collect();
                 let mut exiled = None;
                 if !creatures.is_empty() {
-                    if let Some(c) = choose_cards(game, d, controller, &top, &creatures, 0, 1, "exile creature card")
-                        .and_then(|v| v.into_iter().next())
-                    {
-                        game.move_to(c, Zone::Exile);
-                        if game.obj(c).zone == Zone::Exile {
-                            let turn = game.turn;
-                            let o = game.obj_mut(c);
-                            o.may_play = Some((controller, turn));
-                            o.cast_only = true;
-                            exiled = Some(c);
+                    let go = {
+                        let q = Query::YesNo { message: "Put a creature card into exile?".into() };
+                        loop {
+                            match ask(game, d, controller, &q) {
+                                Answer::Bool(b) => break b,
+                                Answer::Stop => return,
+                                _ => {}
+                            }
+                        }
+                    };
+                    if go {
+                        let rule = item_rule(game, item);
+                        let Some(picked) = choose_cards(game, d, controller, &top, &creatures, 1, 1, &rule) else {
+                            return;
+                        };
+                        if let Some(&c) = picked.first() {
+                            game.move_to(c, Zone::Exile);
+                            if game.obj(c).zone == Zone::Exile {
+                                let turn = game.turn;
+                                let o = game.obj_mut(c);
+                                o.may_play = Some((controller, turn));
+                                o.cast_only = true;
+                                exiled = Some(c);
+                            }
                         }
                     }
                 }
@@ -43248,43 +43294,28 @@ fn apply_each_effect(
             }
             EffectDef::SowerChooseTwoPlayersEffect => {
                 let (src, zcc) = source;
-                let mut seats_all: Vec<Seat> = (0..game.seats()).filter(|&s| !game.player(s).lost).collect();
-                if seats_all.len() == 2 {
-                    game.sower_pairs.push((src, zcc, seats_all[0], seats_all[1]));
-                } else if seats_all.len() > 2 {
-                    let p1 = choose_target(
+                let seats_all: Vec<Seat> = (0..game.seats()).filter(|&s| !game.player(s).lost).collect();
+                if seats_all.len() >= 2 {
+                    if let Some(chosen) = choose_target(
                         game,
                         d,
                         controller,
-                        &TargetDef::TargetPlayer { min: 1, max: 1 },
+                        &TargetDef::TargetPlayer { min: 2, max: 2 },
                         Some(src),
-                        "first player for Sower of Discord",
+                        "two players for Sower of Discord",
                         false,
-                    )
-                    .and_then(|v| v.into_iter().next())
-                    .and_then(|t| match t {
-                        Target::Player(p) => Some(p),
-                        Target::Obj(_) => None,
-                    })
-                    .unwrap_or(seats_all[0]);
-                    seats_all.retain(|&s| s != p1);
-                    let p2 = choose_target(
-                        game,
-                        d,
-                        controller,
-                        &TargetDef::TargetPlayer { min: 1, max: 1 },
-                        Some(src),
-                        "second player for Sower of Discord",
-                        false,
-                    )
-                    .and_then(|v| v.into_iter().next())
-                    .and_then(|t| match t {
-                        Target::Player(p) => Some(p),
-                        Target::Obj(_) => None,
-                    })
-                    .filter(|&p| p != p1)
-                    .unwrap_or(seats_all[0]);
-                    game.sower_pairs.push((src, zcc, p1, p2));
+                    ) {
+                        let ps: Vec<Seat> = chosen
+                            .into_iter()
+                            .filter_map(|t| match t {
+                                Target::Player(p) => Some(p),
+                                Target::Obj(_) => None,
+                            })
+                            .collect();
+                        if ps.len() >= 2 {
+                            game.sower_pairs.push((src, zcc, ps[0], ps[1]));
+                        }
+                    }
                 }
             }
             EffectDef::AsmodeusReturnExiledEffect => {
@@ -46715,6 +46746,31 @@ fn apply_each_effect(
             EffectDef::XanatharEffect => {
                 if let Some(&opp) = players.first() {
                     game.xanathar_eot.push((controller, opp));
+                }
+            }
+            EffectDef::NoctisReturnAttackingEffect => {
+                if let Some(&nid) = objs.first() {
+                    if game.obj(nid).zone == Zone::Exile {
+                        let owner = game.obj(nid).owner;
+                        enter_battlefield(game, d, nid, owner, true);
+                        if game.obj(nid).zone == Zone::Battlefield {
+                            let nz = game.obj(nid).zcc;
+                            let defender = game.opponent(owner);
+                            if let Some(pw) = choose_defender(game, d, owner, defender) {
+                                let o = game.obj_mut(nid);
+                                o.attacking = Some(defender);
+                                o.attacking_pw = pw;
+                                join_combat(game, nid);
+                            }
+                            Arc::make_mut(&mut game.grants).push(Grant {
+                                target: nid,
+                                zcc: nz,
+                                ability: AbilityDef::CantBeBlockedSourceAbility,
+                                until_end_of_turn: true,
+                                until_turn_of: None,
+                            });
+                        }
+                    }
                 }
             }
             EffectDef::HeartOfBogardanEffect => {

@@ -9259,6 +9259,8 @@ pub enum EffectDef {
     WordOfCommandEffect,
     /// `XanatharGuildKingpin`: target opponent can't cast spells EOT; you may play top card of their library with any color
     XanatharEffect,
+    /// `NoctisHeirApparentReturnEffect`: return Noctis tapped and attacking; can't be blocked this combat
+    NoctisReturnAttackingEffect,
 }
 
 /// A number an `Effects` sequence works out before its effects
