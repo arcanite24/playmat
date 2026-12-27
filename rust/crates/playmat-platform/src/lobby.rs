@@ -1883,9 +1883,18 @@ fn extract_cards_and_printings(deck: Option<&Value>, field: &str) -> (Vec<String
     let mut printings = Vec::new();
     for item in arr {
         if let Some(s) = item.as_str() {
-            names.push(s.to_string());
-            printings.push(String::new());
-        } else if let Some(name) = item.get("cardName").or_else(|| item.get("name")).and_then(Value::as_str) {
+            let trimmed = s.trim();
+            if !trimmed.is_empty() {
+                names.push(trimmed.to_string());
+                printings.push(String::new());
+            }
+        } else if let Some(name) = item
+            .get("cardName")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .or_else(|| item.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()))
+        {
             let qty = item.get("amount").or_else(|| item.get("quantity")).and_then(Value::as_u64).unwrap_or(1) as usize;
             let set_code = item.get("setCode").and_then(Value::as_str).unwrap_or("").trim();
             let card_number = item.get("cardNumber").and_then(Value::as_str).unwrap_or("").trim();
@@ -2425,5 +2434,21 @@ mod tests {
         assert_eq!(arr[0]["games"], json!([gid1, gid2, gid3]));
         assert_eq!(arr[0]["result"], "Alice won (2-1, over)");
         assert_eq!(sessions.online_sessions().iter().find(|s| s.user_name == "Alice").unwrap().playing, "");
+    }
+
+    #[test]
+    fn extract_cards_and_printings_skips_blank_entries() {
+        let deck = json!({
+            "cards": [
+                "",
+                "   ",
+                {"cardName": "", "amount": 2},
+                {"cardName": "   ", "name": "Mountain", "amount": 1, "setCode": "FDN", "cardNumber": "279"},
+                {"cardName": "Plains", "amount": 2}
+            ]
+        });
+        let (names, printings) = extract_cards_and_printings(Some(&deck), "cards");
+        assert_eq!(names, vec!["Mountain", "Plains", "Plains"]);
+        assert_eq!(printings, vec!["FDN:279", "", ""]);
     }
 }

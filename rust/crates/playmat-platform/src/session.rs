@@ -246,6 +246,7 @@ impl ServerConfig {
         let passwords_off = env("XMAGE_PASSWORD_SIGNIN")
             .map(|v| matches!(v.to_ascii_lowercase().as_str(), "false" | "0" | "no" | "off"))
             .unwrap_or_else(|| env_bool("XMAGE_PASSWORDS_OFF", false));
+        let standalone = env("XMAGE_GATEWAY_JAVA_URL").is_some_and(|v| v.eq_ignore_ascii_case("none"));
         Self {
             accounts: env_bool("XMAGE_AUTH", false),
             admin_password: env("XMAGE_ADMIN_PASSWORD").unwrap_or_default(),
@@ -277,7 +278,7 @@ impl ServerConfig {
             discord_staff_webhook: env("XMAGE_DISCORD_STAFF_WEBHOOK"),
             kofi_token: env("XMAGE_KOFI_TOKEN").unwrap_or_default(),
             github_sponsors_secret: env("XMAGE_GITHUB_SPONSORS_SECRET").unwrap_or_default(),
-            rust_engine_opt_in: env_bool("XMAGE_RUST_OPT_IN", true),
+            rust_engine_opt_in: if standalone { false } else { env_bool("XMAGE_RUST_OPT_IN", true) },
             career_env_off,
             public_url: env("XMAGE_PUBLIC_URL").unwrap_or_else(|| "http://localhost:5173".into()),
             mail_configured,
@@ -1094,7 +1095,7 @@ impl SessionManager {
         }
 
         let now = now_ms();
-        let canonical_name: String;
+        let mut canonical_name: Option<String> = None;
 
         // 1. Trusted single sign-on proxy header
         if let Some(signed_on) = &caller.signed_on {
@@ -1104,10 +1105,10 @@ impl SessionManager {
                     format!("You are signed on as {signed_on}. Sign out of SSO to use another account."),
                 );
             }
-            canonical_name = self.ensure_sso_account(signed_on).await;
+            canonical_name = Some(self.ensure_sso_account(signed_on).await);
         }
-        // 2. Restore session token
-        else if !restore_id.is_empty() {
+        // 2. Try restore token first; if expired or unknown (e.g. after a restart), fall through like Java Session.java.
+        if canonical_name.is_none() && !restore_id.is_empty() {
             let restored = {
                 let mut live = self.live.lock().unwrap();
                 live.restore_tokens.get(&restore_id).filter(|(_, exp)| *exp > now).map(|(u, _)| u.clone()).or_else(
@@ -1117,22 +1118,21 @@ impl SessionManager {
                     },
                 )
             };
-            let Some(user) = restored else {
-                return Outcome::Result(Value::Bool(false));
-            };
-            if !raw_name.is_empty() && !user.eq_ignore_ascii_case(&raw_name) {
-                return Outcome::Result(Value::Bool(false));
-            }
-            canonical_name = user;
-        }
-        // 3. Accounts enabled
-        else if self.config.accounts {
-            if !remember_token.is_empty() {
-                match self.verify_remember_token(&raw_name, &remember_token, now).await {
-                    Some(name) => canonical_name = name,
-                    None => return Outcome::Result(Value::Bool(false)),
+            if let Some(user) = restored {
+                if raw_name.is_empty() || user.eq_ignore_ascii_case(&raw_name) {
+                    canonical_name = Some(user);
                 }
-            } else {
+            }
+        }
+        // 3. Accounts enabled: try remember token, then fall through to password check.
+        if canonical_name.is_none() && self.config.accounts {
+            if !remember_token.is_empty() {
+                canonical_name = self.verify_remember_token(&raw_name, &remember_token, now).await;
+            }
+            if canonical_name.is_none() {
+                if password.is_empty() {
+                    return Outcome::Result(Value::Bool(false));
+                }
                 if self.config.passwords_off {
                     return Outcome::error(NOT_AUTHORIZED, "Password sign-in is disabled");
                 }
@@ -1147,7 +1147,7 @@ impl SessionManager {
                 match self.verify_password(&raw_name, &password, now).await {
                     Ok(name) => {
                         self.record_login_success(&ip_key, &name_key);
-                        canonical_name = name;
+                        canonical_name = Some(name);
                     }
                     Err(msg) => {
                         self.record_login_failure(&ip_key, &name_key, now);
@@ -1158,14 +1158,9 @@ impl SessionManager {
                     }
                 }
             }
-
-            // Enforce allowlist mode
-            if self.current_access_mode().await == "allowlist" && !self.is_allowlisted(&canonical_name).await {
-                return Outcome::error(NOT_AUTHORIZED, "This server is allowlist only");
-            }
         }
         // 4. Guest / no-accounts mode
-        else {
+        if canonical_name.is_none() && !self.config.accounts {
             if raw_name.len() < self.config.min_user_name_length as usize
                 || raw_name.len() > self.config.max_user_name_length as usize
             {
@@ -1177,7 +1172,17 @@ impl SessionManager {
                     ),
                 );
             }
-            canonical_name = raw_name;
+            canonical_name = Some(raw_name);
+        }
+        let Some(canonical_name) = canonical_name else {
+            return Outcome::Result(Value::Bool(false));
+        };
+        // Enforce allowlist mode for account logins (matching Java)
+        if self.config.accounts
+            && self.current_access_mode().await == "allowlist"
+            && !self.is_allowlisted(&canonical_name).await
+        {
+            return Outcome::error(NOT_AUTHORIZED, "This server is allowlist only");
         }
 
         // Update lastConnection if account exists
@@ -7224,5 +7229,67 @@ mod tests {
         .unwrap();
         let err = mgr_err.send_email("player@example.com", "Test", "Hi").await.unwrap_err();
         assert!(err.contains("401"));
+    }
+
+    #[tokio::test]
+    async fn connect_user_falls_back_past_stale_restore_and_remember_tokens() {
+        let mgr = SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        mgr.register_connection(1, "127.0.0.1", tx.clone());
+        mgr.register_connection(2, "127.0.0.1", tx.clone());
+        mgr.register_connection(3, "127.0.0.1", tx);
+
+        let salt = random_bytes(16);
+        let pw_hash = shiro_hash("validpass123", &salt, SHIRO_ITERATIONS);
+        sqlx::query(
+            "INSERT INTO authorized_user (name, password, salt, hashAlgorithm, hashIterations, email, active) \
+             VALUES ('Alice', ?, ?, 'SHA-256', ?, 'alice@example.com', 1)",
+        )
+        .bind(base64_encode(&pw_hash))
+        .bind(base64_encode(&salt))
+        .bind(SHIRO_ITERATIONS)
+        .execute(&mgr.accounts)
+        .await
+        .unwrap();
+
+        let c1 = Caller { connection: 1, ip: "127.0.0.1".into(), ..Caller::default() };
+        let c2 = Caller { connection: 2, ip: "127.0.0.1".into(), ..Caller::default() };
+        let c3 = Caller { connection: 3, ip: "127.0.0.1".into(), ..Caller::default() };
+
+        // Stale restore token + empty password returns false without throttling the user or IP.
+        let stale_empty = mgr
+            .call(&c1, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1"), json!("dead-restore")]))
+            .await;
+        assert_eq!(stale_empty, Outcome::Result(Value::Bool(false)));
+        assert!(mgr.check_throttle("ip:127.0.0.1", "name:alice", now_ms()).is_none());
+
+        // Stale restore token + valid password succeeds.
+        let stale_restore = mgr
+            .call(
+                &c2,
+                &req("connectUser", vec![json!("Alice"), json!("validpass123"), json!("s2"), json!("dead-restore")]),
+            )
+            .await;
+        assert_eq!(stale_restore, Outcome::Result(Value::Bool(true)));
+
+        // Stale remember token + valid password succeeds.
+        let stale_remember = mgr
+            .call(
+                &c3,
+                &req(
+                    "connectUser",
+                    vec![
+                        json!("Alice"),
+                        json!("validpass123"),
+                        json!("s3"),
+                        json!(""),
+                        Value::Null,
+                        Value::Null,
+                        json!("dead-remember"),
+                    ],
+                ),
+            )
+            .await;
+        assert_eq!(stale_remember, Outcome::Result(Value::Bool(true)));
     }
 }

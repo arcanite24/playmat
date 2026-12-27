@@ -4844,6 +4844,9 @@ impl Game {
                 if *graveyard != in_gy {
                     continue;
                 }
+                if s.zone == Zone::Command && s.is_commander && !a.static_works_in_command_zone() {
+                    continue;
+                }
                 for e in effects {
                     if matches!(e, EffectDef::HankyuGrantAbilitiesEffect) && self.attached(*src) == Some(id) {
                         if let Ok(a1) = serde_json::from_str::<AbilityDef>(
@@ -4999,6 +5002,9 @@ impl Game {
             }
             for a in &s.def.abilities {
                 let AbilityDef::SimpleStaticAbility { effects, .. } = a else { continue };
+                if s.zone == Zone::Command && s.is_commander && !a.static_works_in_command_zone() {
+                    continue;
+                }
                 for e in effects {
                     let e = match e {
                         EffectDef::ConditionalContinuousEffect { effect, condition }
@@ -5495,6 +5501,9 @@ impl Game {
                 CHECKING_STATIC_SRC.with(|v| v.borrow_mut().push(*src));
                 let matched = s.def.abilities.iter().any(|a| match a {
                     AbilityDef::SimpleStaticAbility { effects, graveyard, .. } if *graveyard == in_gy => {
+                        if s.zone == Zone::Command && s.is_commander && !a.static_works_in_command_zone() {
+                            return false;
+                        }
                         effects.iter().any(|e| self.static_gives(e, *src, ctrl, id, ability))
                     }
                     _ => false,
@@ -5606,7 +5615,10 @@ impl Game {
             };
             let land_lost_non_mana = o.zone == Zone::Battlefield && self.land_loses_non_mana_abilities(src);
             for (i, a) in lki.unwrap_or(&o.def).abilities.iter().enumerate() {
-                if lost_base.is_some_and(|n| i < n) || (land_lost_non_mana && a.mana().is_none()) {
+                if lost_base.is_some_and(|n| i < n)
+                    || (land_lost_non_mana && a.mana().is_none())
+                    || (o.zone == Zone::Command && o.is_commander && !a.trigger_works_in_command_zone())
+                {
                     continue;
                 }
                 if let Some(t) = a.trigger() {
@@ -6205,11 +6217,17 @@ impl Game {
             })
     }
 
-    /// `any_static` for the command zone: the static abilities of emblems
+    /// `any_static` for the command zone: the static abilities of emblems (and Eminence commanders)
     pub fn command_static(&self, mut f: impl FnMut(&Game, ObjId, &EffectDef) -> bool) -> bool {
         self.command.iter().any(|src| {
-            self.obj(*src).def.abilities.iter().any(|a| match a {
-                AbilityDef::SimpleStaticAbility { effects, .. } => effects.iter().any(|e| f(self, *src, e)),
+            let s = self.obj(*src);
+            s.def.abilities.iter().any(|a| match a {
+                AbilityDef::SimpleStaticAbility { effects, .. } => {
+                    if s.is_commander && !a.static_works_in_command_zone() {
+                        return false;
+                    }
+                    effects.iter().any(|e| f(self, *src, e))
+                }
                 _ => false,
             })
         })
@@ -8473,6 +8491,9 @@ impl Game {
             let s = self.obj(*src);
             for a in &s.def.abilities {
                 if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
+                    if s.zone == Zone::Command && s.is_commander && !a.static_works_in_command_zone() {
+                        continue;
+                    }
                     for e in effects {
                         if let Some((at, bp, bt)) = self.static_base_pt(e, *src, s.controller, id) {
                             later(at, bp, bt);
@@ -8547,6 +8568,9 @@ impl Game {
             let s = self.obj(*src);
             for a in &s.def.abilities {
                 if let AbilityDef::SimpleStaticAbility { effects, .. } = a {
+                    if s.zone == Zone::Command && s.is_commander && !a.static_works_in_command_zone() {
+                        continue;
+                    }
                     for e in effects {
                         let (dp, dt) = self.static_boost(e, *src, s.controller, id, t);
                         p += dp;

@@ -25111,21 +25111,27 @@ fn refresh_land_types(game: &mut Game) {
     static_sources.sort_by_key(|id| (game.obj(*id).zone != Zone::Battlefield, game.static_at(*id), id.0));
     for id in &static_sources {
         let in_gy = game.obj(*id).zone == Zone::Graveyard;
+        let cmd_is_commander = game.obj(*id).zone == Zone::Command && game.obj(*id).is_commander;
         // an Aura/Equipment that gives a keyword and an activated/triggered/mana ability (even across separate
         // `SimpleStaticAbility`s, e.g. Lightning Prowess's haste and "{T}: 1 damage"): Java numbers both, the
         // keyword first, so it goes into the list too
         let gives_activated = game.obj(*id).def.abilities.iter().any(|ab| match ab {
-            AbilityDef::SimpleStaticAbility { effects: ef, graveyard: g, .. } if *g == in_gy => ef.iter().any(|e| {
-                matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
-                if ability.mana().is_some()
-                    || matches!(
-                        **ability,
-                        AbilityDef::SimpleActivatedAbility { .. }
-                            | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
-                            | AbilityDef::LoyaltyAbility { .. }
-                            | AbilityDef::TriggeredAbility { .. }
-                    ))
-            }),
+            AbilityDef::SimpleStaticAbility { effects: ef, graveyard: g, .. } if *g == in_gy => {
+                if cmd_is_commander && !ab.static_works_in_command_zone() {
+                    return false;
+                }
+                ef.iter().any(|e| {
+                    matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
+                    if ability.mana().is_some()
+                        || matches!(
+                            **ability,
+                            AbilityDef::SimpleActivatedAbility { .. }
+                                | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                | AbilityDef::LoyaltyAbility { .. }
+                                | AbilityDef::TriggeredAbility { .. }
+                        ))
+                })
+            }
             _ => false,
         });
         for a in &game.obj(*id).def.abilities {
@@ -51123,13 +51129,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     }
     for &c in game.command.iter() {
         let co = game.obj(c);
-        if !co.is_commander
-            || co
-                .def
-                .abilities
-                .iter()
-                .any(|a| matches!(a.intervening_if(), Some(Condition::SourceOnBattlefieldOrCommandZone)))
-        {
+        if !co.is_commander || co.def.abilities.iter().any(AbilityDef::trigger_works_in_command_zone) {
             sources.push(c);
         }
     }
@@ -57474,6 +57474,9 @@ fn collect_untap_limits(game: &Game, active: Seat) -> Vec<(ObjId, usize, crate::
         }
         for ab in &ob.def.abilities {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                if ob.zone == Zone::Command && ob.is_commander && !ab.static_works_in_command_zone() {
+                    continue;
+                }
                 for e in effects {
                     if let EffectDef::RestrictionUntapNotMoreThanEffect { amount, filter, who, source_untapped } = e {
                         if (!*source_untapped || !ob.tapped) && who_ok(who, ob.controller) {
@@ -57488,6 +57491,9 @@ fn collect_untap_limits(game: &Game, active: Seat) -> Vec<(ObjId, usize, crate::
         let ob = game.obj(src);
         for ab in &ob.def.abilities {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                if ob.zone == Zone::Command && ob.is_commander && !ab.static_works_in_command_zone() {
+                    continue;
+                }
                 for e in effects {
                     if let EffectDef::RestrictionUntapNotMoreThanEffect { amount, filter, who, .. } = e {
                         if who_ok(who, ob.controller) {
@@ -64113,5 +64119,57 @@ mod tests {
             game.revealed.iter().any(|r| r.cards.iter().any(|(id, z)| *id == top && *z == Zone::Library)),
             "Powerbalance must push the revealed top card into game.revealed"
         );
+    }
+
+    #[test]
+    fn command_zone_only_runs_eminence_and_emblems() {
+        let db = crate::cards();
+
+        // Normal commander in command zone does not trigger on spells cast or apply statics.
+        let mut game = game_with(&db, &[("Mountain", 10), ("Plains", 10), ("Bear Cub", 4)]);
+        game.commander_rules.enabled = true;
+        let talrand_def = db.get("Talrand, Sky Summoner").expect("Talrand");
+        let talrand = game.create_obj(talrand_def.clone(), 0, Zone::Command);
+        game.register_commander(0, talrand, false);
+        let bolt_def = db.get("Lightning Bolt").expect("Lightning Bolt");
+        let bolt = game.create_obj(bolt_def, 0, Zone::Stack);
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |g, src, _, t| {
+            src == talrand && matches!(t, Trigger::SpellCast { .. }) && g.obj(bolt).controller == 0
+        });
+        assert!(fired.is_empty(), "normal commander in command zone must not trigger");
+
+        let thalia_def = db.get("Thalia, Guardian of Thraben").expect("Thalia");
+        let thalia = game.create_obj(thalia_def.clone(), 0, Zone::Command);
+        game.register_commander(0, thalia, false);
+        assert!(
+            !thalia_def.abilities.iter().any(AbilityDef::static_works_in_command_zone),
+            "normal commander static must not apply in command zone"
+        );
+
+        // Eminence commander (Edgar Markov) still triggers from the command zone.
+        let edgar_def = db.get("Edgar Markov").expect("Edgar Markov");
+        let edgar = game.create_obj(edgar_def, 0, Zone::Command);
+        game.register_commander(0, edgar, false);
+        let edgar_fired =
+            game.triggers([edgar], |_, _, _, t| matches!(t, Trigger::SpellCast { .. }));
+        assert_eq!(edgar_fired.len(), 1, "Edgar Markov Eminence must trigger from command zone");
+
+        // Eminence static commander (The Ur-Dragon) enables its rule-text static once (not the empty duplicate).
+        let ur_def = db.get("The Ur-Dragon").expect("The Ur-Dragon");
+        let ur_statics = ur_def
+            .abilities
+            .iter()
+            .filter(|a| matches!(a, AbilityDef::SimpleStaticAbility { .. }) && a.static_works_in_command_zone())
+            .count();
+        assert_eq!(ur_statics, 1, "The Ur-Dragon must apply its Eminence cost reduction exactly once");
+
+        // Emblem (!is_commander) in command zone still triggers and applies statics.
+        let mut emblem_def = (*talrand_def).clone();
+        emblem_def.name = "Test Emblem".into();
+        let emblem = game.create_obj(Arc::new(emblem_def), 0, Zone::Command);
+        assert!(!game.obj(emblem).is_commander);
+        let emb_fired = game.triggers([emblem], |_, _, _, t| matches!(t, Trigger::SpellCast { .. }));
+        assert!(!emb_fired.is_empty(), "emblem in command zone must still trigger");
     }
 }

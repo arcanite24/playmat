@@ -11390,6 +11390,33 @@ impl AbilityDef {
             )
     }
 
+    /// Rule text carried directly by a triggered or simple static ability (empty for other variants).
+    pub fn ability_rule(&self) -> &str {
+        match self {
+            AbilityDef::TriggeredAbility { rule, .. } | AbilityDef::SimpleStaticAbility { rule, .. } => rule.as_str(),
+            _ => "",
+        }
+    }
+
+    /// Whether a commander's triggered ability still triggers from `Zone::Command` (Eminence, Oloro, etc.).
+    pub fn trigger_works_in_command_zone(&self) -> bool {
+        if matches!(self.intervening_if(), Some(Condition::SourceOnBattlefieldOrCommandZone))
+            || matches!(self.trigger_condition(), Some(Condition::SourceOnBattlefieldOrCommandZone))
+            || self.trigger().is_some_and(Trigger::works_in_command_zone)
+        {
+            return true;
+        }
+        let rule = self.ability_rule();
+        rule.contains("Eminence") || rule.to_ascii_lowercase().contains("in the command zone")
+    }
+
+    /// Whether a commander's static ability still applies from `Zone::Command` (e.g. Eminence cost reductions).
+    /// Requiring the rule text also skips empty-rule duplicates generated for Eminence commanders such as The Ur-Dragon.
+    pub fn static_works_in_command_zone(&self) -> bool {
+        let rule = self.ability_rule();
+        rule.contains("Eminence") || rule.to_ascii_lowercase().contains("in the command zone")
+    }
+
     /// what a stack object of this ability resolves: rule text, effects, targets, whether it asks first
     pub fn on_stack(&self) -> Option<(&str, &[EffectDef], &[TargetDef], bool)> {
         if let Some((rule, effects, targets, optional)) = self.triggered() {
@@ -12861,6 +12888,22 @@ fn face_down_info(disguise: bool) -> Vec<AbilityDef> {
 #[derive(Clone, Debug, Default)]
 pub struct CardDb {
     cards: HashMap<String, Arc<CardDef>>,
+}
+
+impl Trigger {
+    /// Whether this trigger fires while its source sits in `Zone::Command`.
+    pub fn works_in_command_zone(&self) -> bool {
+        match self {
+            Trigger::StepBegins { command: true, .. }
+            | Trigger::AttacksWith { command_zone: true, .. }
+            | Trigger::AbilityActivated { command: true, .. }
+            | Trigger::CommanderPutIntoCommandZone
+            | Trigger::CreatureWithP1P1CountersDiesOrCommandZone => true,
+            Trigger::StepBeginsZone { zones, .. } => zones.iter().any(|z| z == "COMMAND" || z == "ALL"),
+            Trigger::Or { ts } => ts.iter().any(Trigger::works_in_command_zone),
+            _ => false,
+        }
+    }
 }
 
 impl CardDb {

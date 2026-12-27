@@ -785,6 +785,9 @@ pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticC
             else {
                 continue;
             };
+            if o.zone == Zone::Command && o.is_commander && !a.static_works_in_command_zone() {
+                continue;
+            }
             if game.lost_until_eot.iter().any(|(id, z, ab, t)| *id == *src && *z == zcc && *t == game.turn && ab == a)
                 || game.lost_until_turn_of.iter().any(|(id, z, ab, _)| *id == *src && *z == zcc && ab == a)
             {
