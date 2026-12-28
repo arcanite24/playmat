@@ -287,6 +287,7 @@ pub struct CareerData {
     pub cosmetics: Vec<Value>,
     pub achievements: Vec<Value>,
     pub quests: Vec<Value>,
+    pub rewards: Value,
     pub machines: Vec<Value>,
     pub styles: Map<String, Value>,
     pub decks: HashMap<String, Value>,
@@ -424,7 +425,7 @@ impl CareerData {
             }
         }
 
-        // 11. Cosmetics, Achievements, Quests
+        // 11. Cosmetics, Achievements, Quests, Rewards
         if let Some(Value::Array(arr)) = read_json("cosmetics.json") {
             data.cosmetics = arr;
         }
@@ -433,6 +434,9 @@ impl CareerData {
         }
         if let Some(Value::Array(arr)) = read_json("quests.json") {
             data.quests = arr;
+        }
+        if let Some(r) = read_json("rewards.json") {
+            data.rewards = r;
         }
 
         // 12. Capsule machines (machines/index.json + machines/*.json)
@@ -661,6 +665,28 @@ impl CareerData {
         None
     }
 
+    /// Resolves a deck file and returns its first non-basic card as `{ name, setCode, cardNumber }`.
+    pub fn cover_of_deck(&self, spec: &str) -> Option<Value> {
+        let deck = self.resolve_deck(spec)?;
+        let cards = deck.get("cards").and_then(Value::as_array)?;
+        for c in cards {
+            let name = c.get("cardName").and_then(Value::as_str).unwrap_or("");
+            if name.is_empty() || BASIC_NAMES.contains(&name) {
+                continue;
+            }
+            let mut cover = Map::new();
+            cover.insert("name".into(), json!(name));
+            if let Some(sc) = c.get("setCode").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                cover.insert("setCode".into(), json!(sc));
+            }
+            if let Some(cn) = c.get("cardNumber").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                cover.insert("cardNumber".into(), json!(cn));
+            }
+            return Some(Value::Object(cover));
+        }
+        None
+    }
+
     pub fn tier_info(&self, tier: i64) -> Option<&Value> {
         self.tiers.iter().find(|t| t.get("tier").and_then(Value::as_i64) == Some(tier))
     }
@@ -745,16 +771,24 @@ impl CareerData {
     /// Builds the in-memory `career-views` object matching `CareerViewsExport.java`
     /// (`starters`, `cosmetics`, `opponents`, `achievements`, `starterCards`, `styles`, `quests`, `machines`).
     pub fn build_views(&self) -> Value {
-        // Order opponents by tier, then measured rating, then id (matching CareerService.ordered)
+        // Order opponents by tier, rival last, raid last, highest measured win rate first (matching CareerService.ordered)
         let mut ordered: Vec<&Value> = self.opponents.iter().collect();
         ordered.sort_by(|a, b| {
             let ta = a.get("tier").and_then(Value::as_i64).unwrap_or(1);
             let tb = b.get("tier").and_then(Value::as_i64).unwrap_or(1);
+            let ra = a.get("rival").is_some_and(Value::is_object);
+            let rb = b.get("rival").is_some_and(Value::is_object);
+            let da = a.get("raid").and_then(Value::as_bool).unwrap_or(false);
+            let db = b.get("raid").and_then(Value::as_bool).unwrap_or(false);
             let ma = a.get("measured").and_then(Value::as_i64).unwrap_or(50);
             let mb = b.get("measured").and_then(Value::as_i64).unwrap_or(50);
             let ia = a.get("id").and_then(Value::as_str).unwrap_or("");
             let ib = b.get("id").and_then(Value::as_str).unwrap_or("");
-            ta.cmp(&tb).then_with(|| ma.cmp(&mb)).then_with(|| ia.cmp(ib))
+            ta.cmp(&tb)
+                .then_with(|| ra.cmp(&rb))
+                .then_with(|| da.cmp(&db))
+                .then_with(|| mb.cmp(&ma))
+                .then_with(|| ia.cmp(ib))
         });
 
         let mut roster = Vec::with_capacity(ordered.len());
@@ -762,34 +796,65 @@ impl CareerData {
             let tier = opp.get("tier").and_then(Value::as_i64).unwrap_or(1);
             let tinfo = self.tier_info(tier);
             let tier_name = tinfo.and_then(|t| t.get("name").and_then(Value::as_str)).unwrap_or("Apprentice");
-            let skill = opp
-                .get("skill")
-                .and_then(Value::as_i64)
-                .or_else(|| tinfo.and_then(|t| t.get("skill").and_then(Value::as_i64)))
-                .unwrap_or(2);
-            let badge = tinfo.and_then(|t| t.get("badge").and_then(Value::as_str));
+            let ai_type = opp
+                .get("aiType")
+                .and_then(Value::as_str)
+                .or_else(|| tinfo.and_then(|t| t.get("aiType").and_then(Value::as_str)))
+                .unwrap_or("mad");
+            let tier_twists = tinfo.and_then(|t| t.get("twists"));
+            let opp_twists = opp.get("twists");
+            let cover = opp
+                .get("cover")
+                .filter(|v| v.is_object())
+                .cloned()
+                .or_else(|| opp.get("deck").and_then(Value::as_str).and_then(|f| self.cover_of_deck(f)));
+            let style = opponent_style(opp);
+            let lists = opp.get("decks").and_then(Value::as_array).map(|a| a.len()).unwrap_or(1);
+            let raid = opp.get("raid").and_then(Value::as_bool).unwrap_or(false);
+            let pips = opponent_pips(opp, tier);
+            let coins = win_coins(tier);
 
             let build_view = |nemesis: bool| -> Value {
                 let mut v = Map::new();
-                for field in ["id", "name", "colors", "tagline", "cover", "lines", "deck", "measured"] {
+                for field in ["id", "name", "colors", "tagline", "lines"] {
                     if let Some(val) = opp.get(field) {
                         v.insert(field.into(), val.clone());
                     }
                 }
                 v.insert("tier".into(), json!(tier));
                 v.insert("tierName".into(), json!(tier_name));
-                v.insert("skill".into(), json!(if nemesis { (skill + 1).min(10) } else { skill }));
-                if let Some(b) = badge {
-                    v.insert("badge".into(), json!(b));
-                }
                 v.insert("wins".into(), json!(0));
                 v.insert("unlocked".into(), json!(tier == 1));
+                v.insert("winCoins".into(), json!(coins));
+                if let Some(ref c) = cover {
+                    v.insert("cover".into(), c.clone());
+                }
+                v.insert("pips".into(), json!(pips));
                 v.insert("nemesis".into(), json!(nemesis));
+                v.insert("bounty".into(), json!(if nemesis { 40 } else { 0 }));
                 if let Some(rival) = opp.get("rival").filter(|r| r.is_object()) {
-                    v.insert("rival".into(), json!(true));
                     if let Some(ch) = rival.get("chapter") {
-                        v.insert("chapter".into(), ch.clone());
+                        v.insert("rivalChapter".into(), ch.clone());
                     }
+                    if let Some(before) = rival.get("before") {
+                        v.insert("rivalBefore".into(), before.clone());
+                    }
+                }
+                if raid {
+                    v.insert("raid".into(), json!(true));
+                }
+                v.insert("lists".into(), json!(lists));
+                v.insert("aiType".into(), json!(ai_type));
+                let mut twists = combine_twists(tier_twists, opp_twists);
+                if nemesis {
+                    let edge = json!({ "lifeBonus": 3 });
+                    twists = combine_twists(twists.as_ref(), Some(&edge));
+                }
+                if let Some(tw) = twists {
+                    v.insert("twists".into(), tw);
+                }
+                if !style.is_empty() {
+                    v.insert("style".into(), json!(style));
                 }
                 Value::Object(v)
             };
@@ -798,9 +863,6 @@ impl CareerData {
             entry.insert("view".into(), build_view(false));
             entry.insert("nemesis".into(), build_view(true));
             if let Some(rival) = opp.get("rival").filter(|r| r.is_object()) {
-                if let Some(after_line) = rival.get("after") {
-                    entry.insert("rivalAfter".into(), after_line.clone());
-                }
                 if let Some(ch) = rival.get("chapter").and_then(Value::as_i64) {
                     if ch > 1 {
                         if let Some(prev) = self.opponents.iter().find(|other| {
@@ -826,6 +888,103 @@ impl CareerData {
             "quests": &self.quests,
             "machines": &self.machines,
         })
+    }
+}
+
+/// `CareerRules.winCoins(tier)`
+pub fn win_coins(tier: i64) -> i64 {
+    match tier {
+        1 => 25,
+        2 => 30,
+        3 => 35,
+        4 => 45,
+        _ => 60,
+    }
+}
+
+/// `CareerLadder.pips(opponent)`
+pub fn opponent_pips(opp: &Value, tier: i64) -> i64 {
+    match opp.get("measured").and_then(Value::as_i64) {
+        Some(measured) => (1 + (90 - measured) / 18).clamp(1, 5),
+        None => tier.clamp(1, 5),
+    }
+}
+
+/// `CareerService.opponentView` personality tags
+pub fn opponent_style(opp: &Value) -> Vec<&'static str> {
+    let mut style = Vec::new();
+    let Some(p) = opp.get("personality").and_then(Value::as_object) else {
+        return style;
+    };
+    let agg = p.get("aggression").and_then(Value::as_i64).unwrap_or(0);
+    if agg >= 40 {
+        style.push("aggressive");
+    } else if agg <= -20 {
+        style.push("defensive");
+    }
+    let risk = p.get("risk").and_then(Value::as_i64).unwrap_or(0);
+    if risk >= 40 {
+        style.push("reckless");
+    } else if risk <= -20 {
+        style.push("careful");
+    }
+    let patience = p.get("patience").and_then(Value::as_i64).unwrap_or(0);
+    if patience >= 40 {
+        style.push("patient");
+    }
+    style
+}
+
+/// Combines two optional `CareerTwists` JSON objects, matching `CareerSetup.combine`.
+pub fn combine_twists(first: Option<&Value>, second: Option<&Value>) -> Option<Value> {
+    let a = first.and_then(Value::as_object);
+    let b = second.and_then(Value::as_object);
+    if a.is_none() && b.is_none() {
+        return None;
+    }
+    let mut out = Map::new();
+    let add_int = |out: &mut Map<String, Value>, key: &str| {
+        let va = a.and_then(|m| m.get(key)).and_then(Value::as_i64).unwrap_or(0);
+        let vb = b.and_then(|m| m.get(key)).and_then(Value::as_i64).unwrap_or(0);
+        let sum = va + vb;
+        if sum != 0 {
+            out.insert(key.into(), json!(sum));
+        }
+    };
+    add_int(&mut out, "lifeBonus");
+    add_int(&mut out, "extraCards");
+    add_int(&mut out, "extraLand");
+    let start_life = b
+        .and_then(|m| m.get("startingLife"))
+        .and_then(Value::as_i64)
+        .filter(|&v| v > 0)
+        .or_else(|| a.and_then(|m| m.get("startingLife")).and_then(Value::as_i64).filter(|&v| v > 0));
+    if let Some(sl) = start_life {
+        out.insert("startingLife".into(), json!(sl));
+    }
+    let emblem = b
+        .and_then(|m| m.get("emblem"))
+        .and_then(Value::as_str)
+        .or_else(|| a.and_then(|m| m.get("emblem")).and_then(Value::as_str));
+    if let Some(em) = emblem.filter(|s| !s.is_empty()) {
+        out.insert("emblem".into(), json!(em));
+    }
+    for arr_key in ["permanents", "timed", "phases"] {
+        let mut items = Vec::new();
+        if let Some(arr) = a.and_then(|m| m.get(arr_key)).and_then(Value::as_array) {
+            items.extend(arr.iter().cloned());
+        }
+        if let Some(arr) = b.and_then(|m| m.get(arr_key)).and_then(Value::as_array) {
+            items.extend(arr.iter().cloned());
+        }
+        if !items.is_empty() {
+            out.insert(arr_key.into(), Value::Array(items));
+        }
+    }
+    if out.is_empty() {
+        None
+    } else {
+        Some(Value::Object(out))
     }
 }
 

@@ -342,6 +342,11 @@ impl LobbyManager {
         false
     }
 
+    /// Returns true if an active lobby table with `table_id` exists.
+    pub fn has_table(&self, table_id: &str) -> bool {
+        self.state.lock().unwrap().tables.contains_key(table_id)
+    }
+
     /// Returns a snapshot of the active lobby table currently hosting `game_id`.
     pub fn table_for_game(&self, game_id: &str) -> Option<TableEntry> {
         let st = self.state.lock().unwrap();

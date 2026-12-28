@@ -19,6 +19,7 @@ pub mod decks;
 pub mod dice;
 pub mod event;
 pub mod game_api;
+pub mod gauntlet;
 pub mod ladder;
 pub mod limited;
 pub mod lobby;
@@ -347,77 +348,78 @@ impl Platform {
         };
         let kind_str = career_meta.and_then(|c| c.get("kind")).and_then(Value::as_str).unwrap_or(default_kind);
 
-        let extract_tally = |report: Option<&Value>, won: bool| -> (std::collections::BTreeMap<String, i64>, Vec<payouts::Moment>) {
-            let mut counters = std::collections::BTreeMap::new();
-            let mut moments = Vec::new();
-            if let Some(rep) = report {
-                if let Some(map) = rep.get("counters").and_then(Value::as_object) {
-                    for (k, v) in map {
-                        if let Some(n) = v.as_i64() {
-                            counters.insert(k.clone(), n);
-                        }
-                    }
-                }
-                if let Some(arr) = rep.get("moments").and_then(Value::as_array) {
-                    for m in arr {
-                        if let Some(id) = m.get("id").and_then(Value::as_str) {
-                            moments.push(payouts::Moment {
-                                id: id.to_string(),
-                                value: m.get("value").and_then(Value::as_i64).unwrap_or(0),
-                                turn: m.get("turn").and_then(Value::as_i64).unwrap_or(0),
-                            });
-                        }
-                    }
-                }
-                let life = rep.get("life").and_then(Value::as_i64).unwrap_or(0);
-                let starting_life = rep.get("startingLife").and_then(Value::as_i64).unwrap_or(20);
-                let lowest = rep.get("lowestLife").and_then(Value::as_i64).unwrap_or(life).min(life);
-                counters.insert("turns".into(), i64::from(turns));
-                counters.insert("life_at_end".into(), life);
-                if won {
-                    if counters.get("max_attacker_power").copied().unwrap_or(0) >= 5 {
-                        *counters.entry("wins_power5".into()).or_insert(0) += 1;
-                    }
-                    if lowest >= 10 {
-                        *counters.entry("wins_healthy".into()).or_insert(0) += 1;
-                    }
-                    if life == 1 {
-                        counters.insert("won_at_one_life".into(), 1);
-                    }
-                    if lowest <= 5 {
-                        counters.insert("won_from_five_life".into(), 1);
-                    }
-                    if counters.get("damage_taken").copied().unwrap_or(0) == 0 {
-                        counters.insert("won_flawless".into(), 1);
-                    }
-                    if life > starting_life {
-                        counters.insert("won_above_starting_life".into(), 1);
-                    }
-                    if counters.get("creature_spells").copied().unwrap_or(0) == 0 {
-                        counters.insert("won_without_creatures".into(), 1);
-                    }
-                    if counters.get("my_turns").copied().unwrap_or(0) <= 4 {
-                        counters.insert("won_by_turn_four".into(), 1);
-                    }
-                    if let Some(opps) = rep.get("opponents").and_then(Value::as_array) {
-                        for opp in opps {
-                            let olife = opp.get("life").and_then(Value::as_i64).unwrap_or(0);
-                            let opoison = opp.get("poison").and_then(Value::as_i64).unwrap_or(0);
-                            let olib = opp.get("library").and_then(Value::as_i64).unwrap_or(1);
-                            if opoison >= 10 {
-                                counters.insert("won_by_poison".into(), 1);
-                            } else if olib == 0 && olife > 0 {
-                                counters.insert("won_by_mill".into(), 1);
-                            }
-                            if olife <= -10 {
-                                counters.insert("won_overkill".into(), 1);
+        let extract_tally =
+            |report: Option<&Value>, won: bool| -> (std::collections::BTreeMap<String, i64>, Vec<payouts::Moment>) {
+                let mut counters = std::collections::BTreeMap::new();
+                let mut moments = Vec::new();
+                if let Some(rep) = report {
+                    if let Some(map) = rep.get("counters").and_then(Value::as_object) {
+                        for (k, v) in map {
+                            if let Some(n) = v.as_i64() {
+                                counters.insert(k.clone(), n);
                             }
                         }
                     }
+                    if let Some(arr) = rep.get("moments").and_then(Value::as_array) {
+                        for m in arr {
+                            if let Some(id) = m.get("id").and_then(Value::as_str) {
+                                moments.push(payouts::Moment {
+                                    id: id.to_string(),
+                                    value: m.get("value").and_then(Value::as_i64).unwrap_or(0),
+                                    turn: m.get("turn").and_then(Value::as_i64).unwrap_or(0),
+                                });
+                            }
+                        }
+                    }
+                    let life = rep.get("life").and_then(Value::as_i64).unwrap_or(0);
+                    let starting_life = rep.get("startingLife").and_then(Value::as_i64).unwrap_or(20);
+                    let lowest = rep.get("lowestLife").and_then(Value::as_i64).unwrap_or(life).min(life);
+                    counters.insert("turns".into(), i64::from(turns));
+                    counters.insert("life_at_end".into(), life);
+                    if won {
+                        if counters.get("max_attacker_power").copied().unwrap_or(0) >= 5 {
+                            *counters.entry("wins_power5".into()).or_insert(0) += 1;
+                        }
+                        if lowest >= 10 {
+                            *counters.entry("wins_healthy".into()).or_insert(0) += 1;
+                        }
+                        if life == 1 {
+                            counters.insert("won_at_one_life".into(), 1);
+                        }
+                        if lowest <= 5 {
+                            counters.insert("won_from_five_life".into(), 1);
+                        }
+                        if counters.get("damage_taken").copied().unwrap_or(0) == 0 {
+                            counters.insert("won_flawless".into(), 1);
+                        }
+                        if life > starting_life {
+                            counters.insert("won_above_starting_life".into(), 1);
+                        }
+                        if counters.get("creature_spells").copied().unwrap_or(0) == 0 {
+                            counters.insert("won_without_creatures".into(), 1);
+                        }
+                        if counters.get("my_turns").copied().unwrap_or(0) <= 4 {
+                            counters.insert("won_by_turn_four".into(), 1);
+                        }
+                        if let Some(opps) = rep.get("opponents").and_then(Value::as_array) {
+                            for opp in opps {
+                                let olife = opp.get("life").and_then(Value::as_i64).unwrap_or(0);
+                                let opoison = opp.get("poison").and_then(Value::as_i64).unwrap_or(0);
+                                let olib = opp.get("library").and_then(Value::as_i64).unwrap_or(1);
+                                if opoison >= 10 {
+                                    counters.insert("won_by_poison".into(), 1);
+                                } else if olib == 0 && olife > 0 {
+                                    counters.insert("won_by_mill".into(), 1);
+                                }
+                                if olife <= -10 {
+                                    counters.insert("won_overkill".into(), 1);
+                                }
+                            }
+                        }
+                    }
                 }
-            }
-            (counters, moments)
-        };
+                (counters, moments)
+            };
 
         let seat_report = |user: &str| -> Option<&Value> {
             let lower = user.to_lowercase();
@@ -440,7 +442,8 @@ impl Platform {
                     .unwrap_or_default();
                 let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&user));
                 let (counters, moments) = extract_tally(seat_report(&user), won);
-                let match_key = if outcome.table_id.is_empty() { game_id.to_string() } else { outcome.table_id.clone() };
+                let match_key =
+                    if outcome.table_id.is_empty() { game_id.to_string() } else { outcome.table_id.clone() };
                 Some(payouts::Event {
                     event: "matchEnded".into(),
                     key: match_key,
@@ -502,6 +505,18 @@ impl Platform {
             };
             if let Some(ev) = event {
                 if let Some(paid) = admin.record_and_pay_standalone_event(&ev).await {
+                    if paid {
+                        if let (Some(cm_mgr), Some(cm)) = (&self.career_modes, career_meta) {
+                            let user = cm
+                                .get("user")
+                                .and_then(Value::as_str)
+                                .or_else(|| all_humans.first().map(|s| s.player_name.as_str()))
+                                .unwrap_or_default();
+                            let opp = cm.get("opponent").and_then(Value::as_str);
+                            let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(user));
+                            cm_mgr.record_mode_outcome(user, kind_str, opp, won, now).await;
+                        }
+                    }
                     return paid;
                 }
             }
@@ -514,6 +529,10 @@ impl Platform {
                 let game_key = format!("{game_id}/{}", seat.player_name.to_lowercase());
                 if cm_mgr.record_match_payout(&seat.player_name, &game_key, kind_str, won, turns, reason).await {
                     any_paid = true;
+                    if let Some(cm) = career_meta {
+                        let opp = cm.get("opponent").and_then(Value::as_str);
+                        cm_mgr.record_mode_outcome(&seat.player_name, kind_str, opp, won, now).await;
+                    }
                 }
             }
             return any_paid;
@@ -1472,9 +1491,7 @@ mod coverage_tests {
         let views_path = dir.join("views.json");
         std::fs::write(&views_path, r#"{"quests":[],"achievements":[],"opponents":[],"cosmetics":[]}"#).unwrap();
 
-        let opts = sqlx::sqlite::SqliteConnectOptions::new()
-            .filename(&career_db)
-            .create_if_missing(true);
+        let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(&career_db).create_if_missing(true);
         let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect_with(opts).await.unwrap();
         for stmt in [
             "CREATE TABLE IF NOT EXISTS profile (user TEXT PRIMARY KEY, created INTEGER NOT NULL, starter TEXT NOT NULL DEFAULT '', coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, wc_common INTEGER NOT NULL DEFAULT 0, wc_uncommon INTEGER NOT NULL DEFAULT 0, wc_rare INTEGER NOT NULL DEFAULT 0, wc_mythic INTEGER NOT NULL DEFAULT 0, pack_tokens INTEGER NOT NULL DEFAULT 0, level_paid INTEGER NOT NULL DEFAULT 1, quest_day TEXT, reroll_day TEXT, count_ai_games INTEGER NOT NULL DEFAULT 0, show_progress INTEGER NOT NULL DEFAULT 1, quest_week TEXT, capsule_tokens INTEGER NOT NULL DEFAULT 0, quest_pref TEXT NOT NULL DEFAULT 'any')",
@@ -1497,9 +1514,24 @@ mod coverage_tests {
         }
         drop(pool);
 
-        let mut stores = admin::AdminStores::open(&dir.join("web_admin.db"), None, "").await.unwrap();
+        let admin_db = dir.join("web_admin.db");
+        {
+            let apool = sqlx::sqlite::SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect_with(sqlx::sqlite::SqliteConnectOptions::new().filename(&admin_db).create_if_missing(true))
+                .await
+                .unwrap();
+            sqlx::query(
+                "CREATE TABLE IF NOT EXISTS `admin_setting` (`name` VARCHAR PRIMARY KEY, `value` VARCHAR, `changedBy` VARCHAR, `changedAt` BIGINT)",
+            )
+            .execute(&apool)
+            .await
+            .unwrap();
+        }
+        let mut stores = admin::AdminStores::open(&admin_db, None, "").await.unwrap();
         stores.add_career_views(&views_path);
-        let content_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Mage.Server/src/main/resources/career");
+        let content_dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Mage.Server/src/main/resources/career");
         stores.add_career(&career_db, Some(&content_dir)).await.unwrap();
 
         let sessions = session::SessionManager::in_memory(session::ServerConfig::default()).await.unwrap();
@@ -1553,7 +1585,10 @@ mod coverage_tests {
                 true,
             )
             .await;
-        assert!(matches!(res, Outcome::Result(ref v) if v.is_object()), "expected careerGameResult(table-123), got {res:?}");
+        assert!(
+            matches!(res, Outcome::Result(ref v) if v.is_object()),
+            "expected careerGameResult(table-123), got {res:?}"
+        );
 
         // Non-Career game (no career meta) also pays out XP/coins and records stats.
         let casual = lobby::MatchEndOutcome {

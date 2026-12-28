@@ -14,7 +14,7 @@ use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS
 use serde_json::{json, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
@@ -99,10 +99,21 @@ const SCHEMA: &[&str] = &[
      `reason` TEXT, `revoked` INTEGER NOT NULL DEFAULT 0)",
     "CREATE TABLE IF NOT EXISTS `career_named_decks` (`id` VARCHAR PRIMARY KEY, `player` VARCHAR COLLATE NOCASE, \
      `name` VARCHAR, `format` VARCHAR, `deck` TEXT, `active` INTEGER DEFAULT 0, `updatedAt` BIGINT)",
+    "CREATE TABLE IF NOT EXISTS `career_decks` (`user` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, \
+     `deck` TEXT NOT NULL, `source` TEXT, `active` INTEGER NOT NULL DEFAULT 0, `updated` INTEGER NOT NULL, \
+     `format` TEXT NOT NULL DEFAULT 'Constructed - Freeform', PRIMARY KEY (`user`, `id`))",
     "CREATE TABLE IF NOT EXISTS `career_pets` (`player` VARCHAR COLLATE NOCASE, `petId` VARCHAR, \
      `bond` INTEGER DEFAULT 0, `style` VARCHAR DEFAULT 'default', PRIMARY KEY(`player`, `petId`))",
     "CREATE TABLE IF NOT EXISTS `career_runs` (`player` VARCHAR COLLATE NOCASE, `mode` VARCHAR, \
      `state` TEXT, `updatedAt` BIGINT, PRIMARY KEY(`player`, `mode`))",
+    "CREATE TABLE IF NOT EXISTS `weekly` (`user` TEXT NOT NULL, `week` TEXT NOT NULL, `wins` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (`user`, `week`))",
+    "CREATE TABLE IF NOT EXISTS `daily` (`user` TEXT NOT NULL, `day` TEXT NOT NULL, `wins` INTEGER NOT NULL DEFAULT 0, `games` INTEGER NOT NULL DEFAULT 0, `person_games` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (`user`, `day`))",
+    "CREATE TABLE IF NOT EXISTS `campaign_nodes` (`user` TEXT NOT NULL, `campaign` TEXT NOT NULL, `node` TEXT NOT NULL, `done_at` INTEGER NOT NULL, `choice` TEXT, PRIMARY KEY (`user`, `campaign`, `node`))",
+    "CREATE TABLE IF NOT EXISTS `set_unlocks` (`user` TEXT NOT NULL, `set_code` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY (`user`, `set_code`))",
+    "CREATE TABLE IF NOT EXISTS `runs` (`id` TEXT PRIMARY KEY, `user` TEXT NOT NULL, `kind` TEXT NOT NULL, `started` INTEGER NOT NULL, `ended` INTEGER, `state` TEXT NOT NULL, `wins` INTEGER NOT NULL DEFAULT 0, `losses` INTEGER NOT NULL DEFAULT 0, `data` TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS `cards` (`user` TEXT NOT NULL, `set_code` TEXT NOT NULL, `card_number` TEXT NOT NULL, `name` TEXT NOT NULL, `rarity` TEXT NOT NULL, `count` INTEGER NOT NULL, PRIMARY KEY (`user`, `set_code`, `card_number`))",
+    "CREATE TABLE IF NOT EXISTS `stats` (`user` TEXT NOT NULL, `counter` TEXT NOT NULL, `value` INTEGER NOT NULL, PRIMARY KEY (`user`, `counter`))",
+    "CREATE TABLE IF NOT EXISTS `payouts` (`match_key` TEXT PRIMARY KEY, `user` TEXT NOT NULL, `at` INTEGER NOT NULL, `opponent` TEXT NOT NULL, `won` INTEGER NOT NULL, `coins` INTEGER NOT NULL, `xp` INTEGER NOT NULL, `note` TEXT)",
 ];
 
 const PROFILE_COLUMNS: &[(&str, &str)] = &[
@@ -183,7 +194,6 @@ pub struct CareerModesManager {
     packs_dir: RwLock<Option<PathBuf>>,
     content: RwLock<Arc<CareerData>>,
     limited_runs: Mutex<HashMap<String, LimitedRun>>,
-    gauntlet_runs: Mutex<HashMap<String, Value>>,
 }
 
 impl CareerModesManager {
@@ -205,6 +215,13 @@ impl CareerModesManager {
         ensure_columns(&pool, "profile", PROFILE_COLUMNS).await?;
         ensure_columns(&pool, "progress_games", PROGRESS_GAME_COLUMNS).await?;
         migrate_legacy_career_profile(&pool).await?;
+        let _ = sqlx::query(
+            "INSERT OR IGNORE INTO `career_decks` (`user`, `id`, `name`, `deck`, `source`, `active`, `updated`, `format`) \
+             SELECT LOWER(`player`), `id`, `name`, `deck`, NULL, `active`, COALESCE(`updatedAt`, 0), \
+             COALESCE(`format`, 'Constructed - Freeform') FROM `career_named_decks`",
+        )
+        .execute(&pool)
+        .await;
         let content_dir = crate::career_content::resolve_career_dir();
         let data = CareerData::load(content_dir.as_deref(), None);
         Ok(Arc::new(Self {
@@ -215,7 +232,6 @@ impl CareerModesManager {
             packs_dir: RwLock::new(None),
             content: RwLock::new(Arc::new(data)),
             limited_runs: Mutex::new(HashMap::new()),
-            gauntlet_runs: Mutex::new(HashMap::new()),
         }))
     }
 
@@ -304,55 +320,17 @@ impl CareerModesManager {
             "careerSaveNamedDeck" => self.rpc_career_save_named_deck(user, p).await,
             "careerSelectDeck" => self.rpc_career_select_deck(user, p).await,
             "careerDeleteDeck" => self.rpc_career_delete_deck(user, p).await,
-            "careerCommanderOpponents" => {
-                let data = self.content();
-                if !data.commander_opponents.is_empty() {
-                    let list: Vec<Value> = data
-                        .commander_opponents
-                        .iter()
-                        .map(|o| {
-                            let mut obj = o.clone();
-                            let tier = o.get("tier").and_then(Value::as_i64).unwrap_or(1);
-                            let tinfo = data.commander_tier_info(tier);
-                            if let Some(m) = obj.as_object_mut() {
-                                m.entry("format".to_string()).or_insert_with(|| json!("commander"));
-                                if let Some(skill) = o
-                                    .get("skill")
-                                    .and_then(Value::as_i64)
-                                    .or_else(|| tinfo.and_then(|t| t.get("skill").and_then(Value::as_i64)))
-                                {
-                                    m.entry("skill".to_string()).or_insert_with(|| json!(skill));
-                                }
-                                if let Some(tname) = tinfo.and_then(|t| t.get("name").and_then(Value::as_str)) {
-                                    m.entry("tierName".to_string()).or_insert_with(|| json!(tname));
-                                }
-                                m.entry("unlocked".to_string()).or_insert_with(|| json!(tier == 1));
-                                m.entry("wins".to_string()).or_insert_with(|| json!(0));
-                            }
-                            obj
-                        })
-                        .collect();
-                    Outcome::Result(Value::Array(list))
-                } else {
-                    Outcome::Result(json!([
-                        {"id": "cmd-1", "name": "Archmage Talrand", "tier": 1, "colors": "U", "format": "commander"}
-                    ]))
-                }
-            }
+            "careerCommanderOpponents" => self.rpc_career_commander_opponents(user).await,
             "careerPlay" => self.rpc_career_play(user, p).await,
             "careerCommanderPlay" => self.rpc_career_commander_play(user, p).await,
-            "careerShop" => self.rpc_career_shop(catalog),
+            "careerShop" => self.rpc_career_shop(user, catalog).await,
             "careerBuyPack" => self.rpc_career_buy_pack(user, p, catalog).await,
             "careerExport" => self.rpc_career_export(user).await,
             "careerImport" => self.rpc_career_import(user, p).await,
 
             // --- CareerProgress (11) ---
-            "careerDaily" => {
-                Outcome::Result(json!({"claimed": false, "streak": 1, "rewardCoins": 100, "rewardXp": 50}))
-            }
-            "careerWeekly" => Outcome::Result(
-                json!({"week": "current", "games": 0, "target": 15, "claimed": false, "rewardTokens": 1}),
-            ),
+            "careerDaily" => self.rpc_career_daily(user).await,
+            "careerWeekly" => self.rpc_career_weekly(user).await,
             "careerMasteries" => Outcome::Result(json!([])),
             "careerHall" => {
                 Outcome::Result(json!({"trophies": [], "stats": {"wins": 0, "games": 0, "puzzlesSolved": 0}}))
@@ -362,7 +340,7 @@ impl CareerModesManager {
             "careerProfileOf" => self.rpc_career_profile_of(p).await,
             "careerQuestTracker" => Outcome::Result(json!([])),
             "careerRedeemSwarmCredits" => Outcome::Result(json!({"redeemed": 0, "coins": 0, "tokens": 0})),
-            "careerSetProgress" => Outcome::Result(json!([])),
+            "careerSetProgress" => self.rpc_career_set_progress(user, catalog).await,
             "gameEmote" => {
                 let game_id = p.first().and_then(Value::as_str).unwrap_or("");
                 let emote = p.get(1).and_then(Value::as_str).unwrap_or("");
@@ -377,14 +355,7 @@ impl CareerModesManager {
             }
 
             // --- CareerModes (33) ---
-            "careerCampaigns" => {
-                let data = self.content();
-                if !data.campaigns.is_empty() {
-                    Outcome::Result(Value::Array(data.campaigns.clone()))
-                } else {
-                    Outcome::Result(json!([]))
-                }
-            }
+            "careerCampaigns" => self.rpc_career_campaigns(user).await,
             "careerCampaignDeck" => {
                 let data = self.content();
                 let cid = p.first().and_then(Value::as_str).unwrap_or("");
@@ -410,9 +381,7 @@ impl CareerModesManager {
                     .unwrap_or_else(|| json!({"name": "Campaign Deck", "cards": [], "sideboard": []}));
                 Outcome::Result(deck)
             }
-            "careerCampaignChoose" => {
-                Outcome::Result(json!({"xp": 25, "coins": 25, "nodeId": p.get(1).cloned().unwrap_or(Value::Null)}))
-            }
+            "careerCampaignChoose" => self.rpc_career_campaign_choose(user, p).await,
             "careerPuzzles" => {
                 let data = self.content();
                 let list: Vec<Value> = data
@@ -489,96 +458,53 @@ impl CareerModesManager {
 
             // Gauntlet (6)
             "careerGauntlet" => {
-                let run = self.gauntlet_runs.lock().unwrap().get(&user.to_lowercase()).cloned();
+                let key = user_key(user);
+                self.ensure_profile(user).await;
                 let data = self.content();
-                Outcome::Result(json!({
-                    "active": run,
-                    "history": [],
-                    "config": data.gauntlet,
-                }))
+                Outcome::Result(crate::gauntlet::state(&self.pool, &data, &key).await)
             }
             "careerGauntletStart" => {
+                let key = user_key(user);
+                self.ensure_profile(user).await;
                 let data = self.content();
-                let start_opts = p.first().and_then(Value::as_object);
-                let commander = start_opts.and_then(|o| o.get("commander")).and_then(Value::as_bool).unwrap_or(false);
-                let initial_deck = if !data.jumpstart_packs.is_empty() {
-                    let mut combined_cards = Vec::new();
-                    for (_, pack) in data.jumpstart_packs.iter().take(2) {
-                        if let Some(arr) = pack.get("cards").and_then(Value::as_array) {
-                            combined_cards.extend(arr.iter().cloned());
-                        }
-                    }
-                    json!({"name": "Gauntlet Deck", "cards": combined_cards, "sideboard": []})
-                } else {
-                    default_limited_deck("R")
-                };
-                let relics = data.gauntlet.get("relics").and_then(Value::as_array).cloned().unwrap_or_default();
-                let choices: Vec<Value> = if !relics.is_empty() {
-                    relics
-                        .iter()
-                        .take(3)
-                        .map(|r| {
-                            json!({
-                                "id": r.get("id").and_then(Value::as_str).unwrap_or("relic"),
-                                "label": r.get("name").and_then(Value::as_str).unwrap_or("Relic"),
-                                "text": r.get("text").and_then(Value::as_str).unwrap_or(""),
-                            })
-                        })
-                        .collect()
-                } else {
-                    vec![
-                        json!({"id": "opt-1", "label": "Add 2 Lightning Bolt"}),
-                        json!({"id": "opt-2", "label": "Heal +5 starting life"}),
-                    ]
-                };
-                let run = json!({
-                    "id": uuid::Uuid::new_v4().to_string(),
-                    "status": "active",
-                    "commander": commander,
-                    "floor": 1,
-                    "wins": 0,
-                    "lives": 2,
-                    "currentNode": "n1",
-                    "deck": initial_deck,
-                    "nodes": [
-                        {"id": "n1", "kind": "battle", "next": ["n2", "n3"]},
-                        {"id": "n2", "kind": "reward", "next": ["n4"]},
-                        {"id": "n3", "kind": "shop", "next": ["n4"]},
-                        {"id": "n4", "kind": "boss", "next": []}
-                    ],
-                    "choices": choices,
-                });
-                self.gauntlet_runs.lock().unwrap().insert(user.to_lowercase(), run.clone());
-                Outcome::Result(run)
+                match crate::gauntlet::start(&self.pool, &data, catalog, &key, p.first(), now_ms()).await {
+                    Ok(run) => Outcome::Result(run),
+                    Err(msg) => Outcome::error(INVALID_PARAMS, msg),
+                }
             }
             "careerGauntletMove" => {
-                let node_id = p.first().and_then(Value::as_str).unwrap_or("n2");
-                let mut map = self.gauntlet_runs.lock().unwrap();
-                let Some(run) = map.get_mut(&user.to_lowercase()) else {
-                    return Outcome::error(INVALID_PARAMS, "No active gauntlet run");
-                };
-                run["currentNode"] = json!(node_id);
-                run["floor"] = json!(run["floor"].as_i64().unwrap_or(1) + 1);
-                Outcome::Result(run.clone())
+                let key = user_key(user);
+                self.ensure_profile(user).await;
+                let data = self.content();
+                let node_id = p.first().and_then(Value::as_str).unwrap_or("");
+                match crate::gauntlet::move_to(&self.pool, &data, &key, node_id).await {
+                    Ok(run) => Outcome::Result(run),
+                    Err(msg) => Outcome::error(INVALID_PARAMS, msg),
+                }
             }
             "careerGauntletPick" => {
-                let mut map = self.gauntlet_runs.lock().unwrap();
-                let Some(run) = map.get_mut(&user.to_lowercase()) else {
-                    return Outcome::error(INVALID_PARAMS, "No active gauntlet run");
-                };
-                run["picked"] = p.first().cloned().unwrap_or_else(|| json!([]));
-                Outcome::Result(run.clone())
+                let key = user_key(user);
+                self.ensure_profile(user).await;
+                let data = self.content();
+                let ids: Vec<String> = p
+                    .first()
+                    .and_then(Value::as_array)
+                    .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                    .unwrap_or_default();
+                match crate::gauntlet::pick(&self.pool, &data, catalog, &key, &ids).await {
+                    Ok(run) => Outcome::Result(run),
+                    Err(msg) => Outcome::error(INVALID_PARAMS, msg),
+                }
             }
             "careerGauntletPlay" => self.rpc_gauntlet_play(user).await,
             "careerGauntletAbandon" => {
-                let mut run = self
-                    .gauntlet_runs
-                    .lock()
-                    .unwrap()
-                    .remove(&user.to_lowercase())
-                    .unwrap_or_else(|| json!({"status": "abandoned"}));
-                run["status"] = json!("abandoned");
-                Outcome::Result(run)
+                let key = user_key(user);
+                self.ensure_profile(user).await;
+                let data = self.content();
+                match crate::gauntlet::abandon(&self.pool, &data, &key, now_ms()).await {
+                    Ok(run) => Outcome::Result(run),
+                    Err(msg) => Outcome::error(INVALID_PARAMS, msg),
+                }
             }
 
             // Career Limited (7)
@@ -690,9 +616,8 @@ impl CareerModesManager {
         true
     }
 
-    async fn rpc_career_state(&self, user: &str) -> Outcome {
+    async fn profile_json(&self, user: &str) -> (String, Value) {
         let key = user_key(user);
-        self.ensure_profile(user).await;
         let row = sqlx::query(
             "SELECT `created`, `starter`, `coins`, `xp`, `wins`, `losses`, `wc_common`, `wc_uncommon`, \
              `wc_rare`, `wc_mythic`, `pack_tokens`, `capsule_tokens`, `show_progress`, `quest_pref` \
@@ -704,7 +629,7 @@ impl CareerModesManager {
         .ok()
         .flatten();
         let active_deck: Option<String> = sqlx::query_scalar(
-            "SELECT `id` FROM `career_named_decks` WHERE LOWER(`player`) = ? AND `active` = 1 ORDER BY `updatedAt` DESC LIMIT 1",
+            "SELECT `id` FROM `career_decks` WHERE `user` = ? AND `active` = 1 ORDER BY `updated` DESC LIMIT 1",
         )
         .bind(&key)
         .fetch_optional(&self.pool)
@@ -754,44 +679,142 @@ impl CareerModesManager {
         };
         let (level, _, _) = crate::career::xp_into_level(xp);
         let renown = crate::career::renown_for(xp, DEFAULT_RENOWN_XP);
+        let prof = json!({
+            "player": user,
+            "created": created,
+            "starter": starter,
+            "coins": coins,
+            "xp": xp,
+            "level": level,
+            "wins": wins,
+            "losses": losses,
+            "wildcards": {
+                "common": wc_common,
+                "uncommon": wc_uncommon,
+                "rare": wc_rare,
+                "mythic": wc_mythic,
+            },
+            "cards": cards_count,
+            "packTokens": pack_tokens,
+            "capsuleTokens": capsule_tokens,
+            "renown": renown,
+            "countAiGames": true,
+            "collection": !starter.is_empty(),
+            "questPref": qpref,
+            "showProgress": show,
+            "activeDeckId": active_deck,
+        });
+        (qpref, prof)
+    }
+
+    async fn rpc_career_state(&self, user: &str) -> Outcome {
+        self.ensure_profile(user).await;
+        let (qpref, prof) = self.profile_json(user).await;
         Outcome::Result(json!({
             "enabled": true,
             "started": true,
             "questPref": qpref,
-            "profile": {
-                "player": user,
-                "created": created,
-                "starter": starter,
-                "coins": coins,
-                "xp": xp,
-                "level": level,
-                "wins": wins,
-                "losses": losses,
-                "wildcards": {
-                    "common": wc_common,
-                    "uncommon": wc_uncommon,
-                    "rare": wc_rare,
-                    "mythic": wc_mythic,
-                },
-                "cards": cards_count,
-                "packTokens": pack_tokens,
-                "capsuleTokens": capsule_tokens,
-                "renown": renown,
-                "countAiGames": true,
-                "collection": !starter.is_empty(),
-                "questPref": qpref,
-                "showProgress": show,
-                "activeDeckId": active_deck,
-            }
+            "profile": prof,
         }))
     }
 
+    async fn rpc_career_commander_opponents(&self, user: &str) -> Outcome {
+        let key = user_key(user);
+        let data = self.content();
+        if data.commander_opponents.is_empty() {
+            return Outcome::Result(json!([{
+                "id": "cmd-1",
+                "name": "Archmage Talrand",
+                "tier": 1,
+                "colors": "U",
+                "format": "commander",
+                "unlocked": true,
+                "wins": 0,
+                "winCoins": crate::career_content::win_coins(1),
+                "pips": 1,
+            }]));
+        }
+        let rows = sqlx::query("SELECT opponent, COUNT(*) FROM payouts WHERE user = ? AND won = 1 GROUP BY opponent")
+            .bind(&key)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap_or_default();
+        let mut wins_map: HashMap<String, i64> = HashMap::new();
+        for r in rows {
+            let oid: String = r.try_get(0).unwrap_or_default();
+            let cnt: i64 = r.try_get(1).unwrap_or(0);
+            wins_map.insert(oid, cnt);
+        }
+        let mut wins_by_tier: HashMap<i64, i64> = HashMap::new();
+        for o in &data.commander_opponents {
+            let tier = o.get("tier").and_then(Value::as_i64).unwrap_or(1);
+            let oid = o.get("id").and_then(Value::as_str).unwrap_or("");
+            *wins_by_tier.entry(tier).or_default() += wins_map.get(oid).copied().unwrap_or(0);
+        }
+        let mut sorted: Vec<&Value> = data.commander_opponents.iter().collect();
+        sorted.sort_by(|a, b| {
+            let ta = a.get("tier").and_then(Value::as_i64).unwrap_or(1);
+            let tb = b.get("tier").and_then(Value::as_i64).unwrap_or(1);
+            let ra = a.get("rival").is_some_and(Value::is_object);
+            let rb = b.get("rival").is_some_and(Value::is_object);
+            let da = a.get("raid").and_then(Value::as_bool).unwrap_or(false);
+            let db = b.get("raid").and_then(Value::as_bool).unwrap_or(false);
+            let ma = a.get("measured").and_then(Value::as_i64).unwrap_or(50);
+            let mb = b.get("measured").and_then(Value::as_i64).unwrap_or(50);
+            ta.cmp(&tb).then_with(|| ra.cmp(&rb)).then_with(|| da.cmp(&db)).then_with(|| mb.cmp(&ma))
+        });
+        let list: Vec<Value> = sorted
+            .into_iter()
+            .map(|o| {
+                let mut obj = o.clone();
+                let oid = o.get("id").and_then(Value::as_str).unwrap_or("");
+                let tier = o.get("tier").and_then(Value::as_i64).unwrap_or(1);
+                let tinfo = data.commander_tier_info(tier);
+                let w = wins_map.get(oid).copied().unwrap_or(0);
+                let tier_open = tier == 1
+                    || wins_by_tier.get(&(tier - 1)).copied().unwrap_or(0) >= crate::career::WINS_TO_UNLOCK_NEXT_TIER;
+                let style = crate::career_content::opponent_style(o);
+                let lists = o.get("decks").and_then(Value::as_array).map(|a| a.len()).unwrap_or(1);
+                let ai_type = o
+                    .get("aiType")
+                    .and_then(Value::as_str)
+                    .or_else(|| tinfo.and_then(|t| t.get("aiType").and_then(Value::as_str)))
+                    .unwrap_or("mad");
+                if let Some(m) = obj.as_object_mut() {
+                    m.insert("format".into(), json!("commander"));
+                    m.insert("wins".into(), json!(w));
+                    m.insert("unlocked".into(), json!(tier_open));
+                    m.insert("winCoins".into(), json!(crate::career_content::win_coins(tier)));
+                    m.insert("pips".into(), json!(crate::career_content::opponent_pips(o, tier)));
+                    m.insert("lists".into(), json!(lists));
+                    m.insert("aiType".into(), json!(ai_type));
+                    if let Some(skill) = o
+                        .get("skill")
+                        .and_then(Value::as_i64)
+                        .or_else(|| tinfo.and_then(|t| t.get("skill").and_then(Value::as_i64)))
+                    {
+                        m.entry("skill".to_string()).or_insert_with(|| json!(skill));
+                    }
+                    if let Some(tname) = tinfo.and_then(|t| t.get("name").and_then(Value::as_str)) {
+                        m.entry("tierName".to_string()).or_insert_with(|| json!(tname));
+                    }
+                    if !style.is_empty() {
+                        m.insert("style".into(), json!(style));
+                    }
+                }
+                obj
+            })
+            .collect();
+        Outcome::Result(Value::Array(list))
+    }
+
     async fn rpc_career_decks(&self, user: &str) -> Outcome {
+        let key = user_key(user);
         let rows = sqlx::query(
-            "SELECT `id`, `name`, `format`, `deck`, `active`, `updatedAt` FROM `career_named_decks` \
-             WHERE `player` = ? ORDER BY `updatedAt` DESC",
+            "SELECT `id`, `name`, `format`, `deck`, `active`, `updated`, `source` FROM `career_decks` \
+             WHERE `user` = ? ORDER BY `active` DESC, `updated` DESC",
         )
-        .bind(user)
+        .bind(&key)
         .fetch_all(&self.pool)
         .await
         .unwrap_or_default();
@@ -799,20 +822,27 @@ impl CareerModesManager {
             .iter()
             .map(|r| {
                 let deck_raw: String = r.try_get(3).unwrap_or_else(|_| "{}".into());
-                json!({
+                let upd: i64 = r.try_get(5).unwrap_or(0);
+                let mut obj = json!({
                     "id": r.try_get::<String, _>(0).unwrap_or_default(),
                     "name": r.try_get::<String, _>(1).unwrap_or_default(),
                     "format": r.try_get::<String, _>(2).unwrap_or_default(),
                     "deck": serde_json::from_str::<Value>(&deck_raw).unwrap_or_else(|_| json!({})),
                     "active": r.try_get::<i64, _>(4).unwrap_or(0) != 0,
-                    "updatedAt": r.try_get::<i64, _>(5).unwrap_or(0),
-                })
+                    "updated": upd,
+                    "updatedAt": upd,
+                });
+                if let Some(src) = r.try_get::<Option<String>, _>(6).ok().flatten().filter(|s| !s.is_empty()) {
+                    obj["source"] = json!(src);
+                }
+                obj
             })
             .collect();
         Outcome::Result(Value::Array(out))
     }
 
     async fn rpc_career_save_named_deck(&self, user: &str, params: &[Value]) -> Outcome {
+        let key = user_key(user);
         let id = params
             .first()
             .and_then(Value::as_str)
@@ -822,25 +852,25 @@ impl CareerModesManager {
         let name = params.get(1).and_then(Value::as_str).unwrap_or("Career Deck").trim();
         let deck = params.get(2).cloned().unwrap_or_else(|| json!({"cards": [], "sideboard": []}));
         let activate = params.get(3).and_then(Value::as_bool).unwrap_or(false);
-        let format = params.get(4).and_then(Value::as_str).unwrap_or("standard");
+        let format = params.get(4).and_then(Value::as_str).unwrap_or("Constructed - Freeform");
         let now = now_ms();
         if activate {
-            let _ = sqlx::query("UPDATE `career_named_decks` SET `active` = 0 WHERE `player` = ?")
-                .bind(user)
+            let _ = sqlx::query("UPDATE `career_decks` SET `active` = 0 WHERE `user` = ?")
+                .bind(&key)
                 .execute(&self.pool)
                 .await;
         }
         let _ = sqlx::query(
-            "INSERT OR REPLACE INTO `career_named_decks` (`id`, `player`, `name`, `format`, `deck`, `active`, `updatedAt`) \
-             VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT OR REPLACE INTO `career_decks` (`user`, `id`, `name`, `deck`, `source`, `active`, `updated`, `format`) \
+             VALUES (?, ?, ?, ?, NULL, ?, ?, ?)",
         )
+        .bind(&key)
         .bind(&id)
-        .bind(user)
         .bind(name)
-        .bind(format)
         .bind(deck.to_string())
         .bind(i64::from(activate))
         .bind(now)
+        .bind(format)
         .execute(&self.pool)
         .await;
         Outcome::Result(json!({
@@ -849,48 +879,53 @@ impl CareerModesManager {
             "format": format,
             "deck": deck,
             "active": activate,
+            "updated": now,
             "updatedAt": now,
         }))
     }
 
     async fn rpc_career_select_deck(&self, user: &str, params: &[Value]) -> Outcome {
+        let key = user_key(user);
         let id = params.first().and_then(Value::as_str).unwrap_or("");
-        let _ = sqlx::query("UPDATE `career_named_decks` SET `active` = 0 WHERE `player` = ?")
-            .bind(user)
-            .execute(&self.pool)
-            .await;
-        let _ = sqlx::query("UPDATE `career_named_decks` SET `active` = 1 WHERE `id` = ? AND `player` = ?")
+        let _ =
+            sqlx::query("UPDATE `career_decks` SET `active` = 0 WHERE `user` = ?").bind(&key).execute(&self.pool).await;
+        let _ = sqlx::query("UPDATE `career_decks` SET `active` = 1 WHERE `id` = ? AND `user` = ?")
             .bind(id)
-            .bind(user)
+            .bind(&key)
             .execute(&self.pool)
             .await;
         let row = sqlx::query(
-            "SELECT `id`, `name`, `format`, `deck`, `updatedAt` FROM `career_named_decks` WHERE `id` = ? AND `player` = ?",
+            "SELECT `id`, `name`, `format`, `deck`, `updated` FROM `career_decks` WHERE `id` = ? AND `user` = ?",
         )
         .bind(id)
-        .bind(user)
+        .bind(&key)
         .fetch_optional(&self.pool)
         .await
         .ok()
         .flatten();
         match row {
-            Some(r) => Outcome::Result(json!({
-                "id": r.try_get::<String, _>(0).unwrap_or_default(),
-                "name": r.try_get::<String, _>(1).unwrap_or_default(),
-                "format": r.try_get::<String, _>(2).unwrap_or_default(),
-                "deck": serde_json::from_str::<Value>(&r.try_get::<String, _>(3).unwrap_or_default()).unwrap_or_else(|_| json!({})),
-                "active": true,
-                "updatedAt": r.try_get::<i64, _>(4).unwrap_or(0),
-            })),
+            Some(r) => {
+                let upd: i64 = r.try_get(4).unwrap_or(0);
+                Outcome::Result(json!({
+                    "id": r.try_get::<String, _>(0).unwrap_or_default(),
+                    "name": r.try_get::<String, _>(1).unwrap_or_default(),
+                    "format": r.try_get::<String, _>(2).unwrap_or_default(),
+                    "deck": serde_json::from_str::<Value>(&r.try_get::<String, _>(3).unwrap_or_default()).unwrap_or_else(|_| json!({})),
+                    "active": true,
+                    "updated": upd,
+                    "updatedAt": upd,
+                }))
+            }
             None => Outcome::error(INVALID_PARAMS, "Deck not found"),
         }
     }
 
     async fn rpc_career_delete_deck(&self, user: &str, params: &[Value]) -> Outcome {
+        let key = user_key(user);
         let id = params.first().and_then(Value::as_str).unwrap_or("");
-        let deleted = sqlx::query("DELETE FROM `career_named_decks` WHERE `id` = ? AND `player` = ?")
+        let deleted = sqlx::query("DELETE FROM `career_decks` WHERE `id` = ? AND `user` = ?")
             .bind(id)
-            .bind(user)
+            .bind(&key)
             .execute(&self.pool)
             .await
             .map(|r| r.rows_affected() > 0)
@@ -898,49 +933,656 @@ impl CareerModesManager {
         Outcome::Result(Value::Bool(deleted))
     }
 
-    fn rpc_career_shop(&self, catalog: Option<&Catalog>) -> Outcome {
-        let mut out = Vec::new();
-        if let Some(cat) = catalog {
-            if let Value::Array(arr) = cat.expansion_sets() {
-                for s in arr.iter().take(24) {
-                    out.push(json!({"code": s["code"], "name": s["name"], "price": 100}));
+    async fn shop_opened_by(&self) -> HashMap<String, String> {
+        let data = self.content();
+        let mut opened_by = HashMap::new();
+        for camp in &data.campaigns {
+            if let Some(chapters) = camp.get("chapters").and_then(Value::as_array) {
+                for ch in chapters {
+                    if let Some(us) = ch.get("unlockSet").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                        let cname = ch.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+                        opened_by.entry(us.to_string()).or_insert(cname);
+                    }
                 }
             }
         }
-        if out.is_empty() {
-            out.push(json!({"code": "FDN", "name": "Foundations", "price": 100}));
+        opened_by
+    }
+
+    async fn shop_shelf_for(&self, user: &str, catalog: Option<&Catalog>) -> Vec<Value> {
+        let key = user_key(user);
+        let opened_by = self.shop_opened_by().await;
+        let unlocked_rows: Vec<String> = sqlx::query_scalar("SELECT set_code FROM set_unlocks WHERE user = ?")
+            .bind(&key)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap_or_default();
+        let unlocked: HashSet<String> = unlocked_rows.into_iter().collect();
+
+        let mut open = Vec::new();
+        let mut locked = Vec::new();
+        if let Some(cat) = catalog {
+            for item in cat.shop_sets(now_ms()).await {
+                let mut obj = serde_json::Map::new();
+                obj.insert("setCode".into(), json!(item.set_code));
+                obj.insert("name".into(), json!(item.name));
+                obj.insert("releaseDate".into(), json!(item.release_date_str));
+                obj.insert("price".into(), json!(100));
+                obj.insert("category".into(), json!(item.category));
+                if let Some(cover) = item.cover {
+                    obj.insert("cover".into(), cover);
+                }
+                if let Some(chapter_name) = opened_by.get(&item.set_code) {
+                    obj.insert("unlockedBy".into(), json!(chapter_name));
+                    if unlocked.contains(&item.set_code) {
+                        obj.insert("locked".into(), json!(false));
+                        open.push(Value::Object(obj));
+                    } else {
+                        obj.insert("locked".into(), json!(true));
+                        locked.push(Value::Object(obj));
+                    }
+                } else {
+                    obj.insert("locked".into(), json!(false));
+                    open.push(Value::Object(obj));
+                }
+            }
         }
-        Outcome::Result(Value::Array(out))
+        if open.is_empty() && locked.is_empty() {
+            open.push(json!({
+                "setCode": "FDN",
+                "name": "Foundations",
+                "releaseDate": "2024-11-15",
+                "price": 100,
+                "category": "standard",
+                "locked": false,
+            }));
+        }
+        open.extend(locked);
+        open
+    }
+
+    async fn rpc_career_shop(&self, user: &str, catalog: Option<&Catalog>) -> Outcome {
+        Outcome::Result(Value::Array(self.shop_shelf_for(user, catalog).await))
     }
 
     async fn rpc_career_buy_pack(&self, user: &str, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
         let key = user_key(user);
         self.ensure_profile(user).await;
-        let set_code = params.first().and_then(Value::as_str).unwrap_or("FDN");
-        let coins: i64 = sqlx::query_scalar("SELECT `coins` FROM `profile` WHERE `user` = ?")
-            .bind(&key)
-            .fetch_one(&self.pool)
-            .await
-            .unwrap_or(0);
-        if coins < 100 {
-            return Outcome::error(INVALID_PARAMS, "Not enough coins (need 100)");
-        }
-        let _ = sqlx::query("UPDATE `profile` SET `coins` = `coins` - 100 WHERE `user` = ?")
-            .bind(&key)
-            .execute(&self.pool)
-            .await;
-        let mut cards = Vec::new();
-        if let Some(cat) = catalog {
-            if let Ok((info, pool)) = cat.booster_pool(set_code).await {
-                let mut rng = SeededRng::new(now_ms() as u64);
-                for c in generate_booster(&info, &pool, &mut rng) {
-                    cards.push(
-                        json!({"name": c.name, "setCode": c.set_code, "cardNumber": c.card_number, "rarity": c.rarity}),
-                    );
-                }
+        let requested = params.first().and_then(Value::as_str).unwrap_or("").trim();
+        let set_code = if requested.is_empty() { "FDN" } else { requested };
+
+        if catalog.is_some() {
+            let shelf = self.shop_shelf_for(user, catalog).await;
+            let allowed = shelf.iter().any(|s| {
+                s.get("setCode").and_then(Value::as_str).is_some_and(|c| c.eq_ignore_ascii_case(set_code))
+                    && !s.get("locked").and_then(Value::as_bool).unwrap_or(false)
+            });
+            if !allowed {
+                return Outcome::error(INVALID_PARAMS, format!("The shop has no packs of {set_code}."));
             }
         }
-        Outcome::Result(json!({"setCode": set_code, "cards": cards, "coins": coins - 100}))
+
+        let mut raw_cards = Vec::new();
+        if let Some(cat) = catalog {
+            if let Ok((info, pool)) = cat.booster_pool(set_code).await {
+                let mut rng = SeededRng::new(now_ms() as u64 ^ (uuid::Uuid::new_v4().as_u128() as u64));
+                raw_cards = generate_booster(&info, &pool, &mut rng);
+            }
+        }
+
+        let mut tx = match self.pool.begin().await {
+            Ok(tx) => tx,
+            Err(e) => return Outcome::error(INTERNAL_ERROR, e.to_string()),
+        };
+        let row = sqlx::query("SELECT coins, pack_tokens FROM profile WHERE user = ?")
+            .bind(&key)
+            .fetch_optional(&mut *tx)
+            .await
+            .ok()
+            .flatten();
+        let (coins, pack_tokens) = match row {
+            Some(r) => (r.try_get::<i64, _>(0).unwrap_or(0), r.try_get::<i64, _>(1).unwrap_or(0)),
+            None => (0, 0),
+        };
+        if pack_tokens > 0 {
+            let _ = sqlx::query("UPDATE profile SET pack_tokens = pack_tokens - 1 WHERE user = ?")
+                .bind(&key)
+                .execute(&mut *tx)
+                .await;
+        } else if coins >= 100 {
+            let _ =
+                sqlx::query("UPDATE profile SET coins = coins - 100 WHERE user = ?").bind(&key).execute(&mut *tx).await;
+        } else {
+            return Outcome::error(INVALID_PARAMS, format!("A pack costs 100 coins; you have {coins}."));
+        }
+
+        let mut cards_out = Vec::with_capacity(raw_cards.len());
+        for c in raw_cards {
+            let rarity = normalize_career_rarity(&c.rarity, &c.name);
+            let mut obj = json!({
+                "name": c.name,
+                "setCode": c.set_code,
+                "cardNumber": c.card_number,
+                "rarity": rarity,
+            });
+            if rarity != "land" {
+                let owned: i64 =
+                    sqlx::query_scalar("SELECT COALESCE(SUM(count), 0) FROM cards WHERE user = ? AND name = ?")
+                        .bind(&key)
+                        .bind(&c.name)
+                        .fetch_one(&mut *tx)
+                        .await
+                        .unwrap_or(0);
+                if owned >= 4 {
+                    match rarity {
+                        "common" => {
+                            let _ = sqlx::query("UPDATE profile SET coins = coins + 5 WHERE user = ?")
+                                .bind(&key)
+                                .execute(&mut *tx)
+                                .await;
+                            obj["convertedTo"] = json!("coins");
+                        }
+                        "uncommon" => {
+                            let _ = sqlx::query("UPDATE profile SET coins = coins + 10 WHERE user = ?")
+                                .bind(&key)
+                                .execute(&mut *tx)
+                                .await;
+                            obj["convertedTo"] = json!("coins");
+                        }
+                        "mythic" => {
+                            let _ = sqlx::query("UPDATE profile SET wc_mythic = wc_mythic + 1 WHERE user = ?")
+                                .bind(&key)
+                                .execute(&mut *tx)
+                                .await;
+                            obj["convertedTo"] = json!("wildcard");
+                        }
+                        _ => {
+                            let _ = sqlx::query("UPDATE profile SET wc_rare = wc_rare + 1 WHERE user = ?")
+                                .bind(&key)
+                                .execute(&mut *tx)
+                                .await;
+                            obj["convertedTo"] = json!("wildcard");
+                        }
+                    }
+                } else {
+                    let _ = sqlx::query(
+                        "INSERT INTO cards (user, set_code, card_number, name, rarity, count) VALUES (?, ?, ?, ?, ?, 1) \
+                         ON CONFLICT(user, set_code, card_number) DO UPDATE SET count = count + 1",
+                    )
+                    .bind(&key)
+                    .bind(&c.set_code)
+                    .bind(&c.card_number)
+                    .bind(&c.name)
+                    .bind(rarity)
+                    .execute(&mut *tx)
+                    .await;
+                }
+            }
+            cards_out.push(obj);
+        }
+        let _ = sqlx::query(
+            "INSERT INTO stats (user, counter, value) VALUES (?, 'packs_opened', 1) \
+             ON CONFLICT(user, counter) DO UPDATE SET value = value + 1",
+        )
+        .bind(&key)
+        .execute(&mut *tx)
+        .await;
+        if let Err(e) = tx.commit().await {
+            return Outcome::error(INTERNAL_ERROR, e.to_string());
+        }
+        let (_, prof) = self.profile_json(user).await;
+        Outcome::Result(json!({
+            "setCode": set_code,
+            "cards": cards_out,
+            "profile": prof,
+            "coins": prof["coins"],
+        }))
+    }
+
+    async fn rpc_career_daily(&self, user: &str) -> Outcome {
+        let key = user_key(user);
+        let (day, _) = crate::career::utc_day_and_week(now_ms());
+        let row = sqlx::query("SELECT wins, games, person_games FROM daily WHERE user = ? AND day = ?")
+            .bind(&key)
+            .bind(&day)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten();
+        let (wins, games, person_games) = match row {
+            Some(r) => (
+                r.try_get::<i64, _>(0).unwrap_or(0),
+                r.try_get::<i64, _>(1).unwrap_or(0),
+                r.try_get::<i64, _>(2).unwrap_or(0),
+            ),
+            None => (0, 0, 0),
+        };
+        let data = self.content();
+        let ladder: Vec<i64> = data
+            .rewards
+            .get("dailyWinCoins")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_i64).collect())
+            .filter(|v: &Vec<i64>| !v.is_empty())
+            .unwrap_or_else(|| vec![30, 25, 25, 20, 20, 15, 15, 10, 10, 10]);
+        let first_win_xp = data.rewards.get("firstWinXp").and_then(Value::as_i64).unwrap_or(60);
+        let first_person_xp = data.rewards.get("firstPersonGameXp").and_then(Value::as_i64).unwrap_or(40);
+        Outcome::Result(json!({
+            "day": day,
+            "wins": wins,
+            "games": games,
+            "winCoins": ladder,
+            "nextWin": wins + 1,
+            "firstWinPaid": wins > 0,
+            "firstPersonGamePaid": person_games > 0,
+            "firstWinXp": first_win_xp,
+            "firstPersonGameXp": first_person_xp,
+        }))
+    }
+
+    async fn rpc_career_weekly(&self, user: &str) -> Outcome {
+        let key = user_key(user);
+        let (_, week) = crate::career::utc_day_and_week(now_ms());
+        let wins: i64 = sqlx::query_scalar("SELECT wins FROM weekly WHERE user = ? AND week = ?")
+            .bind(&key)
+            .bind(&week)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(0);
+        let goals = [5i64, 10, 15];
+        let next_goal = goals.into_iter().find(|&g| g > wins).unwrap_or(0);
+        Outcome::Result(json!({
+            "week": week,
+            "wins": wins,
+            "goals": goals,
+            "nextGoal": next_goal,
+        }))
+    }
+
+    async fn rpc_career_set_progress(&self, user: &str, catalog: Option<&Catalog>) -> Outcome {
+        let Some(cat) = catalog else {
+            return Outcome::Result(json!([]));
+        };
+        let key = user_key(user);
+        let rows = sqlx::query("SELECT DISTINCT set_code, name FROM cards WHERE user = ?")
+            .bind(&key)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap_or_default();
+        let mut owned_names: HashSet<String> = HashSet::new();
+        let mut set_codes: Vec<String> = Vec::new();
+        let mut seen_sets: HashSet<String> = HashSet::new();
+        for r in rows {
+            let sc: String = r.try_get(0).unwrap_or_default();
+            let name: String = r.try_get(1).unwrap_or_default();
+            owned_names.insert(name);
+            if !sc.is_empty() && seen_sets.insert(sc.to_ascii_lowercase()) {
+                set_codes.push(sc);
+            }
+        }
+        let mut out: Vec<(f64, String, Value)> = Vec::new();
+        for sc in set_codes {
+            let Some((set_name, names)) = cat.set_nonbasic_names(&sc).await else { continue };
+            let total = names.len();
+            if total == 0 {
+                continue;
+            }
+            let owned = names.iter().filter(|n| owned_names.contains(*n)).count();
+            let ratio = owned as f64 / total as f64;
+            out.push((
+                ratio,
+                set_name.clone(),
+                json!({
+                    "setCode": sc,
+                    "name": set_name,
+                    "owned": owned,
+                    "total": total,
+                }),
+            ));
+        }
+        out.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        Outcome::Result(Value::Array(out.into_iter().map(|(_, _, v)| v).collect()))
+    }
+
+    async fn load_campaign_progress(&self, user_key: &str) -> HashMap<String, HashMap<String, String>> {
+        let rows = sqlx::query("SELECT campaign, node, COALESCE(choice, '') FROM campaign_nodes WHERE user = ?")
+            .bind(user_key)
+            .fetch_all(&self.pool)
+            .await
+            .unwrap_or_default();
+        let mut progress: HashMap<String, HashMap<String, String>> = HashMap::new();
+        for r in rows {
+            let camp: String = r.try_get(0).unwrap_or_default();
+            let node: String = r.try_get(1).unwrap_or_default();
+            let choice: String = r.try_get(2).unwrap_or_default();
+            progress.entry(camp).or_default().insert(node, choice);
+        }
+        progress
+    }
+
+    async fn rpc_career_campaigns(&self, user: &str) -> Outcome {
+        let key = user_key(user);
+        let data = self.content();
+        let progress = self.load_campaign_progress(&key).await;
+        let mut views = Vec::with_capacity(data.campaigns.len());
+
+        for camp in &data.campaigns {
+            let cid = camp.get("id").and_then(Value::as_str).unwrap_or("");
+            let done_map = progress.get(cid);
+            let empty_map = HashMap::new();
+            let done = done_map.unwrap_or(&empty_map);
+            let missing = campaign_missing(camp, &data.campaigns, &progress);
+            let is_open = missing.is_empty();
+            let bosses_beaten = campaign_bosses(camp, done);
+            let mut done_count = 0i64;
+            let mut total_count = 0i64;
+            let mut chapters_view = Vec::new();
+
+            if let Some(chapters) = camp.get("chapters").and_then(Value::as_array) {
+                for ch in chapters {
+                    let mut all_nodes_done = true;
+                    let mut nodes_view = Vec::new();
+                    if let Some(nodes) = ch.get("nodes").and_then(Value::as_array) {
+                        for node in nodes {
+                            let nid = node.get("id").and_then(Value::as_str).unwrap_or("");
+                            let mut nv = serde_json::Map::new();
+                            for f in [
+                                "id",
+                                "type",
+                                "name",
+                                "text",
+                                "boss",
+                                "requires",
+                                "reward",
+                                "options",
+                                "lesson",
+                                "tips",
+                                "sideboard",
+                                "hint",
+                            ] {
+                                if let Some(val) = node.get(f) {
+                                    nv.insert(f.into(), val.clone());
+                                }
+                            }
+                            if let Some(opp) = node.get("opponent").filter(|v| v.is_object()) {
+                                if let Some(sk) = opp.get("skill") {
+                                    nv.insert("skill".into(), sk.clone());
+                                }
+                                if let Some(tw) = opp.get("twists") {
+                                    nv.insert("twists".into(), tw.clone());
+                                }
+                                if let Some(dk) = opp.get("deck").and_then(Value::as_str) {
+                                    if let Some(cover) = data
+                                        .cover_of_deck(&format!("campaigns/decks/{dk}"))
+                                        .or_else(|| data.cover_of_deck(dk))
+                                    {
+                                        nv.insert("cover".into(), cover);
+                                    }
+                                }
+                                if let Some(oname) = opp.get("name") {
+                                    nv.insert("opponentName".into(), oname.clone());
+                                }
+                                if let Some(b) = node.get("before") {
+                                    nv.insert("before".into(), b.clone());
+                                }
+                                if let Some(a) = node.get("after") {
+                                    nv.insert("after".into(), a.clone());
+                                }
+                                let deck_name = if node.get("deck").is_some_and(|v| !v.is_null()) {
+                                    node.get("deckName")
+                                } else {
+                                    ch.get("deckName")
+                                };
+                                if let Some(dn) = deck_name {
+                                    nv.insert("deckName".into(), dn.clone());
+                                }
+                                let gtype = node
+                                    .get("gameType")
+                                    .and_then(Value::as_str)
+                                    .or_else(|| camp.get("gameType").and_then(Value::as_str))
+                                    .unwrap_or("Two Player Duel");
+                                nv.insert("gameType".into(), json!(gtype));
+                                let wins_needed = node.get("winsNeeded").and_then(Value::as_i64).unwrap_or(1).max(1);
+                                nv.insert("winsNeeded".into(), json!(wins_needed));
+                            }
+                            if let Some(opps) = node.get("opponents").and_then(Value::as_array) {
+                                if !opps.is_empty() {
+                                    let others: Vec<Value> = opps
+                                        .iter()
+                                        .map(|other| {
+                                            let mut s = serde_json::Map::new();
+                                            if let Some(n) = other.get("name") {
+                                                s.insert("name".into(), n.clone());
+                                            }
+                                            if let Some(sk) = other.get("skill") {
+                                                s.insert("skill".into(), sk.clone());
+                                            }
+                                            if let Some(dk) = other.get("deck").and_then(Value::as_str) {
+                                                if let Some(cover) = data
+                                                    .cover_of_deck(&format!("campaigns/decks/{dk}"))
+                                                    .or_else(|| data.cover_of_deck(dk))
+                                                {
+                                                    s.insert("cover".into(), cover);
+                                                }
+                                            }
+                                            Value::Object(s)
+                                        })
+                                        .collect();
+                                    nv.insert("others".into(), Value::Array(others));
+                                }
+                            }
+                            if let Some(trial) = node.get("trial").filter(|v| v.is_object()) {
+                                let obj = trial.get("objective").and_then(Value::as_str).unwrap_or("win");
+                                nv.insert("objective".into(), json!(obj));
+                            }
+                            if let Some(choice) = done.get(nid) {
+                                nv.insert("state".into(), json!("done"));
+                                if !choice.is_empty() {
+                                    nv.insert("choice".into(), json!(choice));
+                                }
+                                done_count += 1;
+                            } else {
+                                let st = if is_open && campaign_node_open(node, done) { "open" } else { "locked" };
+                                nv.insert("state".into(), json!(st));
+                                all_nodes_done = false;
+                            }
+                            total_count += 1;
+                            nodes_view.push(Value::Object(nv));
+                        }
+                    }
+                    let mut cv = serde_json::Map::new();
+                    for f in ["id", "name", "color", "text", "deckName", "unlockSet"] {
+                        if let Some(val) = ch.get(f) {
+                            cv.insert(f.into(), val.clone());
+                        }
+                    }
+                    cv.insert("done".into(), json!(all_nodes_done));
+                    cv.insert("nodes".into(), Value::Array(nodes_view));
+                    chapters_view.push(Value::Object(cv));
+                }
+            }
+
+            let mut cv = serde_json::Map::new();
+            for f in [
+                "id", "name", "text", "prologue", "school", "format", "order", "colors", "summary", "deckType",
+                "gameType", "requires",
+            ] {
+                if let Some(val) = camp.get(f) {
+                    cv.insert(f.into(), val.clone());
+                }
+            }
+            cv.insert("open".into(), json!(is_open));
+            cv.insert("missing".into(), json!(missing));
+            cv.insert("bosses".into(), json!(bosses_beaten));
+            cv.insert("chapters".into(), Value::Array(chapters_view));
+            cv.insert("done".into(), json!(done_count));
+            cv.insert("total".into(), json!(total_count));
+            views.push(Value::Object(cv));
+        }
+
+        Outcome::Result(Value::Array(views))
+    }
+
+    async fn apply_campaign_reward(
+        &self,
+        user_key: &str,
+        reward: Option<&Value>,
+        unlock_set: Option<&str>,
+        now: i64,
+    ) -> (i64, i64, i64, Option<String>) {
+        let mut coins = 0i64;
+        let mut xp = 0i64;
+        let mut packs = 0i64;
+        let mut unlocked_set = None;
+        if let Some(r) = reward.and_then(Value::as_object) {
+            coins = r.get("coins").and_then(Value::as_i64).unwrap_or(0);
+            xp = r.get("xp").and_then(Value::as_i64).unwrap_or(0);
+            packs = r.get("packs").and_then(Value::as_i64).unwrap_or(0);
+            if coins > 0 || xp > 0 || packs > 0 {
+                let _ = sqlx::query(
+                    "UPDATE profile SET coins = coins + ?, xp = xp + ?, pack_tokens = pack_tokens + ? WHERE user = ?",
+                )
+                .bind(coins)
+                .bind(xp)
+                .bind(packs)
+                .bind(user_key)
+                .execute(&self.pool)
+                .await;
+            }
+            if let Some(wc) = r.get("wildcard").and_then(Value::as_str) {
+                let col = match wc {
+                    "common" => Some("wc_common"),
+                    "uncommon" => Some("wc_uncommon"),
+                    "rare" => Some("wc_rare"),
+                    "mythic" => Some("wc_mythic"),
+                    _ => None,
+                };
+                if let Some(col) = col {
+                    let q = format!("UPDATE profile SET {col} = {col} + 1 WHERE user = ?");
+                    let _ = sqlx::query(&q).bind(user_key).execute(&self.pool).await;
+                }
+            }
+            if let Some(us) = r.get("unlockSet").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                unlocked_set = Some(us.to_string());
+            }
+        }
+        if unlocked_set.is_none() {
+            if let Some(us) = unlock_set.filter(|s| !s.is_empty()) {
+                unlocked_set = Some(us.to_string());
+            }
+        }
+        if let Some(ref us) = unlocked_set {
+            let _ = sqlx::query("INSERT OR IGNORE INTO set_unlocks (user, set_code, at) VALUES (?, ?, ?)")
+                .bind(user_key)
+                .bind(us)
+                .bind(now)
+                .execute(&self.pool)
+                .await;
+        }
+        (coins, xp, packs, unlocked_set)
+    }
+
+    async fn rpc_career_campaign_choose(&self, user: &str, params: &[Value]) -> Outcome {
+        let key = user_key(user);
+        self.ensure_profile(user).await;
+        let campaign_id = params.first().and_then(Value::as_str).unwrap_or("");
+        let node_id = params.get(1).and_then(Value::as_str).unwrap_or("");
+        let option_id = params.get(2).and_then(Value::as_str).unwrap_or("");
+        let data = self.content();
+        let Some((camp, _chapter, node)) = data.find_campaign_node(campaign_id, node_id) else {
+            return Outcome::error(INVALID_PARAMS, format!("There is no node {node_id} in {campaign_id}."));
+        };
+        if node.get("type").and_then(Value::as_str) != Some("choice") {
+            return Outcome::error(INVALID_PARAMS, "That node isn't a choice.");
+        }
+        let progress = self.load_campaign_progress(&key).await;
+        if !campaign_missing(camp, &data.campaigns, &progress).is_empty() {
+            let cname = camp.get("name").and_then(Value::as_str).unwrap_or(campaign_id);
+            return Outcome::error(INVALID_PARAMS, format!("{cname} isn't open yet."));
+        }
+        let empty = HashMap::new();
+        let done = progress.get(campaign_id).unwrap_or(&empty);
+        if done.contains_key(node_id) {
+            return Outcome::error(INVALID_PARAMS, "You already made that choice.");
+        }
+        if !campaign_node_open(node, done) {
+            return Outcome::error(INVALID_PARAMS, "That choice isn't open yet.");
+        }
+        let Some(opt) = node
+            .get("options")
+            .and_then(Value::as_array)
+            .and_then(|arr| arr.iter().find(|o| o.get("id").and_then(Value::as_str) == Some(option_id)))
+        else {
+            return Outcome::error(INVALID_PARAMS, "That isn't one of the options.");
+        };
+        let now = now_ms();
+        let _ = sqlx::query(
+            "INSERT OR IGNORE INTO campaign_nodes (user, campaign, node, done_at, choice) VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(&key)
+        .bind(campaign_id)
+        .bind(node_id)
+        .bind(now)
+        .bind(option_id)
+        .execute(&self.pool)
+        .await;
+        let (coins, xp, packs, unlocked_set) = self.apply_campaign_reward(&key, opt.get("reward"), None, now).await;
+        let title = node.get("name").and_then(Value::as_str).unwrap_or(node_id);
+        let text = opt.get("text").and_then(Value::as_str).unwrap_or("");
+        Outcome::Result(json!({
+            "career": true,
+            "won": true,
+            "coins": coins,
+            "xp": xp,
+            "packs": packs,
+            "mode": {
+                "kind": "campaign",
+                "title": title,
+                "lines": [text],
+                "coins": coins,
+                "xp": xp,
+                "unlockedSet": unlocked_set,
+            },
+        }))
+    }
+
+    /// Updates campaign node progress or gauntlet run state after a standalone match finishes.
+    pub async fn record_mode_outcome(&self, user: &str, kind: &str, opponent: Option<&str>, won: bool, now: i64) {
+        let key = user_key(user);
+        let Some(opp) = opponent else { return };
+        let data = self.content();
+        match kind {
+            "campaign" if won => {
+                let Some(rest) = opp.strip_prefix("campaign:") else { return };
+                let Some((cid, nid)) = rest.split_once(':') else { return };
+                let Some((_camp, chapter, node)) = data.find_campaign_node(cid, nid) else { return };
+                let inserted = sqlx::query(
+                    "INSERT OR IGNORE INTO campaign_nodes (user, campaign, node, done_at, choice) VALUES (?, ?, ?, ?, '')",
+                )
+                .bind(&key)
+                .bind(cid)
+                .bind(nid)
+                .bind(now)
+                .execute(&self.pool)
+                .await
+                .map(|r| r.rows_affected() == 1)
+                .unwrap_or(false);
+                if inserted {
+                    let is_boss = campaign_boss_of(chapter)
+                        .and_then(|b| b.get("id").and_then(Value::as_str))
+                        .is_some_and(|bid| bid == nid);
+                    let ch_unlock = if is_boss { chapter.get("unlockSet").and_then(Value::as_str) } else { None };
+                    let _ = self.apply_campaign_reward(&key, node.get("reward"), ch_unlock, now).await;
+                }
+            }
+            "gauntlet" => {
+                let run_id = opp.strip_prefix("gauntlet:").unwrap_or(opp);
+                crate::gauntlet::record_match_result(&self.pool, &data, &key, run_id, won, now).await;
+            }
+            _ => {}
+        }
     }
 
     async fn rpc_career_export(&self, user: &str) -> Outcome {
@@ -1183,7 +1825,7 @@ impl CareerModesManager {
             return deck.clone();
         }
         let row: Option<String> = sqlx::query_scalar(
-            "SELECT `deck` FROM `career_named_decks` WHERE LOWER(`player`) = ? ORDER BY `active` DESC, `updatedAt` DESC LIMIT 1",
+            "SELECT `deck` FROM `career_decks` WHERE `user` = ? ORDER BY `active` DESC, `updated` DESC LIMIT 1",
         )
         .bind(user_key(user))
         .fetch_optional(&self.pool)
@@ -1934,67 +2576,63 @@ impl CareerModesManager {
     }
 
     async fn rpc_gauntlet_play(&self, user: &str) -> Outcome {
+        let key = user_key(user);
         self.ensure_profile(user).await;
         let data = self.content();
-        let run = self.gauntlet_runs.lock().unwrap().get(&user.to_lowercase()).cloned();
-        let Some(run) = run else {
-            return Outcome::error(INVALID_PARAMS, "No active gauntlet run");
+        let plan = match crate::gauntlet::plan_for_play(&self.pool, &data, &key).await {
+            Ok(pl) => pl,
+            Err(msg) => return Outcome::error(INVALID_PARAMS, msg),
         };
-        let run_id = run["id"].as_str().unwrap_or("gauntlet").to_string();
-        let floor = run["floor"].as_i64().unwrap_or(1).max(1);
-        let commander = run["commander"].as_bool().unwrap_or(false);
-        let player_deck = if deck_has_cards(&run["deck"]) { run["deck"].clone() } else { default_limited_deck("R") };
-        let (boss_name, boss_skill, boss_deck, twists) =
-            if let Some(boss) = data.gauntlet_boss(floor as usize, commander) {
-                let name = boss.get("name").and_then(Value::as_str).unwrap_or("Gauntlet Boss").to_string();
-                let skill = boss.get("skill").and_then(Value::as_i64).unwrap_or((3 + floor).clamp(3, 9));
-                let deck = boss
-                    .get("deck")
-                    .and_then(Value::as_str)
-                    .and_then(|f| data.resolve_deck(f))
-                    .unwrap_or_else(|| default_limited_deck(if floor % 2 == 0 { "B" } else { "G" }));
-                let tw = boss.get("twists").cloned();
-                (name, skill, deck, tw)
-            } else {
-                (
-                    format!("Gauntlet Boss (Floor {floor})"),
-                    (3 + floor).clamp(3, 9),
-                    default_limited_deck(if floor % 2 == 0 { "B" } else { "G" }),
-                    None,
-                )
-            };
+        let commander = plan.commander.is_some();
+        let boss_deck = if let Some(rid) = plan.boss.deck_spec.strip_prefix("roster:") {
+            data.find_opponent(rid)
+                .and_then(|o| o.get("deck").and_then(Value::as_str))
+                .and_then(|f| data.resolve_deck(f))
+        } else {
+            data.resolve_deck(&format!("campaigns/decks/{}", plan.boss.deck_spec))
+                .or_else(|| data.resolve_deck(&plan.boss.deck_spec))
+        }
+        .unwrap_or_else(|| default_limited_deck(if plan.boss_number % 2 == 0 { "B" } else { "G" }));
+        let mut setup = serde_json::Map::new();
+        if let Some(tw) = plan.boss.twists.filter(|v| v.is_object()) {
+            setup.insert("opponent".into(), tw);
+        }
+        if let Some(tw) = plan.player_twists.filter(|v| v.is_object()) {
+            setup.insert("you".into(), tw);
+        }
         let mut options = json!({
             "rollbackTurnsAllowed": false,
             "limited": !commander,
-            "aiSkill": boss_skill,
+            "planeChase": plan.plane_chase,
+            "aiSkill": plan.boss.skill,
             "career": {
                 "user": user,
                 "kind": "gauntlet",
-                "opponent": format!("gauntlet:{run_id}"),
-                "tier": floor,
+                "opponent": format!("gauntlet:{}", plan.run_id),
+                "tier": plan.boss_number,
             },
         });
         if commander {
             options["startingLife"] = json!(40);
         }
-        if let Some(tw) = twists.filter(|v| v.is_object()) {
-            options["setup"] = json!({ "opponent": tw });
+        if !setup.is_empty() {
+            options["setup"] = Value::Object(setup);
         }
-        let game_type = if commander { "Commander Two Player Duel" } else { "Two Player Duel" };
-        let deck_type = if commander { "Constructed - Commander" } else { "Limited" };
+        let game_type = if commander { "Freeform Commander Two Player Duel" } else { "Two Player Duel" };
+        let deck_type = if commander { "Variant Magic - Freeform Unlimited Commander" } else { "Limited" };
         match self.launch_mode_match(
             user,
-            &format!("Gauntlet Floor {floor}: {user} vs {boss_name}"),
+            &format!("Gauntlet {}: {user} vs {}", plan.boss_number, plan.boss.name),
             game_type,
             deck_type,
             options,
-            player_deck,
-            vec![(boss_name, boss_skill, boss_deck)],
+            plan.player_deck,
+            vec![(plan.boss.name, plan.boss.skill, boss_deck)],
         ) {
             Ok((table_id, game_id)) => Outcome::Result(json!({
                 "tableId": table_id,
                 "gameId": game_id,
-                "opponentId": format!("gauntlet:{run_id}"),
+                "opponentId": format!("gauntlet:{}", plan.run_id),
                 "warm": [],
             })),
             Err(err) => err,
@@ -2042,6 +2680,120 @@ impl CareerModesManager {
             Err(err) => err,
         }
     }
+}
+
+fn normalize_career_rarity(rarity: &str, name: &str) -> &'static str {
+    const BASICS: &[&str] = &[
+        "Plains",
+        "Island",
+        "Swamp",
+        "Mountain",
+        "Forest",
+        "Wastes",
+        "Snow-Covered Plains",
+        "Snow-Covered Island",
+        "Snow-Covered Swamp",
+        "Snow-Covered Mountain",
+        "Snow-Covered Forest",
+        "Snow-Covered Wastes",
+    ];
+    if BASICS.contains(&name) {
+        return "land";
+    }
+    match rarity.to_ascii_uppercase().as_str() {
+        "LAND" => "land",
+        "UNCOMMON" => "uncommon",
+        "RARE" | "SPECIAL" | "BONUS" => "rare",
+        "MYTHIC" => "mythic",
+        _ => "common",
+    }
+}
+
+fn campaign_boss_of(chapter: &Value) -> Option<&Value> {
+    let nodes = chapter.get("nodes").and_then(Value::as_array)?;
+    nodes.iter().find(|n| n.get("boss").and_then(Value::as_bool).unwrap_or(false)).or_else(|| nodes.last())
+}
+
+fn campaign_bosses(camp: &Value, done: &HashMap<String, String>) -> i64 {
+    let Some(chapters) = camp.get("chapters").and_then(Value::as_array) else { return 0 };
+    let mut count = 0i64;
+    for ch in chapters {
+        if let Some(boss_id) = campaign_boss_of(ch).and_then(|b| b.get("id").and_then(Value::as_str)) {
+            if done.contains_key(boss_id) {
+                count += 1;
+            }
+        }
+    }
+    count
+}
+
+fn campaign_finished(camp: &Value, done: &HashMap<String, String>) -> bool {
+    let Some(chapters) = camp.get("chapters").and_then(Value::as_array).filter(|c| !c.is_empty()) else {
+        return false;
+    };
+    for ch in chapters {
+        if let Some(nodes) = ch.get("nodes").and_then(Value::as_array) {
+            for n in nodes {
+                let nid = n.get("id").and_then(Value::as_str).unwrap_or("");
+                if !done.contains_key(nid) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+fn campaign_missing(camp: &Value, all: &[Value], progress: &HashMap<String, HashMap<String, String>>) -> Vec<String> {
+    let mut missing = Vec::new();
+    let Some(reqs) = camp.get("requires").and_then(Value::as_array) else { return missing };
+    let empty = HashMap::new();
+    for req in reqs {
+        let Some(req_str) = req.as_str() else { continue };
+        let mut held = false;
+        for alt in req_str.split('|') {
+            let (id, needed) = match alt.split_once('@') {
+                Some((i, n)) => (i.trim(), n.trim().parse::<i64>().ok()),
+                None => (alt.trim(), None),
+            };
+            let Some(other) = all.iter().find(|c| c.get("id").and_then(Value::as_str) == Some(id)) else {
+                continue;
+            };
+            let other_done = progress.get(id).unwrap_or(&empty);
+            let ok = match needed {
+                Some(n) => campaign_bosses(other, other_done) >= n,
+                None => campaign_finished(other, other_done),
+            };
+            if ok {
+                held = true;
+                break;
+            }
+        }
+        if !held {
+            missing.push(req_str.to_string());
+        }
+    }
+    missing
+}
+
+fn campaign_node_open(node: &Value, done: &HashMap<String, String>) -> bool {
+    let Some(reqs) = node.get("requires").and_then(Value::as_array) else { return true };
+    for req in reqs {
+        let Some(req_str) = req.as_str() else { continue };
+        match req_str.split_once(':') {
+            Some((id, choice)) => {
+                if done.get(id).map(String::as_str) != Some(choice) {
+                    return false;
+                }
+            }
+            None => {
+                if !done.contains_key(req_str) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
 }
 
 fn deck_has_cards(deck: &Value) -> bool {
@@ -2424,7 +3176,7 @@ async fn migrate_legacy_career_profile(pool: &SqlitePool) -> anyhow::Result<()> 
         .execute(pool)
         .await?;
         if let Some(deck_id) = active_deck_id.filter(|s| !s.trim().is_empty()) {
-            let _ = sqlx::query("UPDATE `career_named_decks` SET `active` = 1 WHERE `id` = ? AND LOWER(`player`) = ?")
+            let _ = sqlx::query("UPDATE `career_decks` SET `active` = 1 WHERE `id` = ? AND `user` = ?")
                 .bind(deck_id)
                 .bind(&key)
                 .execute(pool)
@@ -2467,15 +3219,26 @@ mod tests {
         let did = d["id"].as_str().unwrap().to_string();
         assert!(matches!(cm.call(&alice, &req("careerSelectDeck", vec![json!(did)]), None).await, Outcome::Result(_)));
 
-        // Gauntlet start -> move -> pick -> abandon
-        assert!(matches!(
-            cm.call(&alice, &req("careerGauntletStart", vec![json!({})]), None).await,
-            Outcome::Result(_)
-        ));
-        let Outcome::Result(moved) = cm.call(&alice, &req("careerGauntletMove", vec![json!("n2")]), None).await else {
+        // Gauntlet start -> pick -> move -> abandon (persisted in SQLite `runs`)
+        sqlx::query("INSERT OR REPLACE INTO profile (user, created, starter, coins) VALUES ('alice', 1, '', 200)")
+            .execute(cm.pool())
+            .await
+            .unwrap();
+        let Outcome::Result(started) = cm.call(&alice, &req("careerGauntletStart", vec![json!({})]), None).await else {
+            panic!("expected gauntlet start");
+        };
+        assert_eq!(started["state"], json!("active"));
+        let opts: Vec<Value> =
+            started["offer"]["options"].as_array().unwrap().iter().take(2).map(|o| o["id"].clone()).collect();
+        let Outcome::Result(picked) = cm.call(&alice, &req("careerGauntletPick", vec![json!(opts)]), None).await else {
+            panic!("expected gauntlet pick");
+        };
+        let first_node = picked["choices"][0].as_str().unwrap().to_string();
+        let Outcome::Result(moved) = cm.call(&alice, &req("careerGauntletMove", vec![json!(first_node)]), None).await
+        else {
             panic!("expected moved");
         };
-        assert_eq!(moved["currentNode"], json!("n2"));
+        assert_eq!(moved["at"], json!(first_node));
         assert!(matches!(cm.call(&alice, &req("careerGauntletAbandon", vec![]), None).await, Outcome::Result(_)));
 
         // Career Limited start -> coach -> pick
@@ -2707,8 +3470,21 @@ mod tests {
         sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
 
         // Start active Gauntlet and Limited runs so their play RPCs launch real matches
+        cm.ensure_profile("Alice").await;
+        sqlx::query("UPDATE profile SET coins = 200 WHERE user = 'alice'").execute(cm.pool()).await.unwrap();
+        let Outcome::Result(g_started) = cm.call(&alice, &req("careerGauntletStart", vec![json!({})]), None).await
+        else {
+            panic!("expected careerGauntletStart");
+        };
+        let g_picks: Vec<Value> =
+            g_started["offer"]["options"].as_array().unwrap().iter().take(2).map(|o| o["id"].clone()).collect();
+        let Outcome::Result(g_picked) = cm.call(&alice, &req("careerGauntletPick", vec![json!(g_picks)]), None).await
+        else {
+            panic!("expected careerGauntletPick");
+        };
+        let g_first = g_picked["choices"][0].as_str().unwrap().to_string();
         assert!(matches!(
-            cm.call(&alice, &req("careerGauntletStart", vec![json!({})]), None).await,
+            cm.call(&alice, &req("careerGauntletMove", vec![json!(g_first)]), None).await,
             Outcome::Result(_)
         ));
         assert!(matches!(
@@ -2870,6 +3646,350 @@ mod tests {
             panic!("expected adminContentPackReload");
         };
         assert!(reloaded.is_array());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn career_opponents_views_include_win_coins_and_order() {
+        let dir = crate::career_content::resolve_career_dir().expect("career dir");
+        let data = CareerData::load(Some(&dir), None);
+        let views = data.build_views();
+        let opps = views["opponents"].as_array().expect("opponents array");
+        assert!(!opps.is_empty());
+        for entry in opps {
+            let v = &entry["view"];
+            let tier = v["tier"].as_i64().unwrap();
+            let expected = match tier {
+                1 => 25,
+                2 => 30,
+                3 => 35,
+                4 => 45,
+                _ => 60,
+            };
+            assert_eq!(v["winCoins"], json!(expected), "opponent {}", v["id"]);
+            assert!(v["pips"].as_i64().unwrap() >= 1);
+            assert!(v["pips"].as_i64().unwrap() <= 5);
+            assert_eq!(entry["nemesis"]["bounty"], json!(40));
+        }
+        // Within tier 1 non-rival non-raid, easiest (highest measured) comes first
+        let t1_ids: Vec<&str> = opps
+            .iter()
+            .filter(|e| e["view"]["tier"] == 1 && e["view"]["rivalChapter"].is_null() && e["view"]["raid"].is_null())
+            .filter_map(|e| e["view"]["id"].as_str())
+            .collect();
+        assert!(t1_ids.len() >= 2);
+        let m0 = data.find_opponent(t1_ids[0]).unwrap()["measured"].as_i64().unwrap_or(50);
+        let m1 = data.find_opponent(t1_ids[1]).unwrap()["measured"].as_i64().unwrap_or(50);
+        assert!(m0 >= m1, "expected easiest first: {m0} >= {m1}");
+    }
+
+    #[tokio::test]
+    async fn career_weekly_and_daily_read_real_db_tables() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions).await.unwrap();
+        let alice = Caller { user: Some("Alice".into()), account: true, connection: 1, ..Caller::default() };
+        let (day, week) = crate::career::utc_day_and_week(now_ms());
+
+        sqlx::query("INSERT INTO weekly (user, week, wins) VALUES ('alice', ?, 7)")
+            .bind(&week)
+            .execute(cm.pool())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO daily (user, day, wins, games, person_games) VALUES ('alice', ?, 3, 5, 1)")
+            .bind(&day)
+            .execute(cm.pool())
+            .await
+            .unwrap();
+
+        let Outcome::Result(w) = cm.call(&alice, &req("careerWeekly", vec![]), None).await else {
+            panic!("expected careerWeekly");
+        };
+        assert_eq!(w["week"], json!(week));
+        assert_eq!(w["wins"], json!(7));
+        assert_eq!(w["goals"], json!([5, 10, 15]));
+        assert_eq!(w["nextGoal"], json!(10));
+
+        let Outcome::Result(d) = cm.call(&alice, &req("careerDaily", vec![]), None).await else {
+            panic!("expected careerDaily");
+        };
+        assert_eq!(d["day"], json!(day));
+        assert_eq!(d["wins"], json!(3));
+        assert_eq!(d["games"], json!(5));
+        assert_eq!(d["nextWin"], json!(4));
+        assert_eq!(d["firstWinPaid"], json!(true));
+        assert_eq!(d["firstPersonGamePaid"], json!(true));
+        assert_eq!(d["winCoins"], json!([30, 25, 25, 20, 20, 15, 15, 10, 10, 10]));
+    }
+
+    #[tokio::test]
+    async fn career_campaigns_compute_school_open_and_node_states() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions).await.unwrap();
+        let alice = Caller { user: Some("Alice".into()), account: true, connection: 1, ..Caller::default() };
+
+        // Seed 3 chapter bosses of five-paths (which unlocks Pioneer school via five-paths@3)
+        let data = cm.content();
+        let fp = data.find_campaign("five-paths").expect("five-paths campaign");
+        let mut seeded = 0;
+        for ch in fp["chapters"].as_array().unwrap().iter().take(3) {
+            let boss_id = campaign_boss_of(ch).unwrap()["id"].as_str().unwrap();
+            sqlx::query("INSERT INTO campaign_nodes (user, campaign, node, done_at, choice) VALUES ('alice', 'five-paths', ?, 1, '')")
+                .bind(boss_id)
+                .execute(cm.pool())
+                .await
+                .unwrap();
+            seeded += 1;
+        }
+        assert_eq!(seeded, 3);
+
+        let Outcome::Result(camps) = cm.call(&alice, &req("careerCampaigns", vec![]), None).await else {
+            panic!("expected careerCampaigns");
+        };
+        let list = camps.as_array().unwrap();
+        let pioneer = list.iter().find(|c| c["id"] == "pioneer").expect("pioneer school");
+        assert_eq!(pioneer["open"], json!(true));
+        assert_eq!(pioneer["missing"], json!([]));
+        let fp_view = list.iter().find(|c| c["id"] == "five-paths").expect("five-paths");
+        assert_eq!(fp_view["bosses"], json!(3));
+        assert_eq!(fp_view["done"], json!(3));
+        // Vintage should still be locked
+        let vintage = list.iter().find(|c| c["id"] == "vintage").expect("vintage school");
+        assert_eq!(vintage["open"], json!(false));
+        assert!(!vintage["missing"].as_array().unwrap().is_empty());
+        // Check a pioneer first node is open
+        let first_state = pioneer["chapters"][0]["nodes"][0]["state"].as_str().unwrap();
+        assert_eq!(first_state, "open");
+    }
+
+    #[tokio::test]
+    async fn career_gauntlet_state_start_pick_move_abandon_persists_in_runs() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions).await.unwrap();
+        let alice = Caller { user: Some("Alice".into()), account: true, connection: 1, ..Caller::default() };
+
+        let Outcome::Result(st0) = cm.call(&alice, &req("careerGauntlet", vec![]), None).await else {
+            panic!("expected careerGauntlet");
+        };
+        assert_eq!(st0["entryCoins"], json!(50));
+        assert_eq!(st0["maxWins"], json!(8));
+        assert!(st0["modes"].as_array().unwrap().len() >= 3);
+        assert!(st0["variants"].as_array().unwrap().len() >= 5);
+        assert!(st0["run"].is_null());
+
+        sqlx::query("UPDATE profile SET coins = 120 WHERE user = 'alice'").execute(cm.pool()).await.unwrap();
+        let Outcome::Result(run) = cm
+            .call(&alice, &req("careerGauntletStart", vec![json!({"mode": "map", "variant": "jumpstart"})]), None)
+            .await
+        else {
+            panic!("expected careerGauntletStart");
+        };
+        assert_eq!(run["state"], json!("active"));
+        assert_eq!(run["offer"]["kind"], json!("start"));
+        assert_eq!(run["offer"]["pick"], json!(2));
+        assert!(run["map"].as_array().unwrap().len() >= 4);
+        let coins_after: i64 =
+            sqlx::query_scalar("SELECT coins FROM profile WHERE user = 'alice'").fetch_one(cm.pool()).await.unwrap();
+        assert_eq!(coins_after, 70);
+
+        let pack_ids: Vec<Value> =
+            run["offer"]["options"].as_array().unwrap().iter().take(2).map(|o| o["id"].clone()).collect();
+        let Outcome::Result(picked) = cm.call(&alice, &req("careerGauntletPick", vec![json!(pack_ids)]), None).await
+        else {
+            panic!("expected careerGauntletPick");
+        };
+        assert_eq!(picked["deckSize"], json!(40));
+        let first_node = picked["choices"][0].as_str().unwrap().to_string();
+        let Outcome::Result(moved) = cm.call(&alice, &req("careerGauntletMove", vec![json!(first_node)]), None).await
+        else {
+            panic!("expected careerGauntletMove");
+        };
+        assert_eq!(moved["at"], json!(first_node));
+        assert!(moved["next"].is_object());
+
+        let Outcome::Result(ab) = cm.call(&alice, &req("careerGauntletAbandon", vec![]), None).await else {
+            panic!("expected careerGauntletAbandon");
+        };
+        assert_eq!(ab["state"], json!("abandoned"));
+
+        let Outcome::Result(st1) = cm.call(&alice, &req("careerGauntlet", vec![]), None).await else {
+            panic!("expected careerGauntlet after abandon");
+        };
+        assert!(st1["run"].is_null());
+        assert_eq!(st1["recent"].as_array().unwrap().len(), 1);
+        assert_eq!(st1["recent"][0]["state"], json!("abandoned"));
+    }
+
+    #[tokio::test]
+    async fn career_shop_filters_boosters_excludes_guru_and_buy_pack_adds_cards_and_uses_tokens() {
+        let dir = std::env::temp_dir().join(format!("playmat-shop-cat-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cat_path = dir.join("catalog.sqlite");
+        {
+            use sqlx::sqlite::SqliteConnectOptions;
+            use sqlx::ConnectOptions;
+            let mut db =
+                SqliteConnectOptions::new().filename(&cat_path).create_if_missing(true).connect().await.unwrap();
+            for sql in [
+                "CREATE TABLE meta (key TEXT PRIMARY KEY, value BLOB NOT NULL)",
+                "INSERT INTO meta (key, value) VALUES ('stamp', X'353A31')",
+                "CREATE TABLE printings (id INTEGER PRIMARY KEY, set_code TEXT NOT NULL, card_number TEXT NOT NULL, name TEXT NOT NULL, view BLOB NOT NULL, rarity TEXT NOT NULL, extra_deck INTEGER NOT NULL, mass_land_destruction INTEGER NOT NULL, extra_turn INTEGER NOT NULL, identity INTEGER NOT NULL, commander_flags INTEGER NOT NULL)",
+                "CREATE TABLE sets (code TEXT PRIMARY KEY, standard_legal INTEGER NOT NULL, release_date INTEGER NOT NULL)",
+                "CREATE TABLE results (method TEXT PRIMARY KEY, json TEXT NOT NULL)",
+                "CREATE TABLE cards (ord INTEGER PRIMARY KEY, printing INTEGER NOT NULL, name_rank INTEGER NOT NULL, name TEXT NOT NULL, set_code TEXT NOT NULL, card_number TEXT NOT NULL, card_number_int INTEGER NOT NULL, rarity TEXT NOT NULL, types TEXT, subtypes TEXT, supertypes TEXT, mana_value INTEGER NOT NULL, colors INTEGER NOT NULL, identity INTEGER NOT NULL, various_art INTEGER NOT NULL, double_faced INTEGER NOT NULL, modal_double_faced INTEGER NOT NULL, search_names TEXT NOT NULL, search_rules TEXT NOT NULL, search_types TEXT NOT NULL)",
+                "CREATE TABLE enums (kind TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, include_in_search INTEGER NOT NULL, PRIMARY KEY (kind, position))",
+                "CREATE TABLE format_sets (format TEXT NOT NULL, position INTEGER NOT NULL, set_code TEXT NOT NULL, PRIMARY KEY (format, position))",
+                "CREATE TABLE formats (name TEXT PRIMARY KEY, plain INTEGER NOT NULL, title TEXT, short_name TEXT, deck_min INTEGER, sideboard_min INTEGER)",
+                "CREATE TABLE format_cards (format TEXT NOT NULL, list TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY (format, list, position))",
+                "CREATE TABLE brackets (list TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (list, value))",
+                "CREATE TABLE booster_sets (code TEXT PRIMARY KEY, name TEXT NOT NULL, has_boosters INTEGER NOT NULL, num_common INTEGER NOT NULL, num_uncommon INTEGER NOT NULL, num_rare INTEGER NOT NULL, num_land INTEGER NOT NULL, ratio_mythic REAL NOT NULL, has_basic_lands INTEGER NOT NULL)",
+                "CREATE TABLE cubes (name TEXT PRIMARY KEY, cards_json TEXT NOT NULL)",
+                "INSERT INTO results (method, json) VALUES ('getBasicLandSets', '[]')",
+                "INSERT INTO booster_sets VALUES ('FDN', 'Foundations', 1, 2, 1, 1, 0, 8.0, 1)",
+                "INSERT INTO cards VALUES (1, 1, 1, 'Alpha Hero', 'FDN', '1', 1, 'MYTHIC', 'Creature', 'Human', 'Legendary', 3, 1, 1, 0, 0, 0, '', '', '')",
+                "INSERT INTO cards VALUES (2, 2, 1, 'Common Bear', 'FDN', '2', 2, 'COMMON', 'Creature', 'Bear', '', 2, 16, 16, 0, 0, 0, '', '', '')",
+                "INSERT INTO cards VALUES (3, 3, 1, 'Common Elf', 'FDN', '3', 3, 'COMMON', 'Creature', 'Elf', '', 1, 16, 16, 0, 0, 0, '', '', '')",
+                "INSERT INTO cards VALUES (4, 4, 1, 'Uncommon Owl', 'FDN', '4', 4, 'UNCOMMON', 'Creature', 'Bird', '', 2, 2, 2, 0, 0, 0, '', '', '')",
+            ] {
+                sqlx::query(sql).execute(&mut db).await.unwrap();
+            }
+            let exp_json = json!([
+                {"setCode": "PGRU", "name": "Guru", "releaseDate": 631238400000i64, "type": "PROMOTIONAL", "hasBoosters": false, "hasBasicLands": true},
+                {"setCode": "FDN", "name": "Foundations", "releaseDate": 1731628800000i64, "type": "CORE", "hasBoosters": true, "hasBasicLands": true},
+                {"setCode": "BBD", "name": "Battlebond", "releaseDate": 1528416000000i64, "type": "SUPPLEMENTAL", "hasBoosters": true, "hasBasicLands": true}
+            ])
+            .to_string();
+            sqlx::query("INSERT INTO results (method, json) VALUES ('getExpansionSets', ?)")
+                .bind(exp_json)
+                .execute(&mut db)
+                .await
+                .unwrap();
+        }
+        let catalog = Catalog::open(&cat_path).await.unwrap();
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions).await.unwrap();
+        let alice = Caller { user: Some("Alice".into()), account: true, connection: 1, ..Caller::default() };
+
+        let Outcome::Result(shop_locked) = cm.call(&alice, &req("careerShop", vec![]), Some(&catalog)).await else {
+            panic!("expected careerShop");
+        };
+        let locked_sets = shop_locked.as_array().unwrap();
+        assert!(!locked_sets.iter().any(|s| s["setCode"] == "PGRU"), "Guru must be excluded");
+        // FDN is gated by the Limited campaign chapter until unlocked in set_unlocks
+        assert_eq!(locked_sets[0]["setCode"], json!("BBD"));
+        assert_eq!(locked_sets[0]["category"], json!("commander"));
+        assert_eq!(locked_sets[1]["setCode"], json!("FDN"));
+        assert_eq!(locked_sets[1]["locked"], json!(true));
+        assert!(locked_sets[1]["unlockedBy"].as_str().is_some_and(|s| !s.is_empty()));
+
+        // Unlock FDN and confirm it sorts newest-first ahead of BBD
+        sqlx::query("INSERT INTO set_unlocks (user, set_code, at) VALUES ('alice', 'FDN', 1)")
+            .execute(cm.pool())
+            .await
+            .unwrap();
+        let Outcome::Result(shop) = cm.call(&alice, &req("careerShop", vec![]), Some(&catalog)).await else {
+            panic!("expected careerShop");
+        };
+        let sets = shop.as_array().unwrap();
+        assert_eq!(sets[0]["setCode"], json!("FDN"));
+        assert_eq!(sets[0]["price"], json!(100));
+        assert_eq!(sets[0]["locked"], json!(false));
+        assert_eq!(sets[0]["category"], json!("standard"));
+        assert_eq!(sets[0]["cover"]["name"], json!("Alpha Hero"));
+
+        // Seed 1 pack token + 4 copies of Common Bear so 5th copy converts to coins
+        cm.ensure_profile("Alice").await;
+        sqlx::query("UPDATE profile SET coins = 200, pack_tokens = 1 WHERE user = 'alice'")
+            .execute(cm.pool())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO cards (user, set_code, card_number, name, rarity, count) VALUES ('alice', 'FDN', '2', 'Common Bear', 'common', 4)")
+            .execute(cm.pool())
+            .await
+            .unwrap();
+
+        let Outcome::Result(pack) = cm.call(&alice, &req("careerBuyPack", vec![json!("FDN")]), Some(&catalog)).await
+        else {
+            panic!("expected careerBuyPack");
+        };
+        assert_eq!(pack["setCode"], json!("FDN"));
+        assert_eq!(pack["profile"]["packTokens"], json!(0));
+        let cards = pack["cards"].as_array().unwrap();
+        assert!(!cards.is_empty());
+        assert!(cards.iter().any(|c| c["name"] == "Common Bear" && c["convertedTo"] == "coins"));
+        assert!(pack["profile"]["coins"].as_i64().unwrap() >= 205);
+
+        let Outcome::Result(prog) = cm.call(&alice, &req("careerSetProgress", vec![]), Some(&catalog)).await else {
+            panic!("expected careerSetProgress");
+        };
+        let p_arr = prog.as_array().unwrap();
+        assert_eq!(p_arr[0]["setCode"], json!("FDN"));
+        assert!(p_arr[0]["owned"].as_i64().unwrap() >= 1);
+        assert_eq!(p_arr[0]["total"], json!(4));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn career_decks_migrates_named_decks_and_reads_java_decks() {
+        use sqlx::sqlite::SqliteConnectOptions;
+        use sqlx::ConnectOptions;
+
+        let dir = std::env::temp_dir().join(format!("playmat-career-decks-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("career.db");
+        {
+            let mut db =
+                SqliteConnectOptions::new().filename(&db_path).create_if_missing(true).connect().await.unwrap();
+            sqlx::query(
+                "CREATE TABLE career_decks (user TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, \
+                 deck TEXT NOT NULL, source TEXT, active INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL, \
+                 format TEXT NOT NULL DEFAULT 'Constructed - Freeform', PRIMARY KEY (user, id))",
+            )
+            .execute(&mut db)
+            .await
+            .unwrap();
+            sqlx::query(
+                "CREATE TABLE career_named_decks (id VARCHAR PRIMARY KEY, player VARCHAR COLLATE NOCASE, \
+                 name VARCHAR, format VARCHAR, deck TEXT, active INTEGER DEFAULT 0, updatedAt BIGINT)",
+            )
+            .execute(&mut db)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO career_decks (user, id, name, deck, source, active, updated, format) \
+                 VALUES ('zombirk', 'd1', 'Tokenheim', '{\"cards\":[]}', 'starter', 1, 100, 'Constructed - Freeform')",
+            )
+            .execute(&mut db)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO career_named_decks (id, player, name, format, deck, active, updatedAt) \
+                 VALUES ('d1', 'Zombirk', 'Tokenheim', 'Constructed - Freeform', '{\"cards\":[]}', 0, 100)",
+            )
+            .execute(&mut db)
+            .await
+            .unwrap();
+            sqlx::query(
+                "INSERT INTO career_named_decks (id, player, name, format, deck, active, updatedAt) \
+                 VALUES ('d2', 'Zombirk', 'New Career deck', 'standard', '{\"cards\":[]}', 0, 200)",
+            )
+            .execute(&mut db)
+            .await
+            .unwrap();
+        }
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let cm = CareerModesManager::open(Some(&db_path), sessions).await.unwrap();
+        let zombirk = Caller { user: Some("Zombirk".into()), account: true, connection: 1, ..Caller::default() };
+        let Outcome::Result(decks) = cm.call(&zombirk, &req("careerDecks", vec![]), None).await else {
+            panic!("expected careerDecks");
+        };
+        let arr = decks.as_array().unwrap();
+        assert_eq!(arr.len(), 2);
+        assert_eq!(arr[0]["id"], json!("d1"));
+        assert_eq!(arr[0]["active"], json!(true));
+        assert_eq!(arr[1]["id"], json!("d2"));
+        assert_eq!(arr[1]["name"], json!("New Career deck"));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
