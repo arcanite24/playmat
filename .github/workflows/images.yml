@@ -515,10 +515,14 @@ jobs:
           CARGO_BUILD_JOBS: ${{ matrix.jobs }}
           RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
           CARGO_TARGET_DIR: ${{ matrix.is_self_hosted && '/runner-toolcache/playmat-server-target' || 'target' }}
-          RUSTC_WRAPPER: ${{ matrix.is_self_hosted && '' || 'sccache' }}
-          SCCACHE_GHA_ENABLED: ${{ matrix.is_self_hosted && '' || 'true' }}
+          USE_SCCACHE: ${{ !matrix.is_self_hosted && '1' || '0' }}
           CARGO_INCREMENTAL: ${{ matrix.is_self_hosted && '1' || '0' }}
-        run: cargo build --release --locked -p playmat-gateway --bin playmat-gateway
+        run: |
+          if [ "$USE_SCCACHE" = "1" ]; then
+            export RUSTC_WRAPPER=sccache
+            export SCCACHE_GHA_ENABLED=true
+          fi
+          cargo build --release --locked -p playmat-gateway --bin playmat-gateway
       - name: Show sccache stats
         if: ${{ !matrix.is_self_hosted }}
         run: sccache --show-stats
@@ -590,8 +594,8 @@ jobs:
           provenance: false
           sbom: false
           outputs: type=image,name=${{ env.REGISTRY }}/playmat-server,push-by-digest=true,name-canonical=true,push=true
-          cache-from: ${{ matrix.is_self_hosted && '' || format('type=gha,scope=server-rt-v2-{0}', matrix.arch) }}
-          cache-to: ${{ matrix.is_self_hosted && '' || format('type=gha,scope=server-rt-v2-{0},mode=max', matrix.arch) }}
+          cache-from: ${{ !matrix.is_self_hosted && format('type=gha,scope=server-rt-v2-{0}', matrix.arch) || '' }}
+          cache-to: ${{ !matrix.is_self_hosted && format('type=gha,scope=server-rt-v2-{0},mode=max', matrix.arch) || '' }}
       - name: Keep the digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
