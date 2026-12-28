@@ -269,6 +269,8 @@ services:
       - xmage
     depends_on:
       - xmage
+    healthcheck:
+      disable: true
     restart: unless-stopped
 
   # The admin console's Update button (ops/web/README.md "Update button"): off unless .env has COMPOSE_PROFILES=updater.

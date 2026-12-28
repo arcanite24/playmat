@@ -180,6 +180,8 @@ services:
       - xmage
     depends_on:
       - xmage
+    healthcheck:
+      disable: true
     restart: unless-stopped
 
   updater:

@@ -376,13 +376,16 @@ jobs:
         uses: dtolnay/rust-toolchain@1.94.0
         with:
           targets: wasm32-unknown-unknown
+      - name: Setup sccache (WASM)
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Cache Cargo artifacts (WASM)
         if: steps.wasm-cache.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: "rust -> target"
-          key: wasm-ai-v2
-          cache-all-crates: true
+          key: wasm-ai-cargo-v2
+          cache-targets: false
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') }}
       - name: Build playmat-browser-ai-wasm
@@ -391,6 +394,9 @@ jobs:
         env:
           CARGO_BUILD_JOBS: 4
           RUSTFLAGS: "-C target-feature=+simd128"
+          RUSTC_WRAPPER: sccache
+          SCCACHE_GHA_ENABLED: "true"
+          CARGO_INCREMENTAL: 0
         run: cargo build --release --locked -p playmat-browser-ai-wasm --target wasm32-unknown-unknown
       - name: Optimize and store WASM output
         if: steps.wasm-cache.outputs.cache-hit != 'true'
@@ -400,7 +406,7 @@ jobs:
           out=.ci-cache/wasm/playmat_browser_ai.wasm
           echo "WASM raw size: $(stat -c %s "$raw") bytes"
           sudo apt-get update -qq && sudo apt-get install -y -qq binaryen
-          if wasm-opt -Oz \
+          if wasm-opt -O2 \
               --enable-simd \
               --enable-bulk-memory \
               --enable-nontrapping-float-to-int \
@@ -491,13 +497,16 @@ jobs:
           free -h
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@1.94.0
+      - name: Setup sccache
+        if: ${{ !matrix.is_self_hosted }}
+        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Cache Cargo artifacts
         if: ${{ !matrix.is_self_hosted }}
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: "rust -> target"
-          key: server-v2-${{ matrix.arch }}
-          cache-all-crates: true
+          key: server-cargo-${{ matrix.arch }}
+          cache-targets: false
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') }}
       - name: Build playmat-gateway
@@ -506,7 +515,13 @@ jobs:
           CARGO_BUILD_JOBS: ${{ matrix.jobs }}
           RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
           CARGO_TARGET_DIR: ${{ matrix.is_self_hosted && '/runner-toolcache/playmat-server-target' || 'target' }}
+          RUSTC_WRAPPER: ${{ matrix.is_self_hosted && '' || 'sccache' }}
+          SCCACHE_GHA_ENABLED: ${{ matrix.is_self_hosted && '' || 'true' }}
+          CARGO_INCREMENTAL: ${{ matrix.is_self_hosted && '1' || '0' }}
         run: cargo build --release --locked -p playmat-gateway --bin playmat-gateway
+      - name: Show sccache stats
+        if: ${{ !matrix.is_self_hosted }}
+        run: sccache --show-stats
       - name: Restore catalog.sqlite v5
         uses: actions/cache/restore@v4
         with:
