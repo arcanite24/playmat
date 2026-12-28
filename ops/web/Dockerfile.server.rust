@@ -44,32 +44,32 @@ RUN mkdir -p /opt/xmage/cards-prebuilt \
 
 FROM ubuntu:24.04
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates sqlite3 \
- && rm -rf /var/lib/apt/lists/*
-
-WORKDIR /opt/xmage
-COPY --from=build /usr/local/bin/playmat-gateway /usr/local/bin/playmat-gateway
-COPY --from=build /usr/local/bin/playmat-catalog-build /usr/local/bin/playmat-catalog-build
-COPY --from=build /opt/xmage/cards-prebuilt /opt/xmage/cards-prebuilt
-COPY --from=build /opt/xmage/.build-id /opt/xmage/.build-id
-COPY --from=build /opt/xmage/.commit /opt/xmage/.commit
-
-# Career content and declarative format/booster/cube data shipped directly from data/
-COPY data/career /opt/xmage/career-content
-COPY data/formats /opt/xmage/data/formats
-COPY data/boosters /opt/xmage/data/boosters
-COPY data/cubes /opt/xmage/data/cubes
-
-COPY ops/web/server-entrypoint.rust.sh /usr/local/bin/xmage-server
-COPY ops/web/backup.rust.sh /usr/local/bin/xmage-backup
-
-RUN sed -i "s/\r$//" /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
- && chmod +x /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
+ && apt-get install -y --no-install-recommends ca-certificates sqlite3 zstd \
+ && rm -rf /var/lib/apt/lists/* \
  && useradd --system --user-group --home /opt/xmage xmage \
- && mkdir -p db cards-db logs saved updates selfplay /backups \
+ && mkdir -p /opt/xmage/db /opt/xmage/cards-db /opt/xmage/logs /opt/xmage/saved /opt/xmage/updates /opt/xmage/selfplay /backups \
  && chown -R xmage:xmage /opt/xmage /backups
 
-COPY ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template /opt/xmage/deploy-kit/
+WORKDIR /opt/xmage
+COPY --from=build --chown=xmage:xmage /usr/local/bin/playmat-gateway /usr/local/bin/playmat-gateway
+COPY --from=build --chown=xmage:xmage /usr/local/bin/playmat-catalog-build /usr/local/bin/playmat-catalog-build
+COPY --from=build --chown=xmage:xmage /opt/xmage/cards-prebuilt /opt/xmage/cards-prebuilt
+COPY --from=build --chown=xmage:xmage /opt/xmage/.build-id /opt/xmage/.build-id
+COPY --from=build --chown=xmage:xmage /opt/xmage/.commit /opt/xmage/.commit
+
+# Career content and declarative format/booster/cube data shipped directly from data/
+COPY --chown=xmage:xmage data/career /opt/xmage/career-content
+COPY --chown=xmage:xmage data/formats /opt/xmage/data/formats
+COPY --chown=xmage:xmage data/boosters /opt/xmage/data/boosters
+COPY --chown=xmage:xmage data/cubes /opt/xmage/data/cubes
+
+COPY --chown=xmage:xmage ops/web/server-entrypoint.rust.sh /usr/local/bin/xmage-server
+COPY --chown=xmage:xmage ops/web/backup.rust.sh /usr/local/bin/xmage-backup
+
+RUN sed -i "s/\r$//" /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
+ && chmod +x /usr/local/bin/xmage-server /usr/local/bin/xmage-backup
+
+COPY --chown=xmage:xmage ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template /opt/xmage/deploy-kit/
 
 ARG PLAYMAT_VERSION=
 ARG PLAYMAT_CHANNEL=

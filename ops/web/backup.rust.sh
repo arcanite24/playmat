@@ -16,6 +16,7 @@ DB_DIR=${XMAGE_DB_DIR:-/opt/xmage/db}
 BACKUP_DIR=${BACKUP_DIR:-/backups}
 BACKUP_AT=${BACKUP_AT:-03:30}
 BACKUP_KEEP=${BACKUP_KEEP:-14}
+BACKUP_COMPACT=${BACKUP_COMPACT:-true}
 BACKUP_MIN_FREE_MB=${BACKUP_MIN_FREE_MB:-1024}
 BACKUP_SERVER_PORT=${BACKUP_SERVER_PORT:-17180}
 SQLITE_DBS=(
@@ -79,8 +80,10 @@ backup_once() {
   for db in "${SQLITE_DBS[@]}"; do
     [[ -e $DB_DIR/$db ]] || continue
     sqlite3 -cmd ".timeout 30000" "$DB_DIR/$db" ".backup '$tmp/$db'"
-    sqlite3 "$tmp/$db" "VACUUM INTO '$tmp/$db.compact'"
-    mv "$tmp/$db.compact" "$tmp/$db"
+    if [[ $BACKUP_COMPACT == true ]]; then
+      sqlite3 "$tmp/$db" "VACUUM INTO '$tmp/$db.compact'"
+      mv "$tmp/$db.compact" "$tmp/$db"
+    fi
   done
   if [[ -d $DB_DIR/$PACKS ]]; then
     tar -czf "$tmp/$PACKS.tar.gz" -C "$DB_DIR" "$PACKS"
