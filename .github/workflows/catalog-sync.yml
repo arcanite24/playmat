@@ -56,10 +56,35 @@ jobs:
         run: |
           set -euo pipefail
           UA="PlaymatCatalogSync/1.0 (+https://github.com/arcanite24/playmat)"
-          URL=$(curl -fsSL -A "$UA" "https://api.scryfall.com/bulk-data/${BULK_TYPE}" \
-            | python3 -c "import json, sys; print(json.load(sys.stdin)['download_uri'])")
-          echo "Downloading ${BULK_TYPE} from ${URL}"
-          curl -fsSL -A "$UA" "$URL" -o /tmp/scryfall.json
+          META=$(curl -fsSL -A "$UA" "https://api.scryfall.com/bulk-data/${BULK_TYPE}")
+          JSONL_URL=$(printf '%s' "$META" | python3 -c "import json, sys; print(json.load(sys.stdin).get('jsonl_download_uri') or '')")
+          JSON_URL=$(printf '%s' "$META" | python3 -c "import json, sys; print(json.load(sys.stdin).get('download_uri') or '')")
+          if [ -n "$JSONL_URL" ]; then
+            echo "Downloading ${BULK_TYPE} JSONL from ${JSONL_URL}"
+            curl -fsSL -A "$UA" "$JSONL_URL" -o /tmp/scryfall.jsonl.gz
+            python3 -c '
+          import gzip
+          with gzip.open("/tmp/scryfall.jsonl.gz", "rb") as src, open("/tmp/scryfall.json", "wb") as dst:
+              dst.write(b"[\n")
+              first = True
+              for line in src:
+                  s = line.strip()
+                  if not s:
+                      continue
+                  if not first:
+                      dst.write(b",\n")
+                  dst.write(s)
+                  first = False
+              dst.write(b"\n]\n")
+          '
+            rm -f /tmp/scryfall.jsonl.gz
+          elif [ -n "$JSON_URL" ]; then
+            echo "Downloading ${BULK_TYPE} from ${JSON_URL}"
+            curl -fsSL -A "$UA" "$JSON_URL" -o /tmp/scryfall.json
+          else
+            echo "::error::Scryfall bulk-data response has neither jsonl_download_uri nor download_uri" >&2
+            exit 1
+          fi
           ls -lh /tmp/scryfall.json
 
       - name: Build catalog.sqlite v5
