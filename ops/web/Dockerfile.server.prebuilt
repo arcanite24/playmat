@@ -1,0 +1,46 @@
+# Pure-Rust Playmat server runtime image built from CI-staged prebuilt artifacts.
+# Zero JRE, zero Maven, zero H2: packages playmat-gateway and catalog.sqlite v5 from a tiny build-ctx/.
+FROM ubuntu:24.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates sqlite3 \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/xmage
+COPY playmat-gateway /usr/local/bin/playmat-gateway
+COPY cards-prebuilt /opt/xmage/cards-prebuilt
+COPY .build-id /opt/xmage/.build-id
+COPY .commit /opt/xmage/.commit
+
+COPY data/career /opt/xmage/career-content
+COPY data/formats /opt/xmage/data/formats
+COPY data/boosters /opt/xmage/data/boosters
+COPY data/cubes /opt/xmage/data/cubes
+
+COPY ops/web/server-entrypoint.rust.sh /usr/local/bin/xmage-server
+COPY ops/web/backup.rust.sh /usr/local/bin/xmage-backup
+
+RUN chmod +x /usr/local/bin/playmat-gateway /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
+ && sed -i "s/\r$//" /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
+ && useradd --system --user-group --home /opt/xmage xmage \
+ && mkdir -p db cards-db logs saved updates selfplay /backups \
+ && chown -R xmage:xmage /opt/xmage /backups
+
+COPY ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template /opt/xmage/deploy-kit/
+
+ARG PLAYMAT_VERSION=
+ARG PLAYMAT_CHANNEL=
+ARG PLAYMAT_IMAGES=
+ARG PLAYMAT_REPO=
+ENV XMAGE_IMAGE_VERSION=${PLAYMAT_VERSION} \
+    XMAGE_IMAGE_CHANNEL=${PLAYMAT_CHANNEL} \
+    XMAGE_IMAGE_NAMES=${PLAYMAT_IMAGES} \
+    XMAGE_SOURCE_REPO=${PLAYMAT_REPO}
+
+USER xmage
+EXPOSE 17180
+VOLUME ["/opt/xmage/db", "/opt/xmage/cards-db", "/opt/xmage/logs", "/opt/xmage/saved"]
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=30s \
+  CMD ["playmat-gateway", "health"]
+
+ENTRYPOINT ["xmage-server"]

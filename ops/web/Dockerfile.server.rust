@@ -42,7 +42,7 @@ RUN mkdir -p /opt/xmage/cards-prebuilt \
  && date -u +%Y%m%dT%H%M%S%N > /opt/xmage/.build-id \
  && printf '%s\n' "$REVISION" > /opt/xmage/.commit
 
-FROM debian:bookworm-slim
+FROM ubuntu:24.04
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates sqlite3 \
  && rm -rf /var/lib/apt/lists/*
@@ -65,7 +65,7 @@ COPY ops/web/backup.rust.sh /usr/local/bin/xmage-backup
 
 RUN sed -i "s/\r$//" /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
  && chmod +x /usr/local/bin/xmage-server /usr/local/bin/xmage-backup \
- && useradd --system --home /opt/xmage xmage \
+ && useradd --system --user-group --home /opt/xmage xmage \
  && mkdir -p db cards-db logs saved updates selfplay /backups \
  && chown -R xmage:xmage /opt/xmage /backups
 

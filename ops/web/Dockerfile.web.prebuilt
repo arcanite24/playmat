@@ -1,0 +1,8 @@
+# Playmat web client runtime image built from CI-staged prebuilt artifacts (Caddy, Vite dist, WASM AI).
+ARG CADDY_VERSION=2.11.7
+FROM caddy:${CADDY_VERSION}-alpine
+COPY caddy /usr/bin/caddy
+RUN chmod +x /usr/bin/caddy
+COPY dist /srv
+COPY playmat_browser_ai.wasm /srv/wasm/playmat_browser_ai.wasm
+COPY Caddyfile sites-https.caddy sites-external.caddy sites-external-host.caddy /etc/caddy/
