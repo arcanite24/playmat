@@ -417,6 +417,9 @@ struct LiveState {
     locked_memory: HashMap<String, i64>,
 }
 
+/// Optional callback returning cosmetic look JSON for a ranked bot display name.
+pub type BotPersonaLookup = Arc<dyn Fn(&str) -> Option<Value> + Send + Sync>;
+
 /// Process-wide session, auth, access, account, settings, and webhook manager.
 pub struct SessionManager {
     pub config: ServerConfig,
@@ -427,6 +430,7 @@ pub struct SessionManager {
     decks: SqlitePool,
     support: SqlitePool,
     career: std::sync::RwLock<Option<SqlitePool>>,
+    bot_persona_lookup: std::sync::RwLock<Option<BotPersonaLookup>>,
     live: Mutex<LiveState>,
 }
 
@@ -549,6 +553,7 @@ impl SessionManager {
             decks,
             support,
             career: std::sync::RwLock::new(career),
+            bot_persona_lookup: std::sync::RwLock::new(None),
             live: Mutex::new(LiveState::default()),
         }))
     }
@@ -563,6 +568,7 @@ impl SessionManager {
             decks: open_memory(DECKS_SCHEMA).await?,
             support: open_memory(SUPPORT_SCHEMA).await?,
             career: std::sync::RwLock::new(None),
+            bot_persona_lookup: std::sync::RwLock::new(None),
             live: Mutex::new(LiveState::default()),
         }))
     }
@@ -607,6 +613,10 @@ impl SessionManager {
 
     pub fn set_career(&self, pool: SqlitePool) {
         *self.career.write().unwrap() = Some(pool);
+    }
+
+    pub fn set_bot_persona_lookup(&self, lookup: BotPersonaLookup) {
+        *self.bot_persona_lookup.write().unwrap() = Some(lookup);
     }
 
     fn career_pool(&self) -> Option<SqlitePool> {
@@ -4215,6 +4225,8 @@ impl SessionManager {
                     m.insert("level".into(), json!(lvl));
                 }
                 out.push(Value::Object(m));
+            } else if let Some(bot_look) = self.bot_persona_lookup.read().unwrap().as_ref().and_then(|f| f(name)) {
+                out.push(bot_look);
             } else if let Some(lvl) = level {
                 out.push(json!({"name": name, "level": lvl}));
             }

@@ -347,6 +347,10 @@ impl Formats {
         self.formats.get(name)
     }
 
+    pub fn set_codes(&self, name: &str) -> &[String] {
+        self.formats.get(name).map(|f| f.set_codes.as_slice()).unwrap_or(&[])
+    }
+
     /// `DeckValidationResult` for Constructed, Simple, and all Commander/Brawl/Oathbreaker/Tiny Leaders formats.
     pub fn validate(
         &self,

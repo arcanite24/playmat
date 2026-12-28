@@ -546,7 +546,7 @@ jobs:
           gunzip -c .ci-cache/catalog/catalog.sqlite.gz > build-ctx/cards-prebuilt/catalog.sqlite
           date -u +%Y%m%dT%H%M%S%N > build-ctx/.build-id
           printf '%s\n' "$SHA" > build-ctx/.commit
-          cp -r data/career data/formats data/boosters data/cubes build-ctx/data/
+          cp -r data/career data/formats data/boosters data/cubes data/ladder data/league build-ctx/data/
           cp ops/web/server-entrypoint.rust.sh ops/web/backup.rust.sh \
             ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml \
             ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template \

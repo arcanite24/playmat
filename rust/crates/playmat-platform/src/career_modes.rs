@@ -516,7 +516,7 @@ impl CareerModesManager {
             "careerLimitedPick" => self.rpc_limited_pick(user, p),
             "careerLimitedCoach" => self.rpc_limited_coach(user),
             "careerLimitedDeck" => self.rpc_limited_deck(user, p),
-            "careerLimitedPlay" => self.rpc_limited_play(user).await,
+            "careerLimitedPlay" => self.rpc_limited_play(user, catalog).await,
             "careerLimitedAbandon" => {
                 let prev = self.limited_runs.lock().unwrap().remove(&user.to_lowercase());
                 let mut out = prev.map(|r| r.to_json()).unwrap_or_else(|| json!({}));
@@ -2639,18 +2639,54 @@ impl CareerModesManager {
         }
     }
 
-    async fn rpc_limited_play(&self, user: &str) -> Outcome {
+    async fn rpc_limited_play(&self, user: &str, catalog: Option<&Catalog>) -> Outcome {
         self.ensure_profile(user).await;
         let run_info = {
             let map = self.limited_runs.lock().unwrap();
-            map.get(&user.to_lowercase()).map(|r| (r.id.clone(), r.set_code.clone(), r.deck.clone(), r.wins, r.losses))
+            map.get(&user.to_lowercase())
+                .map(|r| (r.id.clone(), r.kind.clone(), r.set_code.clone(), r.deck.clone(), r.wins, r.losses))
         };
-        let Some((run_id, set_code, stored_deck, wins, _losses)) = run_info else {
+        let Some((run_id, kind, set_code, stored_deck, wins, losses)) = run_info else {
             return Outcome::error(INVALID_PARAMS, "No active Career Limited run");
         };
         let player_deck = if deck_has_cards(&stored_deck) { stored_deck } else { default_limited_deck("G") };
         let opp_name = format!("{set_code} Drafter {}", wins + 1);
-        let opp_deck = default_limited_deck(if wins % 2 == 0 { "R" } else { "W" });
+        let opp_deck = if let Some(cat) = catalog {
+            if let Ok((info, pool)) = cat.booster_pool(&set_code).await {
+                let mut hasher = std::collections::hash_map::DefaultHasher::new();
+                use std::hash::{Hash, Hasher};
+                run_id.hash(&mut hasher);
+                wins.hash(&mut hasher);
+                losses.hash(&mut hasher);
+                let mut rng = SeededRng::new(hasher.finish());
+                let pack_count = if kind == "draft" { 3 } else { 6 };
+                let mut opp_pool = Vec::new();
+                for _ in 0..pack_count {
+                    opp_pool.extend(generate_booster(&info, &pool, &mut rng));
+                }
+                let built = crate::limited::auto_build_limited_deck(&opp_pool, &set_code, &mut rng);
+                let mut counts: std::collections::BTreeMap<(String, String, String), i64> =
+                    std::collections::BTreeMap::new();
+                for c in &built.main {
+                    *counts.entry((c.name.clone(), c.set_code.clone(), c.card_number.clone())).or_insert(0) += 1;
+                }
+                let cards: Vec<Value> = counts
+                    .into_iter()
+                    .map(|((name, sc, cn), amount)| {
+                        json!({"cardName": name, "setCode": sc, "cardNumber": cn, "amount": amount})
+                    })
+                    .collect();
+                if cards.is_empty() {
+                    default_limited_deck(if wins % 2 == 0 { "R" } else { "W" })
+                } else {
+                    json!({"name": format!("{set_code} Limited"), "cards": cards, "sideboard": []})
+                }
+            } else {
+                default_limited_deck(if wins % 2 == 0 { "R" } else { "W" })
+            }
+        } else {
+            default_limited_deck(if wins % 2 == 0 { "R" } else { "W" })
+        };
         let options = json!({
             "rollbackTurnsAllowed": false,
             "limited": true,

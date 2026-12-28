@@ -538,6 +538,7 @@ fn sampled_until(
             .clone()
     };
     let budget = cfg.budget * samples as u64;
+    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
     let mut expired = false;
     halving(plans.len(), samples, budget, |i, j| {
         #[cfg(not(target_arch = "wasm32"))]

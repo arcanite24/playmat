@@ -158,6 +158,10 @@ impl Catalog {
         self.basic_land_sets.clone()
     }
 
+    pub fn format_set_codes(&self, deck_type: &str) -> &[String] {
+        self.formats.set_codes(deck_type)
+    }
+
     /// Returns Career shop booster sets released on or before `now_ms`, newest first,
     /// matching `CareerService.shop()` (EXPANSION/CORE + curated Commander/Masters sets with boosters).
     pub async fn shop_sets(&self, now_ms: i64) -> Vec<ShopSetInfo> {

@@ -21,6 +21,7 @@ pub mod event;
 pub mod game_api;
 pub mod gauntlet;
 pub mod ladder;
+pub mod ladder_roster;
 pub mod limited;
 pub mod lobby;
 pub mod payouts;
@@ -139,6 +140,10 @@ impl Platform {
         }
         if let (Some(lad), Some(cm)) = (&ladder, &career_modes) {
             lad.set_career(cm.pool().clone());
+        }
+        if let (Some(lad), Some(sess)) = (&ladder, &sessions) {
+            let roster = lad.roster();
+            sess.set_bot_persona_lookup(Arc::new(move |name| roster.persona_look_by_name(name)));
         }
         if let Some(s) = &solo {
             let packs_dir = s.packs_dir().to_path_buf();

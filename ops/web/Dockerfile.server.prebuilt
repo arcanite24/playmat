@@ -19,6 +19,8 @@ COPY --chown=xmage:xmage data/career /opt/xmage/career-content
 COPY --chown=xmage:xmage data/formats /opt/xmage/data/formats
 COPY --chown=xmage:xmage data/boosters /opt/xmage/data/boosters
 COPY --chown=xmage:xmage data/cubes /opt/xmage/data/cubes
+COPY --chown=xmage:xmage data/ladder /opt/xmage/data/ladder
+COPY --chown=xmage:xmage data/league /opt/xmage/data/league
 COPY --chown=xmage:xmage ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template /opt/xmage/deploy-kit/
 
 ARG PLAYMAT_VERSION=
