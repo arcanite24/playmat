@@ -1,6 +1,6 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useRef } from 'react';
-import { Check, ChevronRight, Crown, FolderPlus, FolderX, Images, MoreHorizontal, MoveRight, Trash2, ZoomIn } from 'lucide-react';
+import { Check, ChevronRight, Crown, FolderPlus, FolderX, ImagePlus, Images, MoreHorizontal, MoveRight, Trash2, ZoomIn } from 'lucide-react';
 import type { DeckRow, DeckZone } from './deckModel';
 import { zoneLabel } from './zones';
 import styles from './DeckBuilder.module.css';
@@ -9,6 +9,8 @@ export interface CardMenuActions {
   /** copies to another zone; the command zone only offers to take a card that may command */
   onMove(row: DeckRow, from: DeckZone, to: DeckZone, amount: number): void;
   onPrinting(row: DeckRow, zone: DeckZone): void;
+  /** the player's own picture for the card; missing where the server doesn't take them */
+  onArt?(row: DeckRow): void;
   onInspect(row: DeckRow): void;
   onCategory(row: DeckRow, category: string | null): void;
   onNewCategory(row: DeckRow): void;
@@ -17,7 +19,7 @@ export interface CardMenuActions {
 
 /**
  * Everything else a card in the deck can do, behind its "more" button: move it between the deck, sideboard (or command
- * zone) and maybeboard, file it in a category, change its printing, look at it up close, take it out.
+ * zone) and maybeboard, file it in a category, change its printing or its picture, look at it up close, take it out.
  */
 export function CardMenu({ row, zone, zones, commandZone, canCommand, categories, category, actions, className, onOpenChange }: {
   row: DeckRow;
@@ -99,6 +101,11 @@ export function CardMenu({ row, zone, zones, commandZone, canCommand, categories
           <DropdownMenu.Item className={styles.menuItem} onSelect={handOff(() => actions.onPrinting(row, zone))}>
             <Images size={16} aria-hidden="true" /> Choose printing…
           </DropdownMenu.Item>
+          {actions.onArt && (
+            <DropdownMenu.Item className={styles.menuItem} onSelect={handOff(() => actions.onArt?.(row))}>
+              <ImagePlus size={16} aria-hidden="true" /> Use your own art…
+            </DropdownMenu.Item>
+          )}
           {row.card && (
             <DropdownMenu.Item className={styles.menuItem} onSelect={handOff(() => actions.onInspect(row))}>
               <ZoomIn size={16} aria-hidden="true" /> Look at it up close

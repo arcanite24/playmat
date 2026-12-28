@@ -13,17 +13,18 @@ import home from './en/home';
 import league from './en/league';
 import guide from './en/guide';
 import updates from './en/updates';
+import cardArt from './en/cardArt';
 import es from './es';
 import { createTranslator, type Message } from './translate';
 
-const english: Record<string, Message> = { ...core, ...settings, ...events, ...about, ...career, ...match, ...legal, ...whatsNew, ...support, ...social, ...home, ...league, ...guide, ...updates };
+const english: Record<string, Message> = { ...core, ...settings, ...events, ...about, ...career, ...match, ...legal, ...whatsNew, ...support, ...social, ...home, ...league, ...guide, ...updates, ...cardArt };
 
 const placeholders = (message: Message) =>
   new Set((typeof message === 'string' ? [message] : Object.values(message)).flatMap((text) => [...(text ?? '').matchAll(/\{(\w+)\}/g)].map((match) => match[1])));
 
 describe('catalogs', () => {
   test('English namespaces do not reuse a key', () => {
-    const count = [core, settings, events, about, career, match, legal, whatsNew, support, social, home, league, guide, updates].reduce((total, catalog) => total + Object.keys(catalog).length, 0);
+    const count = [core, settings, events, about, career, match, legal, whatsNew, support, social, home, league, guide, updates, cardArt].reduce((total, catalog) => total + Object.keys(catalog).length, 0);
     expect(Object.keys(english)).toHaveLength(count);
   });
 

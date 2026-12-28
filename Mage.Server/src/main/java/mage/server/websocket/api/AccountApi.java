@@ -54,6 +54,8 @@ final class AccountApi {
         public boolean deckSync;
         /** players can share decks with everyone on the server (deckShareSet, deckSharedList; #137) */
         public boolean sharedDecks;
+        /** players can upload their own card art, which the table sees on their cards (cardArtUpload) */
+        public boolean cardArt;
         /** the optional single-player Career is offered (accounts on, and not switched off) */
         public boolean career;
         /** players can opt in to games the Rust engine plays (XMAGE_RUST_OPT_IN; docs/rust/GameHost.md) */
@@ -231,6 +233,7 @@ final class AccountApi {
         }
         info.deckSync = info.accounts;
         info.sharedDecks = info.accounts && sharedDecksOn();
+        info.cardArt = CardArtApi.on(ctx);
         mage.server.TrustedHeaderAuth signOn = mage.server.TrustedHeaderAuth.get();
         if (info.accounts && signOn.isEnabled()) {
             info.signOn = connection == null ? null : connection.getSignedOnUser();

@@ -343,6 +343,7 @@ pub fn build_router(app: Arc<App>) -> Router {
         .route("/maintenance", get(webhooks::maintenance_status).post(webhooks::maintenance_start))
         .route("/maintenance/cancel", post(webhooks::maintenance_cancel))
         .route("/public/support.json", get(webhooks::public_support))
+        .route("/card-art/{id}", get(webhooks::card_art))
         .route("/hooks/kofi", post(webhooks::kofi_hook))
         .route("/hooks/github-sponsors", post(webhooks::github_sponsors_hook))
         .fallback(upgrade)

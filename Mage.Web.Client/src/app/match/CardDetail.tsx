@@ -1,7 +1,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { Check, Info, Layers, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { isStackAbility } from '../../core/game/cards';
+import { isStackAbility, typeLine } from '../../core/game/cards';
 import { keywordMarks } from '../../core/game/keywords';
 import { explainCard, LINE_KIND_HELP, LINE_KIND_LABEL, type LineKind, type Term } from '../../core/game/glossary';
 import { stripMarkup } from '../../core/game/prompt';
@@ -35,13 +35,6 @@ function findCard(view: GameView | null, id: string, extra: readonly CardView[])
     if (card) return card;
   }
   return extra.find((card) => card.id === id) ?? null;
-}
-
-function typeLine(card: CardView): string {
-  const words = (list: readonly string[] | undefined) => (list ?? []).map((word) => word.charAt(0) + word.slice(1).toLowerCase().replace(/_/g, ' '));
-  const left = [...words(card.superTypes), ...words(card.cardTypes)].join(' ');
-  const right = words(card.subTypes as string[] | undefined).join(' ');
-  return right ? `${left} — ${right}` : left;
 }
 
 /** What the picture can't show: state on the table, changed numbers, who has it, what is attached. */
@@ -224,6 +217,7 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
     && !asPrinted
     && !backFace
     && !showsBackFace(live ?? {})
+    && !wornStyle.custom
     && (wornStyle.framed || wornStyle.finish !== 'matte' || wornStyle.layers.fg),
   );
   const hasLayers = Boolean(wornStyle?.layers.fg || wornStyle?.layers.bg || wornStyle?.layers.frame);

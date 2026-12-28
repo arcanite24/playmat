@@ -30,6 +30,7 @@ SQLITE_DBS=(
   solo.db
   web_presence.db
   ladder.db
+  card_art.db
   feedback.db
 )
 PACKS=content-packs

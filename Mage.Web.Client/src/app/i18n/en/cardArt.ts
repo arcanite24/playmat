@@ -1,0 +1,21 @@
+/** English for a player's own card art (decks/CardArtDialog.tsx); it loads with the dialog. */
+export default {
+  'decks.art.title': '{name}: your own art',
+  'decks.art.lead': 'A picture of yours in place of the printed one, on every copy of this card you play.',
+  'decks.art.choose': 'Choose a picture',
+  'decks.art.chooseOther': 'Choose another picture',
+  'decks.art.hint': 'Or drop one on the card. It is cut to a card’s shape and made smaller before it is sent.',
+  'decks.art.what': 'What is it?',
+  'decks.art.artwork': 'Just the artwork',
+  'decks.art.artworkDetail': 'The card’s name, cost and type are drawn over it.',
+  'decks.art.full': 'A finished card',
+  'decks.art.fullDetail': 'It has its own frame and text; nothing is drawn over it.',
+  'decks.art.slideX': 'Slide left and right',
+  'decks.art.slideY': 'Slide up and down',
+  'decks.art.everyone': 'Everyone at your tables sees it, and the server’s staff can take it down. Holding Alt shows the printed card.',
+  'decks.art.save': 'Use this picture',
+  'decks.art.remove': 'Remove your picture',
+  'decks.art.unreadable': 'That file can’t be read as a picture. Try a PNG, JPEG or WebP.',
+  'decks.art.tooBig': 'That file is too large. Pictures can be up to 40 MB.',
+  'decks.art.tooSmall': 'That picture is too small: it needs at least {width} pixels across once it is cut to a card’s shape.',
+} as const;

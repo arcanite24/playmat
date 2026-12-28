@@ -139,6 +139,8 @@ export interface ResolvedCardStyle {
   frameVariant?: string;
   /** True when the card art already bakes an authentic frame + rules typography (so CardFace hides .styleOverlay). */
   framed: boolean;
+  /** True for a player's own uploaded picture (stores/cardArt.ts): drawn flat, always with the card's real text at hand. */
+  custom?: boolean;
   layers: ResolvedLayerUrls;
 }
 

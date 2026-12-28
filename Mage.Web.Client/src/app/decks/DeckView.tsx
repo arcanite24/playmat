@@ -4,6 +4,7 @@ import type { CardView } from '../../protocol/generated/views';
 import { withinIdentity } from '../../core/decks/formats';
 import { CardFace } from '../ui/CardFace';
 import { ManaCost } from '../ui/ManaCost';
+import { useMyCardArt } from '../stores/cardArt';
 import { useMyCardStyles } from '../ui/cardStyles';
 import type { DeckViewKind } from './builderPrefs';
 import type { GroupBy, ViewGroup } from './deckGroups';
@@ -189,5 +190,7 @@ const CardTile = memo(function CardTile({ row, zone, identity, menu, onAdd, onRe
 /** A card wearing one of the account's card styles (capsule machines) is marked in the list. */
 function StyledMark({ card }: { card: string }) {
   const worn = useMyCardStyles()?.[card];
+  const art = useMyCardArt();
+  if (art && Object.hasOwn(art, card)) return <Sparkles size={13} className={styles.styledMark} aria-label="Shows your own art" />;
   return worn ? <Sparkles size={13} className={styles.styledMark} aria-label="Wears a card style" /> : null;
 }

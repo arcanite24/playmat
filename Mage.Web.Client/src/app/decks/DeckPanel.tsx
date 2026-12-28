@@ -3,7 +3,7 @@ import {
   ArrowLeftRight, BarChart3, Check, ChevronDown, ChevronLeft, Coins, Columns2, Crown, Image as ImageIcon, LayoutGrid,
   Layers, List, ListPlus, Minus, Mountain, MoreHorizontal, PanelLeftClose, Plus, Redo2, Replace, RotateCcw, Search, TriangleAlert, Undo2,
 } from 'lucide-react';
-import { useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import type { CardView } from '../../protocol/generated/views';
 import { BASIC_FOR, MANA_LETTERS, suggestLands, type ManaLetter } from '../../core/decks/analysis';
 import { summarizeCommanderPower } from '../../core/decks/commanderPower';
@@ -12,9 +12,11 @@ import { appendDeckCardLists } from '../../core/decks/merge';
 import type { DeckCardInfo, DeckCardLists } from '../../core/decks/types';
 import { openImport, type ImportTarget } from '../stores/importSheet';
 import { notify } from '../stores/toasts';
+import { useServerInfo } from '../queries';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
 import { CARD_SIZE_MAX, CARD_SIZE_MIN, useBuilderPrefs, type BuilderLayout, type DeckViewKind, type SectionKey } from './builderPrefs';
+import type { CardArtTarget } from './CardArtDialog';
 import { CardMenu, type CardMenuActions } from './CardMenu';
 import { zoneLabel, ZONES } from './zones';
 import { CategoryDialog, type CategoryTask } from './CategoryDialog';
@@ -36,6 +38,8 @@ import { TokenArtDialog } from './TokenArtDialog';
 import { useValidation } from './useValidation';
 import styles from './DeckBuilder.module.css';
 import panel from './DeckPanel.module.css';
+
+const CardArtDialog = lazy(() => import('./CardArtDialog').then((module) => ({ default: module.CardArtDialog })));
 
 const DEFAULT_FORMAT = 'Constructed - Freeform';
 type Change = (update: (deck: DeckCardLists) => DeckCardLists, merge?: string) => void;
@@ -113,6 +117,8 @@ export function DeckPanel(props: DeckPanelProps) {
   const curve = useMemo(() => manaCurve(deck.cards, info), [deck.cards, info]);
 
   const [printingFor, setPrintingFor] = useState<{ row: DeckRow; zone: DeckZone } | null>(null);
+  const [artFor, setArtFor] = useState<CardArtTarget | null>(null);
+  const takesArt = useServerInfo().data?.cardArt === true;
   const [categoryTask, setCategoryTask] = useState<CategoryTask | null>(null);
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [plansOpen, setPlansOpen] = useState(false);
@@ -146,6 +152,7 @@ export function DeckPanel(props: DeckPanelProps) {
   const actions: CardMenuActions = {
     onMove: (row, from, to, amount) => move(from, row.key, row.card, row.entry.cardName, amount, to),
     onPrinting: (row, from) => setPrintingFor({ row, zone: from }),
+    onArt: takesArt ? (row) => setArtFor({ name: row.entry.cardName, card: row.card }) : undefined,
     onInspect: (row) => row.card && onInspect(row.card),
     onCategory: (row, category) => onChange((current) => setCategory(current, row.entry.cardName, category)),
     onNewCategory: (row) => setCategoryTask({ kind: 'new', cardName: row.entry.cardName }),
@@ -428,6 +435,11 @@ export function DeckPanel(props: DeckPanelProps) {
           if (target) onChange((current) => changePrinting(current, target.zone, target.row.key, printing));
         }}
       />
+      {artFor && (
+        <Suspense fallback={null}>
+          <CardArtDialog target={artFor} onClose={() => setArtFor(null)} />
+        </Suspense>
+      )}
       <CategoryDialog
         key={categoryTask ? JSON.stringify(categoryTask) : 'none'}
         task={categoryTask}

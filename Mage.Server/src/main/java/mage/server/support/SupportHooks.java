@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import mage.server.admin.GithubSignIn;
+import mage.server.cardart.CardArtFiles;
 import mage.server.websocket.ClientAddressResolver;
 import org.apache.log4j.Logger;
 
@@ -30,7 +31,7 @@ import java.util.function.LongSupplier;
 /**
  * The payment providers' webhooks and the public goal, on a second embedded HTTP listener (the JDK's, like
  * {@code Health}) on 0.0.0.0:{@value #DEFAULT_PORT}. In the Docker deployment nothing publishes the port: Caddy
- * forwards {@code /hooks/*} (POST) and {@code /public/*} (GET) to it over the compose network.
+ * forwards {@code /hooks/*} (POST), {@code /public/*} and {@code /card-art/*} (GET) to it over the compose network.
  * <ul>
  * <li>{@code POST /hooks/kofi}: Ko-fi's form post; its verification token must match {@code XMAGE_KOFI_TOKEN}
  * (compared in constant time). 200 on success and on a repeat (Ko-fi retries), 401 on a wrong token, 400 when it
@@ -42,7 +43,8 @@ import java.util.function.LongSupplier;
  * </ul>
  * Bodies are 64 KB at most and must arrive within 10 seconds; each client address may make
  * {@value #RATE_LIMIT} requests a minute. Port: {@code xmage.hooksPort} or {@code XMAGE_HOOKS_PORT} (0: off); by
- * default on only when a provider is configured.
+ * on by default, for players' card art; the webhooks and the public goal answer only with a provider configured or
+ * the port set.
  */
 public final class SupportHooks {
 
@@ -59,7 +61,7 @@ public final class SupportHooks {
     static final int READ_TIMEOUT_SECONDS = 10;
     static final int RATE_LIMIT = 30;
     static final long RATE_WINDOW_MS = 60_000;
-    static final int THREADS = 2;
+    static final int THREADS = 4;
 
     /** What the listener records and reads: the server's support, or a stand-in in tests. */
     interface Receiver {
@@ -76,13 +78,19 @@ public final class SupportHooks {
     }
 
     private static volatile boolean listening;
+    private static volatile boolean serving;
 
     private SupportHooks() {
     }
 
-    /** whether the server takes payments (the listener runs) */
+    /** whether the server takes payments (the listener runs, and a provider or the port is set) */
     public static boolean listening() {
         return listening;
+    }
+
+    /** whether the listener runs at all, so players' card art can be served */
+    public static boolean serving() {
+        return serving;
     }
 
     static String setting(String prop, String env) {
@@ -107,7 +115,7 @@ public final class SupportHooks {
         String portText = setting(PORT_PROP, PORT_ENV);
         int port;
         try {
-            port = portText.isEmpty() ? (kofiToken.isEmpty() && sponsorsSecret.isEmpty() ? 0 : DEFAULT_PORT) : Integer.parseInt(portText);
+            port = portText.isEmpty() ? DEFAULT_PORT : Integer.parseInt(portText);
         } catch (NumberFormatException e) {
             logger.warn("Support webhooks off: " + PORT_ENV + " is not a port number");
             return;
@@ -125,7 +133,8 @@ public final class SupportHooks {
         if (port <= 0) {
             return;
         }
-        Receiver receiver = new Receiver() {
+        boolean payments = !portText.isEmpty() || !kofiToken.isEmpty() || !sponsorsSecret.isEmpty();
+        Receiver receiver = !payments ? null : new Receiver() {
             @Override
             public Support.Recorded kofi(KofiPayload payment, long now) throws SQLException {
                 return Support.get().recordKofi(payment, now);
@@ -147,6 +156,11 @@ public final class SupportHooks {
         try {
             HttpServer server = listen(new InetSocketAddress(port), kofiToken, sponsorsSecret, receiver, addresses, System::currentTimeMillis);
             Runtime.getRuntime().addShutdownHook(new Thread(() -> server.stop(0), "Support webhooks shutdown"));
+            serving = true;
+            if (!payments) {
+                logger.info("Card art on port " + port + " (no support webhooks)");
+                return;
+            }
             listening = true;
             Support.startDaily();
             logger.info("Support webhooks on port " + port + ": Ko-fi " + (kofiToken.isEmpty() ? "off" : "on")
@@ -156,7 +170,7 @@ public final class SupportHooks {
         }
     }
 
-    /** The listener on {@code address} (port 0: any free one), started. */
+    /** The listener on {@code address} (port 0: any free one), started; without a receiver, for card art only. */
     static HttpServer listen(InetSocketAddress address, String kofiToken, String sponsorsSecret, Receiver receiver,
                              Addresses addresses, LongSupplier clock) throws IOException {
         HttpServer server = HttpServer.create(address, 0);
@@ -172,7 +186,7 @@ public final class SupportHooks {
                 String path = exchange.getRequestURI().getPath();
                 boolean kofi = path.equals("/hooks/kofi");
                 boolean github = path.equals("/hooks/github-sponsors");
-                if (!kofi && !github) {
+                if (receiver == null || !kofi && !github) {
                     respond(exchange, 404, error("not found"));
                 } else if (!"POST".equals(exchange.getRequestMethod())) {
                     exchange.getResponseHeaders().set("Allow", "POST");
@@ -203,7 +217,7 @@ public final class SupportHooks {
                 if (!limit.take(addresses.of(exchange))) {
                     exchange.getResponseHeaders().set("Retry-After", "60");
                     respond(exchange, 429, error("too many requests"));
-                } else if (!exchange.getRequestURI().getPath().equals("/public/support.json")) {
+                } else if (receiver == null || !exchange.getRequestURI().getPath().equals("/public/support.json")) {
                     respond(exchange, 404, error("not found"));
                 } else if ("OPTIONS".equals(exchange.getRequestMethod())) {
                     exchange.sendResponseHeaders(204, -1);
@@ -222,6 +236,7 @@ public final class SupportHooks {
                 exchange.close();
             }
         });
+        CardArtFiles.serve(server);
         ThreadPoolExecutor executor = new ThreadPoolExecutor(THREADS, THREADS, 0, TimeUnit.MILLISECONDS, new LinkedBlockingQueue<>(), runnable -> {
             Thread thread = new Thread(runnable, "XMAGE support hooks");
             thread.setDaemon(true);

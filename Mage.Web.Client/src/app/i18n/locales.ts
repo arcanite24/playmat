@@ -12,6 +12,7 @@ import type home from './en/home';
 import type league from './en/league';
 import type guide from './en/guide';
 import type updates from './en/updates';
+import type cardArt from './en/cardArt';
 import type { Message } from './translate';
 
 /** Languages the app is translated into; English is the source and the fallback. */
@@ -33,7 +34,8 @@ export type MessageKey = keyof typeof core | keyof typeof settings | keyof typeo
   | keyof typeof home
   | keyof typeof league
   | keyof typeof guide
-  | keyof typeof updates;
+  | keyof typeof updates
+  | keyof typeof cardArt;
 
 /** A translation: every key, so a missing one is a type error (and a failing test). */
 export type Catalog = Record<MessageKey, Message>;

@@ -66,13 +66,15 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
   // show the hovered card only once the pointer has rested on it
   const shown = zoom && !dragging && settled === zoom ? zoom : null;
   // a frameless full-art style puts rules text under the zoomed card; framed styles already print rules on the card
+  // (but not a picture the player made, which may say anything)
   const fxMode = useCardStyleFxMode();
   const resolvedStyle = useResolvedCardStyle(shown && !isStackAbility(shown.card) ? shown.card as PermanentView : undefined);
-  const styled = Boolean(resolvedStyle && !resolvedStyle.framed);
+  const styled = Boolean(resolvedStyle && (resolvedStyle.custom || !resolvedStyle.framed));
   const useHeroShader = Boolean(
     resolvedStyle
     && fxMode !== 'still'
     && !showsBackFace(shown?.card ?? {})
+    && !resolvedStyle.custom
     && (resolvedStyle.framed || resolvedStyle.finish !== 'matte' || resolvedStyle.layers.fg),
   );
   // a card that left its place while hovered (cast from hand, died) never reports the pointer leaving it

@@ -93,6 +93,19 @@
 			header_up X-Real-IP {client_ip}
 		}
 	}
+	# pictures players uploaded for their cards: many at once in a game, kept by browsers for good (the server sets the
+	# headers), so not rate limited
+	handle /card-art/* {
+		@notRead not method GET HEAD
+		respond @notRead 405
+		@gateway expression `"{$XMAGE_GATEWAY:off}" == "on"`
+		reverse_proxy @gateway 127.0.0.1:17180 127.0.0.1:17174 {
+			lb_policy first
+			fail_duration 30s
+		}
+		reverse_proxy 127.0.0.1:17174
+	}
+
 
 	# Card pictures and Scryfall API lookups proxied directly to Scryfall
 	handle /img/* {

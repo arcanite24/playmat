@@ -24,6 +24,8 @@ public final class RuntimeSettings {
     public static final String CAREER = "career";
     /** on (the default) or off: players can share decks with everyone on the server (#137) */
     public static final String SHARED_DECKS = "sharedDecks";
+    /** on (the default) or off: players can upload their own card art, which the table sees on their cards */
+    public static final String CARD_ART = "cardArt";
     /** how many AI opponents one table may seat */
     public static final String MAX_AI_OPPONENTS = "maxAiOpponents";
     /** how long a player may take to answer before they lose the game */
@@ -69,7 +71,7 @@ public final class RuntimeSettings {
     static final int MAX_COSTS = 600;
     static final int MAX_URL = 200;
 
-    public static final List<String> NAMES = Collections.unmodifiableList(Arrays.asList(REGISTRATION, CAREER, SHARED_DECKS, MAX_AI_OPPONENTS, MAX_SECONDS_IDLE,
+    public static final List<String> NAMES = Collections.unmodifiableList(Arrays.asList(REGISTRATION, CAREER, SHARED_DECKS, CARD_ART, MAX_AI_OPPONENTS, MAX_SECONDS_IDLE,
             BATCH_CONCURRENCY, BATCH_GAMES_PER_DAY, ARCHMAGE_DAILY_CENTS, PROGRESS_XP_PERCENT, PROGRESS_COIN_PERCENT,
             DIRECTORY, DISCORD_TABLES, DISCORD_EVENTS, DISCORD_MATCHES, DISCORD_STAFF, DISCORD_JOINS, SUPPORT_ENABLED, SUPPORT_GOAL_CENTS, SUPPORT_KOFI_URL,
             SUPPORT_SPONSORS_URL, SUPPORT_COSTS, SUPPORT_DISCORD_AMOUNTS));
@@ -181,6 +183,7 @@ public final class RuntimeSettings {
                 throw new IllegalArgumentException("Registration is open or invite");
             case CAREER:
             case SHARED_DECKS:
+            case CARD_ART:
             case DISCORD_TABLES:
             case DISCORD_EVENTS:
             case DISCORD_MATCHES:
@@ -231,6 +234,20 @@ public final class RuntimeSettings {
     /** players can share decks with the server (on until staff turn it off) */
     public boolean sharedDecksOn() {
         return !"off".equals(stored(SHARED_DECKS));
+    }
+
+    /**
+     * Players can upload their own card art (on until staff turn it off). Read afresh each time: the Rust gateway may
+     * have changed it (playmat-platform's card_art.rs).
+     */
+    public boolean cardArtOn() {
+        try {
+            AdminSetting row = row(CARD_ART);
+            return row == null || !"off".equals(row.value);
+        } catch (SQLException e) {
+            logger.warn("Card art setting can't be read", e);
+            return !"off".equals(stored(CARD_ART));
+        }
     }
 
     /** whether one kind of Discord post is on (they all are until staff turn one off, but joins, which wait to be turned on) */

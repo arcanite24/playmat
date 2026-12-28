@@ -15,6 +15,7 @@ import { TableJoinWatch } from './social/TableJoinWatch';
 import { useImportSheet } from './stores/importSheet';
 import { useLobby } from './stores/lobby';
 import { useSettings } from './stores/settings';
+import { useWantCardArt } from './stores/cardArt';
 import { useSession } from './stores/session';
 import { useShellUi } from './stores/shellUi';
 import { Toaster } from './ui/Toaster';
@@ -145,6 +146,7 @@ export function AppShell() {
   // Career is a game mode: its screens fill the mat under their own header, below the rail (B275)
   const immersive = useMatch('/career/*') !== null;
   const serverInfo = useServerInfo().data;
+  useWantCardArt([userName]);
   const career = serverInfo?.career === true;
   const t = useT();
   // staff get Admin in the account menu; the role is checked again on every admin action

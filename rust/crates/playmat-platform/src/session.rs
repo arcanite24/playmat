@@ -2,6 +2,7 @@
 //! staff management, access policy, runtime settings, maintenance mode, deck sharing,
 //! player reports, client error reports, support status/looks, and payment webhooks.
 
+use crate::card_art::CardArtStore;
 use playmat_protocol::handlers::Caller;
 use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Map, Value};
@@ -427,6 +428,8 @@ pub struct SessionManager {
     decks: SqlitePool,
     support: SqlitePool,
     career: std::sync::RwLock<Option<SqlitePool>>,
+    /// db/card_art.db: players' uploaded card art (card_art.rs)
+    pub card_art: CardArtStore,
     live: Mutex<LiveState>,
 }
 
@@ -530,6 +533,7 @@ impl SessionManager {
         let reports = open_sqlite(&db_dir.join("web_reports.db"), REPORTS_SCHEMA).await?;
         let decks = open_sqlite(&db_dir.join("web_decks.db"), DECKS_SCHEMA).await?;
         let support = open_sqlite(&db_dir.join("support.db"), SUPPORT_SCHEMA).await?;
+        let card_art = CardArtStore::open(&db_dir.join("card_art.db")).await?;
         let career_path = db_dir.join("career.db");
         let career = if career_path.is_file() {
             SqlitePoolOptions::new()
@@ -549,6 +553,7 @@ impl SessionManager {
             decks,
             support,
             career: std::sync::RwLock::new(career),
+            card_art,
             live: Mutex::new(LiveState::default()),
         }))
     }
@@ -563,6 +568,7 @@ impl SessionManager {
             decks: open_memory(DECKS_SCHEMA).await?,
             support: open_memory(SUPPORT_SCHEMA).await?,
             career: std::sync::RwLock::new(None),
+            card_art: CardArtStore::in_memory().await?,
             live: Mutex::new(LiveState::default()),
         }))
     }
@@ -1739,6 +1745,7 @@ impl SessionManager {
         obj.insert("maxPasswordLength".into(), json!(self.config.max_password_length));
         obj.insert("deckSync".into(), json!(self.config.accounts));
         obj.insert("sharedDecks".into(), json!(self.config.accounts && shared_decks_on));
+        obj.insert("cardArt".into(), json!(self.card_art_on().await));
         obj.insert("career".into(), json!(self.config.accounts && career_on));
         obj.insert("rustEngine".into(), json!(self.config.rust_engine_opt_in));
         obj.insert("access".into(), json!(access_mode));
@@ -4042,11 +4049,17 @@ impl SessionManager {
         if name == "career" && self.config.career_env_off {
             return Outcome::error(INVALID_PARAMS, "Career is off in the server's environment (XMAGE_CAREER=off)");
         }
+        if name == crate::card_art::SETTING && !matches!(value, "" | "on" | "off") {
+            return Outcome::error(INVALID_PARAMS, "cardArt is on or off");
+        }
         if value.is_empty() {
-            let _ = sqlx::query("DELETE FROM `admin_setting` WHERE `name` = ?").bind(name).execute(&self.admin).await;
+            let _ = sqlx::query("DELETE FROM `admin_setting` WHERE `name` = ?")
+                .bind(setting_key(name))
+                .execute(&self.admin)
+                .await;
             self.record_audit(&actor, &format!("setting.{name}"), None, Some("config"), reason.as_deref()).await;
         } else {
-            self.set_setting_raw(name, value, &actor).await;
+            self.set_setting_raw(setting_key(name), value, &actor).await;
             self.record_audit(&actor, &format!("setting.{name}"), None, Some(value), reason.as_deref()).await;
         }
         Outcome::Result(self.build_settings_json().await)
@@ -4460,7 +4473,7 @@ impl SessionManager {
     // Internal helpers
     // -------------------------------------------------------------------------
 
-    fn session_user(&self, caller: &Caller) -> Option<String> {
+    pub(crate) fn session_user(&self, caller: &Caller) -> Option<String> {
         if let Some(u) = &caller.user {
             return Some(u.clone());
         }
@@ -4469,7 +4482,7 @@ impl SessionManager {
         live.sessions.get(sid).map(|s| s.info.user_name.clone())
     }
 
-    async fn require_account(&self, caller: &Caller) -> Result<(String, String), Outcome> {
+    pub(crate) async fn require_account(&self, caller: &Caller) -> Result<(String, String), Outcome> {
         let Some(user) = self.session_user(caller) else {
             return Err(Outcome::error(NOT_AUTHORIZED, "Sign in first"));
         };
@@ -5012,6 +5025,7 @@ impl SessionManager {
             "decks": decks,
             "reports": reports,
             "feedback": feedback,
+            "cardArt": self.card_art.of(name).await.unwrap_or_default(),
         });
         serde_json::to_string_pretty(&out).unwrap_or_else(|_| "{}".into())
     }
@@ -5037,6 +5051,7 @@ impl SessionManager {
             .bind(&lc)
             .execute(&self.reports)
             .await;
+        self.card_art.remove_all(name).await;
         let _ = sqlx::query("DELETE FROM codes WHERE account = ?").bind(name).execute(&self.support).await;
         let _ = sqlx::query("DELETE FROM perks WHERE account = ?").bind(name).execute(&self.support).await;
         let _ = sqlx::query("DELETE FROM looks WHERE account = ?").bind(name).execute(&self.support).await;
@@ -5310,7 +5325,7 @@ impl SessionManager {
     }
 
     async fn build_settings_json(&self) -> Value {
-        let defs: [(&str, &str, Option<&str>); 19] = [
+        let defs: [(&str, &str, Option<&str>); 20] = [
             ("registration", "open", (!self.config.accounts).then_some("This server has no accounts")),
             (
                 "career",
@@ -5318,6 +5333,7 @@ impl SessionManager {
                 self.config.career_env_off.then_some("Off in the server's environment (XMAGE_CAREER=off)"),
             ),
             ("sharedDecks", "on", (!self.config.accounts).then_some("This server has no accounts")),
+            (crate::card_art::SETTING, "on", (!self.config.accounts).then_some("This server has no accounts")),
             ("maxAiOpponents", "", None),
             ("maxSecondsIdle", "600", None),
             ("batchConcurrency", "2", None),
@@ -5349,7 +5365,7 @@ impl SessionManager {
         }
         let mut settings = Vec::with_capacity(defs.len() + 2);
         for (name, cfg, locked) in defs {
-            let entry = stored.get(name);
+            let entry = stored.get(setting_key(name)).filter(|e| name != crate::card_art::SETTING || !e.0.is_empty());
             settings.push(json!({
                 "name": name,
                 "value": entry.map(|e| e.0.as_str()).unwrap_or(cfg),
@@ -5384,6 +5400,16 @@ impl SessionManager {
 // =============================================================================
 // Turnstile & Mailgun Helpers
 // =============================================================================
+
+/// The name a setting is stored under. Card art uses Java's, since either server may answer its calls and both must
+/// follow the switch.
+fn setting_key(name: &str) -> &str {
+    if name == crate::card_art::SETTING {
+        crate::card_art::STORED_SETTING
+    } else {
+        name
+    }
+}
 
 fn parse_turnstile_response(body: &str) -> Result<(), &'static str> {
     let answer: Value = serde_json::from_str(body).map_err(|_| {

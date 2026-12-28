@@ -235,7 +235,7 @@ Set these in `ops/web/.env` (Compose reads it automatically) or in the environme
 | `XMAGE_PUBLIC_URL` | `https://$DOMAIN` | The web client's public address (`-Dxmage.publicUrl`), for join links in Discord posts. Include the port when `HTTPS_PORT` isn't 443. Empty: posts without links. |
 | `XMAGE_KOFI_TOKEN` | empty | Ko-fi's webhook verification token (`-Dxmage.kofi.token`). Set: Ko-fi payments are taken at `https://DOMAIN/hooks/kofi`. A secret. See [Support and the monthly goal](#support-and-the-monthly-goal). |
 | `XMAGE_GITHUB_SPONSORS_SECRET` | empty | The GitHub Sponsors webhook's secret (`-Dxmage.githubSponsors.secret`). Set: sponsorship events are taken at `https://DOMAIN/hooks/github-sponsors`. A secret. |
-| `XMAGE_HOOKS_PORT` | `17174` with a provider, else off | The server's webhook listener (`-Dxmage.hooksPort`), reached by Caddy only (`/hooks/*`, `/public/*`); `0` turns it off. Keep 17174: the Caddyfile forwards there. |
+| `XMAGE_HOOKS_PORT` | `17174` | The server's listener for webhooks and players' card art (`-Dxmage.hooksPort`), reached by Caddy only (`/hooks/*`, `/public/*`, `/card-art/*`). `0` turns it off, and [card art](#card-art) with it unless the Rust gateway is on. Keep 17174: the Caddyfile forwards there. |
 | `XMAGE_UPDATE_CHECK` | `on` | The admin console's Updates section (admins and the owner) asks the registry which build the published `master` (or, for a release image, `latest`) tag holds, and GitHub which commits it brings. It looks only when staff open it, keeps the answer for an hour, and makes no calls on its own. `off`: none of those calls are made. See [Updating your server](#updating-your-server). |
 | `XMAGE_CONTACT_EMAIL` | empty | The address the privacy policy and terms (`/privacy`, `/terms`) give for questions about players' data. Empty: they point players to Feedback. |
 | `XMAGE_JAVA_OPTS` | empty | Extra JVM flags. |
@@ -281,6 +281,7 @@ and the container restarts the gateway. `off`, the default, leaves things as the
 | `XMAGE_ROUTE_ACCOUNTS`, `XMAGE_ROUTE_SUPPORT` | `java` | The same for staff's feedback inbox (`adminFeedback`, `adminFeedbackMark`) and support's records: `supportPerks`, `supportNoticeSeen`, `supportSetWall`, `adminSupportLedger`, `adminSupportLink`, `adminSupportRevoke`, `adminSupportGrant` and `adminContributorGrant` ([docs/rust/Support.md](../../docs/rust/Support.md)). The support status, players' looks and the Ko-fi and GitHub hooks stay with Java. |
 | `XMAGE_ROUTE_CAREER`, `XMAGE_ROUTE_CAREERPROGRESS` | `java` | The same for the Career's records in `db/career.db`: `careerCollection`, `careerDeck`, `careerGameResult`, `careerShowProgress`, `careerLevels`, and `careerStarters`, `careerCosmetics`, `careerOpponents`, `careerAchievements`, `careerQuests`, `careerRerollQuest`, the capsule shop (`careerMachines`, `careerBuyTokens`, `careerPull`), `careerEquipStyle`, `careerCraft` (with the card catalog), `careerStart` and `careerSaveDeck` from the views Java writes to `XMAGE_CAREER_EXPORT` (`db/career-views.json`) ([docs/rust/Career.md](../../docs/rust/Career.md)). Quests and pulls roll the same seeded dice on both sides (career.db's secret), so `shadow` compares them. Everything else in the Career, packs, drafts, the modes and the games it starts, stays with Java. |
 | `XMAGE_ROUTE_CAREERPAYOUTS` | `java` | Who pays a finished game in the Career (coins, XP, quests, achievements, masteries, the nemesis): `java`, `shadow` (Java pays and keeps the rows before and after in `payout_events`; the gateway replays each payout on a copy and counts differences as `matchEnded`/`gameEnded` in the shadow metrics) or `rust` (Java stores the payout and the gateway pays it, for roster duels and games outside Career tables; the modes stay with Java). Needs `XMAGE_GATEWAY=on`; never set by `XMAGE_ROUTE_DEFAULT` or rollouts. Switching back to `java` pays what's left pending at the next start ([docs/rust/Payouts.md](../../docs/rust/Payouts.md)). |
+| `XMAGE_ROUTE_CARDART` | `java` | The same for players' card art: `cardArtUpload`, `cardArtRemove`, `cardArtOf`, `adminCardArt`, `adminCardArtRemove`, on the same `db/card_art.db` ([docs/rust/CardArt.md](../../docs/rust/CardArt.md)). The pictures themselves always come from the gateway while it is on. |
 | `XMAGE_ROUTE_DEFAULT`, `XMAGE_ROUTES_FILE` | `java` | The route for every other group, and a file with routes by group, by method and rollout percentages (`rust/crates/playmat-protocol/src/routes.rs`). |
 | `XMAGE_GATEWAY_TOTALS` | `saved/gateway-totals.json` | A file where the gateway keeps its shadow counters (by method), declined calls and hosted games (started, and ended by how) across restarts and deploys, with what each day added (UTC, the last 90 days). Written every 30 seconds and when the gateway stops; `/metrics` counts on from it. Each shadow difference is also appended to `differences.log` in the same folder (time, method, where it differed), which starts again past 2 MB (the previous file is kept as `differences.log.1`). |
 | `XMAGE_GATEWAY_LOG` | `info` | Log level, e.g. `debug`. |
@@ -538,6 +539,7 @@ The Settings tab (admins) changes these at once, without a restart; they are kep
 | New accounts | anyone can register, or invite only: an invite link, a place on the allowlist, or an approved access request |
 | Career | on or off; `XMAGE_CAREER=off` turns it off for good |
 | Shared decks | on (the default) or off: players can share decks with everyone on the server, to copy or give to the AI (`deckShareSet`, `deckSharedList`, `deckSharedGet`; up to 50 per account, kept in `web_deck_share` in `db/web_decks.db`). Off hides sharing and keeps the shares |
+| Card art | on (the default) or off: players can upload their own pictures for cards (see [Card art](#card-art)). Off hides uploads and the pictures, and keeps them |
 | Progression XP / coins | 0 to 500 percent (default 100): scales the XP and coins every game pays (see [Progression](#progression)) |
 | AI opponents per table | 0 to 15, or empty for the config's `maxAiOpponents` |
 | Time to answer | 30 to 3600 seconds, or the config's `maxSecondsIdle` |
@@ -548,6 +550,17 @@ The Settings tab (admins) changes these at once, without a restart; they are kep
 | Support (owner only) | on or off; the monthly goal in cents (default 4000, $40); the Ko-fi page; the GitHub Sponsors page; what support pays for; whether the Discord thank-you says the amount. See [Support and the monthly goal](#support-and-the-monthly-goal) |
 
 The Discord part also says whether each webhook is set (the address stays on the server) and posts a test message on request.
+
+### Card art
+
+On a server with accounts, a player can give any card a picture of their own: in the deck builder, **More** on a card, then **Use your own art…**. Everyone at the table sees it on that player's cards, in every deck and printing. Each player chooses whose art they see under **Card styles** in Settings (everyone's, only their own, or off), and holding Alt shows the printed card.
+
+- **What is kept.** The browser cuts the picture to a card's shape and packs it to WebP or JPEG before sending it. The server takes only those two, checked by their bytes: at most 512 KB, 100 to 1600 pixels a side, no animations, 200 cards per account. So one account can fill 100 MB at most.
+- **Where.** `db/card_art.db`, in the nightly backup, so each kept backup grows with it. An account's export lists its pictures, and deleting the account deletes them.
+- **Who can see them.** The files are at `/card-art/<id>`, open to anyone who has the address. The id is a hash of the picture, so it can't be guessed.
+- **Taking one down.** `/admin`, **Card art** (moderators and up): the newest uploads, by account if you like, each with a Remove button that asks for a reason for the audit log. The picture goes from the server at once; a browser that already loaded it can keep its own copy, but cards stop showing it within a minute.
+- **Turning it off.** **Card art** in Settings.
+- **Your own proxy.** If you wrote your own Caddyfile or nginx config, send `/card-art/*` where `/public/*` goes. A server without `XMAGE_AUTH=true` has no uploads.
 
 ### Progression
 
@@ -914,7 +927,7 @@ Caddy allows one address 30 new `/ws` connections a minute (`WS_RATE_LIMIT`). A 
 
 | Volume | Mounted at | Holds | Back up? |
 |---|---|---|---|
-| `xmage-db` | `/opt/xmage/db` | `authorized_user.db` (accounts; `authorized_user.h2` before Nov 2026), `feedback.h2`, `user_stats.db` (player stats), `table_record.db` (finished tables), `web_decks.db` (decks synced to accounts), `web_reports.db` (player reports), `career.db` (Career collections and progress), `web_admin.db` (/admin), `support.db` (support ledger, perks, looks), `solo.db` (single player: saved games, ghosts, AI batches, scores), `web_presence.db` (players' chosen status), `ladder.db` (ladder ratings), `content-packs/` (packs staff added) | yes, nightly |
+| `xmage-db` | `/opt/xmage/db` | `authorized_user.db` (accounts; `authorized_user.h2` before Nov 2026), `feedback.h2`, `user_stats.db` (player stats), `table_record.db` (finished tables), `web_decks.db` (decks synced to accounts), `web_reports.db` (player reports), `career.db` (Career collections and progress), `web_admin.db` (/admin), `support.db` (support ledger, perks, looks), `solo.db` (single player: saved games, ghosts, AI batches, scores), `web_presence.db` (players' chosen status), `ladder.db` (ladder ratings), `card_art.db` (pictures players uploaded for cards), `content-packs/` (packs staff added) | yes, nightly |
 | `xmage-cards` | `/opt/xmage/cards-db` | `cards.h2`, the card database | no: a cache built from the image |
 | `xmage-saved` | `/opt/xmage/saved` | saved games (`XMAGE_SAVE_GAMES`) and web client replays (`saved/replays`) | optional |
 | `xmage-logs` | `/opt/xmage/logs` | `mageserver.log*` | no |
@@ -929,7 +942,7 @@ XMage opens every database under `./db`. Only user data stays on `xmage-db`. The
 The `backup` service runs daily at `BACKUP_AT` and writes `/backups/<UTC timestamp>/` into the `xmage-backups` volume:
 
 - `authorized_user.h2.sql.gz` and `feedback.h2.sql.gz`: H2 SQL dumps. They're taken online by joining the running server's database through H2's auto-server mode, so each dump is consistent.
-- `authorized_user.db` (the accounts, see [Accounts and moderation](#accounts-and-moderation)), `user_stats.db`, `table_record.db`, `web_decks.db`, `web_reports.db`, `career.db`, `web_admin.db`, `support.db`, `solo.db`, `web_presence.db` and `ladder.db`: SQLite copies made with SQLite's online backup API, then compacted with `VACUUM INTO` (the live files keep the pages of deleted rows; the copies leave them out).
+- `authorized_user.db` (the accounts, see [Accounts and moderation](#accounts-and-moderation)), `user_stats.db`, `table_record.db`, `web_decks.db`, `web_reports.db`, `career.db`, `web_admin.db`, `support.db`, `solo.db`, `web_presence.db`, `ladder.db` and `card_art.db`: SQLite copies made with SQLite's online backup API, then compacted with `VACUUM INTO` (the live files keep the pages of deleted rows; the copies leave them out).
 - `content-packs.tar.gz`: the `db/content-packs` folder, when there is one.
 
 Every run writes `db/backup-status.json` (when, whether it worked, its size and the last good one). The admin Overview shows it, and once an hour the server checks it: a failed run, or no good backup for 36 hours, is posted to the staff channel (once a day at most).

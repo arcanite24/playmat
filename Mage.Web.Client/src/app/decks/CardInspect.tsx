@@ -1,6 +1,7 @@
 import { Layers, ZoomIn } from 'lucide-react';
 import { useState } from 'react';
 import type { CardView } from '../../protocol/generated/views';
+import { typeLine } from '../../core/game/cards';
 import { stripMarkup } from '../../core/game/prompt';
 import { CardFace } from '../ui/CardFace';
 import { useResolvedCardStyle } from '../ui/cardStyles';
@@ -9,13 +10,6 @@ import { FINISH_LABELS, TREATMENT_LABELS } from '../ui/cardTreatments/types';
 import { Dialog } from '../ui/Dialog';
 import { PromptText } from '../ui/PromptText';
 import styles from './DeckBuilder.module.css';
-
-function typeLine(card: CardView): string {
-  const words = (list: readonly string[] | undefined) => (list ?? []).map((word) => word.charAt(0) + word.slice(1).toLowerCase().replace(/_/g, ' '));
-  const left = [...words(card.superTypes), ...words(card.cardTypes)].join(' ');
-  const right = words(card.subTypes as string[] | undefined).join(' ');
-  return right ? `${left} \u2014 ${right}` : left;
-}
 
 /**
  * A card in the binder, up close (#250): the picture large, both faces of a double-faced card, and its rules as text,
@@ -45,6 +39,7 @@ export function CardInspect({ card, onClose }: { card: CardView | null; onClose(
   const showInteractiveShader = Boolean(
     wornStyle
     && !asPrinted
+    && !wornStyle.custom
     && (wornStyle.framed || wornStyle.finish !== 'matte' || wornStyle.layers.fg),
   );
   const hasLayers = Boolean(wornStyle?.layers.fg || wornStyle?.layers.bg || wornStyle?.layers.frame);

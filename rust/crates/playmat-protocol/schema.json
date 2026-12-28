@@ -3549,6 +3549,101 @@
       "description": "Staff (admin): give an account the contributors' pet, for people who keep reporting bugs, asking for features or sending pull requests. False when the account already had it."
     },
     {
+      "name": "cardArtUpload",
+      "group": "CardArt",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "card",
+          "tsType": "string",
+          "optional": false
+        },
+        {
+          "name": "data",
+          "tsType": "string",
+          "optional": false
+        },
+        {
+          "name": "fullCard",
+          "tsType": "boolean",
+          "optional": false
+        }
+      ],
+      "result": "CardArt",
+      "description": "Keep a picture for a card (by its English name) on the signed-in account, in place of an earlier one: a still WebP or JPEG in base64, 512 KB at most, 200 cards per account. fullCard: a finished card with its own frame, not just the artwork. Everyone at the table sees it on that player's cards; its file is at /card-art/<picture>. Only on servers with accounts, unless staff turned it off."
+    },
+    {
+      "name": "cardArtRemove",
+      "group": "CardArt",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "card",
+          "tsType": "string",
+          "optional": false
+        }
+      ],
+      "result": "boolean",
+      "description": "Take the signed-in account's picture off a card; false when it had none. Works with uploads turned off too."
+    },
+    {
+      "name": "cardArtOf",
+      "group": "CardArt",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "names",
+          "tsType": "string[]",
+          "optional": false
+        }
+      ],
+      "result": "PlayerCardArt[]",
+      "description": "The card art of these players (16 at most), your own included when you ask for your name; players without any are left out, and everyone is while uploads are off."
+    },
+    {
+      "name": "adminCardArt",
+      "group": "CardArt",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "userName",
+          "tsType": "string",
+          "optional": true
+        }
+      ],
+      "result": "CardArt[]",
+      "description": "Staff (moderator): the newest card art uploads with whose they are, of one account or of everyone."
+    },
+    {
+      "name": "adminCardArtRemove",
+      "group": "CardArt",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "userName",
+          "tsType": "string",
+          "optional": false
+        },
+        {
+          "name": "card",
+          "tsType": "string",
+          "optional": false
+        },
+        {
+          "name": "reason",
+          "tsType": "string",
+          "optional": false
+        }
+      ],
+      "result": "boolean",
+      "description": "Staff (moderator): take a player's picture off a card, with the reason for the audit log. False when it was gone already."
+    },
+    {
       "name": "careerState",
       "group": "Career",
       "access": "session",

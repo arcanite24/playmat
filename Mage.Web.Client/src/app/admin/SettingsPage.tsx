@@ -29,6 +29,11 @@ const ABOUT: Record<string, { label: string; help: string; choices?: { value: st
     help: 'Players can share decks with everyone on this server, to copy them or give them to the AI. Off hides sharing; shares are kept for when it comes back.',
     choices: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }],
   },
+  cardArt: {
+    label: 'Card art',
+    help: 'Players can upload their own pictures for cards, which everyone at the table sees on their cards. Off hides uploads and the pictures; they are kept for when it comes back. Look through them under Card art.',
+    choices: [{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }],
+  },
   maxAiOpponents: { label: 'AI opponents per table', help: 'Empty: as many as the table has seats.', unit: 'opponents' },
   batchConcurrency: { label: 'Batch games at once', help: 'AI-against-AI games the batch runner plays at the same time. 0 stops it.', unit: 'games' },
   batchGamesPerDay: { label: 'Batch games per player', help: 'How many AI-against-AI games one player may ask for in a day.', unit: 'games a day' },

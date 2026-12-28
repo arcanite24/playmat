@@ -372,6 +372,8 @@ final class AccountsApi {
         out.put("oidcName", oidcLink == null ? null : (oidcLink.displayName != null && !oidcLink.displayName.isEmpty() ? oidcLink.displayName : oidcLink.sub));
         // support for the server: the code, payments (without the providers' payloads), perks and the look
         out.put("support", SupportApi.export(name));
+        // their own card art: which cards, and the pictures' ids (the files are at /card-art/<picture>)
+        out.put("cardArt", CardArtApi.export(name));
         // the Home widget layout
         try {
             out.put("homeLayout", mage.server.solo.SoloStore.get().state(name, HomeApi.LAYOUT_KEY));
@@ -419,6 +421,11 @@ final class AccountsApi {
             mage.server.ladder.LadderStore.get().deleteUser(name);
         } catch (java.sql.SQLException | RuntimeException e) {
             logger.warn("Ranked standings of " + name + " couldn't be deleted", e);
+        }
+        try {
+            mage.server.cardart.CardArtStore.get().deleteUser(name);
+        } catch (java.sql.SQLException | RuntimeException e) {
+            logger.warn("Card art of " + name + " couldn't be deleted", e);
         }
         ReportStore.get().forget(name);
         mage.server.social.PresenceStore presence = mage.server.social.PresenceStore.get();

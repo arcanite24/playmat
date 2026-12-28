@@ -6,7 +6,7 @@
  *                 server unreachable)
  *   /assets/*     hashed, so cache first: the precached JS and CSS, other assets (fonts, pictures) cached on first
  *                 use in a bounded cache
- *   /img/cards/*, /img/backs/*, /career-art/*
+ *   /img/cards/*, /img/backs/*, /career-art/*, /card-art/*
  *                 immutable card pictures and custom art, cached first in a bounded cache that persists across app
  *                 updates so previously seen cards appear instantly on every visit
  *   shell files   network first, cached copy offline (icons, the web manifest)
@@ -75,6 +75,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/img/cards/')
     || url.pathname.startsWith('/img/backs/')
     || url.pathname.startsWith('/career-art/')
+    || url.pathname.startsWith('/card-art/')
   ) {
     event.respondWith(cacheFirstCardImage(event));
   } else if (url.pathname.startsWith('/assets/')) {

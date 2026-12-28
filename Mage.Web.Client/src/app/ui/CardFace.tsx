@@ -1,9 +1,9 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { printsPowerToughness } from '../../core/game/cards';
+import { printsPowerToughness, typeLine } from '../../core/game/cards';
 import { useCardImage } from '../../core/images/useCardImage';
 import { decodeImageNow, isDecoded, markDecoded, resolveDecodedFallback, warmStyleLayers } from './imageCache';
 import { showsBackFace, type CardFace as Face, type ImageSize } from '../../core/images/imageLinks';
-import type { CardType, SubType } from '../../protocol/generated/views';
+import type { CardType, SubType, SuperType } from '../../protocol/generated/views';
 import { useT } from '../i18n';
 import { ManaCost } from './ManaCost';
 import { cardBackOf } from './cardBack';
@@ -36,6 +36,7 @@ export interface CardFaceProps {
     power?: string;
     toughness?: string;
     rules?: string[];
+    superTypes?: SuperType[];
     cardTypes?: CardType[];
     subTypes?: SubType[];
     tapped?: boolean;
@@ -95,13 +96,17 @@ export function CardFace({
   const card = tokenPlayer ? styledToken(landed, tokenArtOf!(tokenPlayer)) : landed;
   // a painted land style's own card (with painted art on) takes the place of the printing's picture
   const paintedArt = useSettings((state) => state.settings.paintedArt);
-  const painted = !hidden && paintedArt && face !== 'back' ? card.paintedLand : undefined;
   // a card style worn on this card (capsule machines, cardStyles.ts): full-art or framed treatment with finish
   const wornStyle = useResolvedCardStyle(printed, asPrinted);
+  const uploaded = (treatmentOverride === undefined ? wornStyle : treatmentOverride)?.custom;
+  // ...unless its player uploaded a picture for that very land
+  const painted = !hidden && paintedArt && face !== 'back' && !uploaded ? card.paintedLand : undefined;
   const activeStyle = !hidden && face !== 'back' && !showsBackFace(card) && !painted
     ? (treatmentOverride === undefined ? wornStyle : treatmentOverride ?? undefined)
     : undefined;
   const styled = activeStyle?.art;
+  // an uploaded picture has no text of its own, so the type is always drawn on it
+  const styleType = card.typeText ?? (activeStyle?.custom ? typeLine(card) : undefined);
   const isTapped = tapped ?? Boolean(printed.tapped);
   const resolvedFace: Face = face === 'back' || showsBackFace(card) ? 'back' : 'front';
   const printing = useCardImage(hidden || painted || styled ? null : card, resolvedFace, size);
@@ -290,7 +295,7 @@ export function CardFace({
                   <span className={styles.styleName}>{name}</span>
                   <ManaCost cost={card.manaCostLeftStr ?? card.manaCost} size="sm" />
                 </span>
-                {card.typeText && <span className={styles.styleType}>{card.typeText}</span>}
+                {styleType && <span className={styles.styleType}>{styleType}</span>}
                 {printsPowerToughness(card) && <span className={styles.stylePt}>{card.power}/{card.toughness}</span>}
               </span>
             )}

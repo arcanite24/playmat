@@ -373,6 +373,16 @@ export function createApi(rpc: RpcCaller) {
       rpc.call('adminSupportGrant', userName, reason),
     adminContributorGrant: (userName: string, reason: string) =>
       rpc.call('adminContributorGrant', userName, reason),
+    cardArtUpload: (card: string, data: string, fullCard: boolean) =>
+      rpc.call('cardArtUpload', card, data, fullCard),
+    cardArtRemove: (card: string) =>
+      rpc.call('cardArtRemove', card),
+    cardArtOf: (names: string[]) =>
+      rpc.call('cardArtOf', names),
+    adminCardArt: (userName?: string | null) =>
+      rpc.call('adminCardArt', userName),
+    adminCardArtRemove: (userName: string, card: string, reason: string) =>
+      rpc.call('adminCardArtRemove', userName, card, reason),
     careerState: () =>
       rpc.call('careerState'),
     careerStarters: () =>

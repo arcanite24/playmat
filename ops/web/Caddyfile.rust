@@ -1,6 +1,6 @@
 {
 	# Staged pure-Rust Caddyfile (M5 replacement for ops/web/Caddyfile).
-	# Routes /ws*, /hooks/*, and /public/* directly to standalone playmat-gateway on xmage:17180
+	# Routes /ws*, /hooks/*, /public/* and /card-art/* directly to standalone playmat-gateway on xmage:17180
 	# with zero Java bridge ports.
 
 	# rate_limit comes from github.com/mholt/caddy-ratelimit (built in by Dockerfile.web)
@@ -24,7 +24,7 @@
 	}
 }
 
-# The site: web client static bundle, /ws, /hooks, and /public forwarded to xmage:17180,
+# The site: web client static bundle, /ws, /hooks, /public and /card-art forwarded to xmage:17180,
 # and /img forwarded to the Scryfall image cache.
 (site) {
 	encode zstd gzip
@@ -87,6 +87,14 @@
 			header_up X-Real-IP {client_ip}
 		}
 	}
+	# Pictures players uploaded for their cards, from playmat-gateway on 17180: many at once in a game, kept by browsers
+	# for good, so not rate limited.
+	handle /card-art/* {
+		@notRead not method GET HEAD
+		respond @notRead 405
+		reverse_proxy xmage:17180
+	}
+
 
 	# Card pictures and Scryfall lookups, cached by the imgcache service (nginx).
 	handle /img/* {

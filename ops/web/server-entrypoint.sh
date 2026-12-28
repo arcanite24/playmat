@@ -218,8 +218,8 @@ if [ "$OIDC_ONLY" = true ]; then
 fi
 
 # --- support for the server ---------------------------------------------------------------------
-# The payment webhooks' listener (Caddy forwards /hooks and /public to it): on 17174 when Ko-fi or GitHub Sponsors is
-# set up, unless XMAGE_HOOKS_PORT says otherwise (0 = off)
+# The listener for payment webhooks and players' card art (Caddy forwards /hooks, /public and /card-art to it): on
+# 17174 unless XMAGE_HOOKS_PORT says otherwise (0 = off)
 HOOKS_PORT=${XMAGE_HOOKS_PORT:-}
 [ -z "$HOOKS_PORT" ] || is_uint "$HOOKS_PORT" || die "XMAGE_HOOKS_PORT must be a whole number (got '$HOOKS_PORT')"
 

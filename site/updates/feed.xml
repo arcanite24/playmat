@@ -5,8 +5,16 @@
   <link href="https://arcanite24.github.io/playmat/updates/feed.xml" rel="self"/>
   <link href="https://arcanite24.github.io/playmat/updates/"/>
   <id>https://arcanite24.github.io/playmat/updates/</id>
-  <updated>2026-12-16T12:00:00Z</updated>
+  <updated>2026-12-28T12:00:00Z</updated>
   <author><name>Playmat</name></author>
+  <entry>
+    <title>Your Own Card Art</title>
+    <link href="https://arcanite24.github.io/playmat/updates/your-own-card-art/"/>
+    <id>https://arcanite24.github.io/playmat/updates/your-own-card-art/</id>
+    <updated>2026-12-28T12:00:00Z</updated>
+    <category term="Feature Update"/>
+    <summary>Upload your own picture for any card, and everyone at the table sees it on your cards. Works on servers with accounts.</summary>
+  </entry>
   <entry>
     <title>Card Treatments, Living Boards, and Match Controls</title>
     <link href="https://arcanite24.github.io/playmat/updates/atelier-treatments-and-match-control/"/>

@@ -92,7 +92,8 @@ public class WebClientApiContractTest {
             "accountExport", "accountDelete", // the player's own data (api/MyAccountApiTest)
             "presenceGet", "presenceSet", "playerDirectory", // presence store and the directory (social/PresenceTest, PlayerDirectoryTest)
             "supportStatus", "supportPerks", "supportNoticeSeen", "supportSetWall", "profileSetLook", "profileLooks",
-            "adminSupportLedger", "adminSupportLink", "adminSupportRevoke", "adminSupportGrant", "adminContributorGrant" // support store (support/*Test)
+            "adminSupportLedger", "adminSupportLink", "adminSupportRevoke", "adminSupportGrant", "adminContributorGrant", // support store (support/*Test)
+            "cardArtUpload", "cardArtRemove", "cardArtOf", "adminCardArt", "adminCardArtRemove" // card art store (cardart/CardArtTest)
     ));
 
     static {

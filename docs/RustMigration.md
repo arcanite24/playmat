@@ -130,7 +130,7 @@ Stages 1, 2, and 3 are complete across the Rust workspace (`playmat-protocol`, `
   - `session.rs`: Shiro SHA-256 1024-iteration auth, remembered/restored logins, CloseCode 4001 duplicate-login eviction, staff roles, allowlist/invites/access requests, OAuth/OIDC/SSO hooks, runtime settings, maintenance mode, deck sharing, player reports, client error reports, support status/looks, and Ko-fi/GitHub Sponsors webhooks (`POST /hooks/kofi`, `POST /hooks/github-sponsors`, `GET /public/support.json`, `GET /maintenance`).
   - `lobby.rs`, `game_api.rs`, `solo.rs`: Catalog metadata, Lobby rooms/tables/seats/chat/presence/records/stats, native `.ndjson.gz` replay reader & player, direct Rust-hosted game launching, and all 30 Solo RPCs (saves, what-if, assists, puzzle export, batch runner, leaderboards, content packs, ghost decks, adaptive skill, inbox).
   - `ladder.rs`, `career_modes.rs`, `admin_live.rs`: Home layout/activity, Career League, Ranked Ladder with Glicko-2 ratings and seasons, all remaining Career/CareerProgress/CareerModes RPCs (including Gauntlet and Career Limited), and all live Admin moderation/stats/updater/self-play RPCs.
-  - Standalone gateway mode: set `XMAGE_GATEWAY_JAVA_URL=none` to run `playmat-gateway` with zero Java upstream (`all_304_protocol_methods_are_covered_in_rust` verifies 304/304 RPC coverage).
+  - Standalone gateway mode: set `XMAGE_GATEWAY_JAVA_URL=none` to run `playmat-gateway` with zero Java upstream (`all_309_protocol_methods_are_covered_in_rust` verifies 309/309 RPC coverage).
 
 ### Earlier checkpoint (11 Nov 2026)
 

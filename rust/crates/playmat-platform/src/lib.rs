@@ -10,6 +10,7 @@
 pub mod admin;
 pub mod admin_live;
 pub mod capsules;
+pub mod card_art;
 pub mod career;
 pub mod career_content;
 pub mod career_modes;
@@ -568,6 +569,7 @@ impl Handlers for Platform {
             || CATALOG_META_METHODS.contains(&method)
             || (decks::METHODS.contains(&method) && self.decks.is_some())
             || deckimport::METHODS.contains(&method)
+            || (card_art::METHODS.contains(&method) && self.sessions.is_some())
             || self.events.handles(method)
             || self.admin.as_ref().is_some_and(|admin| admin.handles(method))
             || self.sessions.as_ref().is_some_and(|sessions| sessions.handles(method))
@@ -593,6 +595,9 @@ impl Handlers for Platform {
         }
         if let (Some(decks), true) = (&self.decks, decks::METHODS.contains(&request.method.as_str())) {
             return decks.call(caller, request, true).await;
+        }
+        if let (Some(sessions), true) = (&self.sessions, card_art::METHODS.contains(&request.method.as_str())) {
+            return sessions.card_art_call(caller, request, true).await;
         }
         if self.events.handles(&request.method) {
             let cat = self.catalog();
@@ -716,6 +721,9 @@ impl Handlers for Platform {
     }
 
     async fn shadow(&self, caller: &Caller, request: &Request) -> Outcome {
+        if let (Some(sessions), true) = (&self.sessions, card_art::METHODS.contains(&request.method.as_str())) {
+            return sessions.card_art_call(caller, request, false).await;
+        }
         match &self.decks {
             // Java stores the change: Rust's is rolled back
             Some(decks) if decks::METHODS.contains(&request.method.as_str()) => {
@@ -998,10 +1006,10 @@ fn flush_event_callbacks_inner(
 mod coverage_tests {
     use super::*;
 
-    /// Verifies that every single one of the 304 RPC methods registered in
+    /// Verifies that every single one of the 309 RPC methods registered in
     /// `playmat-protocol/methods.json` has a Rust handler in `Platform`.
     #[test]
-    fn all_304_protocol_methods_are_covered_in_rust() {
+    fn all_309_protocol_methods_are_covered_in_rust() {
         let mut missing = Vec::new();
         for method in playmat_protocol::methods().keys() {
             let m = method.as_str();
@@ -1020,7 +1028,8 @@ mod coverage_tests {
                 || solo::METHODS.contains(&m)
                 || ladder::METHODS.contains(&m)
                 || career_modes::METHODS.contains(&m)
-                || admin_live::METHODS.contains(&m);
+                || admin_live::METHODS.contains(&m)
+                || card_art::METHODS.contains(&m);
             if !covered {
                 missing.push(method.clone());
             }
@@ -1033,7 +1042,7 @@ mod coverage_tests {
             playmat_protocol::methods().len(),
             missing
         );
-        assert_eq!(playmat_protocol::methods().len(), 304);
+        assert_eq!(playmat_protocol::methods().len(), 309);
     }
 
     #[tokio::test]

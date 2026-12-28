@@ -204,10 +204,13 @@ import { gzipSync } from 'node:zlib';
 // app raised 2026-12-17 from 1072 kB for production Wave 6+ Atelier Press FoilBoosterRip pull sequence, prestige
 // collector storefront card with live 3-card preview fan, Pull 5 pack option, and en/es strings (all in lazy
 // CapsuleShopScreen and PullSequence chunks). Measured entry 96.8 kB, initial 233.9 kB, app 1076.3 kB
+// entry/app raised 2026-12-28 from 98/1080 kB for players' own card art: the entry has the art store and its place in
+// the card styles (every card asks them); the upload dialog with its messages and the staff page are lazy. Before it,
+// entry 96.9 kB, app 1079.5 kB; measured entry 98.1 kB, initial 235.2 kB, app 1084.8 kB
 const BUDGET_KB = {
-  entry: 98,
+  entry: 99,
   initial: 236,
-  app: 1080,
+  app: 1088,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

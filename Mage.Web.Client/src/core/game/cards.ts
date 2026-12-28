@@ -20,3 +20,11 @@ export function printsPowerToughness(card: Pick<CardView, 'power' | 'toughness' 
   if (card.typeText) return /\b(?:creature|vehicle|spacecraft)\b/i.test(card.typeText);
   return card.power !== '0' || card.toughness !== '0';
 }
+
+/** A card's type line as printed: "Legendary Creature — Elf Warrior". */
+export function typeLine(card: Pick<CardView, 'superTypes' | 'cardTypes' | 'subTypes'>): string {
+  const words = (list: readonly string[] | undefined) => (list ?? []).map((word) => word.charAt(0) + word.slice(1).toLowerCase().replace(/_/g, ' '));
+  const left = [...words(card.superTypes), ...words(card.cardTypes)].join(' ');
+  const right = words(card.subTypes).join(' ');
+  return right ? `${left} \u2014 ${right}` : left;
+}

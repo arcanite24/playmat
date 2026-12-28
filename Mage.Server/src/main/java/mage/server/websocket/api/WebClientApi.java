@@ -44,6 +44,7 @@ public final class WebClientApi {
         groups.put("Account", AccountApi.methods(ctx));
         groups.put("MyAccount", MyAccountApi.methods(ctx));
         groups.put("Support", SupportApi.methods(ctx));
+        groups.put("CardArt", CardArtApi.methods(ctx));
         groups.put("Career", CareerApi.methods(ctx));
         groups.put("Ladder", LadderApi.methods(ctx));
         groups.put("League", LeagueApi.methods(ctx));

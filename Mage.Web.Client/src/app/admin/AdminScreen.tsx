@@ -14,6 +14,7 @@ import { Field } from '../ui/Field';
 import { AccessPage } from './AccessPage';
 import { AccountsPage } from './AccountsPage';
 import { AuditPage } from './AuditPage';
+import { CardArtPage } from './CardArtPage';
 import { ConfirmAction } from './ConfirmAction';
 import { FeedbackPage } from './FeedbackPage';
 import { SettingsPage } from './SettingsPage';
@@ -149,6 +150,7 @@ const SECTIONS: { id: string; label: string; role: StaffRole }[] = [
   { id: 'accounts', label: 'Accounts', role: 'moderator' },
   { id: 'reports', label: 'Reports', role: 'moderator' },
   { id: 'feedback', label: 'Feedback', role: 'moderator' },
+  { id: 'cardart', label: 'Card art', role: 'moderator' },
   { id: 'tables', label: 'Tables', role: 'moderator' },
   { id: 'broadcast', label: 'Broadcast', role: 'admin' },
   { id: 'access', label: 'Access', role: 'admin' },
@@ -183,6 +185,7 @@ function Console({ staff }: { staff: StaffSession }) {
       <Tabs.Content value="accounts" className={styles.panel}><AccountsPage api={api} role={role} /></Tabs.Content>
       <Tabs.Content value="reports" className={styles.panel}><Reports api={api} role={role} /></Tabs.Content>
       <Tabs.Content value="feedback" className={styles.panel}><FeedbackPage api={api} /></Tabs.Content>
+      <Tabs.Content value="cardart" className={styles.panel}><CardArtPage api={api} /></Tabs.Content>
       <Tabs.Content value="tables" className={styles.panel}><TablesPanel api={api} role={role} /></Tabs.Content>
       {atLeast(role, 'admin') && (
         <>

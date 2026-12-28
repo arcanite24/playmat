@@ -1,6 +1,8 @@
 import { createContext, useContext } from 'react';
 import { create } from 'zustand';
+import type { CardArt } from '../../protocol/generated/views';
 import { useLooks } from '../support/supportData';
+import { cardArtUrl, useMyCardArt, type CardArtByName } from '../stores/cardArt';
 import { useSession } from '../stores/session';
 import { useSettings } from '../stores/settings';
 import { catalogItem, useCosmetics } from './cosmeticsCatalog';
@@ -17,6 +19,9 @@ import {
  * Existing wave 1-5 styles default to frameless full-art with a matte paper finish; framed treatments (M15, Extended,
  * Borderless, Retro, Showcase, 3D Pop-Out, Layered Diorama) bake crisp vector frames onto the card so the slim HUD
  * overlay stays hidden. Holding Alt (or the detail view's Printed switch) always shows the printed card.
+ *
+ * A picture the player uploaded for the card (stores/cardArt.ts) comes before a style from the machines, and follows
+ * the same settings.
  */
 
 export type CardStyleSetting = 'all' | 'mine' | 'off';
@@ -29,6 +34,26 @@ export type CardStyleFinishesOf = (playerId: string) => Record<string, string> |
 
 export const CardStyleContext = createContext<CardStylesOf | null>(null);
 export const CardStyleFinishesContext = createContext<CardStyleFinishesOf | null>(null);
+
+/** A player's uploaded pictures, by card name: given by the match, null everywhere else. */
+export type CardArtOf = (playerId: string) => CardArtByName | undefined;
+export const CardArtContext = createContext<CardArtOf | null>(null);
+
+/** How an uploaded picture is drawn: just the artwork gets the name, cost and type over it; a finished card has its own. */
+export function customCardStyle(url: string, fullCard: boolean): ResolvedCardStyle {
+  return { item: `custom:${url}`, art: url, treatment: 'full-art', finish: 'matte', framed: fullCard, custom: true, layers: layerUrlsOf(url) };
+}
+
+// one object per picture, so a redraw doesn't look like a new style
+const customStyles = new WeakMap<CardArt, { url: string; style: ResolvedCardStyle }>();
+function styleOfUpload(art: CardArt, serverUrl: string): ResolvedCardStyle {
+  const url = cardArtUrl(art.picture!, serverUrl);
+  const known = customStyles.get(art);
+  if (known?.url === url) return known.style;
+  const style = customCardStyle(url, art.fullCard === true);
+  customStyles.set(art, { url, style });
+  return style;
+}
 
 /** A card name as its picture's file is named: "Commander's Sphere" is commanders-sphere. */
 export function cardSlug(name: string): string {
@@ -100,7 +125,10 @@ type StylableFace = { name?: string; isToken?: boolean; faceDown?: boolean; owne
 export function useResolvedCardStyle(card: StylableFace | undefined, printed = false): ResolvedCardStyle | undefined {
   const stylesOf = useContext(CardStyleContext);
   const finishesOf = useContext(CardStyleFinishesContext);
+  const artOf = useContext(CardArtContext);
   const mine = useMyCardStyles();
+  const myArt = useMyCardArt();
+  const serverUrl = useSession((state) => state.serverUrl);
   const myFinishes = useMyCardStyleFinishes();
   // Subscribe to catalog updates so treatment/finish metadata resolves once the catalog loads.
   useCosmetics((state) => state.byKey);
@@ -108,6 +136,9 @@ export function useResolvedCardStyle(card: StylableFace | undefined, printed = f
   const peeking = usePeek((state) => state.on);
   if (!card?.name || printed || peeking || setting === 'off' || card.isToken || card.faceDown) return undefined;
   const player = card.ownerId ?? card.controllerId;
+  const uploads = artOf ? (player ? artOf(player) : undefined) : myArt;
+  // own keys only: a card's name could be anything
+  if (uploads && Object.hasOwn(uploads, card.name)) return styleOfUpload(uploads[card.name], serverUrl);
   const styles = stylesOf ? (player ? stylesOf(player) : undefined) : mine;
   const finishes = finishesOf ? (player ? finishesOf(player) : undefined) : myFinishes;
   const item = styles?.[card.name];

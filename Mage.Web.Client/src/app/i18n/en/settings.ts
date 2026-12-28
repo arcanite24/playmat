@@ -161,7 +161,7 @@ export default {
   'settings.combatFx.simple': 'Plain',
   'settings.paintedArt': 'Painted art',
   'settings.cardStyles': 'Card styles',
-  'settings.cardStyles.detail': 'Custom card art and collector treatments from the capsule machines, worn on cards. Hold Alt to see a card as printed. Needs painted art.',
+  'settings.cardStyles.detail': 'Card art players uploaded, and collector treatments from the capsule machines, worn on cards. Hold Alt to see a card as printed. Needs painted art.',
   'settings.cardStyles.all': "Everyone's",
   'settings.cardStyles.mine': 'Only mine',
   'settings.cardStyles.off': 'Off',

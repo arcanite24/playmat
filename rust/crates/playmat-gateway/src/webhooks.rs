@@ -2,13 +2,14 @@
 //! - `POST /hooks/kofi`
 //! - `POST /hooks/github-sponsors`
 //! - `GET /public/support.json`
+//! - `GET /card-art/<id>`
 //! - `GET /maintenance`
 //! - `POST /maintenance`
 //! - `POST /maintenance/cancel`
 
 use crate::App;
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, RawQuery, State};
+use axum::extract::{ConnectInfo, Path, RawQuery, State};
 use axum::http::{header, HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde_json::{json, Value};
@@ -47,6 +48,25 @@ pub async fn public_support(State(app): State<Arc<App>>) -> Response {
             (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
         ],
         payload.to_string(),
+    )
+        .into_response()
+}
+
+/// A player's uploaded card picture (playmat-platform's card_art.rs). Its id is the hash of its bytes, so it never
+/// changes and browsers keep it for good; apps on another origin may use it too.
+pub async fn card_art(State(app): State<Arc<App>>, Path(id): Path<String>) -> Response {
+    let Some((kind, bytes)) = app.sessions.card_art.picture(&id).await else {
+        return (StatusCode::NOT_FOUND, [(header::CACHE_CONTROL, "no-store")], "No such picture\n").into_response();
+    };
+    (
+        [
+            (header::CONTENT_TYPE, kind.as_str()),
+            (header::CACHE_CONTROL, "public, max-age=31536000, immutable"),
+            (header::X_CONTENT_TYPE_OPTIONS, "nosniff"),
+            (header::ACCESS_CONTROL_ALLOW_ORIGIN, "*"),
+            (header::HeaderName::from_static("cross-origin-resource-policy"), "cross-origin"),
+        ],
+        bytes,
     )
         .into_response()
 }
@@ -292,6 +312,36 @@ mod tests {
         let status: u16 = head.lines().next().unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
         let json: Value = serde_json::from_str(resp_body.trim()).unwrap();
         (status, json)
+    }
+
+    #[tokio::test]
+    async fn card_art_is_served_for_good() {
+        let (app, _lobby) = test_app("secret-admin").await;
+        let (addr, server) = spawn_server(app.clone()).await;
+        let mut picture = vec![0xff, 0xd8, 0xff, 0xc0, 0x00, 0x11, 0x08, 0x04, 0x10, 0x02, 0xe9];
+        picture.extend([b'a'; 40]);
+        let id = app.sessions.card_art.upload("Alice", "Sol Ring", &picture, false, 1, true).await.unwrap()["picture"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let get = async |path: String| {
+            let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+            let request = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
+            stream.write_all(request.as_bytes()).await.unwrap();
+            let mut raw = Vec::new();
+            stream.read_to_end(&mut raw).await.unwrap();
+            raw
+        };
+        let found = get(format!("/card-art/{id}")).await;
+        assert!(found.ends_with(&picture));
+        let head = String::from_utf8_lossy(&found).to_lowercase();
+        assert!(head.starts_with("http/1.1 200"), "{head}");
+        assert!(head.contains("content-type: image/jpeg") && head.contains("nosniff") && head.contains("immutable"));
+        for missing in ["x", "..%2f..%2fweb_admin.db", &"0".repeat(64)] {
+            let answer = get(format!("/card-art/{missing}")).await;
+            assert!(answer.starts_with(b"HTTP/1.1 404"), "{missing}");
+        }
+        server.abort();
     }
 
     #[tokio::test]

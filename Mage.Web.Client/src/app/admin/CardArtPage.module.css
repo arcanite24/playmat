@@ -1,0 +1,25 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.item img {
+  width: 100%;
+  aspect-ratio: 745 / 1040;
+  border-radius: 8px;
+  background: rgb(var(--ink-rgb) / 0.08);
+  object-fit: cover;
+}

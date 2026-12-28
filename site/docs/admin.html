@@ -61,7 +61,7 @@
           <table>
             <thead><tr><th>Role</th><th>Can</th></tr></thead>
             <tbody>
-              <tr><td>Moderator</td><td>See who is online, mute and sign players out, watch any running game, work through reports and client errors, and read the audit log and server stats.</td></tr>
+              <tr><td>Moderator</td><td>See who is online, mute and sign players out, take down uploaded card art, watch any running game, work through reports and client errors, and read the audit log and server stats.</td></tr>
               <tr><td>Admin</td><td>Also lock and deactivate accounts, remove tables, broadcast, decide who can register (Access), change Settings, and see Single player and Updates.</td></tr>
               <tr><td>Owner</td><td>Also give and take staff roles, plan maintenance, add and remove content packs, and update or roll back the server.</td></tr>
             </tbody>
@@ -139,6 +139,21 @@
           set <strong>Shared decks</strong> to Off in <strong>Settings</strong>: the buttons go away, and the shares are
           kept for when it comes back on. Shares live in <code>db/web_decks.db</code> with the decks, so the nightly
           backup has them.</p>
+
+        <h2 id="card-art">Card art</h2>
+        <p>On a server with accounts, players can use their own pictures for cards: in the deck builder, open
+          <strong>More</strong> on a card and choose <strong>Use your own art…</strong>. The picture is either just the
+          artwork or a finished card with its own frame. Everyone at the table sees it on that player's cards. Players
+          who'd rather not can set <strong>Card styles</strong> in their settings to their own only, or off, and holding
+          Alt always shows the printed card.</p>
+        <p>To take a picture down, open <strong>Card art</strong> in <code>/admin</code> (moderators and up), find it and
+          press <strong>Remove</strong>, with a reason for the audit log. To turn uploads off, set
+          <strong>Card art</strong> to Off in <strong>Settings</strong>: the pictures disappear from the cards and are kept
+          for when it comes back on.</p>
+        <p>An account can have pictures for up to 200 cards, 512 KB each at most, so 100 MB at the very most. They're in
+          <code>db/card_art.db</code> and in the nightly backup, so check your free disk if many players upload. If you
+          use your own reverse proxy config instead of Playmat's Caddyfile, send <code>/card-art/*</code> where
+          <code>/public/*</code> goes.</p>
 
         <h2 id="contributors">Thanking contributors</h2>
         <p>People who keep reporting bugs, asking for features or sending pull requests can get the

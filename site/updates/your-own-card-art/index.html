@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your Own Card Art · Updates · Playmat</title>
+  <meta name="description" content="Upload your own picture for any card, and everyone at the table sees it on your cards. Works on servers with accounts.">
+  <meta name="theme-color" content="#0b120f">
+  <link rel="icon" href="../../assets/brand/playmat-mark.svg" type="image/svg+xml">
+  <link rel="alternate" type="application/atom+xml" title="Playmat Updates" href="../feed.xml">
+  <meta property="og:type" content="article">
+  <meta property="og:title" content="Your Own Card Art · Updates · Playmat">
+  <meta property="og:description" content="Upload your own picture for any card, and everyone at the table sees it on your cards. Works on servers with accounts.">
+  <meta property="og:url" content="https://arcanite24.github.io/playmat/updates/your-own-card-art/">
+  <meta property="og:image" content="https://arcanite24.github.io/playmat/updates/images/2026-12-card-art/upload.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../../style.css">
+  <link rel="stylesheet" href="../updates.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="../../" aria-label="Playmat home">
+        <img src="../../assets/brand/playmat-logo.svg" alt="Playmat" width="172" height="40">
+      </a>
+      <nav aria-label="Site">
+        <ul class="nav">
+          <li><a href="https://playmat.deimos.studio">Play online</a></li>
+          <li><a href="../../#download">Download</a></li>
+          <li><a href="../../#host">Run a server</a></li>
+          <li><a href="../../updates/" aria-current="page">Updates</a></li>
+          <li><a href="../../docs/">Docs</a></li>
+          <li><a href="../../rust/">Rust port</a></li>
+          <li><a href="../../benchmarks/">Benchmarks</a></li>
+          <li><a href="https://github.com/arcanite24/playmat">GitHub</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="upd-main">
+    <div class="wrap">
+      <nav class="upd-crumb" aria-label="Breadcrumb">
+        <a href="../">&larr; All updates</a>
+      </nav>
+
+      <article class="upd-article">
+        <header class="upd-article-head">
+          <h1>Your Own Card Art</h1>
+          <div class="upd-meta">
+            <time datetime="2026-12-28">28 Dec 2026</time>
+            <span class="upd-chip">Feature Update</span>
+            <span class="upd-chip upd-chip--version">Dec 2026</span>
+          </div>
+          <p class="lede">Upload your own picture for any card, and everyone at the table sees it on your cards. Works on servers with accounts.</p>
+        </header>
+
+        <div class="upd-body">
+<p>You can now use your own pictures for your cards. In the deck builder, open <strong>More</strong> on a card and choose <strong>Use your own art…</strong>, then pick a picture or drop one on the card.</p>
+<ul><li><strong>Just the artwork:</strong> Playmat draws the card's name, cost, type, and power and toughness over it.</li><li><strong>A finished card:</strong> a picture with its own frame and text is shown as it is.</li></ul>
+<p>The picture is cut to a card's shape before it is sent, and a slider picks which part to keep. It then shows on every copy of that card you play, in every deck.</p>
+<h2 id="at-the-table">At the table</h2>
+<figure class="upd-figure"><img src="../images/2026-12-card-art/table.jpg" alt="A game seen by the other player: their opponent&#x27;s Forest shows uploaded art, their own keeps its printed picture" width="1024" height="768" fetchpriority="high"><figcaption>Your opponents see your art on your cards. Their own cards don't change.</figcaption></figure>
+<p>Zooming in on a card always shows its rules text, and holding Alt shows the printed card. If you'd rather not see other players' pictures, set <strong>Card styles</strong> in Settings to your own only, or off.</p>
+<h2 id="for-people-who-run-a-server">For people who run a server</h2>
+<p>Uploads need accounts (<code>XMAGE_AUTH=true</code>) and are on by default there. Staff can look through the pictures and take them down under <strong>Card art</strong> in the admin console, and turn uploads off in <strong>Settings</strong>. The <a href="../../docs/admin.html#card-art">admin guide</a> has the limits, and what to change if you use your own reverse proxy config.</p>
+        </div>
+      </article>
+
+      <nav class="upd-pager" aria-label="More updates">
+        <span></span><a class="upd-pager-link upd-pager-link--next" href="../atelier-treatments-and-match-control/"><span class="upd-pager-dir">Earlier update</span><strong>Card Treatments, Living Boards, and Match Controls</strong></a>
+      </nav>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap foot-row">
+      <p><a href="https://discord.gg/SFQKFrTvww" target="_blank" rel="noreferrer">Discord</a> · <a href="../feed.xml">Atom feed</a> · <a href="https://github.com/arcanite24/playmat/tree/master/site/updates/posts">Source Markdown</a> · <a href="https://github.com/arcanite24/playmat/releases">All releases</a></p>
+      <p class="legal">Playmat is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. &copy;Wizards of the Coast LLC.</p>
+    </div>
+  </footer>
+</body>
+</html>

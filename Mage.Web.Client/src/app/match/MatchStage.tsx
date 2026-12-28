@@ -98,7 +98,8 @@ import { CardPicker, ChoicePanel, DungeonViewer, GameOverOverlay, MulliganOverla
 import { PermanentStack } from './PermanentStack';
 import { clothOf, clothStyle } from './playmats';
 import { arrowTints, landStyleKey, lookCloth, pairsOf, sparkColorOf, stampOf, theirClothBox } from './touches';
-import { CardStyleContext, CardStyleFinishesContext } from '../ui/cardStyles';
+import { CardArtContext, CardStyleContext, CardStyleFinishesContext } from '../ui/cardStyles';
+import { useCardArt, useWantCardArt, type CardArtByName } from '../stores/cardArt';
 import { TableLightScope } from '../ui/cardTreatments/TableLightScope';
 import { LandStyleContext } from '../ui/landStyles';
 import { mergeChoices, TokenArtContext, type TokenChoices } from '../ui/tokenArt';
@@ -476,6 +477,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   // the players' own looks (servers with accounts), refreshed during the match so late uploads reach every seat
   const playerNames = (view?.players ?? []).map((player) => player.name).join('\n');
   const looks = usePlayerLooks(playerNames.split('\n'), true);
+  useWantCardArt(playerNames.split('\n'));
   const lookOf = useCallback((player: PlayerView | undefined): PlayerLook | undefined => (player?.name ? looks[player.name.trim().toLowerCase()] ?? undefined : undefined), [looks]);
   // Phase 6 Pet Bond Tier 2+: reactive table emotes on Commander cast, clutch low-life survival, or match win
   const myLook = lookOf(board.me?.player);
@@ -746,6 +748,20 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     for (const [id, finishes] of JSON.parse(finishKey) as [string, Record<string, string> | null][]) if (finishes) byPlayer.set(id, finishes);
     return (playerId: string) => byPlayer.get(playerId);
   }, [finishKey]);
+  // the pictures players uploaded for their cards: the store keeps a player's list the same object until it changes
+  const uploads = useCardArt((state) => state.players);
+  const artKey = seated.map((one) => (
+    cardStylesSetting === 'mine' && !(one === board.me && board.me.isMe) ? '' : `${one.player.playerId}=${(one.player.name ?? '').toLowerCase()}`
+  )).join('\n');
+  const cardArtOf = useMemo(() => {
+    const byPlayer = new Map<string, CardArtByName>();
+    for (const line of artKey.split('\n')) {
+      const at = line.indexOf('=');
+      const art = at > 0 ? uploads[line.slice(at + 1)] : undefined;
+      if (art) byPlayer.set(line.slice(0, at), art);
+    }
+    return (playerId: string) => byPlayer.get(playerId);
+  }, [artKey, uploads]);
   const stamps = useMemo(() => {
     void catalog;
     return {
@@ -760,7 +776,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
   return (
     // basic lands show their players' land styles anywhere on the stage (B301, ui/landStyles.ts)
-    <LandStyleContext.Provider value={landStyleOf}><TokenArtContext.Provider value={tokenArtOf}><CardStyleContext.Provider value={cardStylesOf}><CardStyleFinishesContext.Provider value={cardStyleFinishesOf}><TableLightScope><Stage style={matStyle}>
+    <LandStyleContext.Provider value={landStyleOf}><TokenArtContext.Provider value={tokenArtOf}><CardArtContext.Provider value={cardArtOf}><CardStyleContext.Provider value={cardStylesOf}><CardStyleFinishesContext.Provider value={cardStyleFinishesOf}><TableLightScope><Stage style={matStyle}>
       {(stage) => {
         // the stage widens with the window and the field takes the extra width; a portrait window gets the tall layout
         // "Match size" grows the creatures and the hand for a laptop screen (#147)
@@ -1123,7 +1139,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
           </div>
         );
       }}
-    </Stage></TableLightScope></CardStyleFinishesContext.Provider></CardStyleContext.Provider></TokenArtContext.Provider></LandStyleContext.Provider>
+    </Stage></TableLightScope></CardStyleFinishesContext.Provider></CardStyleContext.Provider></CardArtContext.Provider></TokenArtContext.Provider></LandStyleContext.Provider>
   );
 }
 

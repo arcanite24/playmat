@@ -1,5 +1,19 @@
 [
   {
+    "slug": "your-own-card-art",
+    "title": "Your Own Card Art",
+    "date": "2026-12-28",
+    "dateLabel": "28 Dec 2026",
+    "tag": "Feature Update",
+    "version": "Dec 2026",
+    "summary": "Upload your own picture for any card, and everyone at the table sees it on your cards. Works on servers with accounts.",
+    "hero": "/updates/images/2026-12-card-art/upload.jpg",
+    "heroAlt": "The upload dialog in the deck builder, with a player's picture previewed on Narnam Renegade",
+    "heroFit": "contain",
+    "bentoHtml": "",
+    "bodyHtml": "<p>You can now use your own pictures for your cards. In the deck builder, open <strong>More</strong> on a card and choose <strong>Use your own art…</strong>, then pick a picture or drop one on the card.</p>\n<ul><li><strong>Just the artwork:</strong> Playmat draws the card's name, cost, type, and power and toughness over it.</li><li><strong>A finished card:</strong> a picture with its own frame and text is shown as it is.</li></ul>\n<p>The picture is cut to a card's shape before it is sent, and a slider picks which part to keep. It then shows on every copy of that card you play, in every deck.</p>\n<h2 id=\"at-the-table\">At the table</h2>\n<figure class=\"upd-figure\"><img src=\"/updates/images/2026-12-card-art/table.jpg\" alt=\"A game seen by the other player: their opponent&#x27;s Forest shows uploaded art, their own keeps its printed picture\" width=\"1024\" height=\"768\" fetchpriority=\"high\"><figcaption>Your opponents see your art on your cards. Their own cards don't change.</figcaption></figure>\n<p>Zooming in on a card always shows its rules text, and holding Alt shows the printed card. If you'd rather not see other players' pictures, set <strong>Card styles</strong> in Settings to your own only, or off.</p>\n<h2 id=\"for-people-who-run-a-server\">For people who run a server</h2>\n<p>Uploads need accounts (<code>XMAGE_AUTH=true</code>) and are on by default there. Staff can look through the pictures and take them down under <strong>Card art</strong> in the admin console, and turn uploads off in <strong>Settings</strong>. The <a href=\"https://arcanite24.github.io/playmat/docs/admin.html#card-art\">admin guide</a> has the limits, and what to change if you use your own reverse proxy config.</p>"
+  },
+  {
     "slug": "atelier-treatments-and-match-control",
     "title": "Card Treatments, Living Boards, and Match Controls",
     "date": "2026-12-16",
