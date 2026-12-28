@@ -13,6 +13,8 @@
 use crate::game::{Call, Ended, HostedGame, Prelude, SeatStart, Start, TableRules};
 use crate::timer::Timer;
 use playmat_engine::card::CardDb;
+use playmat_engine::decide::Answer;
+use playmat_engine::state::ObjId;
 use serde_json::{json, Value};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Write};
@@ -85,10 +87,59 @@ pub fn start_json(s: &Start) -> Value {
     v
 }
 
+/// Compact JSON encoding for a recorded engine `Answer` inside a prelude line.
+pub fn answer_json(a: &Answer) -> Value {
+    match a {
+        Answer::Bool(b) => json!(*b),
+        Answer::Int(n) => json!(*n),
+        Answer::Text(s) => json!(["S", s]),
+        Answer::ManaType(m) => json!(["MT", m]),
+        Answer::Player(p) => json!(["P", p]),
+        Answer::Obj(id) => json!(["O", id.0]),
+        Answer::Ability(id, idx) => json!(["A", id.0, idx]),
+        Answer::Trigger(idx) => json!(["T", idx]),
+        Answer::ModeDone => json!("MD"),
+        Answer::ModeCancel => json!("MC"),
+        Answer::Mode(idx) => json!(["M", idx]),
+        Answer::Unknown => json!("U"),
+        Answer::Stop => json!("X"),
+    }
+}
+
+/// Decodes an `Answer` written by `answer_json`.
+pub fn answer_of(v: &Value) -> Option<Answer> {
+    match v {
+        Value::Bool(b) => Some(Answer::Bool(*b)),
+        Value::Number(n) => Some(Answer::Int(n.as_i64()? as i32)),
+        Value::String(s) => match s.as_str() {
+            "MD" => Some(Answer::ModeDone),
+            "MC" => Some(Answer::ModeCancel),
+            "U" => Some(Answer::Unknown),
+            "X" => Some(Answer::Stop),
+            _ => None,
+        },
+        Value::Array(arr) => match arr.first()?.as_str()? {
+            "S" => Some(Answer::Text(arr.get(1)?.as_str()?.to_string())),
+            "MT" => Some(Answer::ManaType(arr.get(1)?.as_str()?.to_string())),
+            "P" => Some(Answer::Player(arr.get(1)?.as_u64()? as usize)),
+            "O" => Some(Answer::Obj(ObjId(arr.get(1)?.as_u64()? as u32))),
+            "A" => Some(Answer::Ability(ObjId(arr.get(1)?.as_u64()? as u32), arr.get(2)?.as_u64()? as usize)),
+            "T" => Some(Answer::Trigger(arr.get(1)?.as_u64()? as usize)),
+            "M" => Some(Answer::Mode(arr.get(1)?.as_u64()? as usize)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// A prelude (a game's line to a turn's start), as `HOST_TURN` sends it and `HOST_GAME` brings it back
 pub fn prelude_json(p: &Prelude) -> Value {
     let calls: Vec<Value> = p.calls.iter().map(|(s, c)| json!({"seat": s, "call": call_json(c)})).collect();
-    json!({"start": start_json(&p.start), "calls": calls, "turn": p.turn})
+    let mut v = json!({"start": start_json(&p.start), "calls": calls, "turn": p.turn});
+    if !p.ai_answers.is_empty() {
+        v["aiAnswers"] = Value::Array(p.ai_answers.iter().map(answer_json).collect());
+    }
+    v
 }
 
 /// A line read back (`HOST_GAME`'s `prelude`, `HOST_TURN`'s `line`)
@@ -98,7 +149,11 @@ pub fn prelude_of(v: &Value) -> Option<Prelude> {
     for c in v["calls"].as_array()? {
         calls.push((c["seat"].as_u64()? as usize, call_of(&c["call"])?));
     }
-    Some(Prelude { start: Box::new(start), calls, turn: v["turn"].as_u64()? as u32 })
+    let ai_answers = match v.get("aiAnswers").and_then(Value::as_array) {
+        Some(arr) => arr.iter().filter_map(answer_of).collect(),
+        None => Vec::new(),
+    };
+    Some(Prelude { start: Box::new(start), calls, ai_answers, turn: v["turn"].as_u64()? as u32 })
 }
 
 pub fn start_of(v: &Value) -> Option<Start> {

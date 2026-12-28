@@ -1027,6 +1027,8 @@ impl Start {
 pub struct Prelude {
     pub start: Box<Start>,
     pub calls: Vec<(Seat, Call)>,
+    /// recorded AI decisions so replaying a prelude skips re-running AI searches
+    pub ai_answers: Vec<Answer>,
     /// the turn it carries on from: once the calls are played, the game goes live at that turn's first priority
     pub turn: u32,
 }
@@ -1263,9 +1265,27 @@ struct Player {
     user_data: Value,
 }
 
+/// Per-decision wall-clock budget (ms) for live interactive games (`drop_stale == true`).
+/// Override with `PLAYMAT_LIVE_AI_TIME_MS` (`0` disables).
+fn live_ai_time_ms(n_seats: usize, skill: Option<u32>) -> u32 {
+    if let Ok(raw) = std::env::var("PLAYMAT_LIVE_AI_TIME_MS") {
+        if let Ok(val) = raw.trim().parse::<u32>() {
+            return val;
+        }
+    }
+    let base = if n_seats > 2 { 900 } else { 1500 };
+    match skill.unwrap_or(6) {
+        0..=1 => 0,
+        2..=3 => base * 50 / 100,
+        4..=5 => base * 75 / 100,
+        _ => base,
+    }
+}
+
 /// A prelude being played: its calls left, and the turn the game goes live at
 struct Replaying {
     calls: std::collections::VecDeque<(Seat, Call)>,
+    ai_answers: std::collections::VecDeque<Answer>,
     turn: u32,
     /// the live game's start: its timer, settings and drop of late answers, taken on when it goes live
     live: Box<Start>,
@@ -1346,6 +1366,7 @@ struct Host {
     /// the line so far, for `HOST_TURN`: its first start, and every call since by seat (the first start's ids)
     line_start: Option<Value>,
     line_calls: Vec<(Seat, Call)>,
+    line_ai_answers: Vec<Answer>,
     /// this game's player ids, and the line's first game's, to write calls in the line's ids
     players: Vec<String>,
     line_players: Vec<String>,
@@ -1511,7 +1532,19 @@ impl Host {
                     continue;
                 }
             }
-            ai_seats[seat_idx] = first.rules.ai_config();
+            let mut seat_cfg = first.rules.ai_config();
+            if start.drop_stale {
+                if let Some(cfg) = seat_cfg.as_mut() {
+                    if cfg.time_ms == 0 {
+                        cfg.time_ms = live_ai_time_ms(n_seats, first.rules.ai_skill);
+                    }
+                    if n_seats > 2 {
+                        cfg.extra_turns = 0;
+                        cfg.budget = cfg.budget.min(1200);
+                    }
+                }
+            }
+            ai_seats[seat_idx] = seat_cfg;
         }
         let record = start.record.as_ref().and_then(|path| match crate::record::Recorder::create(path, &start) {
             Ok(r) => Some(r),
@@ -1533,8 +1566,9 @@ impl Host {
                 // the calls as this game's players: the line's player ids are this game's seats'
                 let calls: std::collections::VecDeque<(Seat, Call)> =
                     p.calls.iter().map(|(s, c)| (*s, rename(c, &line_players, &players))).collect();
+                let ai_answers: std::collections::VecDeque<Answer> = p.ai_answers.iter().cloned().collect();
                 let live = Box::new(Start { prelude: None, ..start.clone() });
-                (Some(Replaying { calls, turn: p.turn, live }), p.calls.clone())
+                (Some(Replaying { calls, ai_answers, turn: p.turn, live }), p.calls.clone())
             }
             None => (None, Vec::new()),
         };
@@ -1592,6 +1626,7 @@ impl Host {
             replaying,
             line_start,
             line_calls,
+            line_ai_answers: Vec::new(),
             players,
             line_players,
             turn_seen: 0,
@@ -2534,7 +2569,10 @@ impl Host {
         }
         let calls: Vec<Value> =
             self.line_calls.iter().map(|(s, c)| json!({"seat": s, "call": crate::record::call_json(c)})).collect();
-        let line = json!({"start": start, "calls": calls, "turn": self.game.turn});
+        let mut line = json!({"start": start, "calls": calls, "turn": self.game.turn});
+        if !self.line_ai_answers.is_empty() {
+            line["aiAnswers"] = Value::Array(self.line_ai_answers.iter().map(crate::record::answer_json).collect());
+        }
         let data = json!({"turn": self.game.turn, "activePlayerId": active.and_then(|s| self.players.get(s)),
             "line": line});
         self.send(None, "HOST_TURN", &self.game_id.clone(), data);
@@ -3397,15 +3435,42 @@ impl Decider for HostDecider<'_> {
         // who answers: the player whose turn another controls (Emrakul, the Promised End; Mindslaver) is answered by
         // that one, as Java's `GameController.perform` sends the controlled player's questions to the controller
         let me = game.turn_controller(seat);
+        let replay_ai = |h: &mut Host| -> Option<Answer> {
+            let r = h.replaying.as_mut()?;
+            let a = r.ai_answers.pop_front()?;
+            if q.accepts(&a) {
+                h.table.record(game, q, &a);
+                if h.line_start.is_some() {
+                    h.line_ai_answers.push(a.clone());
+                }
+                Some(a)
+            } else {
+                r.ai_answers.clear();
+                None
+            }
+        };
+        let record_ai = |h: &mut Host, a: &Answer| {
+            if h.line_start.is_some() {
+                h.line_ai_answers.push(a.clone());
+            }
+        };
         if me != seat && !h.seats[me].human {
             // the AI controlling a person's turn has them do nothing they needn't; what they must answer, the quick
             // policy answers
             if let Query::Priority { .. } = q {
                 return Answer::Bool(false);
             }
-            return h.table.answer(game, seat, q);
+            if let Some(a) = replay_ai(h) {
+                return a;
+            }
+            let a = h.table.answer(game, seat, q);
+            record_ai(h, &a);
+            return a;
         }
         if me == seat && !h.seats[seat].human {
+            if let Some(a) = replay_ai(h) {
+                return a;
+            }
             // a Career opponent's personality: after the AI's own attackers, the ones its leanings add or hold back
             if let Query::Attackers { creatures } = q {
                 // what's left of another turn's (the engine stopped asking) isn't this one's
@@ -3414,6 +3479,7 @@ impl Decider for HostDecider<'_> {
                 }
                 if let Some(next) = h.lean_queue.pop_front() {
                     h.table.record(game, q, &next);
+                    record_ai(h, &next);
                     return next;
                 }
                 let a = h.table.answer(game, seat, q);
@@ -3431,14 +3497,18 @@ impl Decider for HostDecider<'_> {
                         h.lean_queue.push_back(a);
                         let next = h.lean_queue.pop_front().unwrap();
                         h.table.record(game, q, &next);
+                        record_ai(h, &next);
                         return next;
                     }
                 }
+                record_ai(h, &a);
                 return a;
             }
             // the AI's clock runs while it thinks at priority (`ComputerPlayer7.priority`)
             if !matches!(q, Query::Priority { .. }) || !h.clock.on() {
-                return h.table.answer(game, seat, q);
+                let a = h.table.answer(game, seat, q);
+                record_ai(h, &a);
+                return a;
             }
             h.clock.resume(seat, Instant::now());
             let a = h.table.answer(game, seat, q);
@@ -3448,6 +3518,7 @@ impl Decider for HostDecider<'_> {
                 h.time_out(seat);
                 return Answer::Stop;
             }
+            record_ai(h, &a);
             return a;
         }
         // a question with nothing to choose (`settle_owed`: which of several replacement effects applies first, when

@@ -364,6 +364,18 @@ impl Root {
     /// answer in sixteen of the quick ones is a random candidate instead (MCTS). `Err` when the copy didn't reach
     /// the question again.
     pub fn play_out(&self, candidate: &Answer, cap: u64, stop_turn: u32, shuffle: Option<u64>) -> Result<Outcome, u64> {
+        self.play_out_until(candidate, cap, stop_turn, shuffle, None)
+    }
+
+    /// Like `play_out`, stopping early once `deadline` passes.
+    pub fn play_out_until(
+        &self,
+        candidate: &Answer,
+        cap: u64,
+        stop_turn: u32,
+        shuffle: Option<u64>,
+        deadline: Option<std::time::Instant>,
+    ) -> Result<Outcome, u64> {
         let mut g = match shuffle {
             Some(seed) => self.sample_or_shuffle(seed),
             None => self.snapshot.clone(),
@@ -379,6 +391,8 @@ impl Root {
             self.rollout.clone(),
             self.seat,
             self.playbook.clone(),
+            g.players.len(),
+            deadline,
         );
         rules::play_from_priority_question(&mut g, &mut p, stop_turn);
         if p.diverged {
@@ -397,6 +411,7 @@ impl Root {
         cap: u64,
         stop_turn: u32,
     ) -> (Result<Outcome, u64>, crate::tree::Walk) {
+        let seats = g.players.len();
         let mut p = Playout::new(
             self.since.clone(),
             cap,
@@ -406,6 +421,8 @@ impl Root {
             self.rollout.clone(),
             self.seat,
             self.playbook.clone(),
+            seats,
+            None,
         );
         p.walk = Some(Box::new(walk));
         rules::play_from_priority_question(&mut g, &mut p, stop_turn);
@@ -416,7 +433,19 @@ impl Root {
 
     /// Plays `candidate` on `game` (a `sample`, or the snapshot) with the quick answers and no noise: the same as
     /// `play_out` without a shuffle, from a given copy
-    pub fn play_on(&self, mut g: Game, candidate: &[Answer], cap: u64, stop_turn: u32) -> Result<Outcome, u64> {
+    pub fn play_on(&self, g: Game, candidate: &[Answer], cap: u64, stop_turn: u32) -> Result<Outcome, u64> {
+        self.play_on_until(g, candidate, cap, stop_turn, None)
+    }
+
+    /// Like `play_on`, stopping early once `deadline` passes.
+    pub fn play_on_until(
+        &self,
+        mut g: Game,
+        candidate: &[Answer],
+        cap: u64,
+        stop_turn: u32,
+        deadline: Option<std::time::Instant>,
+    ) -> Result<Outcome, u64> {
         let mut script = self.since.clone();
         script.extend(candidate.iter().cloned());
         let mut p = Playout::new(
@@ -428,6 +457,8 @@ impl Root {
             self.rollout.clone(),
             self.seat,
             self.playbook.clone(),
+            g.players.len(),
+            deadline,
         );
         rules::play_from_priority_question(&mut g, &mut p, stop_turn);
         if p.diverged {
@@ -442,7 +473,7 @@ impl Root {
 struct Playout {
     script: Vec<Answer>,
     next: usize,
-    policy: [Policy; 2],
+    policy: Vec<Policy>,
     repeats: Repeats,
     answers: u64,
     cap: u64,
@@ -454,6 +485,8 @@ struct Playout {
     rollout: Option<Arc<crate::net::Net>>,
     /// `ismcts`: the tree answers the questions it has reached before
     walk: Option<Box<crate::tree::Walk>>,
+    #[cfg(not(target_arch = "wasm32"))]
+    deadline: Option<std::time::Instant>,
 }
 
 impl Playout {
@@ -467,11 +500,17 @@ impl Playout {
         rollout: Option<Arc<crate::net::Net>>,
         seat: Seat,
         playbook: Option<Arc<crate::playbook::Playbook>>,
+        n_seats: usize,
+        deadline: Option<std::time::Instant>,
     ) -> Playout {
-        let mut policy = [Policy::version(version), Policy::version(version)];
+        let mut policy: Vec<Policy> = (0..n_seats.max(2)).map(|_| Policy::version(version)).collect();
         if let Some(pb) = playbook {
-            policy[seat.min(1)] = Policy::with_playbook(version, Some(pb));
+            if let Some(slot) = policy.get_mut(seat) {
+                *slot = Policy::with_playbook(version, Some(pb));
+            }
         }
+        #[cfg(target_arch = "wasm32")]
+        let _ = deadline;
         Playout {
             script,
             next: 0,
@@ -485,6 +524,8 @@ impl Playout {
             noise: noise.map(|s| s | 1),
             rollout,
             walk: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            deadline,
         }
     }
 }
@@ -502,15 +543,21 @@ impl Decider for Playout {
             return a;
         }
         self.answers += 1;
+        #[cfg(not(target_arch = "wasm32"))]
+        if (self.answers & 15) == 0 && self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+            self.stopped = true;
+            return Answer::Stop;
+        }
         if self.answers > self.cap || game.turn >= self.stop_turn {
             self.stopped = true;
             return Answer::Stop;
         }
+        let pidx = seat.min(self.policy.len() - 1);
         let fast_tree = self.walk.as_mut().and_then(|w| w.try_fast_step(game, seat, q));
         let (mut a, by_tree) = if let Some(t) = fast_tree {
             if matches!(q, Query::Priority { .. }) {
-                let _ = self.policy[seat.min(1)].playable(game, seat, &[]);
-                self.policy[seat.min(1)].played(&t);
+                let _ = self.policy[pidx].playable(game, seat, &[]);
+                self.policy[pidx].played(&t);
             }
             (t, true)
         } else {
@@ -518,12 +565,12 @@ impl Decider for Playout {
                 self.stopped = true;
                 return Answer::Stop;
             }
-            let mut a = self.policy[seat.min(1)].answer(game, seat, q);
+            let mut a = self.policy[pidx].answer(game, seat, q);
             let mut by_tree = false;
             if let Some(w) = self.walk.as_mut() {
                 if let Some(t) = w.step(game, seat, q, &a) {
                     if matches!(q, Query::Priority { .. }) {
-                        self.policy[seat.min(1)].played(&t);
+                        self.policy[pidx].played(&t);
                     }
                     a = t;
                     by_tree = true;
@@ -543,7 +590,7 @@ impl Decider for Playout {
                     let best = (0..options.len()).max_by(|i, j| out.logits[*i].total_cmp(&out.logits[*j])).unwrap_or(0);
                     a = options[best].clone();
                     if matches!(q, Query::Priority { .. }) {
-                        self.policy[seat.min(1)].played(&a);
+                        self.policy[pidx].played(&a);
                     }
                 }
             }

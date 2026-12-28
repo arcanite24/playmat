@@ -8186,43 +8186,77 @@ fn options_pay(options: &[Vec<Mana>], cost: &ManaCost) -> bool {
         });
     }
     // the costs' symbols, colored and colorless first; each needs a different source
-    let mut needs: Vec<usize> = Vec::new();
+    let mut needs: Vec<u8> = Vec::new();
     for c in Color::ALL {
-        needs.extend(std::iter::repeat_n(c.index(), cost.colored[c.index()] as usize));
+        needs.extend(std::iter::repeat_n(1u8 << c.index(), cost.colored[c.index()] as usize));
     }
-    needs.extend(std::iter::repeat_n(5, cost.colorless as usize));
-    // a hybrid symbol: 6 + its two colors; a colorless hybrid symbol: 31 + its color
-    needs.extend(cost.hybrid.iter().map(|(a, b)| 6 + a * 5 + b));
-    needs.extend(cost.colorless_hybrid.iter().map(|k| 31 + k));
-    let mut used = vec![false; options.len()];
-    fn fits(m: &Mana, k: usize) -> bool {
-        if k < 5 {
-            m.colored[k] > 0
-        } else if k == 5 {
-            m.colorless > 0
-        } else if k < 31 {
-            m.colored[(k - 6) / 5] > 0 || m.colored[(k - 6) % 5] > 0
-        } else {
-            m.colorless > 0 || m.colored[k - 31] > 0
+    needs.extend(std::iter::repeat_n(1u8 << 5, cost.colorless as usize));
+    // a hybrid symbol: its two colors; a colorless hybrid symbol: colorless or its color
+    needs.extend(cost.hybrid.iter().map(|(a, b)| (1u8 << a) | (1u8 << b)));
+    needs.extend(cost.colorless_hybrid.iter().map(|k| (1u8 << 5) | (1u8 << k)));
+    if options.len() < needs.len() + cost.generic as usize {
+        return false;
+    }
+    if needs.is_empty() {
+        return true;
+    }
+    let opt_masks: Vec<u8> = options
+        .iter()
+        .map(|opt| {
+            let mut mask = 0u8;
+            for m in opt {
+                for (c, &amt) in m.colored.iter().enumerate() {
+                    if amt > 0 {
+                        mask |= 1u8 << c;
+                    }
+                }
+                if m.colorless > 0 {
+                    mask |= 1u8 << 5;
+                }
+            }
+            mask
+        })
+        .collect();
+    for (c, &req) in cost.colored.iter().enumerate() {
+        let req = req as usize;
+        if req > 0 && opt_masks.iter().filter(|&&m| (m & (1u8 << c)) != 0).count() < req {
+            return false;
         }
     }
-    fn assign(needs: &[usize], options: &[Vec<Mana>], used: &mut [bool]) -> bool {
-        let Some((&k, rest)) = needs.split_first() else { return true };
-        for i in 0..options.len() {
-            if !used[i] && options[i].iter().any(|m| fits(m, k)) {
-                used[i] = true;
-                if assign(rest, options, used) {
+    if cost.colorless > 0 && opt_masks.iter().filter(|&&m| (m & (1u8 << 5)) != 0).count() < cost.colorless as usize {
+        return false;
+    }
+    // Kuhn's augmenting-path bipartite matching: polynomial in `needs.len() * options.len()`.
+    let mut matched_opt: Vec<Option<usize>> = vec![None; opt_masks.len()];
+    let mut visited: Vec<usize> = vec![0; opt_masks.len()];
+    fn augment(
+        need_idx: usize,
+        need_masks: &[u8],
+        opt_masks: &[u8],
+        matched_opt: &mut [Option<usize>],
+        visited: &mut [usize],
+        stamp: usize,
+    ) -> bool {
+        let nm = need_masks[need_idx];
+        for (opt_idx, &om) in opt_masks.iter().enumerate() {
+            if (om & nm) != 0 && visited[opt_idx] != stamp {
+                visited[opt_idx] = stamp;
+                if matched_opt[opt_idx].is_none()
+                    || augment(matched_opt[opt_idx].unwrap(), need_masks, opt_masks, matched_opt, visited, stamp)
+                {
+                    matched_opt[opt_idx] = Some(need_idx);
                     return true;
                 }
-                used[i] = false;
             }
         }
         false
     }
-    if !assign(&needs, options, &mut used) {
-        return false;
+    for i in 0..needs.len() {
+        if !augment(i, &needs, &opt_masks, &mut matched_opt, &mut visited, i + 1) {
+            return false;
+        }
     }
-    used.iter().filter(|u| !**u).count() as u32 >= cost.generic
+    true
 }
 
 /// `ManaUtil.tryToAutoPay`: with only basic and any-color abilities, the one ability that pays the one mana symbol
@@ -64151,8 +64185,7 @@ mod tests {
         let edgar_def = db.get("Edgar Markov").expect("Edgar Markov");
         let edgar = game.create_obj(edgar_def, 0, Zone::Command);
         game.register_commander(0, edgar, false);
-        let edgar_fired =
-            game.triggers([edgar], |_, _, _, t| matches!(t, Trigger::SpellCast { .. }));
+        let edgar_fired = game.triggers([edgar], |_, _, _, t| matches!(t, Trigger::SpellCast { .. }));
         assert_eq!(edgar_fired.len(), 1, "Edgar Markov Eminence must trigger from command zone");
 
         // Eminence static commander (The Ur-Dragon) enables its rule-text static once (not the empty duplicate).
@@ -64171,5 +64204,32 @@ mod tests {
         assert!(!game.obj(emblem).is_commander);
         let emb_fired = game.triggers([emblem], |_, _, _, t| matches!(t, Trigger::SpellCast { .. }));
         assert!(!emb_fired.is_empty(), "emblem in command zone must still trigger");
+    }
+
+    #[test]
+    fn options_pay_matches_commander_mana_base_in_polynomial_time() {
+        let g = vec![Mana::of(Color::G, 1)];
+        let b = vec![Mana::of(Color::B, 1)];
+        let c = vec![Mana { colorless: 1, ..Mana::default() }];
+        let gb = vec![Mana::of(Color::G, 1), Mana::of(Color::B, 1)];
+        // 35 Forests + 2 Swamps cannot pay {G}{G}{G}{B}{B}{B}
+        let mut options = vec![g.clone(); 35];
+        options.extend(vec![b.clone(); 2]);
+        let start = std::time::Instant::now();
+        let cost = ManaCost::parse("{G}{G}{G}{B}{B}{B}").unwrap();
+        assert!(!options_pay(&options, &cost));
+        assert!(start.elapsed().as_millis() < 50, "options_pay took too long");
+
+        // 20 dual G/B + 15 Forests + 2 Swamps can pay {G}{G}{G}{B}{B}{B} + generic
+        let mut rich = vec![gb.clone(); 20];
+        rich.extend(vec![g.clone(); 15]);
+        rich.extend(vec![b.clone(); 2]);
+        assert!(options_pay(&rich, &ManaCost::parse("{10}{G}{G}{G}{B}{B}{B}").unwrap()));
+
+        // Hybrid and colorless hybrid matching
+        assert!(options_pay(&[g.clone(), b.clone(), c.clone()], &ManaCost::parse("{G/B}{B/U}{C}").unwrap()));
+        assert!(!options_pay(&[g.clone(), g.clone(), c.clone()], &ManaCost::parse("{G/B}{B/U}{C}").unwrap()));
+        assert!(options_pay(&[c.clone(), g.clone()], &ManaCost::parse("{C/W}{G}").unwrap()));
+        assert!(options_pay(&[g.clone(), g.clone(), g.clone()], &ManaCost::parse("{2/B}{G}").unwrap()));
     }
 }

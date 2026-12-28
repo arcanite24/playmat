@@ -62,7 +62,11 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
         return game_view(&g, seat, names);
     }
     let name = |s: Option<Seat>| s.and_then(|s| names.get(s)).map(|n| n.to_string()).unwrap_or_default();
-    let players: Vec<Value> = (0..game.seats()).map(|p| player_view(game, p, seat, names)).collect();
+    // Emit players in Java's table-order convention ([0, n-1, ..., 1]) so the client's `turnOrderAfter`
+    // (which walks backwards from `meIndex`) seats opponents clockwise matching `next_living_seat` (+1 mod n).
+    let n = game.seats();
+    let seat_order = std::iter::once(0).chain((1..n).rev());
+    let players: Vec<Value> = seat_order.map(|p| player_view(game, p, seat, names)).collect();
     let mut v = json!({
         "players": players,
         "myPlayerId": format!("P{}", seat),
@@ -2710,5 +2714,22 @@ mod tests {
             .collect();
         missing.sort();
         assert!(missing.is_empty(), "{} cards have no view template: {:?}", missing.len(), missing);
+    }
+
+    #[test]
+    fn four_player_game_view_lists_players_in_clockwise_table_order() {
+        let game = crate::state::Game::new(4, 1);
+        let names = ["P0", "P1", "P2", "P3"];
+        let v = game_view(&game, 0, &names);
+        let ids: Vec<&str> = v["players"].as_array().unwrap().iter().map(|p| p["playerId"].as_str().unwrap()).collect();
+        assert_eq!(ids, vec!["P0", "P3", "P2", "P1"]);
+        // Mirror Mage.Web.Client boardModel.ts turnOrderAfter(players, meIndex)
+        for me in 0..4 {
+            let me_id = format!("P{me}");
+            let me_idx = ids.iter().position(|id| *id == me_id).unwrap();
+            let after: Vec<&str> = (1..4).map(|step| ids[(me_idx + 4 - step) % 4]).collect();
+            let expected: Vec<String> = (1..4).map(|step| format!("P{}", (me + step) % 4)).collect();
+            assert_eq!(after, expected.iter().map(String::as_str).collect::<Vec<_>>());
+        }
     }
 }

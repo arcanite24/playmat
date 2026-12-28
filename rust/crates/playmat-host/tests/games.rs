@@ -909,6 +909,7 @@ fn a_line_carries_the_game_on_from_a_turns_start() {
     let line = line.unwrap();
     let prelude = playmat_host::record::prelude_of(&line).expect("the line reads back");
     assert_eq!(prelude.turn, 4);
+    assert!(!prelude.ai_answers.is_empty(), "prelude should record AI answers for instant solo fork replay");
     // a new table: its own game and player ids, the same seats and decks
     let mut s = start(&company, &zombies, 99, None);
     s.game_id = "game-carried-on".into();
@@ -916,8 +917,10 @@ fn a_line_carries_the_game_on_from_a_turns_start() {
     s.seats[1].player_id = "55555555-5555-4555-8555-555555555555".into();
     s.prelude = Some(prelude);
     s.lines = true;
+    s.drop_stale = true;
     let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("host-records/carried-on.jsonl");
     s.record = Some(path.clone());
+    let fork_started = std::time::Instant::now();
     let game = HostedGame::start(s, Arc::new(playmat_engine::cards())).unwrap();
     game.call(Call::Join);
     let mut first = None;
@@ -933,6 +936,11 @@ fn a_line_carries_the_game_on_from_a_turns_start() {
             log.push(e.data["message"].as_str().unwrap_or("").to_string());
         }
         if e.method == "GAME_INIT" {
+            assert!(
+                fork_started.elapsed().as_secs() < 5,
+                "forked game took too long to reach GAME_INIT: {:?}",
+                fork_started.elapsed()
+            );
             assert_eq!(e.data["turn"], 4, "the game carries on at turn 4");
             assert_eq!(e.data["myPlayerId"], "44444444-4444-4444-8444-444444444444", "with the new table's ids");
             first = Some(board(&e.data));

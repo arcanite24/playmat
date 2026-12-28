@@ -285,6 +285,7 @@ pub struct CareerData {
     pub starters: Vec<Value>,
     pub starter_cards: Map<String, Value>,
     pub cosmetics: Vec<Value>,
+    pub levels: Vec<Value>,
     pub achievements: Vec<Value>,
     pub quests: Vec<Value>,
     pub rewards: Value,
@@ -425,9 +426,12 @@ impl CareerData {
             }
         }
 
-        // 11. Cosmetics, Achievements, Quests, Rewards
+        // 11. Cosmetics, Levels, Achievements, Quests, Rewards
         if let Some(Value::Array(arr)) = read_json("cosmetics.json") {
             data.cosmetics = arr;
+        }
+        if let Some(Value::Array(arr)) = read_json("levels.json") {
+            data.levels = arr;
         }
         if let Some(Value::Array(arr)) = read_json("achievements.json") {
             data.achievements = arr;
@@ -444,20 +448,38 @@ impl CareerData {
             for idx_entry in index {
                 let Some(mid) = idx_entry.get("id").and_then(Value::as_str) else { continue };
                 if let Some(mut machine) = read_json(&format!("machines/{mid}.json")) {
-                    if let Some(archived) = idx_entry.get("archived").and_then(Value::as_bool) {
-                        if let Some(obj) = machine.as_object_mut() {
+                    if let Some(obj) = machine.as_object_mut() {
+                        if let Some(wave) = idx_entry.get("wave").and_then(Value::as_i64) {
+                            obj.entry("wave".to_string()).or_insert_with(|| json!(wave));
+                        }
+                        if let Some(archived) = idx_entry.get("archived").and_then(Value::as_bool) {
                             obj.entry("archived".to_string()).or_insert_with(|| json!(archived));
+                        }
+                        if let Some(Value::Array(sets)) = obj.get_mut("sets") {
+                            for set in sets {
+                                if let Some(set_obj) = set.as_object_mut() {
+                                    if let Some(sid) = set_obj.get("id").and_then(Value::as_str).map(str::to_string) {
+                                        set_obj
+                                            .entry("reward".to_string())
+                                            .or_insert_with(|| json!({ "kind": "sleeve", "id": format!("set-{sid}") }));
+                                    }
+                                }
+                            }
                         }
                     }
                     index_machine_styles(&machine, &mut data.styles);
                     data.machines.push(machine);
                 }
             }
-            // Newest wave first (matching CareerViewsExport)
+            // Active machines first, then newest wave first (matching CareerCapsules.java)
             data.machines.sort_by(|a, b| {
-                let wa = a.get("wave").and_then(Value::as_i64).unwrap_or(0);
-                let wb = b.get("wave").and_then(Value::as_i64).unwrap_or(0);
-                wb.cmp(&wa)
+                let aa = a.get("archived").and_then(Value::as_bool).unwrap_or(false);
+                let ab = b.get("archived").and_then(Value::as_bool).unwrap_or(false);
+                aa.cmp(&ab).then_with(|| {
+                    let wa = a.get("wave").and_then(Value::as_i64).unwrap_or(0);
+                    let wb = b.get("wave").and_then(Value::as_i64).unwrap_or(0);
+                    wb.cmp(&wa)
+                })
             });
         }
 
@@ -878,9 +900,11 @@ impl CareerData {
             roster.push(Value::Object(entry));
         }
 
+        let cosmetics = self.build_cosmetics_catalog();
+
         json!({
             "starters": &self.starters,
-            "cosmetics": &self.cosmetics,
+            "cosmetics": cosmetics,
             "opponents": roster,
             "achievements": &self.achievements,
             "starterCards": Value::Object(self.starter_cards.clone()),
@@ -888,6 +912,248 @@ impl CareerData {
             "quests": &self.quests,
             "machines": &self.machines,
         })
+    }
+
+    /// Builds the full cosmetics catalog matching `CareerCosmetics.java` and `CareerCapsules.java`,
+    /// including capsule machine items, capsule set sleeves (e.g. `set-storm`), and all sources.
+    pub fn build_cosmetics_catalog(&self) -> Vec<Value> {
+        let mut items: Vec<Value> = Vec::new();
+        let mut by_key: HashMap<(String, String), usize> = HashMap::new();
+
+        let make_source = |kind: &str, ref_val: Option<&str>, at: i64| -> Value {
+            json!({
+                "kind": kind,
+                "ref": ref_val,
+                "at": at,
+            })
+        };
+
+        let push_source =
+            |items: &mut [Value], by_key: &HashMap<(String, String), usize>, kind: &str, id: &str, src: Value| {
+                if let Some(&idx) = by_key.get(&(kind.to_string(), id.to_string())) {
+                    if let Some(obj) = items[idx].as_object_mut() {
+                        let entry = obj.entry("sources".to_string()).or_insert_with(|| json!([]));
+                        if let Some(arr) = entry.as_array_mut() {
+                            arr.push(src);
+                        }
+                    }
+                }
+            };
+
+        // 1. Base catalog entries from cosmetics.json
+        for raw in &self.cosmetics {
+            let mut item = raw.clone();
+            let Some(obj) = item.as_object_mut() else { continue };
+            let kind = obj.get("kind").and_then(Value::as_str).unwrap_or("").to_string();
+            let id = obj.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+            if kind.is_empty() || id.is_empty() {
+                continue;
+            }
+            let mut sources: Vec<Value> = obj.get("sources").and_then(Value::as_array).cloned().unwrap_or_default();
+            if let Some(mastery) = obj.get("mastery").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                let rank = obj.get("rank").and_then(Value::as_i64).unwrap_or(0);
+                sources.push(make_source("mastery", Some(mastery), rank));
+            }
+            if obj.get("free").and_then(Value::as_bool) == Some(true) {
+                sources.push(make_source("free", None, 0));
+            }
+            if let Some(ladder) = obj.get("ladder").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                sources.push(make_source("ladder", Some(ladder), 0));
+            }
+            let price = obj.get("price").and_then(Value::as_i64).unwrap_or(0);
+            if price > 0 {
+                sources.push(make_source("shop", None, price));
+            }
+            obj.insert("sources".into(), Value::Array(sources));
+            let idx = items.len();
+            items.push(item);
+            by_key.entry((kind, id)).or_insert(idx);
+        }
+
+        // 2. Capsule machine items and set completion sleeves (CareerCapsules.catalogItems)
+        for machine in &self.machines {
+            let Some(mid) = machine.get("id").and_then(Value::as_str) else { continue };
+            let machine_kind = machine.get("kind").and_then(Value::as_str).unwrap_or("cardstyle");
+            let Some(sets) = machine.get("sets").and_then(Value::as_array) else { continue };
+            for set in sets {
+                let Some(set_id) = set.get("id").and_then(Value::as_str) else { continue };
+                let capsule = set.get("capsule").cloned();
+                if let Some(set_items) = set.get("items").and_then(Value::as_array) {
+                    for raw_item in set_items {
+                        let Some(id) = raw_item.get("id").and_then(Value::as_str) else { continue };
+                        let item_kind = raw_item
+                            .get("kind")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .unwrap_or(machine_kind);
+                        if by_key.contains_key(&(item_kind.to_string(), id.to_string())) {
+                            continue;
+                        }
+                        let name = raw_item
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .or_else(|| raw_item.get("card").and_then(Value::as_str))
+                            .unwrap_or(id);
+                        let es = raw_item.get("es").and_then(Value::as_str).unwrap_or(name);
+                        let rarity = raw_item.get("rarity").and_then(Value::as_str).unwrap_or("rare");
+                        let mut obj = Map::new();
+                        obj.insert("kind".into(), json!(item_kind));
+                        obj.insert("id".into(), json!(id));
+                        obj.insert("name".into(), json!(name));
+                        obj.insert("es".into(), json!(es));
+                        obj.insert("rarity".into(), json!(rarity));
+                        if let Some(col) = raw_item.get("color").or(capsule.as_ref()) {
+                            obj.insert("color".into(), col.clone());
+                        }
+                        for opt in ["dye", "shades", "light", "dark", "ring", "accent", "style"] {
+                            if let Some(val) = raw_item.get(opt).filter(|v| !v.is_null()) {
+                                obj.insert(opt.into(), val.clone());
+                            }
+                        }
+                        if item_kind == "cardstyle" {
+                            for opt in ["card", "treatment", "frameVariant", "finish", "layers"] {
+                                if let Some(val) = raw_item.get(opt).filter(|v| !v.is_null()) {
+                                    obj.insert(opt.into(), val.clone());
+                                }
+                            }
+                        }
+                        obj.insert("series".into(), json!(set_id));
+                        obj.insert("sources".into(), json!([make_source("capsule", Some(mid), 0)]));
+                        let idx = items.len();
+                        items.push(Value::Object(obj));
+                        by_key.insert((item_kind.to_string(), id.to_string()), idx);
+                    }
+                }
+                let reward_kind =
+                    set.get("reward").and_then(|r| r.get("kind")).and_then(Value::as_str).unwrap_or("sleeve");
+                let reward_id = set
+                    .get("reward")
+                    .and_then(|r| r.get("id"))
+                    .and_then(Value::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| format!("set-{set_id}"));
+                if !by_key.contains_key(&(reward_kind.to_string(), reward_id.clone())) {
+                    let set_name = set.get("name").and_then(Value::as_str).unwrap_or(set_id);
+                    let set_es = set.get("es").and_then(Value::as_str).unwrap_or(set_name);
+                    let mut sleeve = Map::new();
+                    sleeve.insert("kind".into(), json!(reward_kind));
+                    sleeve.insert("id".into(), json!(reward_id));
+                    sleeve.insert("name".into(), json!(set_name));
+                    sleeve.insert("es".into(), json!(set_es));
+                    sleeve.insert("rarity".into(), json!("mythic"));
+                    if let Some(col) = capsule {
+                        sleeve.insert("color".into(), col);
+                    }
+                    sleeve.insert("series".into(), json!(set_id));
+                    sleeve.insert("sources".into(), json!([make_source("capsuleSet", Some(mid), 0)]));
+                    let idx = items.len();
+                    items.push(Value::Object(sleeve));
+                    by_key.insert((reward_kind.to_string(), reward_id), idx);
+                }
+            }
+        }
+
+        // 3. Attach sources from machines, pet bond, levels, achievements, and campaigns
+        for machine in &self.machines {
+            let Some(mid) = machine.get("id").and_then(Value::as_str) else { continue };
+            for key in ["reward", "title"] {
+                if let Some(c) = machine.get(key) {
+                    if let (Some(k), Some(id)) =
+                        (c.get("kind").and_then(Value::as_str), c.get("id").and_then(Value::as_str))
+                    {
+                        push_source(&mut items, &by_key, k, id, make_source("capsule", Some(mid), 0));
+                    }
+                }
+            }
+        }
+        // CareerPets.MYTHIC_BOND_TITLE ("mythic-bond") at CareerPets.MAX_TIER (5)
+        push_source(&mut items, &by_key, "title", "mythic-bond", make_source("petBond", None, 5));
+
+        for lvl in &self.levels {
+            let level_num = lvl.get("level").and_then(Value::as_i64).unwrap_or(0);
+            if let Some(c) = lvl.get("cosmetic") {
+                if let (Some(k), Some(id)) =
+                    (c.get("kind").and_then(Value::as_str), c.get("id").and_then(Value::as_str))
+                {
+                    push_source(&mut items, &by_key, k, id, make_source("level", None, level_num));
+                }
+            }
+        }
+
+        for ach in &self.achievements {
+            let Some(aid) = ach.get("id").and_then(Value::as_str) else { continue };
+            if let Some(c) = ach.get("cosmetic") {
+                if let (Some(k), Some(id)) =
+                    (c.get("kind").and_then(Value::as_str), c.get("id").and_then(Value::as_str))
+                {
+                    push_source(&mut items, &by_key, k, id, make_source("achievement", Some(aid), 0));
+                }
+            }
+            if let Some(tiers) = ach.get("tiers").and_then(Value::as_array) {
+                for (i, tier) in tiers.iter().enumerate() {
+                    if let Some(c) = tier.get("cosmetic") {
+                        if let (Some(k), Some(id)) =
+                            (c.get("kind").and_then(Value::as_str), c.get("id").and_then(Value::as_str))
+                        {
+                            push_source(
+                                &mut items,
+                                &by_key,
+                                k,
+                                id,
+                                make_source("achievement", Some(aid), (i + 1) as i64),
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        fn collect_cosmetics(val: &Value, found: &mut Vec<(String, String)>) {
+            match val {
+                Value::Array(arr) => {
+                    for child in arr {
+                        collect_cosmetics(child, found);
+                    }
+                }
+                Value::Object(obj) => {
+                    if let Some(one) = obj.get("cosmetic").and_then(Value::as_object) {
+                        if let (Some(k), Some(id)) =
+                            (one.get("kind").and_then(Value::as_str), one.get("id").and_then(Value::as_str))
+                        {
+                            found.push((k.to_string(), id.to_string()));
+                        }
+                    }
+                    if let Some(many) = obj.get("cosmetics").and_then(Value::as_array) {
+                        for item in many {
+                            if let Some(c) = item.as_object() {
+                                if let (Some(k), Some(id)) =
+                                    (c.get("kind").and_then(Value::as_str), c.get("id").and_then(Value::as_str))
+                                {
+                                    found.push((k.to_string(), id.to_string()));
+                                }
+                            }
+                        }
+                    }
+                    for (k, v) in obj {
+                        if k != "cosmetic" && k != "cosmetics" {
+                            collect_cosmetics(v, found);
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        for camp in &self.campaigns {
+            let Some(cid) = camp.get("id").and_then(Value::as_str) else { continue };
+            let mut found = Vec::new();
+            collect_cosmetics(camp, &mut found);
+            for (k, id) in found {
+                push_source(&mut items, &by_key, &k, &id, make_source("campaign", Some(cid), 0));
+            }
+        }
+
+        items
     }
 }
 
@@ -1072,6 +1338,21 @@ mod tests {
         // Opponent deck resolution works for both plain and meta: paths
         assert!(data.resolve_deck("anthousas-army.dck").is_some());
         assert!(data.resolve_deck("meta:commander/starter.dck").is_some());
+
+        // Capsule machine sets and items are synthesized into the cosmetics catalog (e.g. set-storm sleeve)
+        let cosmetics = views["cosmetics"].as_array().unwrap();
+        let storm_sleeve = cosmetics
+            .iter()
+            .find(|c| c["kind"] == "sleeve" && c["id"] == "set-storm")
+            .expect("set-storm sleeve should be in cosmetics catalog");
+        assert_eq!(storm_sleeve["name"], json!("Storm Calligraphy"));
+        assert_eq!(storm_sleeve["rarity"], json!("mythic"));
+        assert_eq!(storm_sleeve["series"], json!("storm"));
+        assert_eq!(storm_sleeve["sources"][0]["kind"], json!("capsuleSet"));
+        assert!(
+            cosmetics.iter().any(|c| c["kind"] == "cardstyle" && c["id"] == "storm-tendrils-of-agony"),
+            "capsule cardstyle items should be in cosmetics catalog"
+        );
     }
 
     #[test]
