@@ -354,6 +354,20 @@ impl LobbyManager {
         st.tables.get(tid).cloned()
     }
 
+    /// Returns the usernames currently watching `game_id`, sorted.
+    pub fn watchers_for_game(&self, game_id: &str) -> Vec<String> {
+        let st = self.state.lock().unwrap();
+        let Some(tid) = st.game_to_table.get(game_id) else {
+            return Vec::new();
+        };
+        let Some(table) = st.tables.get(tid) else {
+            return Vec::new();
+        };
+        let mut watchers: Vec<String> = table.watchers.iter().cloned().collect();
+        watchers.sort();
+        watchers
+    }
+
     /// Removes the active lobby table for `game_id` cleanly (used by solo save-and-leave / fork / what-if).
     /// When `reset_presence` is true, resets human seats back to `"Connected"`; pass false when
     /// immediately replacing the game with a forked or what-if table.

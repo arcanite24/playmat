@@ -483,9 +483,9 @@ const SUPPORT_SCHEMA: &[&str] = &[
     "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     "CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, \
      provider_id TEXT NOT NULL, kind TEXT NOT NULL, amount_cents INTEGER NOT NULL, currency TEXT NOT NULL, \
-     tier TEXT, from_name TEXT, message TEXT, is_public INTEGER NOT NULL DEFAULT 0, account TEXT COLLATE NOCASE, \
-     linked_by TEXT, received_at INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0, revoked_reason TEXT, \
-     sponsor_id INTEGER, UNIQUE(provider, provider_id))",
+     tier TEXT, from_name TEXT, message TEXT, is_public INTEGER NOT NULL DEFAULT 0, email_hash TEXT, \
+     account TEXT COLLATE NOCASE, linked_by TEXT, received_at INTEGER NOT NULL, revoked INTEGER NOT NULL DEFAULT 0, \
+     revoked_reason TEXT, sponsor_id INTEGER, UNIQUE(provider, provider_id))",
     "CREATE TABLE IF NOT EXISTS codes (account TEXT PRIMARY KEY COLLATE NOCASE, code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS perks (account TEXT NOT NULL COLLATE NOCASE, kind TEXT NOT NULL, item TEXT NOT NULL, \
      source TEXT NOT NULL, granted_at INTEGER NOT NULL, PRIMARY KEY(account, kind, item))",
@@ -4053,10 +4053,20 @@ impl SessionManager {
             return Outcome::error(INVALID_PARAMS, "Career is off in the server's environment (XMAGE_CAREER=off)");
         }
         if value.is_empty() {
-            let _ = sqlx::query("DELETE FROM `admin_setting` WHERE `name` = ?").bind(name).execute(&self.admin).await;
+            let canonical = canonical_setting_key(name);
+            let _ = sqlx::query("DELETE FROM `admin_setting` WHERE `name` = ? OR `name` = ?")
+                .bind(canonical)
+                .bind(name)
+                .execute(&self.admin)
+                .await;
             self.record_audit(&actor, &format!("setting.{name}"), None, Some("config"), reason.as_deref()).await;
         } else {
-            self.set_setting_raw(name, value, &actor).await;
+            let canonical = canonical_setting_key(name);
+            self.set_setting_raw(canonical, value, &actor).await;
+            if canonical != name {
+                let _ =
+                    sqlx::query("DELETE FROM `admin_setting` WHERE `name` = ?").bind(name).execute(&self.admin).await;
+            }
             self.record_audit(&actor, &format!("setting.{name}"), None, Some(value), reason.as_deref()).await;
         }
         Outcome::Result(self.build_settings_json().await)
@@ -4240,62 +4250,195 @@ impl SessionManager {
     }
 
     async fn build_support_status(&self, viewer: Option<&str>) -> Value {
+        let support_on = self.setting_value("support.enabled").await.unwrap_or_else(|| "on".into()) != "off";
         let goal_cents: i64 = self
             .setting_value("support.goalCents")
             .await
             .and_then(|v| v.parse().ok())
             .unwrap_or(DEFAULT_SUPPORT_GOAL_CENTS);
-        let kofi_url = self.setting_value("support.kofiUrl").await.unwrap_or_default();
-        let sponsors_url = self.setting_value("support.sponsorsUrl").await.unwrap_or_default();
-        let costs = self.setting_value("support.costs").await.unwrap_or_else(|| DEFAULT_SUPPORT_COSTS.to_string());
-        let month_start = current_utc_month_start_ms();
-        let row = sqlx::query(
-            "SELECT COALESCE(SUM(amount_cents), 0), COUNT(DISTINCT COALESCE(account, from_name, provider_id)) \
-             FROM payments WHERE revoked = 0 AND received_at >= ?",
+        let kofi_url = self.setting_value("support.kofiUrl").await.unwrap_or_default().trim().to_string();
+        let sponsors_url = self.setting_value("support.sponsorsUrl").await.unwrap_or_default().trim().to_string();
+        let costs_raw = self.setting_value("support.costs").await.unwrap_or_else(|| DEFAULT_SUPPORT_COSTS.to_string());
+        let costs = parse_support_costs(&costs_raw);
+        let enabled = support_on && !(kofi_url.is_empty() && sponsors_url.is_empty());
+
+        let now = now_ms();
+        let (month_start, month_end, month_label) = current_utc_month_window(now);
+        let month_cents: i64 = sqlx::query_scalar(
+            "SELECT COALESCE(SUM(amount_cents), 0) FROM payments \
+             WHERE revoked = 0 AND received_at >= ? AND received_at < ? \
+               AND (currency IS NULL OR UPPER(currency) = 'USD')",
         )
         .bind(month_start)
+        .bind(month_end)
         .fetch_one(&self.support)
-        .await;
-        let (raised_cents, supporters) = match row {
-            Ok(r) => (r.try_get::<i64, _>(0).unwrap_or(0), r.try_get::<i64, _>(1).unwrap_or(0)),
-            Err(_) => (0, 0),
-        };
-        let wall_rows = sqlx::query(
-            "SELECT DISTINCT p.account FROM payments p \
-             JOIN prefs pr ON pr.account = p.account \
-             WHERE p.revoked = 0 AND p.account IS NOT NULL AND pr.wall = 1 \
-             ORDER BY p.account",
+        .await
+        .unwrap_or(0);
+        let supporter_rows = sqlx::query(
+            "SELECT id, account, sponsor_id, email_hash FROM payments \
+             WHERE revoked = 0 AND received_at >= ? AND received_at < ?",
         )
+        .bind(month_start)
+        .bind(month_end)
         .fetch_all(&self.support)
         .await
         .unwrap_or_default();
-        let wall: Vec<String> = wall_rows.iter().filter_map(|r| r.try_get(0).ok()).collect();
+        let mut seen_payers = std::collections::HashSet::new();
+        for r in &supporter_rows {
+            let acc: Option<String> = r.try_get("account").ok().flatten();
+            let sponsor: i64 = r.try_get::<Option<i64>, _>("sponsor_id").ok().flatten().unwrap_or(0);
+            let email: Option<String> = r.try_get("email_hash").ok().flatten();
+            let key = match (acc, email) {
+                (Some(a), _) if !a.is_empty() => format!("a:{}", a.to_lowercase()),
+                _ if sponsor > 0 => format!("g:{sponsor}"),
+                (None, Some(e)) if !e.is_empty() => format!("e:{e}"),
+                _ => format!("p:{}", r.try_get::<i64, _>("id").unwrap_or(0)),
+            };
+            seen_payers.insert(key);
+        }
+        let supporters = seen_payers.len() as i64;
+
+        // Public supporters wall, newest first, max 24, deduplicated case-insensitively.
+        let wall_pref_rows =
+            sqlx::query("SELECT account, wall FROM prefs").fetch_all(&self.support).await.unwrap_or_default();
+        let mut on_wall = std::collections::HashSet::new();
+        for r in wall_pref_rows {
+            if r.try_get::<i64, _>("wall").unwrap_or(0) != 0 {
+                if let Ok(acc) = r.try_get::<String, _>("account") {
+                    on_wall.insert(acc.to_lowercase());
+                }
+            }
+        }
+        let payment_wall_rows = sqlx::query(
+            "SELECT account, from_name, is_public FROM payments \
+             WHERE revoked = 0 AND received_at >= ? AND received_at < ? \
+             ORDER BY received_at DESC, id DESC",
+        )
+        .bind(month_start)
+        .bind(month_end)
+        .fetch_all(&self.support)
+        .await
+        .unwrap_or_default();
+        let mut seen_names = std::collections::HashSet::new();
+        let mut public_supporters: Vec<String> = Vec::new();
+        for r in payment_wall_rows {
+            let acc: Option<String> = r.try_get("account").ok().flatten();
+            let from_name: Option<String> = r.try_get("from_name").ok().flatten();
+            let is_public = r.try_get::<i64, _>("is_public").unwrap_or(0) != 0;
+            let display = match acc {
+                Some(ref a) if !a.is_empty() => on_wall.contains(&a.to_lowercase()).then(|| a.clone()),
+                _ if is_public => from_name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
+                _ => None,
+            };
+            if let Some(name) = display {
+                if seen_names.insert(name.to_lowercase()) {
+                    public_supporters.push(name);
+                    if public_supporters.len() >= 24 {
+                        break;
+                    }
+                }
+            }
+        }
 
         let mut obj = Map::new();
+        obj.insert("enabled".into(), json!(enabled));
         obj.insert("goalCents".into(), json!(goal_cents));
-        obj.insert("raisedCents".into(), json!(raised_cents));
+        obj.insert("monthCents".into(), json!(month_cents));
+        obj.insert("raisedCents".into(), json!(month_cents));
+        obj.insert("monthLabel".into(), json!(month_label));
         obj.insert("supporters".into(), json!(supporters));
         obj.insert("kofiUrl".into(), json!(kofi_url));
         obj.insert("sponsorsUrl".into(), json!(sponsors_url));
         obj.insert("costs".into(), json!(costs));
-        obj.insert("wall".into(), json!(wall));
+        obj.insert("publicSupporters".into(), json!(public_supporters));
+        obj.insert("wall".into(), json!(public_supporters));
         if let Some(account) = viewer {
-            let code: Option<String> = sqlx::query_scalar("SELECT code FROM codes WHERE account = ?")
+            let mut code: Option<String> = sqlx::query_scalar("SELECT code FROM codes WHERE account = ?")
                 .bind(account)
                 .fetch_optional(&self.support)
                 .await
                 .ok()
                 .flatten();
-            let perk_rows = sqlx::query("SELECT kind, item FROM perks WHERE account = ?")
-                .bind(account)
-                .fetch_all(&self.support)
-                .await
-                .unwrap_or_default();
+            if code.is_none() {
+                for attempt in 0..60 {
+                    let len = 4 + attempt / 20;
+                    let candidate = random_support_code(len);
+                    let added = sqlx::query("INSERT OR IGNORE INTO codes (account, code, created_at) VALUES (?, ?, ?)")
+                        .bind(account)
+                        .bind(&candidate)
+                        .bind(now)
+                        .execute(&self.support)
+                        .await;
+                    if added.as_ref().is_ok_and(|r| r.rows_affected() == 1) {
+                        code = Some(candidate);
+                        break;
+                    }
+                }
+            }
+            let perk_rows = sqlx::query(
+                "SELECT kind, item, granted_at FROM perks WHERE account = ? ORDER BY granted_at, kind, item",
+            )
+            .bind(account)
+            .fetch_all(&self.support)
+            .await
+            .unwrap_or_default();
+            let mut since: i64 = 0;
             let perks: Vec<Value> = perk_rows
                 .iter()
-                .map(|r| json!({"kind": r.try_get::<String, _>(0).unwrap_or_default(), "item": r.try_get::<String, _>(1).unwrap_or_default()}))
+                .map(|r| {
+                    let granted_at = r.try_get::<i64, _>("granted_at").unwrap_or(0);
+                    since = if since == 0 { granted_at } else { since.min(granted_at) };
+                    json!({
+                        "kind": r.try_get::<String, _>("kind").unwrap_or_default(),
+                        "item": r.try_get::<String, _>("item").unwrap_or_default(),
+                        "grantedAt": granted_at,
+                    })
+                })
                 .collect();
-            obj.insert("you".into(), json!({"code": code, "perks": perks}));
+            let my_payments = sqlx::query(
+                "SELECT kind, received_at FROM payments WHERE account = ? AND revoked = 0 ORDER BY received_at, id",
+            )
+            .bind(account)
+            .fetch_all(&self.support)
+            .await
+            .unwrap_or_default();
+            let mut supporter = false;
+            const DAY_MS: i64 = 24 * 60 * 60 * 1000;
+            for r in my_payments {
+                let received = r.try_get::<i64, _>("received_at").unwrap_or(0);
+                let kind = r.try_get::<String, _>("kind").unwrap_or_default();
+                since = if since == 0 { received } else { since.min(received) };
+                let age = now - received;
+                if age < 30 * DAY_MS || (kind == "membership" && age < 35 * DAY_MS) {
+                    supporter = true;
+                }
+            }
+            let wall_pref = sqlx::query_scalar::<_, i64>("SELECT wall FROM prefs WHERE account = ?")
+                .bind(account)
+                .fetch_optional(&self.support)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or(0)
+                != 0;
+            let notice = sqlx::query_scalar::<_, i64>("SELECT 1 FROM notices WHERE account = ?")
+                .bind(account)
+                .fetch_optional(&self.support)
+                .await
+                .ok()
+                .flatten()
+                .is_some();
+            obj.insert(
+                "you".into(),
+                json!({
+                    "code": code,
+                    "supporter": supporter,
+                    "since": since,
+                    "perks": perks,
+                    "wall": wall_pref,
+                    "notice": notice,
+                }),
+            );
         }
         Value::Object(obj)
     }
@@ -4626,6 +4769,16 @@ impl SessionManager {
     }
 
     pub async fn setting_value(&self, name: &str) -> Option<String> {
+        let canonical = canonical_setting_key(name);
+        let found: Option<String> = sqlx::query_scalar("SELECT `value` FROM `admin_setting` WHERE `name` = ?")
+            .bind(canonical)
+            .fetch_optional(&self.admin)
+            .await
+            .ok()
+            .flatten();
+        if found.is_some() || canonical == name {
+            return found;
+        }
         sqlx::query_scalar("SELECT `value` FROM `admin_setting` WHERE `name` = ?")
             .bind(name)
             .fetch_optional(&self.admin)
@@ -5361,7 +5514,7 @@ impl SessionManager {
         }
         let mut settings = Vec::with_capacity(defs.len() + 2);
         for (name, cfg, locked) in defs {
-            let entry = stored.get(name);
+            let entry = stored.get(canonical_setting_key(name)).or_else(|| stored.get(name));
             settings.push(json!({
                 "name": name,
                 "value": entry.map(|e| e.0.as_str()).unwrap_or(cfg),
@@ -5373,7 +5526,7 @@ impl SessionManager {
             }));
         }
         for (name, cfg) in [("support.costs", DEFAULT_SUPPORT_COSTS), ("support.discordAmounts", "off")] {
-            let entry = stored.get(name);
+            let entry = stored.get(canonical_setting_key(name)).or_else(|| stored.get(name));
             settings.push(json!({
                 "name": name,
                 "value": entry.map(|e| e.0.as_str()).unwrap_or(cfg),
@@ -5946,12 +6099,59 @@ pub fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
-fn current_utc_month_start_ms() -> i64 {
-    let secs = now_ms() / 1000;
+fn canonical_setting_key(name: &str) -> &str {
+    match name {
+        "support.enabled" => "runtime.support.enabled",
+        "support.goalCents" => "runtime.support.goalCents",
+        "support.kofiUrl" => "runtime.support.kofiUrl",
+        "support.sponsorsUrl" => "runtime.support.sponsorsUrl",
+        "support.costs" => "runtime.support.costs",
+        "support.discordAmounts" => "runtime.support.discordAmounts",
+        "discord.tables" => "runtime.discordTables",
+        "discord.events" => "runtime.discordEvents",
+        "discord.matches" => "runtime.discordMatches",
+        "discord.staff" => "runtime.discordStaff",
+        "discord.joins" => "runtime.discordJoins",
+        other => other,
+    }
+}
+
+fn parse_support_costs(text: &str) -> Vec<String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    if trimmed.starts_with('[') {
+        if let Ok(Value::Array(items)) = serde_json::from_str::<Value>(trimmed) {
+            return items
+                .into_iter()
+                .filter_map(|v| v.as_str().map(|s| s.trim().to_string()))
+                .filter(|s| !s.is_empty())
+                .collect();
+        }
+    }
+    trimmed.split(['·', '\r', '\n']).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).collect()
+}
+
+fn random_support_code(length: usize) -> String {
+    const ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    let bytes = random_bytes(length);
+    let mut code = String::with_capacity(3 + length);
+    code.push_str("PM-");
+    for b in bytes {
+        code.push(ALPHABET[usize::from(b) % ALPHABET.len()] as char);
+    }
+    code
+}
+
+fn current_utc_month_window(now: i64) -> (i64, i64, String) {
+    let secs = now / 1000;
     let days = secs.div_euclid(86400);
-    // Approximate start of current 30-day calendar window (exact Gregorian day-1 calculation)
     let (y, m, _) = civil_from_days(days);
-    days_from_civil(y, m, 1) * 86_400_000
+    let start = days_from_civil(y, m, 1) * 86_400_000;
+    let (ny, nm) = if m == 12 { (y + 1, 1) } else { (y, m + 1) };
+    let end = days_from_civil(ny, nm, 1) * 86_400_000;
+    (start, end, format!("{y:04}-{m:02}"))
 }
 
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
@@ -7303,5 +7503,53 @@ mod tests {
             )
             .await;
         assert_eq!(stale_remember, Outcome::Result(Value::Bool(true)));
+    }
+
+    #[tokio::test]
+    async fn support_status_reads_runtime_prefixed_settings_and_matches_web_shape() {
+        let mgr = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        sqlx::query("INSERT INTO admin_setting (name, value, changedBy, changedAt) VALUES (?, ?, 'neri', 1)")
+            .bind("runtime.support.kofiUrl")
+            .bind("https://ko-fi.com/nerijs")
+            .execute(&mgr.admin)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO admin_setting (name, value, changedBy, changedAt) VALUES (?, ?, 'neri', 1)")
+            .bind("runtime.support.sponsorsUrl")
+            .bind("https://github.com/sponsors/arcanite24/")
+            .execute(&mgr.admin)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO admin_setting (name, value, changedBy, changedAt) VALUES (?, ?, 'neri', 1)")
+            .bind("runtime.support.costs")
+            .bind("Server cost · Domain")
+            .execute(&mgr.admin)
+            .await
+            .unwrap();
+        let now = now_ms();
+        sqlx::query(
+            "INSERT INTO payments (provider, provider_id, kind, amount_cents, currency, from_name, is_public, \
+             received_at, revoked, sponsor_id) VALUES ('kofi', 'tx-1', 'donation', 500, 'USD', 'SupporterOne', 1, ?, 0, 0)",
+        )
+        .bind(now)
+        .execute(&mgr.support)
+        .await
+        .unwrap();
+        let status = mgr.public_support_json().await;
+        assert_eq!(status["enabled"], json!(true));
+        assert_eq!(status["kofiUrl"], json!("https://ko-fi.com/nerijs"));
+        assert_eq!(status["sponsorsUrl"], json!("https://github.com/sponsors/arcanite24/"));
+        assert_eq!(status["monthCents"], json!(500));
+        assert_eq!(status["raisedCents"], json!(500));
+        assert_eq!(status["supporters"], json!(1));
+        assert_eq!(status["costs"], json!(["Server cost", "Domain"]));
+        assert_eq!(status["publicSupporters"], json!(["SupporterOne"]));
+        assert!(status["monthLabel"].as_str().is_some_and(|s| s.len() == 7 && s.contains('-')));
+        // Also verify viewer `you` payload generates a PM- code.
+        let mine = mgr.build_support_status(Some("Alice")).await;
+        assert!(mine["you"]["code"].as_str().is_some_and(|c| c.starts_with("PM-")));
+        assert_eq!(mine["you"]["supporter"], json!(false));
+        assert_eq!(mine["you"]["wall"], json!(false));
+        assert_eq!(mine["you"]["notice"], json!(false));
     }
 }

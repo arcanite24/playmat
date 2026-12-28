@@ -283,29 +283,7 @@ impl CareerModesManager {
         match request.method.as_str() {
             // --- Career (14) ---
             "careerState" => self.rpc_career_state(user).await,
-            "careerAcquirePrecon" => {
-                let starter_id = p.first().and_then(Value::as_str).unwrap_or("").trim();
-                self.ensure_profile(user).await;
-                let data = self.content();
-                let picked = if !starter_id.is_empty() {
-                    data.starters
-                        .iter()
-                        .find(|s| s.get("id").and_then(Value::as_str) == Some(starter_id))
-                        .or_else(|| data.starters.first())
-                } else {
-                    data.starters.first()
-                };
-                let resolved_id = picked
-                    .and_then(|s| s.get("id").and_then(Value::as_str))
-                    .unwrap_or(if starter_id.is_empty() { "starter-aggro" } else { starter_id });
-                let cards_added = data
-                    .starter_cards
-                    .get(resolved_id)
-                    .and_then(Value::as_array)
-                    .map(|arr| arr.iter().filter_map(|c| c.get("amount").and_then(Value::as_i64)).sum::<i64>())
-                    .unwrap_or(60);
-                Outcome::Result(json!({"starterId": resolved_id, "acquired": true, "cardsAdded": cards_added}))
-            }
+            "careerAcquirePrecon" => self.rpc_career_acquire_precon(user, p, catalog).await,
             "careerSetQuestPref" => {
                 let pref = p.first().and_then(Value::as_str).unwrap_or("any").trim();
                 self.ensure_profile(user).await;
@@ -361,22 +339,24 @@ impl CareerModesManager {
                 let cid = p.first().and_then(Value::as_str).unwrap_or("");
                 let chapter_or_node = p.get(1).and_then(Value::as_str).unwrap_or("");
                 let deck = data
-                    .find_campaign(cid)
-                    .and_then(|c| c.get("chapters").and_then(Value::as_array))
-                    .and_then(|chapters| {
-                        chapters
-                            .iter()
-                            .find(|ch| {
-                                ch.get("id").and_then(Value::as_str) == Some(chapter_or_node)
-                                    || ch.get("nodes").and_then(Value::as_array).is_some_and(|nodes| {
-                                        nodes
-                                            .iter()
-                                            .any(|n| n.get("id").and_then(Value::as_str) == Some(chapter_or_node))
-                                    })
-                            })
-                            .or_else(|| chapters.first())
+                    .find_campaign_node(cid, chapter_or_node)
+                    .and_then(|(_, ch, node)| {
+                        node.get("deck")
+                            .and_then(Value::as_str)
+                            .or_else(|| node.get("playerDeck").and_then(Value::as_str))
+                            .or_else(|| ch.get("deck").and_then(Value::as_str))
                     })
-                    .and_then(|ch| ch.get("deck").and_then(Value::as_str))
+                    .or_else(|| {
+                        data.find_campaign(cid)
+                            .and_then(|c| c.get("chapters").and_then(Value::as_array))
+                            .and_then(|chapters| {
+                                chapters
+                                    .iter()
+                                    .find(|ch| ch.get("id").and_then(Value::as_str) == Some(chapter_or_node))
+                                    .or_else(|| chapters.first())
+                            })
+                            .and_then(|ch| ch.get("deck").and_then(Value::as_str))
+                    })
                     .and_then(|file| data.resolve_deck(file))
                     .unwrap_or_else(|| json!({"name": "Campaign Deck", "cards": [], "sideboard": []}));
                 Outcome::Result(deck)
@@ -806,6 +786,289 @@ impl CareerModesManager {
             })
             .collect();
         Outcome::Result(Value::Array(list))
+    }
+
+    async fn rpc_career_acquire_precon(&self, user: &str, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
+        const PRECON_PRICE: i64 = 800;
+        const PLAYSET: i64 = 4;
+        const MAX_SAVED_DECKS: i64 = 40;
+        self.ensure_profile(user).await;
+        let key = user_key(user);
+        let starter_id = params.first().and_then(Value::as_str).unwrap_or("").trim();
+        let data = self.content();
+        let Some(starter) = data.starters.iter().find(|s| s.get("id").and_then(Value::as_str) == Some(starter_id))
+        else {
+            return Outcome::error(INVALID_PARAMS, format!("There is no Commander precon {starter_id}."));
+        };
+        let is_commander_starter = |s: &Value| {
+            s.get("track").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case("commander"))
+                || s.get("format").and_then(Value::as_str).is_some_and(|f| f.to_ascii_lowercase().contains("commander"))
+                || s.get("cards").and_then(Value::as_i64).is_some_and(|c| c >= 100)
+        };
+        if !is_commander_starter(starter) {
+            return Outcome::error(INVALID_PARAMS, format!("There is no Commander precon {starter_id}."));
+        }
+        let starter_name = starter.get("name").and_then(Value::as_str).unwrap_or(starter_id).to_string();
+        let deck_file = starter
+            .get("deck")
+            .and_then(Value::as_str)
+            .or_else(|| starter.get("file").and_then(Value::as_str))
+            .unwrap_or("");
+        let deck = data
+            .resolve_deck(&format!("starters/{deck_file}"))
+            .or_else(|| data.resolve_deck(deck_file))
+            .unwrap_or_else(|| json!({"name": starter_name, "cards": [], "sideboard": []}));
+        let profile_row = sqlx::query("SELECT `starter`, `coins` FROM `profile` WHERE `user` = ?")
+            .bind(&key)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten();
+        let (current_starter, coins) = match profile_row {
+            Some(r) => (r.try_get::<String, _>(0).unwrap_or_default(), r.try_get::<i64, _>(1).unwrap_or(0)),
+            None => (String::new(), 0),
+        };
+        if current_starter.is_empty() {
+            return Outcome::error(INVALID_PARAMS, "Open your Career collection first.");
+        }
+        let source = format!("starter:{starter_id}");
+        let stat_owned: i64 = sqlx::query_scalar("SELECT `value` FROM `stats` WHERE `user` = ? AND `counter` = ?")
+            .bind(&key)
+            .bind(format!("precon:{starter_id}"))
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(0);
+        let deck_owned: Option<String> =
+            sqlx::query_scalar("SELECT `id` FROM `career_decks` WHERE `user` = ? AND `source` = ? LIMIT 1")
+                .bind(&key)
+                .bind(&source)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten();
+        if starter_id == current_starter || stat_owned > 0 || deck_owned.is_some() {
+            return Outcome::error(INVALID_PARAMS, format!("You already own {starter_name}."));
+        }
+        let current_is_cmdr = data
+            .starters
+            .iter()
+            .find(|s| s.get("id").and_then(Value::as_str) == Some(current_starter.as_str()))
+            .is_some_and(is_commander_starter);
+        let gift_used: i64 =
+            sqlx::query_scalar("SELECT `value` FROM `stats` WHERE `user` = ? AND `counter` = 'commander_precon_gift'")
+                .bind(&key)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or(0);
+        let free = !current_is_cmdr && gift_used == 0;
+        if !free && coins < PRECON_PRICE {
+            return Outcome::error(
+                INVALID_PARAMS,
+                format!("{starter_name} costs {PRECON_PRICE} coins; you have {coins}."),
+            );
+        }
+        let mut tx = match self.pool.begin().await {
+            Ok(t) => t,
+            Err(e) => return Outcome::error(INTERNAL_ERROR, e.to_string()),
+        };
+        if free {
+            let _ = sqlx::query(
+                "INSERT INTO `stats` (`user`, `counter`, `value`) VALUES (?, 'commander_precon_gift', 1) \
+                 ON CONFLICT(`user`, `counter`) DO UPDATE SET `value` = `value` + 1",
+            )
+            .bind(&key)
+            .execute(&mut *tx)
+            .await;
+        } else {
+            let upd = sqlx::query("UPDATE `profile` SET `coins` = `coins` - ? WHERE `user` = ? AND `coins` >= ?")
+                .bind(PRECON_PRICE)
+                .bind(&key)
+                .bind(PRECON_PRICE)
+                .execute(&mut *tx)
+                .await;
+            if upd.map(|r| r.rows_affected()).unwrap_or(0) == 0 {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    format!("{starter_name} costs {PRECON_PRICE} coins; you have {coins}."),
+                );
+            }
+        }
+        let mut cards_added: i64 = 0;
+        if let Some(arr) = data.starter_cards.get(starter_id).and_then(Value::as_array) {
+            for entry in arr {
+                let name = entry.get("name").and_then(Value::as_str).unwrap_or("").trim();
+                let rarity = entry.get("rarity").and_then(Value::as_str).unwrap_or("common").to_ascii_lowercase();
+                if name.is_empty() || rarity == "land" {
+                    continue;
+                }
+                let amount = entry.get("amount").and_then(Value::as_i64).unwrap_or(1).max(0);
+                let set_code = entry.get("setCode").and_then(Value::as_str).unwrap_or("FDN");
+                let card_number = entry.get("cardNumber").and_then(Value::as_str).unwrap_or("1");
+                let have: i64 =
+                    sqlx::query_scalar("SELECT COALESCE(SUM(`count`), 0) FROM `cards` WHERE `user` = ? AND `name` = ?")
+                        .bind(&key)
+                        .bind(name)
+                        .fetch_one(&mut *tx)
+                        .await
+                        .unwrap_or(0);
+                let add = amount.min((PLAYSET - have).max(0));
+                if add > 0 {
+                    let _ = sqlx::query(
+                        "INSERT INTO `cards` (`user`, `set_code`, `card_number`, `name`, `rarity`, `count`) \
+                         VALUES (?, ?, ?, ?, ?, ?) \
+                         ON CONFLICT(`user`, `set_code`, `card_number`) DO UPDATE SET `count` = `count` + ?",
+                    )
+                    .bind(&key)
+                    .bind(set_code)
+                    .bind(card_number)
+                    .bind(name)
+                    .bind(&rarity)
+                    .bind(add)
+                    .bind(add)
+                    .execute(&mut *tx)
+                    .await;
+                    cards_added += add;
+                }
+            }
+        } else if let Some(cat) = catalog {
+            let mut entries: Vec<Option<crate::catalog::Entry>> = Vec::new();
+            let mut amounts: Vec<i64> = Vec::new();
+            for zone in ["cards", "sideboard"] {
+                if let Some(arr) = deck.get(zone).and_then(Value::as_array) {
+                    for entry in arr {
+                        let name = entry.get("cardName").and_then(Value::as_str).unwrap_or("").trim();
+                        if name.is_empty() {
+                            continue;
+                        }
+                        let set_code =
+                            entry.get("setCode").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+                        let number = entry
+                            .get("cardNumber")
+                            .and_then(Value::as_str)
+                            .filter(|s| !s.is_empty())
+                            .map(str::to_string);
+                        let amount = entry.get("amount").and_then(Value::as_i64).unwrap_or(1).max(0);
+                        entries.push(Some(crate::catalog::Entry { name: Some(name.to_string()), set_code, number }));
+                        amounts.push(amount);
+                    }
+                }
+            }
+            if let Ok(views) = cat.lookup(&entries).await {
+                for (view, amount) in views.iter().zip(amounts) {
+                    let Some(name) = view.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+                        continue;
+                    };
+                    let rarity = view.get("rarity").and_then(Value::as_str).unwrap_or("common").to_ascii_lowercase();
+                    if rarity == "land" {
+                        continue;
+                    }
+                    let set_code = view
+                        .get("expansionSetCode")
+                        .or_else(|| view.get("setCode"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("FDN");
+                    let card_number = view.get("cardNumber").and_then(Value::as_str).unwrap_or("1");
+                    let have: i64 = sqlx::query_scalar(
+                        "SELECT COALESCE(SUM(`count`), 0) FROM `cards` WHERE `user` = ? AND `name` = ?",
+                    )
+                    .bind(&key)
+                    .bind(name)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .unwrap_or(0);
+                    let add = amount.min((PLAYSET - have).max(0));
+                    if add > 0 {
+                        let _ = sqlx::query(
+                            "INSERT INTO `cards` (`user`, `set_code`, `card_number`, `name`, `rarity`, `count`) \
+                             VALUES (?, ?, ?, ?, ?, ?) \
+                             ON CONFLICT(`user`, `set_code`, `card_number`) DO UPDATE SET `count` = `count` + ?",
+                        )
+                        .bind(&key)
+                        .bind(set_code)
+                        .bind(card_number)
+                        .bind(name)
+                        .bind(&rarity)
+                        .bind(add)
+                        .bind(add)
+                        .execute(&mut *tx)
+                        .await;
+                        cards_added += add;
+                    }
+                }
+            }
+        }
+        let _ = sqlx::query(
+            "INSERT INTO `stats` (`user`, `counter`, `value`) VALUES (?, ?, 1) \
+             ON CONFLICT(`user`, `counter`) DO UPDATE SET `value` = `value` + 1",
+        )
+        .bind(&key)
+        .bind(format!("precon:{starter_id}"))
+        .execute(&mut *tx)
+        .await;
+        let deck_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM `career_decks` WHERE `user` = ?")
+            .bind(&key)
+            .fetch_one(&mut *tx)
+            .await
+            .unwrap_or(0);
+        let mut saved_deck = Value::Null;
+        if deck_count < MAX_SAVED_DECKS {
+            let has_active: i64 =
+                sqlx::query_scalar("SELECT COUNT(*) FROM `career_decks` WHERE `user` = ? AND `active` = 1")
+                    .bind(&key)
+                    .fetch_one(&mut *tx)
+                    .await
+                    .unwrap_or(0);
+            let active = has_active == 0;
+            let deck_id = uuid::Uuid::new_v4().to_string();
+            let now = now_ms();
+            let mut deck_copy = deck.clone();
+            if let Some(m) = deck_copy.as_object_mut() {
+                m.insert("name".into(), json!(starter_name));
+            }
+            let deck_raw = serde_json::to_string(&deck_copy).unwrap_or_else(|_| "{}".into());
+            let _ = sqlx::query(
+                "INSERT INTO `career_decks` (`user`, `id`, `name`, `deck`, `source`, `active`, `updated`, `format`) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Constructed - Commander')",
+            )
+            .bind(&key)
+            .bind(&deck_id)
+            .bind(&starter_name)
+            .bind(&deck_raw)
+            .bind(&source)
+            .bind(i64::from(active))
+            .bind(now)
+            .execute(&mut *tx)
+            .await;
+            saved_deck = json!({
+                "id": deck_id,
+                "name": starter_name,
+                "format": "Constructed - Commander",
+                "deck": deck_copy,
+                "active": active,
+                "updated": now,
+                "updatedAt": now,
+                "source": source,
+            });
+        }
+        if let Err(e) = tx.commit().await {
+            return Outcome::error(INTERNAL_ERROR, e.to_string());
+        }
+        let (_, profile) = self.profile_json(user).await;
+        let mut out = json!({
+            "starterId": starter_id,
+            "free": free,
+            "profile": profile,
+            "acquired": true,
+            "cardsAdded": cards_added,
+        });
+        if !saved_deck.is_null() {
+            out["deck"] = saved_deck;
+        }
+        Outcome::Result(out)
     }
 
     async fn rpc_career_decks(&self, user: &str) -> Outcome {
@@ -1554,7 +1817,7 @@ impl CareerModesManager {
         let Some(opp) = opponent else { return };
         let data = self.content();
         match kind {
-            "campaign" if won => {
+            "campaign" | "trial" if won => {
                 let Some(rest) = opp.strip_prefix("campaign:") else { return };
                 let Some((cid, nid)) = rest.split_once(':') else { return };
                 let Some((_camp, chapter, node)) = data.find_campaign_node(cid, nid) else { return };
@@ -1965,7 +2228,7 @@ impl CareerModesManager {
         let opp_id = params.first().and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("cmdr-ghalta");
         let adaptive = params.get(2).and_then(Value::as_bool).unwrap_or(false);
         let opp = data.find_commander_opponent(opp_id).or_else(|| data.commander_opponents.first());
-        let (opp_name, tier, skill, opp_deck, personality, is_pod) = if let Some(o) = opp {
+        let (opp_name, tier, skill, opp_deck, personality, twists, pod_seats) = if let Some(o) = opp {
             let name = o.get("name").and_then(Value::as_str).unwrap_or("Commander Opponent").to_string();
             let tier = o.get("tier").and_then(Value::as_i64).unwrap_or(1);
             let tinfo = data.commander_tier_info(tier);
@@ -1988,8 +2251,33 @@ impl CareerModesManager {
                 .filter(|v| v.is_object())
                 .cloned()
                 .unwrap_or_else(|| json!({"aggression": 30, "risk": 15, "patience": 0}));
-            let is_pod = o.get("pod").and_then(Value::as_bool).unwrap_or_else(|| opp_id.contains("pod"));
-            (name, tier, skill, deck, personality, is_pod)
+            let twists = o.get("twists").filter(|v| v.is_object()).cloned();
+            let pod_decks = o.get("podDecks").and_then(Value::as_array).filter(|a| !a.is_empty());
+            let pod_names = o.get("podNames").and_then(Value::as_array);
+            let is_pod =
+                pod_decks.is_some() || o.get("pod").and_then(Value::as_bool).unwrap_or_else(|| opp_id.contains("pod"));
+            let pod_seats = if let Some(pdecks) = pod_decks {
+                let mut seats = Vec::with_capacity(pdecks.len());
+                for (idx, df) in pdecks.iter().enumerate() {
+                    let sname = pod_names
+                        .and_then(|ns| ns.get(idx))
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.trim().is_empty())
+                        .map(str::to_string)
+                        .unwrap_or_else(|| format!("{name} Seat {}", idx + 1));
+                    let sdeck = df
+                        .as_str()
+                        .and_then(|f| data.resolve_deck(f))
+                        .unwrap_or_else(|| default_commander_deck(cover_cmdr, colors));
+                    seats.push((sname, if adaptive { 5 } else { skill }, sdeck));
+                }
+                Some(seats)
+            } else if is_pod {
+                Some(Vec::new())
+            } else {
+                None
+            };
+            (name, tier, skill, deck, personality, twists, pod_seats)
         } else {
             let (name, commander_name, tier, skill, colors, is_pod) = commander_opponent_spec(opp_id);
             (
@@ -1998,39 +2286,53 @@ impl CareerModesManager {
                 skill,
                 default_commander_deck(commander_name, colors),
                 json!({"aggression": 30, "risk": 15, "patience": 0}),
-                is_pod,
+                None,
+                is_pod.then(Vec::new),
             )
         };
+        let is_pod = pod_seats.is_some();
         let player_deck = self.resolve_player_deck(user, params.get(1), true).await;
         let eff_skill = if adaptive { 5 } else { skill };
-        let ai_seats = if is_pod {
-            let mut seats = vec![(opp_name.clone(), eff_skill, opp_deck)];
-            for extra in
-                data.commander_opponents.iter().filter(|o| o.get("id").and_then(Value::as_str) != Some(opp_id)).take(2)
-            {
-                let ename = extra.get("name").and_then(Value::as_str).unwrap_or("Pod Rival").to_string();
-                let ecolors = extra.get("colors").and_then(Value::as_str).unwrap_or("R");
-                let ecmdr = extra
-                    .get("cover")
-                    .and_then(|c| c.get("name"))
-                    .and_then(Value::as_str)
-                    .unwrap_or("Krenko, Mob Boss");
-                let edeck = extra
-                    .get("deck")
-                    .and_then(Value::as_str)
-                    .and_then(|f| data.resolve_deck(f))
-                    .map(|d| ensure_deck_commander(d, ecmdr))
-                    .unwrap_or_else(|| default_commander_deck(ecmdr, ecolors));
-                seats.push((ename, eff_skill, edeck));
+        let ai_seats = match pod_seats {
+            Some(seats) if !seats.is_empty() => seats,
+            Some(_) => {
+                let mut seats = vec![(opp_name.clone(), eff_skill, opp_deck)];
+                for extra in data
+                    .commander_opponents
+                    .iter()
+                    .filter(|o| o.get("id").and_then(Value::as_str) != Some(opp_id))
+                    .take(2)
+                {
+                    let ename = extra.get("name").and_then(Value::as_str).unwrap_or("Pod Rival").to_string();
+                    let ecolors = extra.get("colors").and_then(Value::as_str).unwrap_or("R");
+                    let ecmdr = extra
+                        .get("cover")
+                        .and_then(|c| c.get("name"))
+                        .and_then(Value::as_str)
+                        .unwrap_or("Krenko, Mob Boss");
+                    let edeck = extra
+                        .get("deck")
+                        .and_then(Value::as_str)
+                        .and_then(|f| data.resolve_deck(f))
+                        .map(|d| ensure_deck_commander(d, ecmdr))
+                        .unwrap_or_else(|| default_commander_deck(ecmdr, ecolors));
+                    seats.push((ename, eff_skill, edeck));
+                }
+                while seats.len() < 3 {
+                    seats.push(("Krenko Mob Boss".into(), eff_skill, default_commander_deck("Krenko, Mob Boss", "R")));
+                }
+                seats
             }
-            while seats.len() < 3 {
-                seats.push(("Krenko Mob Boss".into(), eff_skill, default_commander_deck("Krenko, Mob Boss", "R")));
-            }
-            seats
-        } else {
-            vec![(opp_name.clone(), eff_skill, opp_deck)]
+            None => vec![(opp_name.clone(), eff_skill, opp_deck)],
         };
         let game_type = if is_pod { "Commander Free For All" } else { "Commander Two Player Duel" };
+        let mut setup = json!({
+            "pod": is_pod,
+            "personality": personality,
+        });
+        if let Some(tw) = twists {
+            setup["opponent"] = tw;
+        }
         let options = json!({
             "rollbackTurnsAllowed": false,
             "startingLife": 40,
@@ -2042,10 +2344,7 @@ impl CareerModesManager {
                 "opponent": opp_id,
                 "tier": tier,
             },
-            "setup": {
-                "pod": is_pod,
-                "personality": personality,
-            },
+            "setup": setup,
         });
         match self.launch_mode_match(
             user,
@@ -2075,39 +2374,141 @@ impl CareerModesManager {
         let key = format!("campaign:{campaign_id}:{node_id}");
 
         let found = data.find_campaign_node(campaign_id, node_id);
-        let (title, game_type, deck_type, player_deck, opp_name, opp_skill, opp_deck, twists) =
+        if let Some((_camp, _chapter, node)) = found {
+            if node.get("type").and_then(Value::as_str) == Some("trial") {
+                if let Some(trial) = node.get("trial").filter(|v| v.is_object()) {
+                    let mut puzzle = normalize_puzzle_file(trial);
+                    if let Some(name) = node.get("name").and_then(Value::as_str) {
+                        puzzle["name"] = json!(name);
+                    }
+                    let placeholder_you = placeholder_deck("Plains");
+                    let placeholder_opp = placeholder_deck("Swamp");
+                    let puzzle_name = puzzle.get("name").and_then(Value::as_str).unwrap_or("Trial").to_string();
+                    let options = json!({
+                        "rollbackTurnsAllowed": false,
+                        "aiSkill": 4,
+                        "noAdvice": "Trials do not allow hints.",
+                        "career": {
+                            "user": user,
+                            "kind": "trial",
+                            "opponent": key,
+                            "tier": 1,
+                        },
+                        "setup": {
+                            "puzzle": puzzle,
+                        },
+                    });
+                    return match self.launch_mode_match(
+                        user,
+                        &format!("Trial: {puzzle_name}"),
+                        "Two Player Duel",
+                        "Constructed - Freeform",
+                        options,
+                        placeholder_you,
+                        vec![("Trial".into(), 4, placeholder_opp)],
+                    ) {
+                        Ok((table_id, game_id)) => Outcome::Result(json!({
+                            "tableId": table_id,
+                            "gameId": game_id,
+                            "opponentId": key,
+                            "mode": "careerCampaignPlay",
+                            "warm": [],
+                        })),
+                        Err(err) => err,
+                    };
+                }
+            }
+        }
+        let (title, game_type, deck_type, player_deck, ai_seats, opp_skill, wins_needed, twists) =
             if let Some((camp, chapter, node)) = found {
                 let camp_name = camp.get("name").and_then(Value::as_str).unwrap_or(campaign_id);
                 let node_name = node.get("name").and_then(Value::as_str).unwrap_or(node_id);
-                let gtype = camp.get("gameType").and_then(Value::as_str).unwrap_or("Two Player Duel").to_string();
-                let dtype =
-                    camp.get("deckType").and_then(Value::as_str).unwrap_or("Constructed - Freeform").to_string();
+                let gtype = node
+                    .get("gameType")
+                    .and_then(Value::as_str)
+                    .or_else(|| camp.get("gameType").and_then(Value::as_str))
+                    .unwrap_or("Two Player Duel")
+                    .to_string();
                 let is_cmdr = gtype.to_ascii_lowercase().contains("commander");
+                let dtype = node
+                    .get("deckType")
+                    .and_then(Value::as_str)
+                    .or_else(|| camp.get("deckType").and_then(Value::as_str))
+                    .unwrap_or(if is_cmdr { "Constructed - Commander" } else { "Constructed - Freeform" })
+                    .to_string();
                 let pdeck = node
-                    .get("playerDeck")
+                    .get("deck")
                     .and_then(Value::as_str)
+                    .or_else(|| node.get("playerDeck").and_then(Value::as_str))
                     .or_else(|| chapter.get("deck").and_then(Value::as_str))
-                    .and_then(|f| data.resolve_deck(f))
-                    .unwrap_or_else(|| {
-                        default_constructed_deck(chapter.get("color").and_then(Value::as_str).unwrap_or("W"))
-                    });
-                let opp_obj = node.get("opponent");
-                let oname =
-                    opp_obj.and_then(|o| o.get("name")).and_then(Value::as_str).unwrap_or(node_name).to_string();
-                let oskill = opp_obj.and_then(|o| o.get("skill")).and_then(Value::as_i64).unwrap_or(4);
-                let odeck = opp_obj
-                    .and_then(|o| o.get("deck"))
-                    .and_then(Value::as_str)
                     .and_then(|f| data.resolve_deck(f))
                     .unwrap_or_else(|| {
                         if is_cmdr {
                             default_commander_deck("Ghalta, Primal Hunger", "G")
                         } else {
-                            default_constructed_deck("GW")
+                            default_constructed_deck(chapter.get("color").and_then(Value::as_str).unwrap_or("W"))
                         }
                     });
-                let tw = opp_obj.and_then(|o| o.get("twists")).cloned();
-                (format!("{camp_name}: {node_name}"), gtype, dtype, pdeck, oname, oskill, odeck, tw)
+                let wins_needed = node
+                    .get("winsNeeded")
+                    .and_then(Value::as_i64)
+                    .or_else(|| camp.get("winsNeeded").and_then(Value::as_i64))
+                    .unwrap_or(1)
+                    .max(1);
+                let mut seats: Vec<(String, i64, Value)> = Vec::new();
+                let mut first_skill = 4i64;
+                let mut tw = None;
+                if let Some(opp_obj) = node.get("opponent") {
+                    let oname = opp_obj.get("name").and_then(Value::as_str).unwrap_or(node_name).to_string();
+                    let oskill = opp_obj.get("skill").and_then(Value::as_i64).unwrap_or(4);
+                    first_skill = oskill;
+                    let odeck =
+                        opp_obj.get("deck").and_then(Value::as_str).and_then(|f| data.resolve_deck(f)).unwrap_or_else(
+                            || {
+                                if is_cmdr {
+                                    default_commander_deck("Ghalta, Primal Hunger", "G")
+                                } else {
+                                    default_constructed_deck("GW")
+                                }
+                            },
+                        );
+                    tw = opp_obj.get("twists").cloned();
+                    seats.push((oname, oskill, odeck));
+                }
+                if let Some(extra_opps) = node.get("opponents").and_then(Value::as_array) {
+                    for (idx, opp_obj) in extra_opps.iter().enumerate() {
+                        let oname = opp_obj
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .map(str::to_string)
+                            .unwrap_or_else(|| format!("{node_name} Rival {}", idx + 1));
+                        let oskill = opp_obj.get("skill").and_then(Value::as_i64).unwrap_or(first_skill);
+                        let odeck = opp_obj
+                            .get("deck")
+                            .and_then(Value::as_str)
+                            .and_then(|f| data.resolve_deck(f))
+                            .unwrap_or_else(|| {
+                                if is_cmdr {
+                                    default_commander_deck("Ghalta, Primal Hunger", "G")
+                                } else {
+                                    default_constructed_deck("GW")
+                                }
+                            });
+                        seats.push((oname, oskill, odeck));
+                    }
+                }
+                if seats.is_empty() {
+                    seats.push((
+                        node_name.to_string(),
+                        first_skill,
+                        if is_cmdr {
+                            default_commander_deck("Ghalta, Primal Hunger", "G")
+                        } else {
+                            default_constructed_deck("GW")
+                        },
+                    ));
+                }
+                (format!("{camp_name}: {node_name}"), gtype, dtype, pdeck, seats, first_skill, wins_needed, tw)
             } else {
                 let pdeck = self.resolve_player_deck(user, None, false).await;
                 (
@@ -2115,14 +2516,15 @@ impl CareerModesManager {
                     "Two Player Duel".into(),
                     "Constructed - Freeform".into(),
                     pdeck,
-                    format!("Guildmage ({node_id})"),
+                    vec![(format!("Guildmage ({node_id})"), 4, default_constructed_deck("GW"))],
                     4,
-                    default_constructed_deck("GW"),
+                    1,
                     None,
                 )
             };
 
         let is_cmdr = game_type.to_ascii_lowercase().contains("commander");
+        let is_pod = ai_seats.len() > 1;
         let mut options = json!({
             "rollbackTurnsAllowed": false,
             "aiSkill": opp_skill,
@@ -2133,21 +2535,26 @@ impl CareerModesManager {
                 "tier": 1,
             },
         });
+        if wins_needed > 1 {
+            options["winsNeeded"] = json!(wins_needed);
+        }
         if is_cmdr {
             options["startingLife"] = json!(40);
         }
-        if let Some(tw) = twists.filter(|v| v.is_object()) {
-            options["setup"] = json!({ "opponent": tw });
+        if is_pod {
+            options["attackOption"] = json!("MULTIPLE");
         }
-        match self.launch_mode_match(
-            user,
-            &title,
-            &game_type,
-            &deck_type,
-            options,
-            player_deck,
-            vec![(opp_name, opp_skill, opp_deck)],
-        ) {
+        let mut setup = serde_json::Map::new();
+        if is_pod {
+            setup.insert("pod".into(), json!(true));
+        }
+        if let Some(tw) = twists.filter(|v| v.is_object()) {
+            setup.insert("opponent".into(), tw);
+        }
+        if !setup.is_empty() {
+            options["setup"] = Value::Object(setup);
+        }
+        match self.launch_mode_match(user, &title, &game_type, &deck_type, options, player_deck, ai_seats) {
             Ok((table_id, game_id)) => Outcome::Result(json!({
                 "tableId": table_id,
                 "gameId": game_id,
@@ -2249,9 +2656,16 @@ impl CareerModesManager {
         self.ensure_profile(user).await;
         let data = self.content();
         let horde_id = params.first().and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("shamblers");
+        let deck_file = params.get(1).and_then(Value::as_str).filter(|s| !s.trim().is_empty());
         let custom_deck = params.get(2);
         let endless = params.get(3).and_then(Value::as_bool).unwrap_or(false);
-        let player_deck = self.resolve_player_deck(user, custom_deck, false).await;
+        let player_deck = match (custom_deck.filter(|v| v.is_object()), deck_file) {
+            (None, Some(f)) => match data.resolve_deck(f) {
+                Some(d) => d,
+                None => self.resolve_player_deck(user, custom_deck, false).await,
+            },
+            _ => self.resolve_player_deck(user, custom_deck, false).await,
+        };
         let commander = deck_has_commanders(&player_deck);
         let (horde_name, survive, flip, ramp_every, life, horde_deck) =
             if let Some(h) = data.find_horde(horde_id).or_else(|| data.hordes.first()) {
@@ -2323,9 +2737,16 @@ impl CareerModesManager {
         let data = self.content();
         let encounter_id =
             params.first().and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("hunt-tyrant");
+        let deck_file = params.get(1).and_then(Value::as_str).filter(|s| !s.trim().is_empty());
         let custom_deck = params.get(2);
         let plane_chase = params.get(3).and_then(Value::as_bool).unwrap_or(false);
-        let player_deck = self.resolve_player_deck(user, custom_deck, false).await;
+        let player_deck = match (custom_deck.filter(|v| v.is_object()), deck_file) {
+            (None, Some(f)) => match data.resolve_deck(f) {
+                Some(d) => d,
+                None => self.resolve_player_deck(user, custom_deck, false).await,
+            },
+            _ => self.resolve_player_deck(user, custom_deck, false).await,
+        };
         let enc = data.find_archenemy_encounter(encounter_id).or_else(|| data.archenemy_encounters.first());
         let commander = deck_has_commanders(&player_deck)
             || enc.and_then(|e| e.get("commander")).and_then(Value::as_bool).unwrap_or(false);
@@ -2433,9 +2854,16 @@ impl CareerModesManager {
         let pair_id = params.first().and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("guild-clash");
         let partner_id =
             params.get(1).and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("boros-vanguard");
+        let deck_file = params.get(2).and_then(Value::as_str).filter(|s| !s.trim().is_empty());
         let custom_deck = params.get(3);
         let plane_chase = params.get(4).and_then(Value::as_bool).unwrap_or(false);
-        let player_deck = self.resolve_player_deck(user, custom_deck, false).await;
+        let player_deck = match (custom_deck.filter(|v| v.is_object()), deck_file) {
+            (None, Some(f)) => match data.resolve_deck(f) {
+                Some(d) => d,
+                None => self.resolve_player_deck(user, custom_deck, false).await,
+            },
+            _ => self.resolve_player_deck(user, custom_deck, false).await,
+        };
         let pair = data.find_thg_pair(pair_id).or_else(|| data.thg_pairs.first());
         let partner = data.find_thg_partner(partner_id).or_else(|| data.thg_partners.first());
         let commander = deck_has_commanders(&player_deck)
@@ -4026,6 +4454,98 @@ mod tests {
         assert_eq!(arr[0]["active"], json!(true));
         assert_eq!(arr[1]["id"], json!("d2"));
         assert_eq!(arr[1]["name"], json!("New Career deck"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn sky_pod_commander_pods_raid_boss_and_acquire_precon() {
+        let dir = std::env::temp_dir().join(format!("playmat-cm-fixes-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("career.db");
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), crate::event::EventManager::new()).await.unwrap();
+        let cm = CareerModesManager::open(Some(&db_path), sessions.clone()).await.unwrap().with_lobby(lobby.clone());
+        let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/career");
+        *cm.content.write().unwrap() = Arc::new(CareerData::load(Some(&data_dir), None));
+        let alice = Caller { user: Some("Alice".into()), account: true, connection: 1, ..Caller::default() };
+
+        // 1. careerCampaignDeck for commander/commander-4b returns Yuriko Ninjas.
+        let Outcome::Result(sky_deck) =
+            cm.call(&alice, &req("careerCampaignDeck", vec![json!("commander"), json!("commander-4b")]), None).await
+        else {
+            panic!("expected careerCampaignDeck result");
+        };
+        assert_eq!(sky_deck["name"], json!("Yuriko Ninjas"));
+
+        // 2. careerCampaignPlay for Sky pod spawns Commander Free For All with 3 named AI opponents.
+        let Outcome::Result(sky_play) =
+            cm.call(&alice, &req("careerCampaignPlay", vec![json!("commander"), json!("commander-4b")]), None).await
+        else {
+            panic!("expected careerCampaignPlay result");
+        };
+        let sky_gid = sky_play["gameId"].as_str().unwrap();
+        let sky_table = lobby.table_for_game(sky_gid).expect("sky pod table");
+        assert_eq!(sky_table.game_type, "Commander Free For All");
+        assert_eq!(sky_table.seats.len(), 4);
+        assert_eq!(sky_table.seats[1].player_name.as_deref(), Some("Wyrmcaller Ossian"));
+        assert_eq!(sky_table.seats[2].player_name.as_deref(), Some("Sister Calloway"));
+        assert_eq!(sky_table.seats[3].player_name.as_deref(), Some("Itzel Sunrunner"));
+
+        // 3. Commander pod (cmdr-pod-tribal) uses podDecks and podNames.
+        let Outcome::Result(pod_play) =
+            cm.call(&alice, &req("careerCommanderPlay", vec![json!("cmdr-pod-tribal")]), None).await
+        else {
+            panic!("expected careerCommanderPlay pod result");
+        };
+        let pod_table = lobby.table_for_game(pod_play["gameId"].as_str().unwrap()).expect("pod table");
+        assert_eq!(pod_table.game_type, "Commander Free For All");
+        assert_eq!(pod_table.seats[1].player_name.as_deref(), Some("Adeline's Vanguard"));
+        assert_eq!(pod_table.seats[2].player_name.as_deref(), Some("Tin Street Mob"));
+        assert_eq!(pod_table.seats[3].player_name.as_deref(), Some("Lathliss's Brood"));
+
+        // 4. Raid boss (cmdr-raid-yuriko) keeps twists in setup.opponent.
+        let Outcome::Result(raid_play) =
+            cm.call(&alice, &req("careerCommanderPlay", vec![json!("cmdr-raid-yuriko")]), None).await
+        else {
+            panic!("expected careerCommanderPlay raid result");
+        };
+        let raid_table = lobby.table_for_game(raid_play["gameId"].as_str().unwrap()).expect("raid table");
+        assert!(raid_table.options["setup"]["opponent"]["lifeBonus"].as_i64().unwrap_or(0) > 0);
+
+        // 5. careerAcquirePrecon deducts 800 coins when not free, adds cards, and saves deck.
+        sqlx::query(
+            "INSERT OR REPLACE INTO profile (user, created, starter, coins) VALUES ('alice', 1, 'cmdr-starter', 1000)",
+        )
+        .execute(&cm.pool)
+        .await
+        .unwrap();
+        let precon_id = cm
+            .content()
+            .starters
+            .iter()
+            .find(|s| {
+                s.get("format").and_then(Value::as_str).is_some_and(|f| f.to_ascii_lowercase().contains("commander"))
+                    || s.get("track").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case("commander"))
+            })
+            .and_then(|s| s.get("id").and_then(Value::as_str))
+            .expect("commander starter")
+            .to_string();
+        sqlx::query("UPDATE profile SET starter = 'standard-starter' WHERE user = 'alice'")
+            .execute(&cm.pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT OR REPLACE INTO stats (user, counter, value) VALUES ('alice', 'commander_precon_gift', 1)")
+            .execute(&cm.pool)
+            .await
+            .unwrap();
+        let Outcome::Result(acq) = cm.call(&alice, &req("careerAcquirePrecon", vec![json!(precon_id)]), None).await
+        else {
+            panic!("expected careerAcquirePrecon result");
+        };
+        assert_eq!(acq["free"], json!(false));
+        assert_eq!(acq["profile"]["coins"], json!(200));
+        assert!(acq["deck"]["id"].as_str().is_some());
 
         let _ = std::fs::remove_dir_all(&dir);
     }

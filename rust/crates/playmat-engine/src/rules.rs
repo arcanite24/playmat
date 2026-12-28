@@ -3871,7 +3871,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     }
                 }
                 if o.is(CardType::Land) {
-                    // from a graveyard only with Crucible of Worlds' effect
+                    // from a graveyard only with Crucible of Worlds' effect; from exile only when permitted
                     let from_graveyard = o.zone != Zone::Graveyard
                         || game.any_static(|g, src, e| {
                             let (inner, cond) = match e {
@@ -3890,12 +3890,16 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                         // a land an effect lets you play from your graveyard this turn (Tablet of Discovery)
                         || game.may_play_now(id, seat)
                         || !play_ways_now(game, seat, id, def).is_empty();
+                    let from_exile = o.zone != Zone::Exile
+                        || (game.may_play_now(id, seat) && !o.cast_only)
+                        || valgavoth_play(game, seat, id)
+                        || !play_ways_now(game, seat, id, def).is_empty();
                     let tomik_blocks_gy = game.any_static(|g, s, e| {
                         matches!(e, EffectDef::OpponentsCantPlayLandsFromGraveyardEffect) && g.obj(s).controller != seat
                     });
-                    if let Some(k) = index(def, &AbilityDef::PlayLandAbility)
-                        .filter(|_| from_graveyard && !tomik_blocks_gy && can_play_land_def(game, seat, def))
-                    {
+                    if let Some(k) = index(def, &AbilityDef::PlayLandAbility).filter(|_| {
+                        from_graveyard && from_exile && !tomik_blocks_gy && can_play_land_def(game, seat, def)
+                    }) {
                         out.push((id, k, PlayKind::Land, face));
                     }
                 } else {
@@ -4267,6 +4271,10 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
         // cycling works from hand, graveyard abilities from graveyard (or listed zones), everything else on battlefield
         let in_zone = match a {
             AbilityDef::CommandZoneActivatedAbility { .. } => o.zone == Zone::Command,
+            AbilityDef::NinjutsuAbility { rule, .. } => {
+                o.zone == Zone::Hand
+                    || (o.zone == Zone::Command && rule.to_ascii_lowercase().starts_with("commander ninjutsu"))
+            }
             AbilityDef::GraveyardActivatedAbility { zones, .. } if !zones.is_empty() => zones.iter().any(|z| {
                 matches!(
                     (z.as_str(), o.zone),
@@ -4277,11 +4285,9 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
                         | ("STACK", Zone::Stack)
                 )
             }),
-            _ => {
-                o.zone != Zone::Command
-                    && a.from_hand() == (o.zone == Zone::Hand)
-                    && a.from_graveyard() == (o.zone == Zone::Graveyard)
-            }
+            _ if a.from_hand() => o.zone == Zone::Hand,
+            _ if a.from_graveyard() => o.zone == Zone::Graveyard,
+            _ => o.zone == Zone::Battlefield,
         };
         if !in_zone {
             continue;
@@ -37139,7 +37145,7 @@ fn apply_each_effect(
                 let defender = game.obj_mut(card).ninjutsu_defender.take();
                 // attacking what the returned creature attacked, a planeswalker too
                 let pw = game.obj_mut(card).ninjutsu_pw.take();
-                if game.obj(card).zone != Zone::Hand {
+                if !matches!(game.obj(card).zone, Zone::Hand | Zone::Command) {
                     continue;
                 }
                 enter_battlefield(game, d, card, controller, false);
@@ -64231,5 +64237,170 @@ mod tests {
         assert!(!options_pay(&[g.clone(), g.clone(), c.clone()], &ManaCost::parse("{G/B}{B/U}{C}").unwrap()));
         assert!(options_pay(&[c.clone(), g.clone()], &ManaCost::parse("{C/W}{G}").unwrap()));
         assert!(options_pay(&[g.clone(), g.clone(), g.clone()], &ManaCost::parse("{2/B}{G}").unwrap()));
+    }
+
+    #[test]
+    fn exiled_permanents_do_not_expose_battlefield_abilities_and_stack_stays_activatable() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10), ("Mountain", 10), ("Bear Cub", 4)]);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Creature on battlefield so Equip {0} is legally activatable there.
+        let bear = game.create_obj(db.get("Bear Cub").expect("Bear Cub"), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bear);
+        game.obj_mut(bear).entered_turn = 0;
+
+        let greaves_def = db.get("Lightning Greaves").expect("Lightning Greaves");
+        let greaves = game.create_obj(greaves_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(greaves);
+        assert!(!activatable(&game, 0, greaves).is_empty(), "Lightning Greaves on battlefield must expose Equip {{0}}");
+
+        game.move_to(greaves, Zone::Exile);
+        assert!(
+            activatable(&game, 0, greaves).is_empty(),
+            "exiled Lightning Greaves must not expose battlefield Equip ability"
+        );
+
+        // An exiled land without permission must not be listed as playable.
+        let plains = game.create_obj(db.get("Plains").expect("Plains"), 0, Zone::Exile);
+        Arc::make_mut(&mut game.exile).push(plains);
+        assert!(
+            !playable_abilities(&game, 0).iter().any(|(id, _, _, _)| *id == plains),
+            "exiled land without play permission must not be playable"
+        );
+
+        // Lightning Storm on the stack must retain its stack-zone activated ability.
+        let storm_def = db.get("Lightning Storm").expect("Lightning Storm");
+        let storm = game.create_obj(storm_def, 0, Zone::Stack);
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(storm, 0));
+        let land_in_hand = game.create_obj(db.get("Mountain").expect("Mountain"), 0, Zone::Hand);
+        game.player_mut(0).hand.push(land_in_hand);
+        assert!(
+            !activatable(&game, 0, storm).is_empty(),
+            "Lightning Storm on the stack must retain its stack activated ability"
+        );
+    }
+
+    #[test]
+    fn yuriko_commander_ninjutsu_activates_from_command_zone() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10), ("Swamp", 10), ("Bear Cub", 4)]);
+        game.commander_rules.enabled = true;
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::DeclareBlockers);
+
+        let island = game.create_obj(db.get("Island").expect("Island"), 0, Zone::Battlefield);
+        let swamp = game.create_obj(db.get("Swamp").expect("Swamp"), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(island);
+        Arc::make_mut(&mut game.battlefield).push(swamp);
+        game.obj_mut(island).tapped = false;
+        game.obj_mut(swamp).tapped = false;
+
+        let attacker = game.create_obj(db.get("Bear Cub").expect("Bear Cub"), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(attacker);
+        game.obj_mut(attacker).entered_turn = 1;
+        game.obj_mut(attacker).tapped = true;
+        game.obj_mut(attacker).attacking = Some(1);
+        game.combat_groups.push(crate::state::CombatGroup { attacker, left: None });
+
+        let yuriko = game.create_obj(db.get("Yuriko, the Tiger's Shadow").expect("Yuriko"), 0, Zone::Command);
+        Arc::make_mut(&mut game.command).push(yuriko);
+        game.register_commander(0, yuriko, false);
+        let acts = activatable(&game, 0, yuriko);
+        let ninjutsu_idx = acts
+            .into_iter()
+            .find(|&i| matches!(game.obj(yuriko).def.abilities.get(i), Some(AbilityDef::NinjutsuAbility { .. })))
+            .expect("Yuriko must expose Commander Ninjutsu from command zone");
+
+        struct PickFirst {
+            attacker: ObjId,
+        }
+        impl Decider for PickFirst {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } if objs.contains(&self.attacker) => Answer::Obj(self.attacker),
+                    Query::Cards { objs, .. } if objs.contains(&self.attacker) => Answer::Obj(self.attacker),
+                    Query::PlayMana { sources, .. } => {
+                        sources.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = PickFirst { attacker };
+        assert!(activate(&mut game, &mut d, 0, yuriko, ninjutsu_idx), "Commander Ninjutsu must activate");
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(yuriko).zone, Zone::Battlefield, "Yuriko must enter the battlefield from command zone");
+        assert_eq!(game.obj(yuriko).attacking, Some(1), "Yuriko must enter attacking");
+    }
+
+    #[test]
+    fn pick_trigger_choice_flips_stack_and_resolution_order() {
+        fn run_with_pick(pick_first: usize) -> (Vec<String>, Vec<String>) {
+            let db = crate::cards();
+            let mut game = game_with(&db, &[("Forest", 10), ("Plains", 10)]);
+            game.turn = 1;
+            game.active = Some(0);
+            game.priority = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            game.player_mut(0).life = 20;
+
+            let a = game.create_obj(db.get("Soul Warden").expect("Soul Warden"), 0, Zone::Battlefield);
+            let b = game.create_obj(db.get("Ajani's Pridemate").expect("Ajani's Pridemate"), 0, Zone::Battlefield);
+            let a_idx =
+                game.obj(a).def.abilities.iter().position(|ab| ab.triggered().is_some()).expect("Soul Warden trigger");
+            let b_idx = game
+                .obj(b)
+                .def
+                .abilities
+                .iter()
+                .position(|ab| ab.triggered().is_some())
+                .expect("Ajani's Pridemate trigger");
+
+            let mut item_a = StackItem::spell(a, 0);
+            item_a.ability = Some((a_idx, 0));
+            let mut item_b = StackItem::spell(b, 0);
+            item_b.ability = Some((b_idx, 0));
+            game.pending = vec![item_a, item_b];
+
+            struct PickOrder {
+                pick_first: usize,
+                asked: bool,
+            }
+            impl Decider for PickOrder {
+                fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                    match q {
+                        Query::PickTrigger { .. } if !self.asked => {
+                            self.asked = true;
+                            Answer::Trigger(self.pick_first)
+                        }
+                        _ => Answer::Bool(false),
+                    }
+                }
+            }
+            let mut d = PickOrder { pick_first, asked: false };
+            check_state_and_triggered(&mut game, &mut d);
+            assert!(d.asked, "PickTrigger must be asked for distinct triggers");
+
+            let bottom_to_top: Vec<String> = game.stack.iter().map(|i| game.obj(i.card).name().to_string()).collect();
+            let mut resolved_order = Vec::new();
+            while let Some(top) = game.stack.last() {
+                resolved_order.push(game.obj(top.card).name().to_string());
+                resolve_top(&mut game, &mut d);
+            }
+            (bottom_to_top, resolved_order)
+        }
+
+        let (stack_0, res_0) = run_with_pick(0);
+        let (stack_1, res_1) = run_with_pick(1);
+        assert_eq!(stack_0, vec!["Soul Warden", "Ajani's Pridemate"]);
+        assert_eq!(res_0, vec!["Ajani's Pridemate", "Soul Warden"]);
+        assert_eq!(stack_1, vec!["Ajani's Pridemate", "Soul Warden"]);
+        assert_eq!(res_1, vec!["Soul Warden", "Ajani's Pridemate"]);
     }
 }

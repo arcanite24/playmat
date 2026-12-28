@@ -1251,6 +1251,8 @@ struct Player {
     /// trigger orders the player set (`TRIGGER_AUTO_ORDER_*`): triggers by rule text (with their source's name)
     order_first: Vec<String>,
     order_last: Vec<String>,
+    /// last-seen trigger rule text by ephemeral trigger UUID, so replayed `TRIGGER_AUTO_ORDER_ABILITY_*` works outside a prompt
+    trigger_rule_by_uuid: HashMap<String, String>,
     /// the game before the mana the player made at priority since they last did anything else, for "Undo tap"
     /// (`PlayerImpl.storedBookmark`)
     undo_point: Option<Game>,
@@ -1467,6 +1469,7 @@ impl Host {
                     auto_answers: Vec::new(),
                     order_first: Vec::new(),
                     order_last: Vec::new(),
+                    trigger_rule_by_uuid: HashMap::new(),
                     undo_point: None,
                     just_played: None,
                     permission_requests_allowed: true,
@@ -2489,12 +2492,19 @@ impl Host {
         }
         let Some(data) = data.and_then(Value::as_str) else { return };
         let rule = if action.starts_with("TRIGGER_AUTO_ORDER_ABILITY_") {
-            match self.seats[seat].ids.answer(&self.game, data) {
-                Some(Answer::Trigger(i)) => match self.open_triggers.get(i) {
-                    Some(r) => r.clone(),
+            let resolved = match self.seats[seat].ids.answer(&self.game, data) {
+                Some(Answer::Trigger(i)) => self.open_triggers.get(i).cloned(),
+                _ => None,
+            };
+            match resolved {
+                Some(r) => {
+                    self.seats[seat].trigger_rule_by_uuid.insert(data.to_string(), r.clone());
+                    r
+                }
+                None => match self.seats[seat].trigger_rule_by_uuid.get(data).cloned() {
+                    Some(r) => r,
                     None => return,
                 },
-                _ => return,
             }
         } else {
             data.to_string()
@@ -3750,6 +3760,51 @@ mod tests {
         assert_eq!(auto_order(&[], &s(&["a"]), &rules), Err(vec![1, 2]));
         // all set last: the first
         assert_eq!(auto_order(&[], &rules, &rules), Ok(0));
+    }
+
+    #[test]
+    fn trigger_auto_order_name_and_uuid_replay_outside_prompt() {
+        use super::{Host, SeatStart, Start};
+        use std::sync::mpsc::channel;
+        let seat = |name: &str, human: bool| SeatStart {
+            player_id: format!("00000000-0000-0000-0000-00000000000{}", u8::from(!human)),
+            name: name.into(),
+            human,
+            deck: vec!["Forest".to_string(); 20],
+            printings: Vec::new(),
+            user_data: None,
+            ..SeatStart::default()
+        };
+        let start = Start {
+            game_id: "7r1663r0-0000-0000-0000-000000000000".into(),
+            seed: 5,
+            seats: vec![seat("Me", true), seat("Computer", false)],
+            rules: TableRules::default(),
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: false,
+        };
+        let db = playmat_engine::cards();
+        let (_calls_tx, calls_in) = channel();
+        let (events_out, _events_rx) = channel();
+        let mut host = Host::new(start, &db, "chat".into(), calls_in, events_out, Default::default());
+        let uuid = host.seats[0].ids.of_ref(&host.game, "T0.0").expect("T0.0 uuid");
+        host.seats[0].trigger_rule_by_uuid.insert(uuid.clone(), "Rule A".into());
+        // Replaying UUID outside an open prompt still resolves via trigger_rule_by_uuid.
+        host.trigger_order(0, "TRIGGER_AUTO_ORDER_ABILITY_FIRST", Some(&json!(uuid)));
+        assert_eq!(host.seats[0].order_first, vec!["Rule A"]);
+        // Name-based rule works at any time without open_triggers.
+        host.trigger_order(0, "TRIGGER_AUTO_ORDER_NAME_LAST", Some(&json!("Rule B")));
+        assert_eq!(host.seats[0].order_last, vec!["Rule B"]);
+        host.trigger_order(0, "TRIGGER_AUTO_ORDER_RESET_ALL", None);
+        assert!(host.seats[0].order_first.is_empty());
+        assert!(host.seats[0].order_last.is_empty());
     }
 
     #[test]

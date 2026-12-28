@@ -378,7 +378,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             }
             let targets: Vec<String> = cards.keys().cloned().collect();
             json!({"method": "GAME_TARGET", "data": {
-                "message": "Pick triggered ability (goes to the stack first)", "flag": true,
+                "message": "Pick triggered ability (goes on the stack first, resolves last)", "flag": true,
                 "cardsView1": cards, "targets": targets, "min": 0, "max": 0,
                 "options": {"queryType": "PICK_ABILITY"}}})
         }
@@ -461,11 +461,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             let resolved: Vec<String> = if choices.is_empty() {
                 if m.starts_with("Choose a creature type") {
                     let skip_wall = m.contains("other than Wall");
-                    all_creature_types()
-                        .iter()
-                        .filter(|t| !skip_wall || t.as_str() != "Wall")
-                        .cloned()
-                        .collect()
+                    all_creature_types().iter().filter(|t| !skip_wall || t.as_str() != "Wall").cloned().collect()
                 } else if m == "Card name" {
                     all_card_names().to_vec()
                 } else if m == "Land card name" {
