@@ -933,7 +933,7 @@ impl Hosts {
                     let mut warned = std::collections::HashSet::new();
                     for s in start.seats.iter().chain(start.prelude.iter().flat_map(|p| p.start.seats.iter())) {
                         for c in s.deck.iter().chain(s.commanders.iter()).chain(s.sideboard.iter()) {
-                            if !playmat_engine::is_verified(c) && warned.insert(c.as_str()) {
+                            if db().get(c).is_some() && !playmat_engine::is_verified(c) && warned.insert(c.as_str()) {
                                 warn!("Rust host: allowing unverified translated card in standalone mode: {c}");
                             }
                         }

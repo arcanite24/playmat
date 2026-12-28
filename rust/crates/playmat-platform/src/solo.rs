@@ -256,6 +256,11 @@ const SOLO_SCHEMA: &[&str] = &[
      `updatedAt` BIGINT, PRIMARY KEY(`user`, `key`))",
     "CREATE TABLE IF NOT EXISTS `content_packs` (`id` VARCHAR PRIMARY KEY, `name` VARCHAR, `version` VARCHAR, \
      `loaded` INTEGER DEFAULT 1, `problems` TEXT, `uploadedAt` BIGINT)",
+    "CREATE TABLE IF NOT EXISTS `mined_puzzles` (`id` TEXT PRIMARY KEY, `created` INTEGER NOT NULL, \
+     `user` TEXT, `depth` INTEGER NOT NULL, `source` TEXT, `puzzle` TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS `scores` (`mode` TEXT NOT NULL, `board` TEXT NOT NULL, `user` TEXT NOT NULL, \
+     `v1` INTEGER, `v2` INTEGER, `attempts` INTEGER NOT NULL DEFAULT 1, `detail` TEXT, `at` INTEGER NOT NULL, \
+     PRIMARY KEY (`mode`, `board`, `user`))",
 ];
 
 #[derive(Default)]
@@ -314,6 +319,10 @@ impl SoloManager {
             host_runtime: RwLock::new(None),
             reload_hooks: Mutex::new(Vec::new()),
         }))
+    }
+
+    pub fn pool(&self) -> &SqlitePool {
+        &self.pool
     }
 
     pub fn packs_dir(&self) -> &Path {

@@ -1128,10 +1128,15 @@ impl HostedGame {
         if !start.seats.iter().any(|s| s.human) {
             return Err("nobody to play the game for".into());
         }
+        let mut missing = Vec::new();
+        let mut seen_missing = std::collections::HashSet::new();
         for s in start.seats.iter().chain(start.prelude.iter().flat_map(|p| p.start.seats.iter())) {
             for c in s.deck.iter().chain(s.commanders.iter()).chain(s.sideboard.iter()) {
                 if db.get(c).is_none() {
-                    return Err(format!("card not in the engine: {c}"));
+                    if seen_missing.insert(c.as_str()) {
+                        missing.push(c.clone());
+                    }
+                    continue;
                 }
                 // a card the engine has but that isn't checked against Java yet keeps the game on Java
                 // unless standalone mode explicitly allows unverified translated cards
@@ -1139,6 +1144,18 @@ impl HostedGame {
                     return Err(format!("card not verified: {c}"));
                 }
             }
+        }
+        if !missing.is_empty() {
+            if missing.len() == 1 {
+                return Err(format!("card not yet implemented in Playmat: {}", missing[0]));
+            }
+            const MAX_LISTED: usize = 12;
+            let summary = if missing.len() > MAX_LISTED {
+                format!("{}, and {} more", missing[..MAX_LISTED].join(", "), missing.len() - MAX_LISTED)
+            } else {
+                missing.join(", ")
+            };
+            return Err(format!("cards not yet implemented in Playmat: {summary}"));
         }
         if let Some(p) = &start.prelude {
             let same = p.start.seats.len() == start.seats.len()
@@ -4117,5 +4134,56 @@ mod tests {
 
         calls.send((0, Call::Quit)).unwrap();
         let _ = thread.join().unwrap();
+    }
+
+    #[test]
+    fn start_with_lists_all_missing_cards() {
+        let db = std::sync::Arc::new(playmat_engine::cards());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let start = super::Start {
+            game_id: "g-missing".into(),
+            seed: 1,
+            seats: vec![
+                super::SeatStart {
+                    player_id: "p0".into(),
+                    name: "Alice".into(),
+                    human: true,
+                    deck: vec!["Fake Card Alpha".into(), "Fake Card Beta".into(), "Fake Card Alpha".into()],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+                super::SeatStart {
+                    player_id: "p1".into(),
+                    name: "Bob".into(),
+                    human: false,
+                    deck: vec!["Mountain".into()],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+            ],
+            rules: super::TableRules::default(),
+            timer: super::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let err = match super::HostedGame::start_with(start, db, (tx, rx)) {
+            Ok(_) => panic!("expected missing card error"),
+            Err(e) => e,
+        };
+        assert_eq!(err, "cards not yet implemented in Playmat: Fake Card Alpha, Fake Card Beta");
     }
 }

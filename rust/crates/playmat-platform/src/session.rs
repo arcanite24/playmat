@@ -488,11 +488,12 @@ const SUPPORT_SCHEMA: &[&str] = &[
      revoked_reason TEXT, sponsor_id INTEGER, UNIQUE(provider, provider_id))",
     "CREATE TABLE IF NOT EXISTS codes (account TEXT PRIMARY KEY COLLATE NOCASE, code TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS perks (account TEXT NOT NULL COLLATE NOCASE, kind TEXT NOT NULL, item TEXT NOT NULL, \
-     source TEXT NOT NULL, granted_at INTEGER NOT NULL, PRIMARY KEY(account, kind, item))",
+     granted_at INTEGER NOT NULL, payment_id INTEGER, PRIMARY KEY(account, kind, item))",
     "CREATE TABLE IF NOT EXISTS notices (account TEXT PRIMARY KEY COLLATE NOCASE, payment_id INTEGER, at INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS sponsorships (github_id INTEGER PRIMARY KEY, login TEXT, node_id TEXT, \
-     monthly_cents INTEGER NOT NULL, active INTEGER NOT NULL DEFAULT 1, account TEXT COLLATE NOCASE, \
-     started_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)",
+     monthly_cents INTEGER NOT NULL, tier TEXT, is_public INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL, \
+     since INTEGER NOT NULL, until INTEGER NOT NULL DEFAULT 0, account TEXT COLLATE NOCASE, \
+     updated_at INTEGER NOT NULL)",
     "CREATE TABLE IF NOT EXISTS looks (account TEXT PRIMARY KEY COLLATE NOCASE, sleeve TEXT, cloth TEXT, avatar TEXT, \
      frame TEXT, title TEXT, flair TEXT, pet TEXT, updated_at INTEGER NOT NULL DEFAULT 0)",
     "CREATE TABLE IF NOT EXISTS prefs (account TEXT PRIMARY KEY COLLATE NOCASE, wall INTEGER NOT NULL DEFAULT 0)",
@@ -4535,7 +4536,7 @@ impl SessionManager {
                     .flatten();
             let now = now_ms();
             let _ = sqlx::query(
-                "INSERT OR REPLACE INTO sponsorships (github_id, login, monthly_cents, active, account, started_at, updated_at) \
+                "INSERT OR REPLACE INTO sponsorships (github_id, login, monthly_cents, active, account, since, updated_at) \
                  VALUES (?, ?, ?, ?, ?, ?, ?)",
             )
             .bind(gh_id)
@@ -4599,15 +4600,13 @@ impl SessionManager {
             ("pet", "party-corgi"),
         ];
         for (kind, item) in THANK_YOU {
-            let _ = sqlx::query(
-                "INSERT OR IGNORE INTO perks (account, kind, item, source, granted_at) VALUES (?, ?, ?, 'support', ?)",
-            )
-            .bind(account)
-            .bind(kind)
-            .bind(item)
-            .bind(now)
-            .execute(&self.support)
-            .await;
+            let _ = sqlx::query("INSERT OR IGNORE INTO perks (account, kind, item, granted_at) VALUES (?, ?, ?, ?)")
+                .bind(account)
+                .bind(kind)
+                .bind(item)
+                .bind(now)
+                .execute(&self.support)
+                .await;
         }
     }
 

@@ -136,6 +136,8 @@ pub struct Passing {
     stack_seen: usize,
     /// the turn F5 was pressed in
     turn_pressed: u32,
+    /// the turn F9 was pressed in: stops on the player's next turn after this one
+    all_turns_pressed: u32,
     /// the turn F4 was pressed in: it ends with that turn (`HumanPlayer.endOfTurn`)
     end_of_turn_pressed: u32,
     /// HOLD_PRIORITY: no pass after casting
@@ -155,7 +157,10 @@ impl Passing {
                 self.turn = true;
                 self.turn_pressed = game.turn;
             }
-            "PASS_PRIORITY_UNTIL_MY_NEXT_TURN" => self.all_turns = true,
+            "PASS_PRIORITY_UNTIL_MY_NEXT_TURN" => {
+                self.all_turns = true;
+                self.all_turns_pressed = game.turn;
+            }
             "PASS_PRIORITY_UNTIL_STACK_RESOLVED" => {
                 if game.stack.is_empty() {
                     return false;
@@ -185,8 +190,8 @@ impl Passing {
         let step = game.step.unwrap_or(Step::Upkeep);
         let active = game.active == Some(seat);
         // the F-keys end where they say
-        if self.all_turns && active && game.turn > 1 && step != Step::Untap {
-            // (the player's own turn: stops again)
+        if self.all_turns && active && game.turn > self.all_turns_pressed && step != Step::Untap {
+            // (the player's own next turn: stops again)
             self.all_turns = false;
         }
         if self.turn && game.turn != self.turn_pressed {
@@ -378,5 +383,43 @@ mod tests {
         assert!(passing.passes(&game, 0, &settings));
         assert!(!passing.passes(&duel_at(4, 1, Step::EndTurn), 0, &settings), "it stops at the end step");
         assert!(!passing.until_end_of_turn);
+    }
+
+    #[test]
+    fn pass_until_my_next_turn_from_own_turn_skips_to_following_own_turn() {
+        let settings = web_settings();
+        let mut passing = Passing::default();
+        let own_turn = duel_at(5, 0, Step::PrecombatMain);
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &own_turn));
+        assert!(passing.passes(&own_turn, 0, &settings), "rest of own turn 5 is skipped");
+        assert!(passing.passes(&duel_at(5, 0, Step::PostcombatMain), 0, &settings), "own main 2 is skipped");
+        assert!(passing.passes(&duel_at(6, 1, Step::EndTurn), 0, &settings), "opponent turn 6 is skipped");
+        assert!(passing.all_turns);
+
+        assert!(!passing.passes(&duel_at(7, 0, Step::PrecombatMain), 0, &settings), "stops on own turn 7");
+        assert!(!passing.all_turns);
+    }
+
+    #[test]
+    fn pass_until_my_next_turn_from_opponent_turn_stops_on_my_next_turn() {
+        let settings = web_settings();
+        let mut passing = Passing::default();
+        let opp_turn = duel_at(6, 1, Step::Upkeep);
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &opp_turn));
+        assert!(passing.passes(&opp_turn, 0, &settings));
+        assert!(passing.passes(&duel_at(6, 1, Step::EndTurn), 0, &settings));
+        assert!(!passing.passes(&duel_at(7, 0, Step::PrecombatMain), 0, &settings));
+        assert!(!passing.all_turns);
+    }
+
+    #[test]
+    fn pass_until_my_next_turn_stops_on_immediate_extra_turn() {
+        let settings = web_settings();
+        let mut passing = Passing::default();
+        let own_turn = duel_at(5, 0, Step::EndTurn);
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &own_turn));
+        assert!(passing.passes(&own_turn, 0, &settings));
+        assert!(!passing.passes(&duel_at(6, 0, Step::PrecombatMain), 0, &settings));
+        assert!(!passing.all_turns);
     }
 }

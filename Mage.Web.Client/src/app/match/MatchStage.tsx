@@ -229,12 +229,12 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const [passTurnAt, setPassTurnAt] = useState<{ gameId: string; turn: number } | null>(null);
   const passTurn = !!passTurnAt && passTurnAt.gameId === state.gameId && passTurnAt.turn === (view?.turn ?? 0) && !state.gameOver;
   // Server-side skip actions (F4/F5/F9/F10): tracked so pressing again, Full Control, F3, or clicking Cancel clears them.
-  const [skipAt, setSkipAt] = useState<{ gameId: string; action: PlayerAction; turn: number } | null>(null);
+  const [skipAt, setSkipAt] = useState<{ gameId: string; action: PlayerAction; turn: number; stackSize: number } | null>(null);
   const stackSize = Object.keys(view?.stack ?? {}).length;
   const activeSkip: PlayerAction | null = (() => {
     if (!skipAt || skipAt.gameId !== state.gameId || state.gameOver) return null;
     const currentTurn = view?.turn ?? 0;
-    if (skipAt.action === 'PASS_PRIORITY_UNTIL_STACK_RESOLVED' && stackSize === 0) return null;
+    if (skipAt.action === 'PASS_PRIORITY_UNTIL_STACK_RESOLVED' && (stackSize === 0 || (stackSize > skipAt.stackSize && interaction.mode === 'priority'))) return null;
     if ((skipAt.action === 'PASS_PRIORITY_UNTIL_NEXT_TURN' || skipAt.action === 'PASS_PRIORITY_UNTIL_TURN_END_STEP') && currentTurn !== skipAt.turn) return null;
     if (skipAt.action === 'PASS_PRIORITY_UNTIL_TURN_END_STEP' && view?.step === 'END_TURN' && interaction.mode === 'priority') return null;
     if (skipAt.action === 'PASS_PRIORITY_UNTIL_MY_NEXT_TURN' && view?.activePlayerId === view?.myPlayerId && currentTurn > skipAt.turn) return null;
@@ -398,7 +398,12 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
         || command.action === 'PASS_PRIORITY_UNTIL_TURN_END_STEP'
         || command.action === 'PASS_PRIORITY_UNTIL_STACK_RESOLVED'
       ) {
-        setSkipAt({ gameId: state.gameId, action: command.action, turn: current.view?.turn ?? 0 });
+        setSkipAt({
+          gameId: state.gameId,
+          action: command.action,
+          turn: current.view?.turn ?? 0,
+          stackSize: Object.keys(current.view?.stack ?? {}).length,
+        });
         useSettings.getState().setFullControl(false);
       }
     }

@@ -64403,4 +64403,65 @@ mod tests {
         assert_eq!(stack_1, vec!["Ajani's Pridemate", "Soul Warden"]);
         assert_eq!(res_1, vec!["Soul Warden", "Ajani's Pridemate"]);
     }
+
+    #[test]
+    fn color_identity_covers_dfcs_basic_subtypes_rules_text_and_excludes_reminder_text() {
+        let db = crate::cards();
+        let id =
+            |name: &str| Game::card_color_identity(db.get(name).unwrap_or_else(|| panic!("missing {name}")).as_ref());
+
+        // Terra, Magical Adept transforms into Esper Terra (chapter IV adds W/U/B/R/G)
+        assert_eq!(id("Terra, Magical Adept"), [true, true, true, true, true]);
+        // Extort reminder text ({W/B}) does not add white
+        assert_eq!(id("Crypt Ghast"), [false, false, true, false, false]);
+        // Activated ability mana symbols
+        assert_eq!(id("Kenrith, the Returned King"), [true, true, true, true, true]);
+        // Commander Ninjutsu cost {U}{B}
+        assert_eq!(id("Yuriko, the Tiger's Shadow"), [false, true, true, false, false]);
+        // Land subtype + color indicator
+        assert_eq!(id("Dryad Arbor"), [false, false, false, false, true]);
+        // Back face color indicator
+        assert_eq!(id("Archangel Avacyn"), [true, false, false, true, false]);
+    }
+
+    #[test]
+    fn command_tower_offers_all_five_colors_for_terra_commander() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.commander_rules = crate::state::CommanderRules::from_game_type("Commander Free For All");
+        let terra = game.create_obj(db.get("Terra, Magical Adept").unwrap(), 0, Zone::Command);
+        game.register_commander(0, terra, false);
+        assert_eq!(game.player(0).color_identity, [true, true, true, true, true]);
+
+        let tower = game.create_obj(db.get("Command Tower").unwrap(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(tower);
+        game.step = Some(Step::PrecombatMain);
+        game.priority = Some(0);
+        game.active = Some(0);
+        game.set_pool_mode(0, true, false);
+
+        let mut seen_choices = Vec::new();
+        struct CaptureChoice<'a>(&'a mut Vec<String>);
+        impl Decider for CaptureChoice<'_> {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                if let Query::Choice { choices, .. } = query {
+                    *self.0 = choices.clone();
+                    return Answer::Text(choices[0].clone());
+                }
+                Answer::Bool(false)
+            }
+        }
+        let mut d = CaptureChoice(&mut seen_choices);
+        assert!(activate_mana(
+            &mut game,
+            &mut d,
+            0,
+            tower,
+            1,
+            Mana::default(),
+            ManaKind::AnyColor,
+            &ManaCost::default(),
+        ));
+        assert_eq!(seen_choices.len(), 5, "expected 5 colors for Command Tower, got {seen_choices:?}");
+    }
 }

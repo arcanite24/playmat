@@ -7,7 +7,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock, RwLock};
 
 const COMMANDER_SHOP_SETS: &[&str] = &["CMR", "BBD"];
 const MASTERS_SHOP_SETS: &[&str] = &["MH3", "MH2", "2X2", "DMR", "RVR", "LTR"];
@@ -62,6 +62,8 @@ pub struct Catalog {
     formats: crate::validate::Formats,
     /// whether `printings` has the v4 `identity` and `commander_flags` columns
     has_commander_cols: bool,
+    /// Optional set of card names implemented in `playmat-engine` (wired by `playmat-gateway`).
+    engine_cards: RwLock<Option<Arc<HashSet<String>>>>,
     shop_sets_cache: OnceLock<Vec<ShopSetInfo>>,
     pub stamp: String,
     pub printings: u64,
@@ -144,10 +146,15 @@ impl Catalog {
             cards,
             formats,
             has_commander_cols,
+            engine_cards: RwLock::new(None),
             shop_sets_cache: OnceLock::new(),
             stamp,
             printings: printings as u64,
         })
+    }
+
+    pub fn set_engine_cards(&self, names: Option<Arc<HashSet<String>>>) {
+        *self.engine_cards.write().unwrap() = names;
     }
 
     pub fn expansion_sets(&self) -> Value {
@@ -781,10 +788,40 @@ impl Catalog {
                 }
             }
         }
-        match self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of) {
-            Some(v) => Ok(Ok(v)),
-            None => Ok(Err(format!("Unsupported deck format: {deck_type}"))),
+        let mut result = match self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of) {
+            Some(v) => v,
+            None => return Ok(Err(format!("Unsupported deck format: {deck_type}"))),
+        };
+        if let Some(engine) = self.engine_cards.read().unwrap().clone() {
+            let mut missing = Vec::new();
+            let mut seen = HashSet::new();
+            for card in cards.iter().chain(&sideboard) {
+                let in_engine = engine.contains(&card.name)
+                    || card.name.split_once(" // ").is_some_and(|(front, _)| engine.contains(front));
+                if !in_engine && seen.insert(card.name.clone()) {
+                    missing.push(card.name.clone());
+                }
+            }
+            if !missing.is_empty() {
+                missing.sort_by(|a, b| crate::validate::java_cmp(a, b));
+                if let Some(obj) = result.as_object_mut() {
+                    obj.insert("valid".into(), Value::Bool(false));
+                    obj.insert("partlyValid".into(), Value::Bool(false));
+                    let errs = obj.entry("errors").or_insert_with(|| Value::Array(Vec::new()));
+                    if let Some(arr) = errs.as_array_mut() {
+                        for name in missing {
+                            arr.push(serde_json::json!({
+                                "type": "OTHER",
+                                "group": name,
+                                "message": "Not yet implemented in Playmat",
+                                "cardName": name,
+                            }));
+                        }
+                    }
+                }
+            }
         }
+        Ok(Ok(result))
     }
 
     /// `CardRepository.findCard(set, number)` for the Career: the printing's name, set, number, rarity (the

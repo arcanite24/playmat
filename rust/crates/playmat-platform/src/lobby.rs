@@ -588,14 +588,19 @@ impl LobbyManager {
                 }
                 let Some(seat_name) = seat.player_name.as_deref() else { continue };
                 let seat_won = winner_trimmed.is_some_and(|w| w.eq_ignore_ascii_case(seat_name));
-                let game_info = if seat_won {
+                let start_error = reason.strip_prefix("error: ");
+                let game_info = if let Some(err) = start_error {
+                    format!("The game could not start: {err}")
+                } else if seat_won {
                     format!("You won the game on turn {turns}.")
                 } else if winner_trimmed.is_some() {
                     format!("You lost the game on turn {turns}.")
                 } else {
                     format!("Game is a draw on Turn {turns}.")
                 };
-                let match_info = if match_over {
+                let match_info = if start_error.is_some() {
+                    "Match aborted.".to_string()
+                } else if match_over {
                     match match_winner.as_deref() {
                         Some(mw) if mw.eq_ignore_ascii_case(seat_name) => "You won the match!".to_string(),
                         Some(mw) => format!("{mw} won the match!"),
@@ -609,7 +614,9 @@ impl LobbyManager {
                         format!("You need {left} more wins to win the match.")
                     }
                 };
-                let additional_info = if reason == "timed out" {
+                let additional_info = if let Some(err) = start_error {
+                    format!("The game could not start: {err}")
+                } else if reason == "timed out" {
                     if !seat_won && winner_trimmed.is_some() {
                         "You run out of time. ".to_string()
                     } else {
@@ -2469,5 +2476,53 @@ mod tests {
         let (names, printings) = extract_cards_and_printings(Some(&deck), "cards");
         assert_eq!(names, vec!["Mountain", "Plains", "Plains"]);
         assert_eq!(printings, vec!["FDN:279", "", ""]);
+    }
+
+    #[tokio::test]
+    async fn start_error_reports_clear_message_instead_of_draw() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let (tx1, mut rx1) = mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx1);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        let deck = json!({"name": "D", "cards": [{"cardName": "Mountain", "amount": 60}]});
+        let (_tid, gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Test",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({}),
+                vec![
+                    SeatLaunch { name: "Alice".into(), player_type: "HUMAN".into(), skill: 5, deck: deck.clone() },
+                    SeatLaunch { name: "Bot".into(), player_type: "COMPUTER_MAD".into(), skill: 5, deck },
+                ],
+            )
+            .unwrap();
+        let _outcome = lobby
+            .record_game_result(
+                &gid,
+                None,
+                "error: card not yet implemented in Playmat: Seven of Nine, Tertiary Adjunct",
+                0,
+                None,
+                &[],
+            )
+            .await
+            .expect("outcome");
+        let mut end_info: Option<Value> = None;
+        while let Ok(msg) = rx1.try_recv() {
+            if let crate::session::PushEvent::Event(v) = msg {
+                if v["method"] == "END_GAME_INFO" {
+                    end_info = Some(v["data"].clone());
+                }
+            }
+        }
+        let end_info = end_info.expect("alice END_GAME_INFO");
+        assert_eq!(end_info["matchInfo"], "Match aborted.");
+        assert!(end_info["gameInfo"].as_str().unwrap().contains("The game could not start:"));
+        assert!(end_info["gameInfo"].as_str().unwrap().contains("Seven of Nine, Tertiary Adjunct"));
+        assert!(!end_info["gameInfo"].as_str().unwrap().to_lowercase().contains("draw"));
     }
 }

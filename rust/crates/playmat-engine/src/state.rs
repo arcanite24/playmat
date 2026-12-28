@@ -3308,6 +3308,16 @@ impl Game {
 
     /// Computes the WUBRG color identity of a card (CR 903.4)
     pub fn card_color_identity(def: &CardDef) -> [bool; 5] {
+        fn color_bit(tok: &str) -> Option<usize> {
+            match tok {
+                "W" => Some(0),
+                "U" => Some(1),
+                "B" => Some(2),
+                "R" => Some(3),
+                "G" => Some(4),
+                _ => None,
+            }
+        }
         fn collect_mc(mc: &crate::card::ManaCost, ci: &mut [bool; 5]) {
             for k in 0..5 {
                 if mc.colored[k] > 0 || mc.phyrexian[k] > 0 {
@@ -3333,12 +3343,66 @@ impl Game {
                 }
             }
         }
+        /// Strips reminder text (`<i>(...)</i>` and `(...)`) so keywords like extort (`{W/B}`) do not add identity.
+        fn collect_rule_symbols(rule: &str, ci: &mut [bool; 5]) {
+            let mut depth = 0usize;
+            let mut buf = String::new();
+            let mut in_brace = false;
+            for ch in rule.chars() {
+                match ch {
+                    '(' => {
+                        depth += 1;
+                        in_brace = false;
+                        buf.clear();
+                    }
+                    ')' => {
+                        depth = depth.saturating_sub(1);
+                    }
+                    '{' if depth == 0 => {
+                        in_brace = true;
+                        buf.clear();
+                    }
+                    '}' if depth == 0 && in_brace => {
+                        in_brace = false;
+                        for part in buf.split('/') {
+                            if let Some(idx) = color_bit(part.trim()) {
+                                ci[idx] = true;
+                            }
+                        }
+                        buf.clear();
+                    }
+                    _ if depth == 0 && in_brace => buf.push(ch),
+                    _ => {}
+                }
+            }
+        }
+        fn collect_effects(effects: &[crate::card::EffectDef], ci: &mut [bool; 5]) {
+            for e in effects {
+                if let crate::card::EffectDef::BasicManaEffect { colored, .. } = e {
+                    for k in 0..5 {
+                        if colored[k] > 0 {
+                            ci[k] = true;
+                        }
+                    }
+                }
+            }
+        }
         fn collect(def: &CardDef, ci: &mut [bool; 5]) {
             for c in &def.colors {
                 ci[c.index()] = true;
             }
+            for sub in &def.subtypes {
+                match sub.as_str() {
+                    "Plains" => ci[0] = true,
+                    "Island" => ci[1] = true,
+                    "Swamp" => ci[2] = true,
+                    "Mountain" => ci[3] = true,
+                    "Forest" => ci[4] = true,
+                    _ => {}
+                }
+            }
             collect_mc(&def.cost, ci);
-            // Also inspect mana costs and fixed mana symbols in abilities
+            collect_effects(&def.spell.effects, ci);
             for a in &def.abilities {
                 if let Some(m) = a.mana() {
                     if !matches!(
@@ -3369,6 +3433,17 @@ impl Game {
                         }
                     }
                 }
+                if let Some(rule) = a.rule_text() {
+                    collect_rule_symbols(rule, ci);
+                }
+                collect_effects(a.all_effects(), ci);
+                for cost in a.all_costs().iter().chain(a.mana_costs()) {
+                    if let crate::card::CostDef::ManaCost { cost: text } = cost {
+                        if let Ok(mc) = crate::card::ManaCost::parse(text) {
+                            collect_mc(&mc, ci);
+                        }
+                    }
+                }
                 if let Some(mc_text) = a.mana_ability_mana_cost() {
                     if let Ok(mc) = crate::card::ManaCost::parse(mc_text) {
                         collect_mc(&mc, ci);
@@ -3392,6 +3467,9 @@ impl Game {
             }
             if let Some(adv) = &def.adventure {
                 collect(adv, ci);
+            }
+            if let Some(prep) = &def.prepare {
+                collect(prep, ci);
             }
             for half in &def.room {
                 collect(half, ci);

@@ -3249,6 +3249,7 @@ fn rank_info(step: i64) -> (&'static str, i64, i64, String) {
 }
 
 fn fallback_opponent_json(format: &str, idx: usize) -> Value {
+    tracing::warn!(format, idx, "ladder: falling back to synthetic opponent because roster is unavailable");
     let roster = [
         ("bot-ember", "Kira", "Mono-Red Aggro", "R", "aggro", "tier2"),
         ("bot-vale", "Soren", "Golgari Midrange", "BG", "midrange", "meta"),
@@ -3287,6 +3288,7 @@ fn format_to_deck_type(format: &str) -> &'static str {
 }
 
 fn fallback_bot_deck(format: &str, idx: usize) -> Value {
+    tracing::warn!(format, idx, "ladder: falling back to synthetic bot deck because roster deck is unavailable");
     if format == "commander" {
         let (cmdr, basic, spells): (&str, &str, &[(&str, u32)]) = match idx % 3 {
             0 => (

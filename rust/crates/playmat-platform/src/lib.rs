@@ -64,6 +64,8 @@ pub struct Platform {
     /// None until the file exists (the server writes it after its first start): the methods stay with Java
     catalog: RwLock<Option<Arc<Catalog>>>,
     catalog_modified: Mutex<Option<SystemTime>>,
+    /// Card names implemented in `playmat-engine`, propagated into `Catalog` on load (wired by `playmat-gateway`).
+    engine_cards: RwLock<Option<Arc<std::collections::HashSet<String>>>>,
     /// db/web_decks.db (`XMAGE_PLATFORM_DECKS`); None leaves deck sync to Java
     decks: Option<DeckStore>,
     imports: DeckImports,
@@ -167,6 +169,7 @@ impl Platform {
             catalog_path: catalog,
             catalog: RwLock::new(None),
             catalog_modified: Mutex::new(None),
+            engine_cards: RwLock::new(None),
             decks,
             imports: DeckImports::new(),
             admin,
@@ -519,7 +522,7 @@ impl Platform {
                                 .unwrap_or_default();
                             let opp = cm.get("opponent").and_then(Value::as_str);
                             let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(user));
-                            cm_mgr.record_mode_outcome(user, kind_str, opp, won, now).await;
+                            cm_mgr.record_mode_outcome(user, kind_str, opp, won, turns, now).await;
                         }
                     }
                     return paid;
@@ -536,13 +539,20 @@ impl Platform {
                     any_paid = true;
                     if let Some(cm) = career_meta {
                         let opp = cm.get("opponent").and_then(Value::as_str);
-                        cm_mgr.record_mode_outcome(&seat.player_name, kind_str, opp, won, now).await;
+                        cm_mgr.record_mode_outcome(&seat.player_name, kind_str, opp, won, turns, now).await;
                     }
                 }
             }
             return any_paid;
         }
         false
+    }
+
+    pub fn set_engine_cards(&self, names: Arc<std::collections::HashSet<String>>) {
+        *self.engine_cards.write().unwrap() = Some(names.clone());
+        if let Some(catalog) = self.catalog.read().unwrap().as_ref() {
+            catalog.set_engine_cards(Some(names));
+        }
     }
 
     /// Loads the catalog from `catalog_path` if the file exists and has changed since the last load.
@@ -562,6 +572,7 @@ impl Platform {
                     catalog.card_rows(),
                     catalog.stamp
                 );
+                catalog.set_engine_cards(self.engine_cards.read().unwrap().clone());
                 let catalog = Arc::new(catalog);
                 if let Some(admin) = &self.admin {
                     admin.set_catalog(catalog.clone());
