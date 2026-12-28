@@ -376,9 +376,6 @@ jobs:
         uses: dtolnay/rust-toolchain@1.94.0
         with:
           targets: wasm32-unknown-unknown
-      - name: Setup sccache (WASM)
-        if: steps.wasm-cache.outputs.cache-hit != 'true'
-        uses: mozilla-actions/sccache-action@v0.0.11
       - name: Cache Cargo artifacts (WASM)
         if: steps.wasm-cache.outputs.cache-hit != 'true'
         uses: Swatinem/rust-cache@v2
@@ -394,8 +391,6 @@ jobs:
         env:
           CARGO_BUILD_JOBS: 4
           RUSTFLAGS: "-C target-feature=+simd128"
-          RUSTC_WRAPPER: sccache
-          SCCACHE_GHA_ENABLED: "true"
           CARGO_INCREMENTAL: 0
         run: cargo build --release --locked -p playmat-browser-ai-wasm --target wasm32-unknown-unknown
       - name: Optimize and store WASM output
