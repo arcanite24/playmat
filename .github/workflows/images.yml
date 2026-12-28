@@ -318,12 +318,12 @@ jobs:
           rm -f /tmp/catalog.sqlite
           ls -lh .ci-cache/catalog/catalog.sqlite.gz
 
-  web-assets:
-    name: Web static + WASM
+  wasm-ai:
+    name: WASM AI (self-hosted)
     needs: meta
     if: needs.meta.outputs.build_web == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    runs-on: [self-hosted, linux, x64, multivac]
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
@@ -331,11 +331,6 @@ jobs:
           fetch-depth: 1
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /Mage.Web.Client/
-            !/Mage.Web.Client/android/
-            !/Mage.Web.Client/art/
-            !/Mage.Web.Client/e2e/
-            !/Mage.Web.Client/docs/
             /rust/
             !/rust/crates/playmat-engine/shadow/
             !/rust/crates/playmat-engine/shadow-decks/
@@ -345,62 +340,33 @@ jobs:
             !/rust/rl/
             !/rust/tools/
             !/rust/upstream/
-      - name: Release notes for the web client
-        if: needs.meta.outputs.release == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.meta.outputs.version }}
-        run: |
-          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > Mage.Web.Client/release-notes.md; then
-            echo "release notes: $(wc -l < Mage.Web.Client/release-notes.md) lines"
-          else
-            echo "::warning::no GitHub release named $TAG: the web client ships without release notes"
-            rm -f Mage.Web.Client/release-notes.md
-          fi
       - id: wasm-cache
         name: Restore cached WASM AI
         uses: actions/cache@v4
         with:
           path: .ci-cache/wasm
           key: wasm-ai-v2-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/crates/playmat-browser-ai-wasm/**', 'rust/crates/playmat-ai/**', 'rust/crates/playmat-engine/**', 'rust/crates/playmat-host/**', 'rust/crates/playmat-infer/**') }}
-      - name: Add swap for WASM build
-        if: steps.wasm-cache.outputs.cache-hit != 'true'
-        run: |
-          sudo fallocate -l 8G /swapfile-rust
-          sudo chmod 600 /swapfile-rust
-          sudo mkswap /swapfile-rust
-          sudo swapon /swapfile-rust
-          free -h
       - name: Install Rust toolchain (wasm32)
         if: steps.wasm-cache.outputs.cache-hit != 'true'
         uses: dtolnay/rust-toolchain@1.94.0
         with:
           targets: wasm32-unknown-unknown
-      - name: Cache Cargo artifacts (WASM)
-        if: steps.wasm-cache.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: "rust -> target"
-          key: wasm-ai-cargo-v2
-          cache-targets: false
-          cache-on-failure: true
-          save-if: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') }}
       - name: Build playmat-browser-ai-wasm
         if: steps.wasm-cache.outputs.cache-hit != 'true'
         working-directory: rust
         env:
-          CARGO_BUILD_JOBS: 4
+          CARGO_TARGET_DIR: /runner-toolcache/playmat-wasm-target
+          CARGO_BUILD_JOBS: 8
+          CARGO_INCREMENTAL: 1
           RUSTFLAGS: "-C target-feature=+simd128"
-          CARGO_INCREMENTAL: 0
         run: cargo build --release --locked -p playmat-browser-ai-wasm --target wasm32-unknown-unknown
       - name: Optimize and store WASM output
         if: steps.wasm-cache.outputs.cache-hit != 'true'
         run: |
           mkdir -p .ci-cache/wasm
-          raw=rust/target/wasm32-unknown-unknown/release/playmat_browser_ai_wasm.wasm
+          raw=/runner-toolcache/playmat-wasm-target/wasm32-unknown-unknown/release/playmat_browser_ai_wasm.wasm
           out=.ci-cache/wasm/playmat_browser_ai.wasm
           echo "WASM raw size: $(stat -c %s "$raw") bytes"
-          sudo apt-get update -qq && sudo apt-get install -y -qq binaryen
           if wasm-opt -O2 \
               --enable-simd \
               --enable-bulk-memory \
@@ -415,6 +381,47 @@ jobs:
             echo "::warning::wasm-opt failed; falling back to raw WASM output"
             cp "$raw" "$out"
           fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-ai
+          path: .ci-cache/wasm/playmat_browser_ai.wasm
+          if-no-files-found: error
+          retention-days: 1
+
+  web-assets:
+    name: Web static + WASM
+    needs: [ meta, wasm-ai ]
+    if: needs.meta.outputs.build_web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Mage.Web.Client/
+            !/Mage.Web.Client/android/
+            !/Mage.Web.Client/art/
+            !/Mage.Web.Client/e2e/
+            !/Mage.Web.Client/docs/
+      - name: Release notes for the web client
+        if: needs.meta.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.meta.outputs.version }}
+        run: |
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > Mage.Web.Client/release-notes.md; then
+            echo "release notes: $(wc -l < Mage.Web.Client/release-notes.md) lines"
+          else
+            echo "::warning::no GitHub release named $TAG: the web client ships without release notes"
+            rm -f Mage.Web.Client/release-notes.md
+          fi
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-ai
+          path: .ci-cache/wasm
       - uses: actions/setup-node@v4
         with:
           node-version: 22
