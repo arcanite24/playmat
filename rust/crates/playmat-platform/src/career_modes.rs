@@ -1472,11 +1472,17 @@ impl CareerModesManager {
         let data = self.content();
         let mut opened_by = HashMap::new();
         for camp in &data.campaigns {
+            let camp_name = camp.get("name").and_then(Value::as_str).unwrap_or("");
             if let Some(chapters) = camp.get("chapters").and_then(Value::as_array) {
                 for ch in chapters {
                     if let Some(us) = ch.get("unlockSet").and_then(Value::as_str).filter(|s| !s.is_empty()) {
-                        let cname = ch.get("name").and_then(Value::as_str).unwrap_or("").to_string();
-                        opened_by.entry(us.to_string()).or_insert(cname);
+                        let cname = ch.get("name").and_then(Value::as_str).unwrap_or("");
+                        let label = match (camp_name.is_empty(), cname.is_empty()) {
+                            (false, false) => format!("{camp_name}: {cname}"),
+                            (true, _) => cname.to_string(),
+                            (_, true) => camp_name.to_string(),
+                        };
+                        opened_by.entry(us.to_string()).or_insert(label);
                     }
                 }
             }
@@ -6273,7 +6279,7 @@ mod tests {
         assert_eq!(locked_sets[0]["category"], json!("commander"));
         assert_eq!(locked_sets[1]["setCode"], json!("FDN"));
         assert_eq!(locked_sets[1]["locked"], json!(true));
-        assert!(locked_sets[1]["unlockedBy"].as_str().is_some_and(|s| !s.is_empty()));
+        assert_eq!(locked_sets[1]["unlockedBy"], json!("The Limited School: First steps"));
 
         // Unlock FDN and confirm it sorts newest-first ahead of BBD
         sqlx::query("INSERT INTO set_unlocks (user, set_code, at) VALUES ('alice', 'FDN', 1)")

@@ -11152,10 +11152,12 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
     let Some(phyrexian_life) = ask_phyrexian(game, d, seat, &mut cost) else { return false };
     game.obj_mut(id).phyrexian_paid = phyrexian_life / 2;
     // waterbend: after X and phyrexian mana, before the modes and targets (`AbilityImpl.handleWaterbendingCosts`)
+    let mut waterbent = false;
     for c in alternative_costs.iter().chain(def.spell.costs.iter()) {
         if let CostDef::WaterbendCost { amount } = c {
             let Some(tapped) = waterbend(game, d, seat, *amount) else { return false };
             cost.generic += amount - tapped;
+            waterbent = true;
         } else if let CostDef::WaterbendXCost { min } = c {
             let x = loop {
                 match ask(game, d, seat, &Query::Amount { min: *min as i32, max: i32::MAX }) {
@@ -11169,6 +11171,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             }
             let Some(tapped) = waterbend(game, d, seat, x) else { return false };
             cost.generic += x - tapped;
+            waterbent = true;
         }
     }
     // `Modes.choose` / `HumanPlayer.chooseMode`: a mode per question until the most are chosen; any other answer ends
@@ -11858,6 +11861,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             return false;
         }
     }
+    if waterbent {
+        record_bend(game, seat, 1);
+    }
     // a cost increase that adds a life payment (Terror of the Peaks: "spells your opponents cast that target {this}
     // cost an additional 3 life"), added after the spell's own costs
     let life = cards::life_cost(game, &cards::CostCx { seat, card: id, face: &def, ability: None });
@@ -11941,6 +11947,19 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             Some(c) => {
                 game.obj_mut(*c).add_counters("-1/-1", n);
                 counters_put_triggers(game, *c, "-1/-1", n, Some(seat));
+                if n > 0 && log::kept(game) {
+                    log::inform(
+                        game,
+                        format!(
+                            "{} puts {} -1/-1 counter{} on {}, remaining {}",
+                            log::player(seat),
+                            n,
+                            if n == 1 { "" } else { "s" },
+                            log::object(game, *c),
+                            game.obj(*c).counter("-1/-1")
+                        ),
+                    );
+                }
             }
             None => return false,
         }
@@ -14998,10 +15017,12 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
     // targets (the life is paid with the mana)
     let Some(phyrexian_life) = ask_phyrexian(game, d, seat, &mut mana) else { return false };
     // waterbend: after X and phyrexian mana, before the targets (`AbilityImpl.handleWaterbendingCosts`)
+    let mut waterbent = false;
     for c in costs {
         if let CostDef::WaterbendCost { amount } = c {
             let Some(tapped) = waterbend(game, d, seat, *amount) else { return false };
             mana.generic += amount - tapped;
+            waterbent = true;
         } else if let CostDef::WaterbendXCost { min } = c {
             let x = loop {
                 match ask(game, d, seat, &Query::Amount { min: *min as i32, max: i32::MAX }) {
@@ -15015,6 +15036,7 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             }
             let Some(tapped) = waterbend(game, d, seat, x) else { return false };
             mana.generic += x - tapped;
+            waterbent = true;
         }
     }
     // a modal ability: its modes, after X and before the targets (`AbilityImpl.activate`); each mode's targets
@@ -15155,6 +15177,9 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
         {
             return false;
         }
+    }
+    if waterbent {
+        record_bend(game, seat, 1);
     }
     // `DroughtAdditionalCostEffect { spells: false }` and `BrutalSuppressionAdditionalCostEffect`
     let mut act_drought_swamps = 0usize;
@@ -15929,12 +15954,19 @@ fn pay_unless_inner(
     }
     let life: i32 = cost.iter().map(|c| if let CostDef::PayLifeCost { amount } = c { *amount } else { 0 }).sum();
     let mana = ability_mana_cost(cost);
+    let other_costs: Vec<&CostDef> =
+        cost.iter().filter(|c| !matches!(c, CostDef::ManaCost { .. } | CostDef::PayLifeCost { .. })).collect();
+    if !other_costs.iter().all(|c| can_pay_cost(game, payer, id, c)) {
+        return Some(false);
+    }
     if !rollback && game.player(payer).life < life {
         return Some(false);
     }
     // ward—{2}, pay 2 life (Gisa, the Hellraiser's `CompositeCost`): the mana, then the life
     let both = life > 0 && cost.iter().any(|c| matches!(c, CostDef::ManaCost { .. }));
-    let base = if both {
+    let base = if !other_costs.is_empty() {
+        capitalize(&costs_prompt(cost))
+    } else if both {
         format!("Pay {}, Pay {} life", mana.text, life)
     } else if life > 0 {
         format!("Pay {} life", life)
@@ -15952,13 +15984,15 @@ fn pay_unless_inner(
             _ => {}
         }
     };
-    let before = if rollback && yes { Some(game.clone()) } else { None };
-    let paid = yes
-        && if both {
-            pay_mana(game, d, payer, &mana) && game.player(payer).life >= life && {
-                lose_life(game, payer, life);
-                true
-            }
+    let before = if (rollback || !other_costs.is_empty()) && yes { Some(game.clone()) } else { None };
+    let paid = yes && {
+        let mana_ok = if mana.mana_value() > 0 || mana.x > 0 || !mana.text.is_empty() {
+            pay_mana(game, d, payer, &mana)
+        } else {
+            true
+        };
+        let life_ok = if !mana_ok {
+            false
         } else if life > 0 {
             if game.player(payer).life < life {
                 false
@@ -15967,8 +16001,10 @@ fn pay_unless_inner(
                 true
             }
         } else {
-            pay_mana(game, d, payer, &mana)
+            true
         };
+        life_ok && other_costs.iter().all(|c| pay_cost(game, d, payer, id, c))
+    };
     if d.stopped() {
         return None;
     }
@@ -17010,6 +17046,19 @@ fn pay_cost_att(
                     let n = counters_to_add(game, *c, "-1/-1", *amount, Some(seat), false);
                     game.obj_mut(*c).add_counters("-1/-1", n);
                     counters_put_triggers(game, *c, "-1/-1", n, Some(seat));
+                    if n > 0 && log::kept(game) {
+                        log::inform(
+                            game,
+                            format!(
+                                "{} puts {} -1/-1 counter{} on {}, remaining {}",
+                                log::player(seat),
+                                n,
+                                if n == 1 { "" } else { "s" },
+                                log::object(game, *c),
+                                game.obj(*c).counter("-1/-1")
+                            ),
+                        );
+                    }
                 }
                 None => return false,
             }
@@ -17477,6 +17526,7 @@ fn pay_cost_att(
             if rest.generic > 0 && !pay_mana(game, d, seat, &rest) {
                 return false;
             }
+            record_bend(game, seat, 1);
         }
         CostDef::BeholdMultipleCost { subtype, amount } => {
             let (perms, cards) = beholdable(game, seat, subtype);
@@ -21444,6 +21494,18 @@ fn pick_objects(
     min: usize,
     max: usize,
 ) -> Option<Vec<ObjId>> {
+    pick_objects_cancelable(game, d, seat, objs, min, max, false)
+}
+
+fn pick_objects_cancelable(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    objs: &[ObjId],
+    min: usize,
+    max: usize,
+    cancelable: bool,
+) -> Option<Vec<ObjId>> {
     if min == max && min == objs.len() && !objs.is_empty() && !game.player(seat).auto_target_off {
         return Some(objs.to_vec());
     }
@@ -21469,7 +21531,7 @@ fn pick_objects(
             }
             Answer::Stop => return None,
             Answer::Bool(_) if chosen.len() >= min => return Some(chosen),
-            Answer::Bool(_) => return Some(Vec::new()),
+            Answer::Bool(_) if cancelable => return Some(Vec::new()),
             _ => {}
         }
         if d.stopped() {
@@ -21514,7 +21576,7 @@ fn special_mana_payment(
         }
         AbilityDef::ImproviseAbility => {
             let artifacts = improvise_artifacts(game, seat);
-            let chosen = pick_objects(game, d, seat, &artifacts, 1, unpaid.generic as usize)?;
+            let chosen = pick_objects_cancelable(game, d, seat, &artifacts, 1, unpaid.generic as usize, true)?;
             for c in &chosen {
                 tap(game, *c);
                 if log::kept(game) {
@@ -21527,7 +21589,7 @@ fn special_mana_payment(
         }
         AbilityDef::ConvokeAbility => {
             let creatures = convoke_creatures(game, seat, unpaid);
-            let chosen = pick_objects(game, d, seat, &creatures, 1, 1)?;
+            let chosen = pick_objects_cancelable(game, d, seat, &creatures, 1, 1, true)?;
             let Some(c) = chosen.first().copied() else { return Some(false) };
             tap(game, c);
             game.obj_mut(spell).convoked.push(c);
@@ -30421,6 +30483,8 @@ fn apply_each_effect(
             EffectDef::DoIfCostPaid { effect, cost, also, otherwise, optional, mana_first, rollback } => {
                 // a waterbend cost here is paid as the generic mana it is (`WaterbendCost` is a `GenericManaCost`:
                 // `DoIfCostPaid` asks for the mana only, with no permanents to tap: Waterbending Lesson)
+                let had_waterbend =
+                    cost.iter().any(|c| matches!(c, CostDef::WaterbendCost { .. } | CostDef::WaterbendXCost { .. }));
                 let as_mana: Vec<CostDef>;
                 let cost = if cost.iter().any(|c| {
                     matches!(
@@ -30483,6 +30547,9 @@ fn apply_each_effect(
                             item.attached_source,
                         ) {
                             paid = true;
+                            if had_waterbend {
+                                record_bend(game, controller, 1);
+                            }
                             // `TriggeredAbility.setDidThisTurn`: a "do this only once each turn" trigger whose cost
                             // was paid doesn't trigger again this turn (Irreverent Gremlin)
                             if let Some((i, _)) = item.ability {
@@ -34828,6 +34895,12 @@ fn apply_each_effect(
                     return;
                 };
                 for c in chosen {
+                    if log::kept(game) {
+                        log::inform(
+                            game,
+                            format!("{} returns {} to its owner's hand", log::player(controller), log::object(game, c)),
+                        );
+                    }
                     game.move_to(c, Zone::Hand);
                 }
             }
@@ -53129,7 +53202,34 @@ fn venture_rooms_with(game: &mut Game, d: &mut dyn Decider, seat: Seat, force_un
                 1 => next[0],
                 _ => {
                     // `chooseUse(…, "Choose which room to go to in", "dungeon: …", room1, room2)`: yes is the first
-                    let Some(first) = choose_use(game, d, seat, "Choose which room to go to in") else { return false };
+                    let r1 = &dungeon.rooms[next[0]];
+                    let r2 = &dungeon.rooms[next[1]];
+                    let room_desc = |idx: usize| -> String {
+                        let raw = dungeon
+                            .def
+                            .abilities
+                            .get(idx)
+                            .and_then(|a| a.trigger().map(|_| a.ability_rule()))
+                            .unwrap_or("");
+                        let stripped = raw.strip_prefix("When you enter this room, ").unwrap_or(raw);
+                        let stripped = match stripped.rfind(" <i>(") {
+                            Some(pos) => &stripped[..pos],
+                            None => stripped,
+                        };
+                        stripped.trim().trim_end_matches('.').to_string()
+                    };
+                    let desc1 = room_desc(next[0]);
+                    let desc2 = room_desc(next[1]);
+                    let msg = format!(
+                        "Choose which room to go to in {}: {} ({}) or {} ({})",
+                        dungeon.def.name, r1.name, desc1, r2.name, desc2
+                    );
+                    let prev_buttons = game.yes_no_buttons.replace((r1.name.clone(), r2.name.clone()));
+                    let prev_second = game.yes_no_second_message.replace(format!("dungeon: {}", dungeon.def.name));
+                    let first = choose_use(game, d, seat, &msg);
+                    game.yes_no_buttons = prev_buttons;
+                    game.yes_no_second_message = prev_second;
+                    let Some(first) = first else { return false };
                     if first {
                         next[0]
                     } else {
@@ -64736,5 +64836,323 @@ mod tests {
         let view = crate::view::game_view(&game, 0, &["A", "B"]);
         let can_play = view["canPlayObjects"].to_string();
         assert!(can_play.contains("Demonic Tutor"), "canPlayObjects must expose Demonic Tutor: {can_play}");
+    }
+
+    #[test]
+    fn auntie_ool_triggers_for_creature_that_died_from_m1m1_counters() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let auntie = game.create_obj(db.get("Auntie Ool, Cursewretch").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(auntie);
+        // Put a card in seat 0's library so draw succeeds
+        let draw_card = game.create_obj(db.get("Plains").unwrap().clone(), 0, Zone::Library);
+        game.player_mut(0).library.push(draw_card);
+
+        // Seat 0's own 2/2 dies from two -1/-1 counters
+        let own_bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(own_bear);
+        put_counters(&mut game, own_bear, "-1/-1", 2, 0);
+        state_based_actions(&mut game);
+        assert_eq!(game.obj(own_bear).zone, Zone::Graveyard);
+        let own_trig = game.pending.drain(..).next().expect("Auntie Ool trigger for own creature");
+        let hand_before = game.player(0).hand.len();
+        Arc::make_mut(&mut game.stack).push(own_trig);
+        resolve_top(&mut game, &mut Passer);
+        assert_eq!(game.player(0).hand.len(), hand_before + 1, "Auntie Ool must draw 1 for own dead creature");
+
+        // Stolen creature (owned by seat 1, controlled by seat 0) dies from -1/-1 counters -> still draws for seat 0
+        let draw_card2 = game.create_obj(db.get("Plains").unwrap().clone(), 0, Zone::Library);
+        game.player_mut(0).library.push(draw_card2);
+        let stolen = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 1, Zone::Battlefield);
+        game.obj_mut(stolen).controller = 0;
+        Arc::make_mut(&mut game.battlefield).push(stolen);
+        put_counters(&mut game, stolen, "-1/-1", 2, 0);
+        state_based_actions(&mut game);
+        assert_eq!(game.obj(stolen).zone, Zone::Graveyard);
+        let stolen_trig = game.pending.drain(..).next().expect("Auntie Ool trigger for stolen creature");
+        let hand_before = game.player(0).hand.len();
+        Arc::make_mut(&mut game.stack).push(stolen_trig);
+        resolve_top(&mut game, &mut Passer);
+        assert_eq!(
+            game.player(0).hand.len(),
+            hand_before + 1,
+            "Auntie Ool must use lki_controller for stolen creature"
+        );
+
+        // Opponent's creature dies from -1/-1 counters -> opponent loses 1 life
+        let opp_bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 1, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(opp_bear);
+        put_counters(&mut game, opp_bear, "-1/-1", 2, 0);
+        state_based_actions(&mut game);
+        assert_eq!(game.obj(opp_bear).zone, Zone::Graveyard);
+        let opp_trig = game.pending.drain(..).next().expect("Auntie Ool trigger for opponent creature");
+        let life_before = game.player(1).life;
+        Arc::make_mut(&mut game.stack).push(opp_trig);
+        resolve_top(&mut game, &mut Passer);
+        assert_eq!(game.player(1).life, life_before - 1, "Auntie Ool must make opponent lose 1 life");
+    }
+
+    #[test]
+    fn auntie_ool_ward_blight_2_enforces_cost_and_logs_counters() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.log = Some(Vec::new());
+        game.turn = 1;
+        game.active = Some(1);
+        game.priority = Some(1);
+        game.step = Some(Step::PrecombatMain);
+        let auntie = game.create_obj(db.get("Auntie Ool, Cursewretch").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(auntie);
+        let ward_cost = vec![CostDef::BlightCost { amount: 2 }];
+
+        // No creatures -> ward unpayable without asking
+        struct NeverAsk;
+        impl Decider for NeverAsk {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                panic!("should not prompt when ward blight is unpayable: {q:?}");
+            }
+        }
+        assert_eq!(pay_unless(&mut game, &mut NeverAsk, 1, auntie, &ward_cost, Some("ward")), Some(false));
+
+        // With a creature, declining returns false and places no counters
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 1, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bear);
+        struct DeclineWard {
+            saw_blight: bool,
+        }
+        impl Decider for DeclineWard {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                if let Query::YesNo { message } = q {
+                    assert!(message.to_lowercase().contains("blight 2"), "expected blight 2 prompt, got {message}");
+                    self.saw_blight = true;
+                }
+                Answer::Bool(false)
+            }
+        }
+        let mut dec = DeclineWard { saw_blight: false };
+        assert_eq!(pay_unless(&mut game, &mut dec, 1, auntie, &ward_cost, Some("ward")), Some(false));
+        assert!(dec.saw_blight, "must prompt player to pay ward blight 2");
+        assert_eq!(game.obj(bear).counter("-1/-1"), 0);
+
+        // With a creature, accepting puts two -1/-1 counters on it and logs it
+        struct PayWard;
+        impl Decider for PayWard {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::YesNo { .. } => Answer::Bool(true),
+                    Query::Cards { objs, .. } => Answer::Obj(objs[0]),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        assert_eq!(pay_unless(&mut game, &mut PayWard, 1, auntie, &ward_cost, Some("ward")), Some(true));
+        assert_eq!(game.obj(bear).counter("-1/-1"), 2, "paying ward blight 2 must place two -1/-1 counters");
+        assert!(
+            game.log.as_ref().unwrap().iter().any(|l| l.contains("-1/-1 counters")),
+            "blight cost must log counters placed: {:?}",
+            game.log
+        );
+    }
+
+    #[test]
+    fn waterbender_ascension_activation_records_bend_and_triggers_avatar_aang() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let aang = game.create_obj(db.get("Avatar Aang").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(aang);
+        let asc = game.create_obj(db.get("Waterbender Ascension").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(asc);
+        game.player_mut(0).mana_pool.colorless = 4;
+        struct ActivateWaterbend(ObjId);
+        impl Decider for ActivateWaterbend {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } if objs.contains(&self.0) => Answer::Obj(self.0),
+                    Query::PlayMana { .. } => Answer::Stop,
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = ActivateWaterbend(aang);
+        assert!(activate(&mut game, &mut d, 0, asc, 2), "Waterbender Ascension activation must succeed");
+        assert!(
+            game.bending_this_turn.iter().any(|&(s, mask)| s == 0 && (mask & 1) != 0),
+            "activating Waterbender Ascension must record waterbend bit"
+        );
+        assert!(
+            game.pending.iter().any(|item| item.card == aang),
+            "activating Waterbender Ascension must trigger Avatar Aang, pending={:?}",
+            game.pending
+        );
+    }
+
+    #[test]
+    fn stolen_midnight_reaper_triggers_twice_when_dying_with_skinrender() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        // Midnight Reaper owned by seat 1, controlled by seat 0
+        let reaper = game.create_obj(db.get("Midnight Reaper").unwrap().clone(), 1, Zone::Battlefield);
+        game.obj_mut(reaper).controller = 0;
+        Arc::make_mut(&mut game.battlefield).push(reaper);
+        let skin = game.create_obj(db.get("Skinrender").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(skin);
+
+        game.lookback = vec![reaper, skin];
+        game.move_to(reaper, Zone::Graveyard);
+        game.move_to(skin, Zone::Graveyard);
+        let reaper_trigs: Vec<&StackItem> = game.pending.iter().filter(|t| t.card == reaper).collect();
+        assert_eq!(
+            reaper_trigs.len(),
+            2,
+            "stolen Midnight Reaper must trigger for both itself and Skinrender dying in the same action"
+        );
+        assert!(
+            reaper_trigs.iter().all(|t| t.controller == 0),
+            "both Midnight Reaper triggers must be controlled by seat 0 (its LKI controller)"
+        );
+    }
+
+    #[test]
+    fn dungeon_room_choice_sets_room_buttons_and_second_message() {
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let dungeon_def = crate::card::dungeon("Lost Mine of Phandelver").unwrap();
+        let dungeon_id = game.create_obj(dungeon_def.def.clone(), 0, Zone::Command);
+        game.obj_mut(dungeon_id).room = Some(0); // Cave Entrance -> Goblin Lair / Mine Tunnels
+        Arc::make_mut(&mut game.command).push(dungeon_id);
+        struct CapturePrompt {
+            message: Option<String>,
+            buttons: Option<(String, String)>,
+            second: Option<String>,
+        }
+        impl Decider for CapturePrompt {
+            fn answer(&mut self, game: &Game, _: Seat, q: &Query) -> Answer {
+                if let Query::YesNo { message } = q {
+                    self.message = Some(message.clone());
+                    self.buttons = game.yes_no_buttons.clone();
+                    self.second = game.yes_no_second_message.clone();
+                }
+                Answer::Bool(true)
+            }
+        }
+        let mut d = CapturePrompt { message: None, buttons: None, second: None };
+        assert!(venture(&mut game, &mut d, 0));
+        let msg = d.message.expect("expected room choice YesNo prompt");
+        assert!(msg.starts_with("Choose which room to go to in Lost Mine of Phandelver:"));
+        assert!(msg.contains("Goblin Lair") && msg.contains("Mine Tunnels"));
+        assert_eq!(d.buttons, Some(("Goblin Lair".into(), "Mine Tunnels".into())));
+        assert_eq!(d.second, Some("dungeon: Lost Mine of Phandelver".into()));
+        assert_eq!(game.yes_no_buttons, None);
+        assert_eq!(game.yes_no_second_message, None);
+    }
+
+    #[test]
+    fn kor_skyfisher_mandatory_bounce_rejects_cancel_and_logs_return() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.log = Some(Vec::new());
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let sky = game.create_obj(db.get("Kor Skyfisher").unwrap().clone(), 0, Zone::Battlefield);
+        let plains = game.create_obj(db.get("Plains").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).extend([sky, plains]);
+        struct CancelOnceThenPick {
+            target: ObjId,
+            tries: usize,
+        }
+        impl Decider for CancelOnceThenPick {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                if let Query::Target { required, .. } = q {
+                    assert!(*required, "Kor Skyfisher bounce must be required");
+                    self.tries += 1;
+                    if self.tries == 1 {
+                        return Answer::Bool(false);
+                    }
+                    return Answer::Obj(self.target);
+                }
+                Answer::Bool(false)
+            }
+        }
+        let mut d = CancelOnceThenPick { target: plains, tries: 0 };
+        let eff = EffectDef::ReturnToHandChosenControlledPermanentEffect {
+            filter: crate::card::Filter::of(vec![Pred::Controller { who: "you".into() }]),
+            amount: 1,
+        };
+        let item = StackItem::spell(sky, 0);
+        let sky_zcc = game.obj(sky).zcc;
+        apply_effects(&mut game, &mut d, &item, &[eff], &[], (sky, sky_zcc));
+        assert_eq!(d.tries, 2, "pick_objects must re-ask when Bool(false) is sent for mandatory choice");
+        assert_eq!(game.obj(plains).zone, Zone::Hand, "Plains must be returned to hand");
+        assert!(
+            game.log.as_ref().unwrap().iter().any(|l| l.contains("returns") && l.contains("Plains")),
+            "return to hand must be logged: {:?}",
+            game.log
+        );
+    }
+
+    #[test]
+    fn kaalia_zenith_seeker_skips_empty_subtype_prompts() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let kaalia = game.create_obj(db.get("Kaalia, Zenith Seeker").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(kaalia);
+        let demon = game.create_obj(db.get("Griselbrand").unwrap().clone(), 0, Zone::Library);
+        game.player_mut(0).library.push(demon);
+        for _ in 0..5 {
+            let p = game.create_obj(db.get("Plains").unwrap().clone(), 0, Zone::Library);
+            game.player_mut(0).library.push(p);
+        }
+        struct CountPrompts {
+            prompts: Vec<String>,
+        }
+        impl Decider for CountPrompts {
+            fn answer(&mut self, game: &Game, _: Seat, q: &Query) -> Answer {
+                if let Query::Cards { objs, .. } = q {
+                    let msg = game.card_prompt.as_ref().map(|p| p.message.clone()).unwrap_or_default();
+                    self.prompts.push(msg);
+                    return Answer::Obj(objs[0]);
+                }
+                Answer::Bool(false)
+            }
+        }
+        let mut d = CountPrompts { prompts: Vec::new() };
+        let kaalia_def = db.get("Kaalia, Zenith Seeker").unwrap().clone();
+        let (idx, etb) = kaalia_def
+            .abilities
+            .iter()
+            .enumerate()
+            .find_map(|(i, a)| match a {
+                AbilityDef::TriggeredAbility { effects, .. } => Some((i, effects.as_slice())),
+                _ => None,
+            })
+            .unwrap();
+        let kaalia_zcc = game.obj(kaalia).zcc;
+        let item = StackItem { ability: Some((idx, kaalia_zcc)), ..StackItem::spell(kaalia, 0) };
+        apply_effects(&mut game, &mut d, &item, etb, &[], (kaalia, kaalia_zcc));
+        assert_eq!(d.prompts.len(), 1, "Kaalia must only prompt for Demon when no Angel/Dragon in top 6");
+        assert!(d.prompts[0].contains("Demon"), "expected Demon prompt, got {:?}", d.prompts[0]);
+        assert_eq!(game.obj(demon).zone, Zone::Hand);
+        assert!(game.card_prompt.is_none());
     }
 }

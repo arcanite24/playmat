@@ -2061,6 +2061,8 @@ pub struct Game {
     /// custom button labels for the open `Query::YesNo` (`UI.left.btn.text`, `UI.right.btn.text`): `OrCost`'s two
     /// costs ("Discard a card", "Pay 3 life"), "Odd"/"Even", etc.
     pub yes_no_buttons: Option<(String, String)>,
+    /// optional `secondMessage` override for the open `Query::YesNo` (e.g. `"dungeon: <Name>"` for room choices)
+    pub yes_no_second_message: Option<String>,
     /// while choosing creatures for `CrewCost` or `SaddleCost`: selected creatures, their power, the power needed,
     /// and whether Done was already pressed once
     pub crewing: Option<CrewPrompt>,
@@ -3016,6 +3018,7 @@ impl Game {
             targeting_trigger: false,
             targeting_single: false,
             yes_no_buttons: None,
+            yes_no_second_message: None,
             crewing: None,
             card_prompt: None,
             mode_prompt: None,
@@ -5685,8 +5688,10 @@ impl Game {
             if o.zone == Zone::Graveyard && self.graveyard_loses_abilities() {
                 continue;
             }
-            // one that left in the same action: the abilities it had
-            let lki = o.lki_def.as_ref().filter(|_| o.zone != Zone::Battlefield && self.lookback.contains(&src));
+            // one that left in the same action: the abilities and controller it had
+            let in_lookback = o.zone != Zone::Battlefield && self.lookback.contains(&src);
+            let lki = o.lki_def.as_ref().filter(|_| in_lookback);
+            let ctrl = if in_lookback { o.lki_controller.unwrap_or(o.controller) } else { o.controller };
             // if a battlefield permanent lost all abilities (e.g. Humility), skip its base/printed abilities while
             // keeping any granted abilities added by `refresh_becomes` with a newer timestamp
             let lost_base = if o.zone == Zone::Battlefield && self.abilities_lost_at(src).is_some() {
@@ -5704,12 +5709,12 @@ impl Game {
                 }
                 if let Some(t) = a.trigger() {
                     let hit = match t {
-                        Trigger::Or { ts } => ts.iter().any(|x| fires(self, src, o.controller, x)),
-                        _ => fires(self, src, o.controller, t),
+                        Trigger::Or { ts } => ts.iter().any(|x| fires(self, src, ctrl, x)),
+                        _ => fires(self, src, ctrl, t),
                     };
                     if hit
-                        && self.condition_holds(a.intervening_if(), o.controller, src)
-                        && self.condition_holds(a.trigger_condition(), o.controller, src)
+                        && self.condition_holds(a.intervening_if(), ctrl, src)
+                        && self.condition_holds(a.trigger_condition(), ctrl, src)
                     {
                         // snapshot the source's face so later copy/transform effects on the source do not alter or
                         // blank an already-triggered ability on the stack (CR 113.7a, Volrath, Wayward Disciple)
@@ -5735,7 +5740,7 @@ impl Game {
                             source_transform_count: (o.zone == Zone::Battlefield).then_some(o.transform_count),
                             kicked: o.kicked,
                             kicked_costs: o.kicked_costs.clone(),
-                            ..StackItem::spell(src, o.controller)
+                            ..StackItem::spell(src, ctrl)
                         });
                     }
                 }

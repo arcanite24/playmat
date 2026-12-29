@@ -1845,7 +1845,11 @@ mod tests {
             Some(platform.clone()),
             "g-turn-1".into(),
             "tok".into(),
-            json!({"turn": 4, "activePlayerId": "p-alice", "line": {"turn": 4, "calls": []}}),
+            json!({
+                "turn": 4,
+                "activePlayerId": "p-alice",
+                "line": {"turn": 4, "calls": [], "start": {"seats": [{"name": "Alice", "human": true}]}}
+            }),
         )
         .await;
         let recorded = games.recorded_turns("g-turn-1");

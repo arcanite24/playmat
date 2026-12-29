@@ -12,10 +12,17 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let cards: Vec<ObjId> = game.player(you).library.iter().take(6).copied().collect();
     let mut to_hand: Vec<ObjId> = Vec::new();
     if !cards.is_empty() {
-        let rule = item_rule(game, cx.item);
         for t in ["Angel", "Demon", "Dragon"] {
             let possible: Vec<ObjId> = cards.iter().copied().filter(|c| game.has_subtype(*c, t)).collect();
-            for c in choose_cards(game, d, you, &cards, &possible, 0, 1, &rule)? {
+            if possible.is_empty() {
+                continue;
+            }
+            let article = if t == "Angel" { "an" } else { "a" };
+            let prompt = format!("Choose {article} {t} card to reveal and put into your hand");
+            game.set_card_prompt(&prompt, &cards);
+            let chosen = choose_cards(game, d, you, &cards, &possible, 0, 1, &prompt);
+            game.card_prompt = None;
+            for c in chosen? {
                 if !to_hand.contains(&c) {
                     to_hand.push(c);
                 }

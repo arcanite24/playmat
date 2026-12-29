@@ -13,8 +13,12 @@ pub const HANDLERS: &[Handler] = &[
 ];
 
 fn apply(game: &mut Game, _d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
-    let Some(creature) = cx.obj(0) else { return Some(()) };
-    let controller = game.obj(creature).controller;
+    let Some(Target::Obj(creature)) = cx.item.targets.first().and_then(|t| t.first()).copied() else {
+        return Some(());
+    };
+    let ob = game.obj(creature);
+    let controller =
+        if ob.zone == Zone::Battlefield { ob.controller } else { ob.lki_controller.unwrap_or(ob.controller) };
     if controller == cx.controller() {
         draw(game, controller, 1);
     } else {

@@ -654,8 +654,8 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
     }
     // the games the Rust host plays take their calls here
     if app.hosts.enabled {
-        if request.method == "hostGameEnded" && !standalone {
-            // the gateway's call to Java, never a client's
+        if matches!(request.method.as_str(), "hostGameEnded" | "hostGameTurn" | "hostGameAssisted") {
+            // internal gateway callbacks, never callable by clients
             if let Some(id) = &request.id {
                 send_client(
                     json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32601, "message": "Method not found"}})
