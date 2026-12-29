@@ -1,0 +1,39 @@
+events {}
+
+http {
+    map $http_upgrade $connection_upgrade {
+        default upgrade;
+        ''      close;
+    }
+
+    server {
+        listen 80;
+        server_name play.example.com;
+        return 301 https://$host$request_uri;
+    }
+
+    server {
+        listen 443 ssl;
+        http2 on;
+        # Must match the certificate hostname or IP.
+        server_name play.example.com;
+        ssl_certificate /etc/nginx/certs/certificate.pem;
+        ssl_certificate_key /etc/nginx/certs/certificate-key.pem;
+
+        location / {
+            resolver 127.0.0.11 valid=30s; # Docker DNS, so nginx starts before Playmat
+            set $playmat http://web:80;
+            proxy_pass $playmat;
+            proxy_set_header Host $host;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $scheme;
+            # /ws is the game connection: WebSocket upgrade, and games can stay idle for minutes.
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection $connection_upgrade;
+            proxy_read_timeout 1h;
+            proxy_send_timeout 1h;
+            client_max_body_size 2m;
+        }
+    }
+}
