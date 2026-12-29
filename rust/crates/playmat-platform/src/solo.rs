@@ -15,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
+use tracing::warn;
 
 /// One AI seat in a simulated batch or tournament game.
 #[derive(Clone, Debug)]
@@ -591,12 +592,40 @@ impl SoloManager {
         .await;
     }
 
+    /// A game carried on from a turn of another keeps the player's turns before it, so they can still be played again
+    /// (Java's `SoloGames.seedResumedTurns`). Its host sends the turn it starts from.
+    async fn carry_turns(&self, from_game: &str, to_game: &str, user: &str, prelude: Option<&Value>) {
+        let Some(from_turn) = prelude.and_then(|p| p["turn"].as_i64()) else { return };
+        let copied = sqlx::query(
+            "INSERT OR IGNORE INTO `solo_turns` (`gameId`, `turn`, `user`, `activePlayer`, `line`, `createdAt`) \
+             SELECT ?, `turn`, `user`, `activePlayer`, `line`, `createdAt` FROM `solo_turns` \
+             WHERE `gameId` = ? AND `user` = ? AND `turn` < ?",
+        )
+        .bind(to_game)
+        .bind(from_game)
+        .bind(user)
+        .bind(from_turn)
+        .execute(&self.pool)
+        .await;
+        if let Err(e) = copied {
+            warn!("Solo: earlier turns from game {from_game} couldn't be carried over: {e}");
+            return;
+        }
+        let mut earlier = self.stored_turns(to_game, user).await;
+        earlier.retain(|t| t["turn"].as_i64().is_some_and(|n| n < from_turn));
+        self.games.carry_turns(to_game, earlier);
+    }
+
     /// Loads recorded turns for `game_id`. Callers must verify ownership with `check_solo_game_access` first.
     async fn load_turns_for(&self, game_id: &str, user: &str) -> Vec<Value> {
         let mem = self.games.recorded_turns(game_id);
         if !mem.is_empty() {
             return mem;
         }
+        self.stored_turns(game_id, user).await
+    }
+
+    async fn stored_turns(&self, game_id: &str, user: &str) -> Vec<Value> {
         let rows = sqlx::query(
             "SELECT `turn`, `activePlayer`, `line`, `createdAt` FROM `solo_turns` \
              WHERE `gameId` = ? AND `user` = ? ORDER BY `turn` ASC",
@@ -738,7 +767,11 @@ impl SoloManager {
         }
         let seats = seats_from_saved_data(&data, prelude.as_ref(), user);
         match self.lobby.create_and_start_match(user, &table_name, &game_type, &deck_type, options, seats) {
-            Ok((table_id, game_id)) => Outcome::Result(json!({"tableId": table_id, "gameId": game_id})),
+            Ok((table_id, game_id)) => {
+                let source = data["gameId"].as_str().unwrap_or("");
+                self.carry_turns(source, &game_id, user, prelude.as_ref()).await;
+                Outcome::Result(json!({"tableId": table_id, "gameId": game_id}))
+            }
             Err(e) => Outcome::error(INVALID_PARAMS, e),
         }
     }
@@ -813,6 +846,7 @@ impl SoloManager {
                 Ok(ids) => ids,
                 Err(e) => return Outcome::error(INVALID_PARAMS, e),
             };
+        self.carry_turns(game_id, &new_game_id, user, prelude.as_ref()).await;
         if table.is_some() {
             self.leave_running_game(user, game_id, false);
         }
@@ -909,6 +943,7 @@ impl SoloManager {
                 Ok(ids) => ids,
                 Err(e) => return Outcome::error(INVALID_PARAMS, e),
             };
+        self.carry_turns(game_id, &new_game_id, user, prelude.as_ref()).await;
         if table.is_some() {
             self.save_game_snapshot(user, game_id, table.as_ref()).await;
             self.leave_running_game(user, game_id, false);
@@ -2443,6 +2478,66 @@ mod tests {
         ] {
             assert_eq!(solo.call(&alice, &req(method, params)).await, Outcome::Declined, "{method}");
         }
+    }
+
+    #[tokio::test]
+    async fn a_carried_on_game_keeps_its_players_earlier_turns() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games.clone()).await.unwrap();
+        let caller = |name: &str| Caller { user: Some(name.into()), ..Caller::default() };
+        let (alice, bob) = (caller("Alice"), caller("Bob"));
+        // a turn as the gateway reports it: to the game manager's memory, then to the database
+        let host_turn = |gid: String, turn: i64, seed: i64| {
+            let (solo, games) = (solo.clone(), games.clone());
+            async move {
+                let line = json!({"turn": turn, "calls": [], "start": {"gameId": gid, "seed": seed, "seats": []}});
+                let params = vec![json!(gid), json!(""), json!(turn), json!("p"), line.clone()];
+                games.call(&Caller::default(), &req("hostGameTurn", params)).await;
+                solo.record_turn(&gid, None, turn, "p", &line).await;
+            }
+        };
+        let numbers = |turns: Vec<Value>| turns.iter().map(|t| t["turn"].as_i64().unwrap()).collect::<Vec<_>>();
+        let new_game = |outcome: Outcome| match outcome {
+            Outcome::Result(v) => v["gameId"].as_str().unwrap().to_string(),
+            other => panic!("expected a new game: {other:?}"),
+        };
+
+        let (_, first) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Solo",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"lines": true}),
+                default_solo_seats("Alice"),
+            )
+            .unwrap();
+        // played to turn 4, rolled back to turn 2, and on to turn 3 again
+        for (turn, seed) in [(1, 1), (2, 1), (3, 1), (4, 1), (2, 2), (3, 2)] {
+            host_turn(first.clone(), turn, seed).await;
+        }
+
+        let forked = new_game(solo.call(&alice, &req("soloFork", vec![json!(first)])).await);
+        host_turn(forked.clone(), 3, 2).await;
+        let turns = games.recorded_turns(&forked);
+        assert_eq!(numbers(turns.clone()), [1, 2, 3], "each turn once, without the ones rolled back");
+        assert_eq!(turns[1]["line"]["start"]["seed"], 2, "turn 2 as it was played last");
+        assert_eq!(numbers(solo.stored_turns(&forked, "Alice").await), [1, 2, 3], "kept across a restart too");
+
+        // a save of the carried-on game, resumed
+        solo.call(&alice, &req("soloSaveAndLeave", vec![json!(forked)])).await;
+        let Outcome::Result(saves) = solo.call(&alice, &req("soloSaves", vec![])).await else { panic!("no saves") };
+        let resumed = new_game(solo.call(&alice, &req("soloResume", vec![saves[0]["id"].clone()])).await);
+        assert_eq!(numbers(games.recorded_turns(&resumed)), [1, 2]);
+
+        let what_if = new_game(solo.call(&alice, &req("soloWhatIf", vec![json!(forked), json!(2)])).await);
+        assert_eq!(numbers(games.recorded_turns(&what_if)), [1], "only the turns before the one played again");
+
+        // another player can't carry the game on, so gets none of its turns
+        let theirs = solo.call(&bob, &req("soloWhatIf", vec![json!(forked), json!(3)])).await;
+        assert!(matches!(theirs, Outcome::Error { .. }), "{theirs:?}");
     }
 
     #[tokio::test]

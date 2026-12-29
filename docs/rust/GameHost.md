@@ -346,7 +346,9 @@ more cards ported first.
   line's first game id, so the line's calls still name the same objects; player ids in the calls are renamed to the
   new game's. A saved line can only carry on on the Rust host: `soloResume` refuses one when no hosting gateway or
   engine is there (`RustHost.canCarryOn`). Leaving for a fork or a save goes through the gateway
-  (`HOST_GAME_QUIT`), which ends the hosted game as a quit.
+  (`HOST_GAME_QUIT`), which ends the hosted game as a quit. The new game keeps the player's turns before the one it
+  starts from, so they can be played again as well (`SoloGames.seedResumedTurns`; on the standalone Rust server,
+  `SoloManager::carry_turns`).
 - **Advice.** `gameAdvise` on a hosted game is answered by the gateway: a fresh AI search at the open question, in the
   player's place, given as Java's `Advice` (what to play, attack or block).
 - **Practice tools.** `gamePractice` (HAND, BATTLEFIELD, DRAW, UNTAP_ALL, LIFE) queues the tool; it runs at the

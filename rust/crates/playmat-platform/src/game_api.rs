@@ -99,6 +99,11 @@ impl GameManager {
         self.playbacks.lock().unwrap().retain(|(conn, _), _| *conn != connection);
     }
 
+    /// Puts the turns before the one a carried-on game starts from ahead of those its host sends.
+    pub(crate) fn carry_turns(&self, game_id: &str, earlier: Vec<Value>) {
+        self.turn_lines.lock().unwrap().entry(game_id.to_string()).or_default().splice(0..0, earlier);
+    }
+
     pub async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
         let p = &request.params;
         match request.method.as_str() {
