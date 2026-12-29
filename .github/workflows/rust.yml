@@ -30,6 +30,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  CARGO_BUILD_JOBS: "2"
+  CARGO_PROFILE_DEV_CODEGEN_UNITS: "16"
+  CARGO_PROFILE_TEST_CODEGEN_UNITS: "16"
+  RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
   # file and line in backtraces, without the full debug info: smaller objects, faster links and a smaller cache
   CARGO_PROFILE_TEST_DEBUG: line-tables-only
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
@@ -37,12 +41,27 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     defaults:
       run:
         working-directory: rust
     steps:
       - uses: actions/checkout@v5
+      - name: Add swap and install lld
+        run: |
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 16 ]; then
+            SWAPFILE=/mnt/swapfile-rust
+            SWAPSIZE=12G
+          else
+            SWAPFILE=/swapfile-rust
+            SWAPSIZE=8G
+          fi
+          sudo fallocate -l "$SWAPSIZE" "$SWAPFILE"
+          sudo chmod 600 "$SWAPFILE"
+          sudo mkswap "$SWAPFILE"
+          sudo swapon "$SWAPFILE"
+          sudo apt-get update -qq && sudo apt-get install -y -qq lld
+          free -h
       - name: Toolchain
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
       - name: Format
@@ -52,23 +71,40 @@ jobs:
         with:
           workspaces: rust
           shared-key: lint
+          cache-on-failure: true
       - name: Lints
         run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: rust
     steps:
       - uses: actions/checkout@v5
+      - name: Add swap and install lld
+        run: |
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 16 ]; then
+            SWAPFILE=/mnt/swapfile-rust
+            SWAPSIZE=12G
+          else
+            SWAPFILE=/swapfile-rust
+            SWAPSIZE=8G
+          fi
+          sudo fallocate -l "$SWAPSIZE" "$SWAPFILE"
+          sudo chmod 600 "$SWAPFILE"
+          sudo mkswap "$SWAPFILE"
+          sudo swapon "$SWAPFILE"
+          sudo apt-get update -qq && sudo apt-get install -y -qq lld
+          free -h
       - name: Toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
           shared-key: test
+          cache-on-failure: true
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
@@ -78,18 +114,34 @@ jobs:
 
   strict:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: rust
     steps:
       - uses: actions/checkout@v5
+      - name: Add swap and install lld
+        run: |
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 16 ]; then
+            SWAPFILE=/mnt/swapfile-rust
+            SWAPSIZE=12G
+          else
+            SWAPFILE=/swapfile-rust
+            SWAPSIZE=8G
+          fi
+          sudo fallocate -l "$SWAPSIZE" "$SWAPFILE"
+          sudo chmod 600 "$SWAPFILE"
+          sudo mkswap "$SWAPFILE"
+          sudo swapon "$SWAPFILE"
+          sudo apt-get update -qq && sudo apt-get install -y -qq lld
+          free -h
       - name: Toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
           shared-key: strict
+          cache-on-failure: true
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
