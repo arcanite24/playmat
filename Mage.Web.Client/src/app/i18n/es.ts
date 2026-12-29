@@ -1886,7 +1886,7 @@ const es: Catalog = {
   'career.challenge.board': 'Esta semana',
   'career.challenge.you': '(tú)',
 
-  'career.shop.locked': 'Termina {chapter} para abrirla',
+  'career.shop.locked': 'Termina el capítulo de la Academia "{chapter}" para abrirla',
 
   // M10: Career como juego
   'career.hud.back': 'Atrás',

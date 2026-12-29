@@ -312,4 +312,10 @@ describe('sources that add more than one mana (#235)', () => {
     // Sol Ring alone still pays it
     expect(nextSource({ generic: 1, colored: {} }, [solRing()])).toBe('sol');
   });
+
+  it('ignores lands with mana activation costs or variable "for each" mana amounts (Cabal Coffers, Nykthos, filter lands)', () => {
+    expect(manaOf({ rules: ['{2}, {T}: Add {B} for each Swamp you control.'], cardTypes: ['LAND'] })).toBeNull();
+    expect(manaOf({ rules: ['{T}: Add {C}.', '{2}, {T}, Choose a color: Add an amount of mana of that color equal to your devotion to that color.'], cardTypes: ['LAND'] })).toBeNull();
+    expect(manaOf({ rules: ['{W/U}, {T}: Add {W}{W}, {W}{U}, or {U}{U}.'], cardTypes: ['LAND'] })).toBeNull();
+  });
 });

@@ -618,7 +618,7 @@ export default {
   'career.challenge.board': 'This week',
   'career.challenge.you': '(you)',
 
-  'career.shop.locked': 'Finish {chapter} to open',
+  'career.shop.locked': 'Finish Academy chapter "{chapter}" to open',
 
   // M10: Career as a game. The HUD, the hub, versus screens and unlock ceremonies
   'career.header.label': 'Level {level}, {coins} coins. Open today’s progress',

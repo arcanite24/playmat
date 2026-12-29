@@ -110,13 +110,14 @@ function readMana(permanent: ManaPermanent): {
   for (const rule of rules) {
     // City of Brass: "Whenever City of Brass becomes tapped, it deals 1 damage to you."
     if (/becomes tapped/i.test(rule) && PAINFUL.test(rule)) tapPainful = true;
-    // a cost besides tapping: life ("{T}, Pay 1 life: Add {B}") is a price, the rest a choice
+    // a cost besides tapping: mana costs, sacrifice, discard, and counters are beyond auto-pay; life is a price
     if (/^[^:]*(sacrifice|discard|counter)[^:]*:\s*Add/i.test(rule)) return null;
+    if (/^[^:]*\{[0-9XWUBRGC][^}]*\}[^:]*:\s*Add/i.test(rule)) return null;
     const costPainful = /^[^:]*life[^:]*:\s*Add/i.test(rule);
     for (const match of rule.matchAll(/Add ([^.]*)\.?(.*)/gi)) {
       const [, clause, rest] = match;
       const rider = rest.replace(/\)$/, '');
-      if (/any type/i.test(clause)) return null;
+      if (/any type|\b(?:for each|equal to|amount of)\b/i.test(clause)) return null;
       const rulePainful = costPainful || PAINFUL.test(rider);
       const target = rulePainful ? painfulKinds : painlessKinds;
       if (/any color|of any/i.test(clause)) {

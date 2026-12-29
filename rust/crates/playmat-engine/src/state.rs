@@ -247,6 +247,8 @@ pub struct Obj {
     pub counters: Vec<(String, i32)>,
     /// its counters as it last left the battlefield
     pub lki_counters: Vec<(String, i32)>,
+    /// its controller as it last left the battlefield (`CreateTokenControllerTargetEffect` after `ExileTargetEffect`)
+    pub lki_controller: Option<Seat>,
     /// deathtouch and lifelink it had as it last left the battlefield, granted ones too (Vial Smasher's lifelink
     /// from Eternal Thirst, put into the graveyard by the legend rule)
     pub lki_keywords: Vec<AbilityDef>,
@@ -3564,6 +3566,7 @@ impl Game {
             convoked: Vec::new(),
             counters: Vec::new(),
             lki_counters: Vec::new(),
+            lki_controller: None,
             lki_keywords: Vec::new(),
             lki_attached_to: None,
             lki_attached_to_player: None,
@@ -8254,6 +8257,9 @@ impl Game {
                 .commanders
                 .iter()
                 .any(|c| self.obj(*c).zone == Zone::Battlefield && self.obj(*c).controller == you),
+            Condition::ControlACommander => {
+                self.battlefield.iter().any(|id| self.obj(*id).is_commander && self.obj(*id).controller == you)
+            }
             Condition::AnyGraveyardAtLeast { n } => {
                 (0..self.seats()).any(|s| !self.player(s).lost && self.player(s).graveyard.len() >= *n)
             }
@@ -10368,6 +10374,9 @@ impl Game {
                 o.blocks = 0;
                 o.blocked = false;
                 o.blocked_by.clear();
+                if from == Zone::Battlefield {
+                    o.lki_controller = Some(o.controller);
+                }
                 o.controller = o.owner;
                 o.deathtouched = false;
             }
@@ -10376,6 +10385,7 @@ impl Game {
             }
             // the zone it entered the battlefield from (`EntersTheBattlefieldEvent.getFromZone`)
             if zone == Zone::Battlefield {
+                o.lki_controller = None;
                 o.entered_from = Some(from);
                 o.granted_attachments.clear();
             }

@@ -3,7 +3,9 @@
 
 use crate::career_content::{combine_twists, CareerData};
 use crate::catalog::Catalog;
-use crate::limited::{generate_booster, SeededRng};
+use crate::limited::{
+    bot_pick_index, build_pair_limited_deck, generate_booster, rank_color_pairs, LimitedCard, SeededRng,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sqlx::sqlite::SqlitePool;
@@ -1327,7 +1329,107 @@ fn resolve_offer(data: &mut RunData) {
     }
 }
 
-async fn make_start_offer(cd: &CareerData, data: &RunData, catalog: Option<&Catalog>) -> Result<Offer, String> {
+const DRAFT_SEATS: usize = 8;
+const DRAFT_PACKS: i64 = 3;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct GauntletDraftState {
+    round: i64,
+    pick: i64,
+    packs: Vec<Vec<LimitedCard>>,
+    pools: Vec<Vec<LimitedCard>>,
+}
+
+fn draft_offer(state: &GauntletDraftState) -> Offer {
+    let pack = state.packs.first().map(Vec::as_slice).unwrap_or(&[]);
+    let options: Vec<OfferOption> = pack
+        .iter()
+        .enumerate()
+        .map(|(i, c)| OfferOption {
+            id: i.to_string(),
+            name: c.name.clone(),
+            color: None,
+            cards: vec![RunCard {
+                name: c.name.clone(),
+                set_code: Some(c.set_code.clone()),
+                card_number: Some(c.card_number.clone()),
+                amount: 1,
+            }],
+            price: None,
+            kind: Some("card".into()),
+            text: None,
+        })
+        .collect();
+    Offer {
+        kind: "draft".into(),
+        pick: 1,
+        options,
+        title: Some("Draft".into()),
+        text: Some(
+            "Pick a card; seven bots pick theirs and the packs pass. Three packs, then the coach builds your deck."
+                .into(),
+        ),
+        round: Some(state.round),
+        draft_pick: Some(state.pick),
+        ..Default::default()
+    }
+}
+
+fn collapse_run_cards(cards: &[LimitedCard]) -> Vec<RunCard> {
+    let mut by_key: HashMap<String, RunCard> = HashMap::new();
+    let mut order: Vec<String> = Vec::new();
+    for c in cards {
+        let key = format!("{}|{}|{}", c.set_code, c.card_number, c.name);
+        if let Some(existing) = by_key.get_mut(&key) {
+            existing.amount += 1;
+        } else {
+            order.push(key.clone());
+            by_key.insert(
+                key,
+                RunCard {
+                    name: c.name.clone(),
+                    set_code: if c.set_code.is_empty() { None } else { Some(c.set_code.clone()) },
+                    card_number: if c.card_number.is_empty() { None } else { Some(c.card_number.clone()) },
+                    amount: 1,
+                },
+            );
+        }
+    }
+    order.into_iter().filter_map(|k| by_key.remove(&k)).collect()
+}
+
+fn built_draft_offer(pool: &[LimitedCard], set_code: &str, seed: u64) -> Offer {
+    let mut rng = seeded_rng(seed, "draft-build");
+    let ranked = rank_color_pairs(pool);
+    let mut options = Vec::new();
+    for (pair, label, score) in ranked.into_iter().take(2) {
+        let built = build_pair_limited_deck(pool, pair, set_code, &mut rng);
+        let cards = collapse_run_cards(&built.main);
+        let spells = built.main.iter().filter(|c| !c.is_land).count();
+        let lands = built.main.len().saturating_sub(spells);
+        let reason = format!("{spells} spells, {lands} lands (score {score:.1}).");
+        options.push(OfferOption {
+            id: label.clone(),
+            name: format!("{label} ({spells} spells / {lands} lands)"),
+            color: Some(label),
+            cards,
+            price: None,
+            kind: Some("pack".into()),
+            text: Some(reason),
+        });
+    }
+    Offer {
+        kind: "start".into(),
+        pick: 1,
+        options,
+        title: Some("Your draft, built".into()),
+        text: Some("The coach built the two best color pairs of your picks. Take one to the map.".into()),
+        ..Default::default()
+    }
+}
+
+async fn make_start_offer(cd: &CareerData, data: &mut RunData, catalog: Option<&Catalog>) -> Result<Offer, String> {
     let g = &cd.gauntlet;
     let variant = data.variant.as_deref().unwrap_or("jumpstart");
     let start_packs = rules_start_packs(g);
@@ -1450,45 +1552,18 @@ async fn make_start_offer(cd: &CareerData, data: &RunData, catalog: Option<&Cata
             let set_code = data.set_code.as_deref().unwrap_or("FDN");
             if let Ok((info, pool)) = cat.booster_pool(set_code).await {
                 let mut rng = seeded_rng(data.seed, "draft-pack-1");
-                let mut packs = Vec::new();
-                for _ in 0..3 {
+                let mut packs = Vec::with_capacity(DRAFT_SEATS);
+                for _ in 0..DRAFT_SEATS {
                     let b = generate_booster(&info, &pool, &mut rng);
                     if !b.is_empty() {
                         packs.push(b);
                     }
                 }
-                if !packs.is_empty() {
-                    let options: Vec<OfferOption> = packs[0]
-                        .iter()
-                        .enumerate()
-                        .map(|(i, c)| OfferOption {
-                            id: i.to_string(),
-                            name: c.name.clone(),
-                            color: None,
-                            cards: vec![RunCard {
-                                name: c.name.clone(),
-                                set_code: Some(c.set_code.clone()),
-                                card_number: Some(c.card_number.clone()),
-                                amount: 1,
-                            }],
-                            price: None,
-                            kind: Some("card".into()),
-                            text: None,
-                        })
-                        .collect();
-                    return Ok(Offer {
-                        kind: "draft".into(),
-                        pick: 1,
-                        options,
-                        title: Some("Draft".into()),
-                        text: Some(
-                            "Pick a card; seven bots pick theirs and the packs pass. Three packs, then the coach builds your deck."
-                                .into(),
-                        ),
-                        round: Some(1),
-                        draft_pick: Some(1),
-                        ..Default::default()
-                    });
+                if packs.len() == DRAFT_SEATS {
+                    let state = GauntletDraftState { round: 1, pick: 1, packs, pools: vec![Vec::new(); DRAFT_SEATS] };
+                    let offer = draft_offer(&state);
+                    data.draft = serde_json::to_value(&state).ok();
+                    return Ok(offer);
                 }
             }
         }
@@ -1750,7 +1825,7 @@ pub async fn start(
         set_code,
         draft: None,
     };
-    data.offer = Some(make_start_offer(cd, &data, catalog).await?);
+    data.offer = Some(make_start_offer(cd, &mut data, catalog).await?);
 
     let updated = sqlx::query("UPDATE profile SET coins = coins - ? WHERE user = ? AND coins >= ?")
         .bind(entry_coins)
@@ -1828,6 +1903,60 @@ pub async fn pick(
 
     let g = &cd.gauntlet;
     match offer.kind.as_str() {
+        "draft" => {
+            let idx: usize = chosen[0].id.parse().map_err(|_| "That card isn't in the pack.".to_string())?;
+            let draft_val = row.data.draft.take().ok_or_else(|| "This draft is no longer active.".to_string())?;
+            let mut draft: GauntletDraftState =
+                serde_json::from_value(draft_val).map_err(|_| "This draft state could not be read.".to_string())?;
+            if draft.packs.is_empty() || idx >= draft.packs[0].len() {
+                return Err("That card isn't in the pack.".into());
+            }
+            if draft.pools.len() < draft.packs.len() {
+                draft.pools.resize_with(draft.packs.len(), Vec::new);
+            }
+            let picked = draft.packs[0].remove(idx);
+            draft.pools[0].push(picked);
+            for seat in 1..draft.packs.len() {
+                if !draft.packs[seat].is_empty() {
+                    let bot_idx = bot_pick_index(&draft.packs[seat], &draft.pools[seat]);
+                    let bot_card = draft.packs[seat].remove(bot_idx);
+                    draft.pools[seat].push(bot_card);
+                }
+            }
+            if draft.round % 2 == 1 {
+                draft.packs.rotate_right(1);
+            } else {
+                draft.packs.rotate_left(1);
+            }
+            draft.pick += 1;
+            if draft.packs[0].is_empty() {
+                let set_code = row.data.set_code.as_deref().unwrap_or("FDN").to_string();
+                if draft.round < DRAFT_PACKS {
+                    draft.round += 1;
+                    draft.pick = 1;
+                    if let Some(cat) = catalog {
+                        if let Ok((info, pool)) = cat.booster_pool(&set_code).await {
+                            let mut rng = seeded_rng(row.data.seed, &format!("draft-pack-{}", draft.round));
+                            draft.packs = (0..DRAFT_SEATS).map(|_| generate_booster(&info, &pool, &mut rng)).collect();
+                            row.data.offer = Some(draft_offer(&draft));
+                            row.data.draft = serde_json::to_value(&draft).ok();
+                        } else {
+                            let player_pool = draft.pools.into_iter().next().unwrap_or_default();
+                            row.data.offer = Some(built_draft_offer(&player_pool, &set_code, row.data.seed));
+                        }
+                    } else {
+                        let player_pool = draft.pools.into_iter().next().unwrap_or_default();
+                        row.data.offer = Some(built_draft_offer(&player_pool, &set_code, row.data.seed));
+                    }
+                } else {
+                    let player_pool = draft.pools.into_iter().next().unwrap_or_default();
+                    row.data.offer = Some(built_draft_offer(&player_pool, &set_code, row.data.seed));
+                }
+            } else {
+                row.data.offer = Some(draft_offer(&draft));
+                row.data.draft = serde_json::to_value(&draft).ok();
+            }
+        }
         "commander" => {
             let opt = &chosen[0];
             let cmd = g
@@ -2160,4 +2289,63 @@ pub async fn record_match_result(
     }
     max_stat(pool, user_key, "gauntlet_best", row.wins).await;
     let _ = save_row(pool, user_key, &row).await;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_pool_cards() -> Vec<LimitedCard> {
+        let mut cards = Vec::new();
+        for (ci, bit) in [1u8, 2, 4, 8, 16].iter().enumerate() {
+            for k in 0..10 {
+                cards.push(LimitedCard {
+                    id: format!("c-{ci}-{k}"),
+                    name: format!("Card-{ci}-{k}"),
+                    set_code: "FDN".into(),
+                    card_number: format!("{}", ci * 10 + k + 1),
+                    rarity: if k == 0 { "RARE" } else { "COMMON" }.into(),
+                    mana_value: (k % 5) as i32 + 1,
+                    colors: *bit,
+                    is_land: false,
+                    is_creature: k % 2 == 0,
+                });
+            }
+        }
+        cards
+    }
+
+    #[test]
+    fn gauntlet_draft_builds_two_40_card_pair_offers_after_three_packs() {
+        let pool = test_pool_cards();
+        let offer = built_draft_offer(&pool, "FDN", 42);
+        assert_eq!(offer.kind, "start");
+        assert_eq!(offer.pick, 1);
+        assert_eq!(offer.options.len(), 2);
+        for opt in &offer.options {
+            let total: i64 = opt.cards.iter().map(|c| c.amount).sum();
+            assert_eq!(total, 40, "coach draft option {} must have 40 cards, got {total}", opt.id);
+        }
+    }
+
+    #[test]
+    fn gauntlet_draft_step_rotates_and_completes_pack() {
+        let sample = test_pool_cards();
+        let packs: Vec<Vec<LimitedCard>> = (0..DRAFT_SEATS).map(|s| sample[s..s + 3].to_vec()).collect();
+        let mut state = GauntletDraftState { round: 1, pick: 1, packs, pools: vec![Vec::new(); DRAFT_SEATS] };
+        for _ in 0..3 {
+            let picked = state.packs[0].remove(0);
+            state.pools[0].push(picked);
+            for seat in 1..DRAFT_SEATS {
+                let bi = bot_pick_index(&state.packs[seat], &state.pools[seat]);
+                let bc = state.packs[seat].remove(bi);
+                state.pools[seat].push(bc);
+            }
+            state.packs.rotate_right(1);
+            state.pick += 1;
+        }
+        assert_eq!(state.pools[0].len(), 3);
+        assert!(state.packs[0].is_empty());
+        assert_eq!(state.pick, 4);
+    }
 }

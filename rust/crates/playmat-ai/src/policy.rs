@@ -1246,6 +1246,10 @@ pub struct Kind {
     pub animate: bool,
     /// destroys or damages every creature
     pub sweeper: bool,
+    /// primarily grants hexproof, indestructible, shroud, protection, phasing, or regeneration
+    pub protection: bool,
+    /// protection spell that prevents combat damage / destruction (indestructible, protection from, regenerate, phase out)
+    pub combat_protection: bool,
 }
 
 /// The kind of a card's spell (memoized per thread to avoid repeated string/Debug allocations in hot loops)
@@ -1308,26 +1312,57 @@ fn kind_of(rule: &str, effects: &str) -> Kind {
     } else {
         None
     };
+    let counter = rule.contains("counter target") || effects.contains("CounterTargetEffect");
+    let draw = rule.contains("draw") || rule.contains("look at the top");
+    let removal = !sweeper
+        && (rule.contains("destroy target")
+            || rule.contains("exile target")
+            || (damage.is_some() && (rule.contains("target creature") || rule.contains("any target")))
+            || rule.contains("target creature an opponent controls gets -")
+            || rule.contains("target creature gets -")
+            || rule.contains("fights")
+            || rule.contains("to its owner's hand")
+            || effects.contains("DestroyTargetEffect")
+            || effects.contains("ExileTargetEffect")
+            || effects.contains("FightTargetsEffect"));
+    let grants_indestructible = rule.contains("gain indestructible")
+        || rule.contains("gains indestructible")
+        || effects.contains("IndestructibleAbility");
+    let grants_hexproof_shroud = rule.contains("gain hexproof")
+        || rule.contains("gains hexproof")
+        || rule.contains("gain shroud")
+        || rule.contains("gains shroud")
+        || effects.contains("HexproofAbility")
+        || effects.contains("ShroudAbility");
+    let grants_protection_or_phase = rule.contains("protection from")
+        || rule.contains("phase out")
+        || rule.contains("phases out")
+        || rule.contains("regenerate target")
+        || effects.contains("ProtectionAbility")
+        || effects.contains("PhaseOutEffect")
+        || effects.contains("RegenerateTargetEffect");
+    let combat_protection = grants_indestructible || grants_protection_or_phase;
+    let protection = (grants_indestructible || grants_hexproof_shroud || grants_protection_or_phase)
+        && !pump
+        && !draw
+        && !removal
+        && !sweeper
+        && !counter
+        && damage.is_none()
+        && !rule.contains("create ")
+        && !effects.contains("CreateTokenEffect");
     Kind {
-        counter: rule.contains("counter target") || effects.contains("CounterTargetEffect"),
-        removal: !sweeper
-            && (rule.contains("destroy target")
-                || rule.contains("exile target")
-                || (damage.is_some() && (rule.contains("target creature") || rule.contains("any target")))
-                || rule.contains("target creature an opponent controls gets -")
-                || rule.contains("target creature gets -")
-                || rule.contains("fights")
-                || rule.contains("to its owner's hand")
-                || effects.contains("DestroyTargetEffect")
-                || effects.contains("ExileTargetEffect")
-                || effects.contains("FightTargetsEffect")),
+        counter,
+        removal,
         damage,
         face,
         pump,
         pump_power,
-        draw: rule.contains("draw") || rule.contains("look at the top"),
+        draw,
         animate: effects.contains("BecomesCreatureSourceEffect"),
         sweeper,
+        protection,
+        combat_protection,
     }
 }
 
@@ -1378,19 +1413,39 @@ impl Policy {
         let pb = self.playbook.as_deref();
         let min_counter_mv = pb.map_or(2, |p| p.min_counter_mv);
 
-        // the stack: answer an opponent's spell, or let it resolve
+        // the stack: answer an opponent's spell or ability, or let it resolve
         if let Some(top) = game.stack.last() {
-            if top.controller == opp && top.ability.is_none() {
+            if top.controller == opp {
                 let spell = &game.obj(top.card).def;
-                let worth = spell.mana_value() >= min_counter_mv
-                    || spell.types.contains(&CardType::Planeswalker)
-                    || spell_kind(spell).removal
-                    || spell_kind(spell).sweeper;
-                if worth {
-                    if let Some(c) = castable.iter().copied().find(|c| {
-                        let name = game.obj(*c).def.name.as_str();
-                        kind(*c).counter || pb.is_some_and(|p| p.has_role(name, "counter"))
-                    }) {
+                let top_kind = match top.ability {
+                    Some((i, _)) => ability_kind(spell, i),
+                    None => spell_kind(spell),
+                };
+                if top.ability.is_none() {
+                    let worth = spell.mana_value() >= min_counter_mv
+                        || spell.types.contains(&CardType::Planeswalker)
+                        || top_kind.removal
+                        || top_kind.sweeper;
+                    if worth {
+                        if let Some(c) = castable.iter().copied().find(|c| {
+                            let name = game.obj(*c).def.name.as_str();
+                            kind(*c).counter || pb.is_some_and(|p| p.has_role(name, "counter"))
+                        }) {
+                            return Answer::Obj(c);
+                        }
+                    }
+                }
+                let targets_mine = top.targets.iter().flatten().any(|t| match t {
+                    playmat_engine::state::Target::Obj(oid) => game.obj(*oid).controller == seat,
+                    playmat_engine::state::Target::Player(p) => *p == seat,
+                });
+                let threatens_board = top_kind.sweeper || top_kind.removal || targets_mine;
+                let has_nonland = game
+                    .battlefield
+                    .iter()
+                    .any(|id| game.obj(*id).controller == seat && !game.has_type(*id, CardType::Land));
+                if threatens_board && has_nonland {
+                    if let Some(c) = castable.iter().copied().find(|c| instant_speed(*c) && kind(*c).protection) {
                         return Answer::Obj(c);
                     }
                 }
@@ -1430,6 +1485,9 @@ impl Policy {
                         return false;
                     }
                     let k = kind(*c);
+                    if k.protection && k.combat_protection && fighting {
+                        return true;
+                    }
                     if !k.pump {
                         return false;
                     }
@@ -1528,8 +1586,8 @@ impl Policy {
                 if pb.is_some_and(|p| p.should_hold_card(name, game, seat)) {
                     return false;
                 }
-                // tricks wait for combat
-                if k.pump && !is(*c, CardType::Creature) {
+                // tricks and protection spells wait for combat or threats on the stack
+                if (k.pump || k.protection) && !is(*c, CardType::Creature) {
                     return false;
                 }
                 // a sweeper when net opponent creatures meet threshold, or emergency life
@@ -1924,5 +1982,28 @@ mod tests {
         assert_eq!(quick_head, Answer::Bool(true), "HEAD OrCost must also avoid lethal right branch");
         let cands_head = crate::search::candidates(&game, 0, &q_head, &quick_head, 8);
         assert_eq!(cands_head, vec![Answer::Bool(true)]);
+    }
+
+    #[test]
+    fn holds_heroic_intervention_on_empty_stack_and_casts_against_sweeper() {
+        use playmat_engine::state::StackItem;
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Forest\n");
+        let mut game = new_duel(&db, [&deck, &deck], 17, 0).unwrap();
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(bear);
+        let hi = game.create_obj(db.get("Heroic Intervention").unwrap(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(hi);
+        let mut policy = Policy::version(2);
+        // Empty stack in Main 1: must NOT cast Heroic Intervention
+        assert_eq!(policy.priority(&game, 0, &[hi]), Answer::Bool(false));
+        // Opponent casts Wrath of God on the stack: MUST respond with Heroic Intervention
+        let wrath = game.create_obj(db.get("Wrath of God").unwrap(), 1, Zone::Stack);
+        std::sync::Arc::make_mut(&mut game.stack).push(StackItem::spell(wrath, 1));
+        assert_eq!(policy.priority(&game, 0, &[hi]), Answer::Obj(hi));
     }
 }

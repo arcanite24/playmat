@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { commandersByPlayer } from '../../core/game/commander';
 import { abilityFor, canAskAbilityChoice, canAskColorChoice, colorChoiceFor, handNeeds, landsPartOf, manaAmount, manaOf, manaTier, nextTap, orderReadings, parseCostOptions, type ManaCostParts, type ManaReach, type ManaSource, type ManaTap } from '../../core/game/autoPay';
-import { parsePayment } from '../../core/game/payment';
+import { parsePayment, POOL_MANA, poolId } from '../../core/game/payment';
 import type { GameSession, GameSessionState } from '../../core/game/gameSession';
 import type { PlayerBoard } from './boardModel';
 
@@ -72,6 +72,31 @@ export function useAutoPay(session: GameSession, state: GameSessionState, me: Pl
     // spells that care about the colors of mana spent (Converge, Sunburst, Adamant) are left to the player (#477)
     const stackCard = payingFor ? view?.stack?.[payingFor] : undefined;
     if (stackCard?.rules?.some((rule) => /\bconverge\b|colors? of mana spent|\bsunburst\b|\badamant\b/i.test(rule))) return;
+    // spend floating mana in the pool before tapping lands (e.g. after manually activating Cabal Coffers)
+    const poolToColor: Record<string, ManaTap['color']> = {
+      WHITE: 'W',
+      BLUE: 'U',
+      BLACK: 'B',
+      RED: 'R',
+      GREEN: 'G',
+      COLORLESS: 'C',
+    };
+    const floatingPool = POOL_MANA.filter(({ key, manaType }) => (me.player.manaPool?.[key] ?? 0) > 0 && interaction.clickable.has(poolId(manaType)));
+    if (floatingPool.length > 0 && costs.every((cost): cost is ManaCostParts => Boolean(cost))) {
+      const target = costs[0];
+      const exactColored = floatingPool.find(({ manaType }) => (target.colored[poolToColor[manaType]] ?? 0) > 0);
+      const genericColorless = target.generic > 0 ? floatingPool.find(({ manaType }) => manaType === 'COLORLESS') : undefined;
+      const genericAny = target.generic > 0 ? floatingPool[0] : undefined;
+      const chosenPool = exactColored ?? genericColorless ?? genericAny;
+      if (chosenPool) {
+        const tapId = poolId(chosenPool.manaType);
+        const timer = setTimeout(() => {
+          lastAsk.current = { text, tries: lastAsk.current?.text === text ? lastAsk.current.tries + 1 : 1 };
+          session.click(tapId);
+        }, TAP_DELAY_MS);
+        return () => clearTimeout(timer);
+      }
+    }
     const sources: ManaSource[] = [];
     for (const id of interaction.clickable.keys()) {
       const permanent = permanents.get(id);

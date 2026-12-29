@@ -185,4 +185,40 @@ describe('useAutoPay (#477)', () => {
     rerender({ state: askAbility });
     expect(respond).toHaveBeenCalledWith({ type: 'uuid', id: 'c' });
   });
+
+  test('spends floating pool mana before tapping lands (Cabal Coffers)', () => {
+    const swamp = {
+      id: 'swamp-1',
+      name: 'Swamp',
+      tapped: false,
+      cardTypes: ['LAND'],
+      subTypes: ['SWAMP'],
+      rules: ['({T}: Add {B}.)'],
+    } as unknown as PermanentView;
+    const poolBoard: PlayerBoard = {
+      isMe: true,
+      player: { playerId: 'me', graveyard: {}, manaPool: { black: 4 } },
+      front: [],
+      back: [{ key: 'swamp', lead: swamp, members: [swamp] }],
+    } as unknown as PlayerBoard;
+    const state: GameSessionState = {
+      playerId: 'me',
+      awaitingServer: false,
+      view: { myHand: {}, stack: {} },
+      interaction: {
+        mode: 'payMana',
+        clickable: new Map([
+          ['swamp-1', { type: 'uuid', id: 'swamp-1' }],
+          ['pool:BLACK', { type: 'mana', id: 'pool:BLACK' }],
+        ]),
+        prompt: { kind: 'playMana', text: 'Pay {2}{B}', message: 'Pay {2}{B}', isX: false },
+      },
+    } as unknown as GameSessionState;
+    const click = vi.fn();
+    const session = { click, respond: vi.fn() } as unknown as GameSession;
+
+    renderHook(() => useAutoPay(session, state, poolBoard, true));
+    vi.advanceTimersByTime(500);
+    expect(click).toHaveBeenCalledWith('pool:BLACK');
+  });
 });

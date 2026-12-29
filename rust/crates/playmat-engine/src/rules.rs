@@ -10301,7 +10301,11 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         o.last_exiled_with = if from == Zone::Exile { o.exiled_with.take() } else { None };
         o.zone = Zone::Stack;
         o.zcc += 1;
-        // counters on a card in exile (a hatchling counter) don't follow it to the stack (122.2)
+        // counters on a card in exile (a hatchling counter) don't follow it to the stack (122.2),
+        // but LKI keeps them for spend-any-mana effects like Tinybones, Bauble Burglar
+        if from == Zone::Exile {
+            o.lki_counters = o.counters.clone();
+        }
         o.counters.clear();
         o.on_adventure = false;
         o.mana_spent = 0;
@@ -38149,7 +38153,14 @@ fn apply_each_effect(
             EffectDef::CreateTokenControllerTargetEffect { token, amount, tapped } => {
                 let def = Arc::new(token.card());
                 token_image(game, token, source.0);
-                let to = objs.first().map(|o| game.obj(*o).controller);
+                let to = objs.first().map(|o| {
+                    let ob = game.obj(*o);
+                    if ob.zone == Zone::Battlefield {
+                        ob.controller
+                    } else {
+                        ob.lki_controller.unwrap_or(ob.controller)
+                    }
+                });
                 let each: Vec<Seat> = to
                     .into_iter()
                     .flat_map(|p| std::iter::repeat_n(p, *amount as usize * token_copies(game, p, &def)))
@@ -64578,5 +64589,152 @@ mod tests {
             pas.iter().any(|(id, _, kind, _)| *id == bolt && *kind == PlayKind::Cast),
             "discarded spell granted mayhem by Green Goblin must appear in playable_abilities(), got {pas:?}"
         );
+    }
+
+    #[test]
+    fn flawless_maneuver_free_when_controlling_commander() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let spell = game.create_obj(db.get("Flawless Maneuver").unwrap().clone(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(spell);
+        // No commander, no mana: cannot cast
+        assert!(alternative_cost(&game, 0, spell, &game.obj(spell).def).is_none());
+        assert!(!castable(&game, 0, spell, &game.obj(spell).def));
+        // Own commander on battlefield: free alternative cost applies
+        let cmd = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        game.obj_mut(cmd).is_commander = true;
+        Arc::make_mut(&mut game.battlefield).push(cmd);
+        assert!(alternative_cost(&game, 0, spell, &game.obj(spell).def).is_some());
+        assert!(castable(&game, 0, spell, &game.obj(spell).def));
+        // Stolen opponent commander also satisfies ControlACommander
+        game.player_mut(1).commanders.push(cmd);
+        game.obj_mut(cmd).owner = 1;
+        assert!(game.condition_holds(Some(&crate::card::Condition::ControlACommander), 0, spell));
+        assert!(!game.condition_holds(Some(&crate::card::Condition::ControlACommander), 1, spell));
+    }
+
+    #[test]
+    fn roaming_throne_chooses_type_and_doubles_trigger() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        struct PickElf;
+        impl Decider for PickElf {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Choice { .. } => Answer::Text("Elf".into()),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = PickElf;
+        let throne = game.create_obj(db.get("Roaming Throne").unwrap().clone(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(throne);
+        put_onto_battlefield(&mut game, &mut d, throne, 0);
+        assert_eq!(game.obj(throne).chosen_type.as_deref(), Some("Elf"));
+        assert!(game.has_subtype(throne, "Elf"), "Roaming Throne must gain chosen subtype Elf");
+        let elf = game.create_obj(db.get("Elvish Visionary").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(elf);
+        let fired = game.triggers([elf], |_, _, _, t| matches!(t, Trigger::Enters));
+        assert_eq!(fired.len(), 2, "Roaming Throne must double ETB trigger for another Elf you control");
+    }
+
+    #[test]
+    fn tinybones_exiled_stash_card_preserves_lki_counters_on_stack() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let tinybones = game.create_obj(db.get("Tinybones, Bauble Burglar").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(tinybones);
+        let card = game.create_obj(db.get("Divination").unwrap().clone(), 1, Zone::Exile);
+        Arc::make_mut(&mut game.exile).push(card);
+        game.obj_mut(card).counters.push(("stash".into(), 1));
+        assert!(spend_as_any_color(&game, 0, Some(card), card), "stash card must allow any-color mana in exile");
+        // Move to stack with red mana only
+        game.player_mut(0).mana_pool.colored[3] = 3; // RRR
+        struct PayMana;
+        impl Decider for PayMana {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::PlayMana { .. } => Answer::Stop,
+                    _ => Answer::Bool(true),
+                }
+            }
+        }
+        let mut d = PayMana;
+        let _ = cast_paying(&mut game, &mut d, 0, card, false);
+        assert_eq!(game.obj(card).zone, Zone::Stack);
+        assert!(
+            game.obj(card).lki_counters.iter().any(|(n, c)| n == "stash" && *c > 0),
+            "cast_paying must preserve exile counters in lki_counters"
+        );
+        assert!(
+            spend_as_any_color(&game, 0, Some(card), card),
+            "Tinybones spend-any-mana must stay active on the stack via lki_counters"
+        );
+    }
+
+    #[test]
+    fn secure_the_scene_gives_token_to_exiled_permanents_controller_not_owner() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        // Creature owned by seat 0, controlled by seat 1 (e.g. reanimated by seat 1)
+        let stolen = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        game.obj_mut(stolen).controller = 1;
+        Arc::make_mut(&mut game.battlefield).push(stolen);
+        let secure = db.get("Secure the Scene").unwrap().clone();
+        let spell = game.create_obj(secure.clone(), 0, Zone::Stack);
+        let mut item = StackItem::spell(spell, 0);
+        item.targets = vec![vec![Target::Obj(stolen)]];
+        let zcc = game.obj(spell).zcc;
+        apply_effects(&mut game, &mut Passer, &item, &secure.spell.effects, &item.targets, (spell, zcc));
+        let soldier_owners: Vec<Seat> = game
+            .battlefield
+            .iter()
+            .filter(|&&id| game.obj(id).def.name.contains("Soldier"))
+            .map(|&id| game.obj(id).controller)
+            .collect();
+        assert_eq!(soldier_owners, vec![1], "1/1 Soldier token must go to seat 1 (exiled creature's controller)");
+    }
+
+    #[test]
+    fn emeritus_of_woe_prepared_spell_is_playable_and_castable() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let card = game.create_obj(db.get("Emeritus of Woe").unwrap().clone(), 0, Zone::Hand);
+        game.player_mut(0).hand.push(card);
+        put_onto_battlefield(&mut game, &mut Passer, card, 0);
+        let copy = game.obj(card).prepared_copy.expect("Emeritus of Woe must enter prepared");
+        assert!(
+            game.obj(copy).def.abilities.contains(&AbilityDef::SpellAbility),
+            "prepared copy must carry SpellAbility"
+        );
+        game.player_mut(0).mana_pool.colored[2] = 2; // BB for {1}{B} Demonic Tutor
+        let pas = playable_abilities(&game, 0);
+        assert!(
+            pas.iter().any(|(id, _, kind, _)| *id == copy && *kind == PlayKind::Cast),
+            "prepared Demonic Tutor copy must appear in playable_abilities(), got {pas:?}"
+        );
+        let view = crate::view::game_view(&game, 0, &["A", "B"]);
+        let can_play = view["canPlayObjects"].to_string();
+        assert!(can_play.contains("Demonic Tutor"), "canPlayObjects must expose Demonic Tutor: {can_play}");
     }
 }

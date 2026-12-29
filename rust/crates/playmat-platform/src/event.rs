@@ -7,8 +7,8 @@
 
 use crate::catalog::Catalog;
 use crate::limited::{
-    auto_build_limited_deck, bot_pick_index, generate_booster, generate_cube_packs, BoosterSetInfo, LimitedCard,
-    SeededRng,
+    auto_build_limited_deck, bot_pick_index, generate_booster, generate_cube_packs, limited_pool_to_deck_view,
+    BoosterSetInfo, LimitedCard, SeededRng,
 };
 use playmat_protocol::handlers::Caller;
 use playmat_protocol::jsonrpc::{Outcome, Request, INVALID_PARAMS};
@@ -1420,12 +1420,11 @@ impl EventManager {
                                 method: "CONSTRUCT".into(),
                                 object_id: t.table_id.clone(),
                                 data: json!({
+                                    "currentTableId": t.table_id,
                                     "tableId": t.table_id,
+                                    "time": t.construct_secs,
                                     "timeout": t.construct_secs,
-                                    "deck": {
-                                        "cards": [],
-                                        "sideboard": p.pool.iter().map(LimitedCard::deck_entry_json).collect::<Vec<_>>(),
-                                    }
+                                    "deck": limited_pool_to_deck_view(&p.pool),
                                 }),
                             });
                         }
@@ -1626,12 +1625,11 @@ impl EventManager {
                     method: "CONSTRUCT".into(),
                     object_id: table_id.clone(),
                     data: json!({
+                        "currentTableId": table_id,
                         "tableId": table_id,
+                        "time": construct_secs,
                         "timeout": construct_secs,
-                        "deck": {
-                            "cards": [],
-                            "sideboard": p.pool.iter().map(LimitedCard::deck_entry_json).collect::<Vec<_>>(),
-                        }
+                        "deck": limited_pool_to_deck_view(&p.pool),
                     }),
                 });
             }

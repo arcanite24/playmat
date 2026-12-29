@@ -158,12 +158,15 @@ services:
     depends_on:
       xmage:
         condition: service_healthy
+      imgcache:
+        condition: service_healthy
     restart: unless-stopped
 
   # Caching proxy for Scryfall card pictures and lookups, served under /img by Caddy (imgcache.conf.template)
   imgcache:
     image: nginx:1.30.5-alpine
     environment:
+      IMGCACHE_IMAGES_MAX_SIZE: ${IMGCACHE_IMAGES_MAX_SIZE:-20g}
       IMGCACHE_API_MAX_SIZE: ${IMGCACHE_API_MAX_SIZE:-1g}
       IMGCACHE_API_RATE: ${IMGCACHE_API_RATE:-10r/s}
       IMGCACHE_API_BURST: ${IMGCACHE_API_BURST:-20}
@@ -180,7 +183,7 @@ services:
     networks:
       - xmage
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
       interval: 30s
       timeout: 5s
       retries: 3

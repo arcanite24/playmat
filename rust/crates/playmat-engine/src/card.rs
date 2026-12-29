@@ -2829,7 +2829,9 @@ pub enum Condition {
     Flipped,
     /// `TwoOrMoreOpponentsCondition`: you have two or more opponents still in the game
     TwoOrMoreOpponents,
-    /// `ControlACommanderCondition` / legacy always-false placeholder
+    /// `ControlACommanderCondition`: you control a commander on the battlefield (yours or an opponent's)
+    ControlACommander,
+    /// legacy always-false placeholder
     Never,
     /// `OpponentControlsMoreCondition`: an opponent controls more permanents of the filter than you
     OpponentControlsMore {
@@ -12440,7 +12442,13 @@ impl CardDef {
             aftermath: json.aftermath,
             fused: json.fused,
             prepare: match json.prepare {
-                Some(a) => Some(Arc::new(CardDef::from_json(*a)?)),
+                Some(a) => {
+                    let mut def = CardDef::from_json(*a)?;
+                    if !def.abilities.contains(&AbilityDef::SpellAbility) {
+                        def.abilities.insert(0, AbilityDef::SpellAbility);
+                    }
+                    Some(Arc::new(def))
+                }
                 None => None,
             },
             room: json.room.into_iter().map(|h| CardDef::from_json(h).map(Arc::new)).collect::<Result<_, _>>()?,

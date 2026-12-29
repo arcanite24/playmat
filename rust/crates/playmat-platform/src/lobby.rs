@@ -3,6 +3,7 @@
 //! player stats (`db/user_stats.db`), and the 26 `Lobby` RPCs.
 
 use crate::event::EventManager;
+use crate::limited::deck_lists_to_deck_view;
 use crate::session::{now_ms, SessionManager};
 use playmat_protocol::handlers::Caller;
 use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
@@ -795,7 +796,9 @@ impl LobbyManager {
                     if !is_ai_player_type(&seat.player_type) {
                         if let Some(name) = seat.player_name.as_deref() {
                             table.pending_sideboard.insert(name.to_lowercase());
-                            let deck_val = seat.deck.clone().unwrap_or_else(|| json!({"cards": [], "sideboard": []}));
+                            let deck_val = deck_lists_to_deck_view(
+                                seat.deck.as_ref().unwrap_or(&json!({"cards": [], "sideboard": []})),
+                            );
                             sideboard_pushes.push((
                                 name.to_string(),
                                 json!({
@@ -1939,12 +1942,19 @@ fn parse_match_buffer_time(raw: &str) -> u64 {
 }
 
 fn extract_cards_and_printings(deck: Option<&Value>, field: &str) -> (Vec<String>, Vec<String>) {
-    let Some(arr) = deck.and_then(|d| d.get(field)).and_then(Value::as_array) else {
+    let Some(val) = deck.and_then(|d| d.get(field)) else {
         return (Vec::new(), Vec::new());
     };
     let mut names = Vec::new();
     let mut printings = Vec::new();
-    for item in arr {
+    let iter_items: Vec<&Value> = if let Some(arr) = val.as_array() {
+        arr.iter().collect()
+    } else if let Some(map) = val.as_object() {
+        map.values().collect()
+    } else {
+        return (Vec::new(), Vec::new());
+    };
+    for item in iter_items {
         if let Some(s) = item.as_str() {
             let trimmed = s.trim();
             if !trimmed.is_empty() {
@@ -1959,7 +1969,12 @@ fn extract_cards_and_printings(deck: Option<&Value>, field: &str) -> (Vec<String
             .or_else(|| item.get("name").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()))
         {
             let qty = item.get("amount").or_else(|| item.get("quantity")).and_then(Value::as_u64).unwrap_or(1) as usize;
-            let set_code = item.get("setCode").and_then(Value::as_str).unwrap_or("").trim();
+            let set_code = item
+                .get("setCode")
+                .and_then(Value::as_str)
+                .or_else(|| item.get("expansionSetCode").and_then(Value::as_str))
+                .unwrap_or("")
+                .trim();
             let card_number = item.get("cardNumber").and_then(Value::as_str).unwrap_or("").trim();
             let printing = if !set_code.is_empty() && !card_number.is_empty() {
                 format!("{set_code}:{card_number}")
@@ -2513,6 +2528,13 @@ mod tests {
         let (names, printings) = extract_cards_and_printings(Some(&deck), "cards");
         assert_eq!(names, vec!["Mountain", "Plains", "Plains"]);
         assert_eq!(printings, vec!["FDN:279", "", ""]);
+
+        let view_deck = deck_lists_to_deck_view(&json!({
+            "cards": [{"cardName": "Mountain", "setCode": "FDN", "cardNumber": "279", "amount": 2}]
+        }));
+        let (v_names, v_printings) = extract_cards_and_printings(Some(&view_deck), "cards");
+        assert_eq!(v_names, vec!["Mountain", "Mountain"]);
+        assert_eq!(v_printings, vec!["FDN:279", "FDN:279"]);
     }
 
     #[tokio::test]

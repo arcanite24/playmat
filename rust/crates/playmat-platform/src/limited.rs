@@ -2,8 +2,9 @@
 //! and automatic 40-card Limited deck construction (Stage 2C).
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Metadata for an expansion set's booster layout (exported from `ExpansionSet` in `catalog.sqlite` v5).
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -75,6 +76,95 @@ impl LimitedCard {
             "quantity": 1,
         })
     }
+
+    pub fn simple_card_view(&self, id: &str) -> Value {
+        json!({
+            "id": id,
+            "name": self.name,
+            "displayName": self.name,
+            "expansionSetCode": self.set_code,
+            "cardNumber": self.card_number,
+        })
+    }
+}
+
+static DECK_VIEW_SEQ: AtomicU64 = AtomicU64::new(1);
+
+fn next_deck_view_id() -> String {
+    let seq = DECK_VIEW_SEQ.fetch_add(1, Ordering::Relaxed);
+    let mut rng = SeededRng::new(seq.wrapping_mul(0x9E37_79B9_7F4A_7C15).wrapping_add(0x517C_C1B7_2722_0A95));
+    rng.next_uuid()
+}
+
+/// Converts a Limited pool into the Java `DeckView` JSON shape expected by `BuildScreen.tsx`.
+pub fn limited_pool_to_deck_view(pool: &[LimitedCard]) -> Value {
+    let mut sideboard = Map::new();
+    for c in pool {
+        let id = if c.id.is_empty() { next_deck_view_id() } else { c.id.clone() };
+        sideboard.insert(id.clone(), c.simple_card_view(&id));
+    }
+    json!({
+        "cards": {},
+        "sideboard": Value::Object(sideboard),
+    })
+}
+
+fn deck_array_to_view_map(entries: Option<&Value>) -> Value {
+    let Some(val) = entries else {
+        return Value::Object(Map::new());
+    };
+    if val.is_object() {
+        return val.clone();
+    }
+    let Some(arr) = val.as_array() else {
+        return Value::Object(Map::new());
+    };
+    let mut map = Map::new();
+    for item in arr {
+        let Some(name) = item
+            .get("cardName")
+            .and_then(Value::as_str)
+            .or_else(|| item.get("name").and_then(Value::as_str))
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        let set_code = item
+            .get("setCode")
+            .and_then(Value::as_str)
+            .or_else(|| item.get("expansionSetCode").and_then(Value::as_str))
+            .unwrap_or("")
+            .trim();
+        let card_number = item.get("cardNumber").and_then(Value::as_str).unwrap_or("").trim();
+        let qty =
+            item.get("amount").or_else(|| item.get("quantity")).and_then(Value::as_u64).unwrap_or(1).clamp(1, 100);
+        for _ in 0..qty {
+            let id = next_deck_view_id();
+            map.insert(
+                id.clone(),
+                json!({
+                    "id": id,
+                    "name": name,
+                    "displayName": name,
+                    "expansionSetCode": set_code,
+                    "cardNumber": card_number,
+                }),
+            );
+        }
+    }
+    Value::Object(map)
+}
+
+/// Converts raw `DeckCardLists` JSON (`cards`/`sideboard` arrays) into `DeckView` maps keyed by UUID.
+pub fn deck_lists_to_deck_view(deck: &Value) -> Value {
+    let mut out = Map::new();
+    if let Some(name) = deck.get("name") {
+        out.insert("name".into(), name.clone());
+    }
+    out.insert("cards".into(), deck_array_to_view_map(deck.get("cards")));
+    out.insert("sideboard".into(), deck_array_to_view_map(deck.get("sideboard")));
+    Value::Object(out)
 }
 
 /// Deterministic SplitMix64 PRNG so booster/cube/draft seeds are reproducible across runs.
@@ -384,29 +474,14 @@ pub fn is_basic_land_name(name: &str) -> bool {
     )
 }
 
-/// Builds a 40-card Limited deck (23 best playables in top 2 colors + 17 proportional basic lands).
-pub fn auto_build_limited_deck(pool: &[LimitedCard], set_code: &str, rng: &mut SeededRng) -> BuiltLimitedDeck {
-    let nonbasics: Vec<&LimitedCard> = pool.iter().filter(|c| !is_basic_land_name(&c.name)).collect();
-    // Evaluate all 10 two-color pairs to pick the deepest playable pair
-    let mut best_pair = (0usize, 1usize);
-    let mut best_pair_score = f64::NEG_INFINITY;
-    for a in 0..5 {
-        for b in (a + 1)..5 {
-            let mask = (1u8 << a) | (1u8 << b);
-            let mut scores: Vec<f64> = nonbasics
-                .iter()
-                .filter(|c| !c.is_land && (c.colors == 0 || (c.colors & !mask) == 0))
-                .map(|c| score_draft_pick(c, &[]))
-                .collect();
-            scores.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
-            let s: f64 = scores.into_iter().take(23).sum();
-            if s > best_pair_score {
-                best_pair_score = s;
-                best_pair = (a, b);
-            }
-        }
-    }
-    let mask = (1u8 << best_pair.0) | (1u8 << best_pair.1);
+/// Builds a 40-card Limited deck for a specific two-color pair `(a, b)` where indices are 0..5 for WUBRG.
+pub fn build_pair_limited_deck(
+    pool: &[LimitedCard],
+    pair: (usize, usize),
+    set_code: &str,
+    rng: &mut SeededRng,
+) -> BuiltLimitedDeck {
+    let mask = (1u8 << pair.0) | (1u8 << pair.1);
     let mut candidates: Vec<(usize, f64)> = pool
         .iter()
         .enumerate()
@@ -416,7 +491,6 @@ pub fn auto_build_limited_deck(pool: &[LimitedCard], set_code: &str, rng: &mut S
     candidates.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
 
     let mut chosen_indices: HashSet<usize> = candidates.into_iter().take(23).map(|(i, _)| i).collect();
-    // If fewer than 23 cards in top 2 colors, fill remaining spells from highest-scoring remaining cards
     if chosen_indices.len() < 23 {
         let mut extras: Vec<(usize, f64)> = pool
             .iter()
@@ -446,13 +520,12 @@ pub fn auto_build_limited_deck(pool: &[LimitedCard], set_code: &str, rng: &mut S
         }
     }
 
-    // Fill up to 40 cards with proportional basic lands
     let lands_needed = 40usize.saturating_sub(main.len());
     let total_w: usize = pip_weight.iter().sum();
     let mut land_counts: HashMap<&'static str, usize> = HashMap::new();
     if total_w == 0 {
-        land_counts.insert(BASIC_LANDS[best_pair.0].1, lands_needed / 2);
-        land_counts.insert(BASIC_LANDS[best_pair.1].1, lands_needed - lands_needed / 2);
+        land_counts.insert(BASIC_LANDS[pair.0].1, lands_needed / 2);
+        land_counts.insert(BASIC_LANDS[pair.1].1, lands_needed - lands_needed / 2);
     } else {
         let mut assigned = 0usize;
         let mut active_colors: Vec<(usize, usize)> =
@@ -490,6 +563,35 @@ pub fn auto_build_limited_deck(pool: &[LimitedCard], set_code: &str, rng: &mut S
         }
     }
     BuiltLimitedDeck { main, sideboard }
+}
+
+/// Returns the ranked two-color pairs `(pair_indices, label, score)` for a Limited pool.
+pub fn rank_color_pairs(pool: &[LimitedCard]) -> Vec<((usize, usize), String, f64)> {
+    const LETTERS: [char; 5] = ['W', 'U', 'B', 'R', 'G'];
+    let nonbasics: Vec<&LimitedCard> = pool.iter().filter(|c| !is_basic_land_name(&c.name)).collect();
+    let mut ranked = Vec::with_capacity(10);
+    for (a, &la) in LETTERS.iter().enumerate() {
+        for (b, &lb) in LETTERS.iter().enumerate().skip(a + 1) {
+            let mask = (1u8 << a) | (1u8 << b);
+            let mut scores: Vec<f64> = nonbasics
+                .iter()
+                .filter(|c| !c.is_land && (c.colors == 0 || (c.colors & !mask) == 0))
+                .map(|c| score_draft_pick(c, &[]))
+                .collect();
+            scores.sort_by(|x, y| y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal));
+            let s: f64 = scores.into_iter().take(23).sum();
+            let label = format!("{la}{lb}");
+            ranked.push(((a, b), label, s));
+        }
+    }
+    ranked.sort_by(|x, y| y.2.partial_cmp(&x.2).unwrap_or(std::cmp::Ordering::Equal));
+    ranked
+}
+
+/// Builds a 40-card Limited deck (23 best playables in top 2 colors + 17 proportional basic lands).
+pub fn auto_build_limited_deck(pool: &[LimitedCard], set_code: &str, rng: &mut SeededRng) -> BuiltLimitedDeck {
+    let best_pair = rank_color_pairs(pool).first().map(|(pair, _, _)| *pair).unwrap_or((0, 1));
+    build_pair_limited_deck(pool, best_pair, set_code, rng)
 }
 
 #[cfg(test)]
@@ -634,5 +736,40 @@ mod tests {
             },
         ];
         assert_eq!(bot_pick_index(&pack, &picked), 1);
+    }
+
+    #[test]
+    fn deck_view_helpers_expand_quantities_with_unique_uuids() {
+        let pool = vec![LimitedCard {
+            id: "card-1".into(),
+            name: "Shock".into(),
+            set_code: "M21".into(),
+            card_number: "159".into(),
+            rarity: "COMMON".into(),
+            mana_value: 1,
+            colors: 8,
+            is_land: false,
+            is_creature: false,
+        }];
+        let pv = limited_pool_to_deck_view(&pool);
+        assert_eq!(pv["sideboard"]["card-1"]["name"], "Shock");
+        assert_eq!(pv["sideboard"]["card-1"]["expansionSetCode"], "M21");
+        assert_eq!(pv["sideboard"]["card-1"]["cardNumber"], "159");
+        assert_eq!(pv["cards"].as_object().unwrap().len(), 0);
+
+        let raw = json!({
+            "cards": [{"cardName": "Mountain", "setCode": "FDN", "cardNumber": "279", "amount": 2}],
+            "sideboard": [{"cardName": "Abrade", "setCode": "FDN", "cardNumber": "188", "quantity": 1}]
+        });
+        let dv = deck_lists_to_deck_view(&raw);
+        let cards_map = dv["cards"].as_object().unwrap();
+        let sb_map = dv["sideboard"].as_object().unwrap();
+        assert_eq!(cards_map.len(), 2);
+        assert_eq!(sb_map.len(), 1);
+        for (k, v) in cards_map {
+            assert_eq!(v["id"], k.as_str());
+            assert_eq!(v["name"], "Mountain");
+            assert_eq!(v["expansionSetCode"], "FDN");
+        }
     }
 }
