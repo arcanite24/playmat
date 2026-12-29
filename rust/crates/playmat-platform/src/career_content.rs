@@ -39,18 +39,24 @@ pub fn resolve_career_dir() -> Option<PathBuf> {
             }
         }
     }
-    let candidates = ["data/career", "Mage.Server/src/main/resources/career"];
-    let cwd = std::env::current_dir().ok()?;
-    for rel in candidates {
-        let mut dir = Some(cwd.as_path());
-        for _ in 0..5 {
-            let Some(base) = dir else { break };
-            let candidate = base.join(rel);
-            if candidate.join("opponents.json").is_file() || candidate.join("levels.json").is_file() {
-                return Some(candidate);
+    let candidates = ["data/career", "career-content", "Mage.Server/src/main/resources/career"];
+    let cwd = std::env::current_dir().ok();
+    if let Some(cwd) = cwd.as_deref() {
+        for rel in candidates {
+            let mut dir = Some(cwd);
+            for _ in 0..5 {
+                let Some(base) = dir else { break };
+                let candidate = base.join(rel);
+                if candidate.join("opponents.json").is_file() || candidate.join("levels.json").is_file() {
+                    return Some(candidate);
+                }
+                dir = base.parent();
             }
-            dir = base.parent();
         }
+    }
+    let deployed = PathBuf::from("/opt/xmage/career-content");
+    if deployed.join("opponents.json").is_file() || deployed.join("levels.json").is_file() {
+        return Some(deployed);
     }
     None
 }

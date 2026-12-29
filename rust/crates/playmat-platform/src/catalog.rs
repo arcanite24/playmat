@@ -615,6 +615,11 @@ impl Catalog {
     /// returning explicit domain error messages for unknown formats or unknown cards instead of declining.
     pub async fn validate(&self, deck_type: &str, deck: &Value) -> anyhow::Result<Result<Value, String>> {
         use crate::validate::{deck_lists, Card};
+        let deck_type = match deck_type {
+            "Constructed - Commander" => "Variant Magic - Commander",
+            "Constructed - Brawl" => "Variant Magic - Brawl",
+            other => other,
+        };
         let Some(format) = self.formats.get(deck_type) else {
             return Ok(Err(format!("Unknown deck type: {deck_type}")));
         };
@@ -623,7 +628,7 @@ impl Catalog {
         };
         // `Deck.load`: each copy, the printing a set and number name, else the one preferred for the name
         let mut total = 0usize;
-        let mut wanted: Vec<(bool, i64, String)> = Vec::new();
+        let mut wanted: Vec<(bool, i64, Option<usize>, String)> = Vec::new();
         let mut keys: Vec<(String, String)> = Vec::new();
         let mut names: Vec<String> = Vec::new();
         for (sideboard, list) in [(false, &main), (true, &side)] {
@@ -635,6 +640,15 @@ impl Catalog {
                     let set = entry.set_code.as_deref().unwrap_or("");
                     let number = entry.number.as_deref().unwrap_or("");
                     if !set.is_empty() && !number.is_empty() {
+                        let fallback_idx = entry
+                            .name
+                            .as_deref()
+                            .map(str::trim)
+                            .filter(|n| !n.is_empty())
+                            .map(|n| {
+                                names.push(lower(n));
+                                names.len() - 1
+                            });
                         let label = entry
                             .name
                             .as_deref()
@@ -642,13 +656,13 @@ impl Catalog {
                             .map(|n| format!("{n} [{set}:{number}]"))
                             .unwrap_or_else(|| format!("[{set}:{number}]"));
                         keys.push((lower(set), lower(number)));
-                        wanted.push((sideboard, -(keys.len() as i64), label));
+                        wanted.push((sideboard, -(keys.len() as i64), fallback_idx, label));
                     } else {
                         let Some(name) = entry.name.as_deref().filter(|n| !n.trim().is_empty()) else {
                             return Ok(Err("Deck contains a card without a name".into()));
                         };
                         names.push(lower(name));
-                        wanted.push((sideboard, names.len() as i64, name.to_string()));
+                        wanted.push((sideboard, names.len() as i64, None, name.to_string()));
                     }
                     total += 1;
                 }
@@ -663,9 +677,11 @@ impl Catalog {
         unique_names.dedup();
         let preferred = self.names(&unique_names, 2).await?;
         let mut ids = Vec::with_capacity(wanted.len());
-        for (sideboard, at, label) in &wanted {
+        for (sideboard, at, fallback_idx, label) in &wanted {
             let id = if *at < 0 {
-                exact.get(&keys[(-at - 1) as usize]).copied()
+                exact.get(&keys[(-at - 1) as usize]).copied().or_else(|| {
+                    fallback_idx.and_then(|fi| preferred.get(&names[fi]).and_then(|found| found.first()).map(|(id, _)| *id))
+                })
             } else {
                 preferred.get(&names[(*at - 1) as usize]).and_then(|found| found.first()).map(|(id, _)| *id)
             };
@@ -793,11 +809,15 @@ impl Catalog {
             None => return Ok(Err(format!("Unsupported deck format: {deck_type}"))),
         };
         if let Some(engine) = self.engine_cards.read().unwrap().clone() {
+            let engine_lower: HashSet<String> = engine.iter().map(|n| n.to_lowercase()).collect();
             let mut missing = Vec::new();
             let mut seen = HashSet::new();
             for card in cards.iter().chain(&sideboard) {
                 let in_engine = engine.contains(&card.name)
-                    || card.name.split_once(" // ").is_some_and(|(front, _)| engine.contains(front));
+                    || engine_lower.contains(&card.name.to_lowercase())
+                    || card.name.split_once(" // ").is_some_and(|(front, _)| {
+                        engine.contains(front) || engine_lower.contains(&front.to_lowercase())
+                    });
                 if !in_engine && seen.insert(card.name.clone()) {
                     missing.push(card.name.clone());
                 }

@@ -824,6 +824,70 @@ impl AdminStores {
                     .execute(&mut *db)
                     .await?;
                 }
+                // Persist the chosen starter deck in career_decks so later precon purchases never hide or replace it.
+                let starter_meta = known.as_array().into_iter().flatten().find(|s| s["id"] == json!(starter));
+                let starter_name =
+                    starter_meta.and_then(|s| s["name"].as_str()).unwrap_or(starter.as_str()).to_string();
+                let starter_format = if is_commander { "Variant Magic - Commander" } else { "Constructed - Freeform" };
+                let mut main_cards = Vec::new();
+                let mut side_cards = Vec::new();
+                for card in cards {
+                    let entry = json!({
+                        "cardName": card["name"],
+                        "setCode": card["setCode"],
+                        "cardNumber": card["cardNumber"],
+                        "amount": card["amount"],
+                    });
+                    if card["sideboard"].as_bool().unwrap_or(false) {
+                        side_cards.push(entry);
+                    } else {
+                        main_cards.push(entry);
+                    }
+                }
+                let deck_json = json!({
+                    "name": starter_name,
+                    "cards": main_cards,
+                    "sideboard": side_cards,
+                });
+                let source = format!("starter:{starter}");
+                let _ = sqlx::query(
+                    "CREATE TABLE IF NOT EXISTS career_decks (user TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, \
+                     deck TEXT NOT NULL, source TEXT, active INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL, \
+                     format TEXT NOT NULL DEFAULT 'Constructed - Freeform', PRIMARY KEY (user, id))",
+                )
+                .execute(&mut *db)
+                .await;
+                let has_row: i64 =
+                    sqlx::query_scalar("SELECT COUNT(*) FROM career_decks WHERE user = ? AND source = ?")
+                        .bind(&user)
+                        .bind(&source)
+                        .fetch_one(&mut *db)
+                        .await
+                        .unwrap_or(0);
+                if has_row == 0 {
+                    let has_active: i64 =
+                        sqlx::query_scalar("SELECT COUNT(*) FROM career_decks WHERE user = ? AND active = 1")
+                            .bind(&user)
+                            .fetch_one(&mut *db)
+                            .await
+                            .unwrap_or(0);
+                    let active = i64::from(has_active == 0);
+                    let deck_id = uuid::Uuid::new_v4().to_string();
+                    let _ = sqlx::query(
+                        "INSERT INTO career_decks (user, id, name, deck, source, active, updated, format) \
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                    )
+                    .bind(&user)
+                    .bind(&deck_id)
+                    .bind(&starter_name)
+                    .bind(deck_json.to_string())
+                    .bind(&source)
+                    .bind(active)
+                    .bind(crate::admin::now_millis())
+                    .bind(starter_format)
+                    .execute(&mut *db)
+                    .await;
+                }
                 Ok(profile(db, &user, content).await?.unwrap_or(Value::Null))
             }
             "careerSaveDeck" => {

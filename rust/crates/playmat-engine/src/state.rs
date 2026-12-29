@@ -8082,6 +8082,7 @@ impl Game {
                     })
             }
             Condition::Flipped => self.obj(source).zone == Zone::Battlefield && self.obj(source).flipped,
+            Condition::TwoOrMoreOpponents => self.opponents_of(you).len() >= 2,
             Condition::Never => false,
             Condition::MyTurn => self.active == Some(you),
             Condition::MyMainPhase => {
@@ -8131,17 +8132,20 @@ impl Game {
             Condition::Solved => self.obj(source).zone == Zone::Battlefield && self.obj(source).solved,
             Condition::SourceEnteredThisTurn => self.obj(source).entered_turn == self.turn,
             Condition::StartingTown => self.active == Some(you) && self.turn.div_ceil(self.seats() as u32) <= 3,
-            Condition::LifeCompare { who, cmp, n } => (0..self.seats())
-                .filter(|s| {
-                    if who == "active" {
-                        self.active == Some(*s)
-                    } else if who == "you" {
-                        *s == you
-                    } else {
-                        *s != you
-                    }
-                })
-                .any(|s| cmp.holds(self.player(s).life, *n)),
+            Condition::LifeCompare { who, cmp, n, from_starting } => {
+                let threshold = if *from_starting { self.starting_life + *n } else { *n };
+                (0..self.seats())
+                    .filter(|s| {
+                        if who == "active" {
+                            self.active == Some(*s)
+                        } else if who == "you" {
+                            *s == you
+                        } else {
+                            *s != you
+                        }
+                    })
+                    .any(|s| cmp.holds(self.player(s).life, threshold))
+            }
             Condition::Suspended => self.obj(source).suspended && self.obj(source).zone == Zone::Exile,
             Condition::TopLibraryCardType { card_type } => {
                 self.player(you).library.first().is_some_and(|c| self.has_type(*c, *card_type))
@@ -8351,6 +8355,175 @@ impl Game {
                     && matches!(ability, AbilityDef::ProtectionAbility { filter, .. }
                         if self.filter_matches(filter, seat, Some(*src), source))
             })
+    }
+
+    /// All active `LandwalkAbility` filters on `id`, covering printed, granted, and static grants (e.g.
+    /// `Trailblazer's Boots` granting nonbasic landwalk).
+    pub fn landwalk_filters(&self, id: ObjId) -> Vec<Filter> {
+        let o = self.obj(id);
+        let mut out = Vec::new();
+        let is_lost = |ability: &AbilityDef| -> bool {
+            if o.zone == Zone::Battlefield && self.land_loses_non_mana_abilities(id) {
+                return true;
+            }
+            if !self.lost_until_eot.is_empty()
+                && self
+                    .lost_until_eot
+                    .iter()
+                    .any(|(x, z, a, t)| *x == id && *z == o.zcc && a == ability && *t == self.turn)
+            {
+                return true;
+            }
+            if !self.lost_until_turn_of.is_empty()
+                && self.lost_until_turn_of.iter().any(|(x, z, a, _)| *x == id && *z == o.zcc && a == ability)
+            {
+                return true;
+            }
+            if !self.lost_while_on_bf.is_empty()
+                && self.lost_while_on_bf.iter().any(|(x, z, a)| *x == id && *z == o.zcc && a == ability)
+            {
+                return true;
+            }
+            false
+        };
+        let mut push_unique = |f: &Filter, ab: &AbilityDef| {
+            if !is_lost(ab) && !out.contains(f) {
+                out.push(f.clone());
+            }
+        };
+        let lost_all = o.zone == Zone::Battlefield
+            && (o.lost_all != 0
+                || o.lost_abilities.as_ref().is_some_and(|(s, z, _)| {
+                    let a = self.obj(*s);
+                    a.zcc == *z && a.zone == Zone::Battlefield && self.attached(*s) == Some(id)
+                }));
+        if !lost_all {
+            for ab in &o.def.abilities {
+                if let AbilityDef::LandwalkAbility { filter, .. } = ab {
+                    push_unique(filter, ab);
+                }
+            }
+        }
+        if o.zone != Zone::Battlefield {
+            return out;
+        }
+        for g in self.grants.iter().chain(self.grants_eoc.iter()).chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
+        {
+            if g.target == id && g.zcc == o.zcc {
+                if let AbilityDef::LandwalkAbility { filter, .. } = &g.ability {
+                    push_unique(filter, &g.ability);
+                }
+            }
+        }
+        for (src, src_zcc, tgt, tgt_zcc, ab) in &self.while_tapped_grants {
+            if *tgt == id
+                && *tgt_zcc == o.zcc
+                && self.obj(*src).zone == Zone::Battlefield
+                && self.obj(*src).zcc == *src_zcc
+                && self.obj(*src).tapped
+            {
+                if let AbilityDef::LandwalkAbility { filter, .. } = ab {
+                    push_unique(filter, ab);
+                }
+            }
+        }
+        let lost_at = self.abilities_lost_at(id);
+        let collect_static = |e: &EffectDef, src: ObjId, you: Seat, out_filters: &mut Vec<Filter>| {
+            fn walk(
+                g: &Game,
+                e: &EffectDef,
+                src: ObjId,
+                you: Seat,
+                id: ObjId,
+                is_lost: &dyn Fn(&AbilityDef) -> bool,
+                out_filters: &mut Vec<Filter>,
+            ) {
+                match e {
+                    EffectDef::GainAbilityAllEffect { ability: given, filter, exclude_source, .. } => {
+                        if let AbilityDef::LandwalkAbility { filter: lf, .. } = given.as_ref() {
+                            if !(*exclude_source && id == src)
+                                && g.filter_matches(filter, you, Some(src), id)
+                                && !is_lost(given)
+                                && !out_filters.contains(lf)
+                            {
+                                out_filters.push(lf.clone());
+                            }
+                        }
+                    }
+                    EffectDef::GainAbilityControlledEffect { ability: given, filter, exclude_source, .. } => {
+                        if let AbilityDef::LandwalkAbility { filter: lf, .. } = given.as_ref() {
+                            if !(*exclude_source && id == src)
+                                && g.obj(id).controller == you
+                                && g.filter_matches(filter, you, Some(src), id)
+                                && !is_lost(given)
+                                && !out_filters.contains(lf)
+                            {
+                                out_filters.push(lf.clone());
+                            }
+                        }
+                    }
+                    EffectDef::GainAbilitySourceEffect { ability: given, duration } => {
+                        if let AbilityDef::LandwalkAbility { filter: lf, .. } = given.as_ref() {
+                            if *duration != Duration::WhileOnStack
+                                && id == src
+                                && !is_lost(given)
+                                && !out_filters.contains(lf)
+                            {
+                                out_filters.push(lf.clone());
+                            }
+                        }
+                    }
+                    EffectDef::GainAbilityAttachedEffect { ability: given, .. } => {
+                        if let AbilityDef::LandwalkAbility { filter: lf, .. } = given.as_ref() {
+                            if g.attached(src) == Some(id) && !is_lost(given) && !out_filters.contains(lf) {
+                                out_filters.push(lf.clone());
+                            }
+                        }
+                    }
+                    EffectDef::GainAbilityPairedEffect { ability: given } => {
+                        if let AbilityDef::LandwalkAbility { filter: lf, .. } = given.as_ref() {
+                            let paired = g.obj(src).paired_with.is_some_and(|(other, oz)| {
+                                g.obj(other).zone == Zone::Battlefield
+                                    && g.obj(other).zcc == oz
+                                    && (id == src || id == other)
+                            });
+                            if paired && !is_lost(given) && !out_filters.contains(lf) {
+                                out_filters.push(lf.clone());
+                            }
+                        }
+                    }
+                    EffectDef::ConditionalContinuousEffect { effect, condition }
+                        if g.condition_holds(Some(condition), you, src) =>
+                    {
+                        walk(g, effect, src, you, id, is_lost, out_filters);
+                    }
+                    _ => {}
+                }
+            }
+            walk(self, e, src, you, id, &is_lost, out_filters);
+        };
+        for src in self.battlefield.iter().chain(self.command.iter()).chain(self.graveyard_statics.iter()) {
+            let s = self.obj(*src);
+            let in_gy = s.zone == Zone::Graveyard;
+            let ctrl = if in_gy { s.owner } else { s.controller };
+            if lost_at.is_some_and(|at| !in_gy && self.static_at(*src) < at) {
+                continue;
+            }
+            for a in &s.def.abilities {
+                if let AbilityDef::SimpleStaticAbility { effects, graveyard, .. } = a {
+                    if *graveyard != in_gy {
+                        continue;
+                    }
+                    if s.zone == Zone::Command && s.is_commander && !a.static_works_in_command_zone() {
+                        continue;
+                    }
+                    for e in effects {
+                        collect_static(e, *src, ctrl, &mut out);
+                    }
+                }
+            }
+        }
+        out
     }
 
     pub fn static_gives(&self, e: &EffectDef, src: ObjId, you: Seat, id: ObjId, ability: &AbilityDef) -> bool {

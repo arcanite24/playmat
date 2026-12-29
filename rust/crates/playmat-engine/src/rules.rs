@@ -4000,8 +4000,14 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                         }
                         let mayhem_at =
                             def.abilities.iter().position(|a| matches!(a, AbilityDef::MayhemAbility { .. }));
-                        if let Some(k) = mayhem_at.filter(|_| mayhem(game, seat, id).is_some()) {
-                            out.push((id, k, PlayKind::Other, None));
+                        if mayhem(game, seat, id).is_some() {
+                            if let Some(k) = mayhem_at {
+                                out.push((id, k, PlayKind::Other, None));
+                            } else if let Some(k) = index(def, &AbilityDef::SpellAbility) {
+                                out.push((id, k, PlayKind::Cast, None));
+                            } else {
+                                out.push((id, 0, PlayKind::Cast, None));
+                            }
                         }
                         let escape = def.abilities.iter().position(|a| matches!(a, AbilityDef::EscapeAbility { .. }));
                         if let Some(k) = escape.filter(|_| def.escape().is_some_and(|f| castable(game, seat, id, &f))) {
@@ -7658,9 +7664,15 @@ fn can_pay_extra(game: &Game, seat: Seat, cost: &ManaCost, extra: Vec<Vec<Mana>>
             return true;
         }
     } else {
-        // each such source with one of its abilities at a time, every combination
+        // each such source with one of its abilities at a time, capped so late-game Commander boards cannot hang
         let mut pick = vec![0usize; alternatives.len()];
+        let mut combos = 0usize;
+        const MAX_MANA_COMBOS: usize = 256;
         loop {
+            combos += 1;
+            if combos > MAX_MANA_COMBOS {
+                break;
+            }
             let chosen: Vec<(ObjId, usize)> =
                 alternatives.iter().zip(&pick).map(|((id, ks), p)| (*id, ks[*p])).collect();
             let outer = MANA_PICK.with(|f| std::mem::replace(&mut *f.borrow_mut(), chosen));
@@ -56615,16 +56627,13 @@ fn can_block_inner(game: &Game, blocker: ObjId, attacker: ObjId, check_tromo: bo
                 game.battlefield.iter().any(|l| game.obj(*l).controller == defender && game.has_subtype(*l, land))
             }
         })
-        || game.obj(attacker).def.abilities.iter().any(|a| match a {
-            AbilityDef::LandwalkAbility { filter, .. } => {
-                !can_block_landwalk(game, blocker, None) && {
-                    let defender = game.obj(blocker).controller;
-                    game.battlefield.iter().any(|l| {
-                        game.obj(*l).controller == defender && game.filter_matches(filter, defender, Some(attacker), *l)
-                    })
-                }
+        || game.landwalk_filters(attacker).iter().any(|filter| {
+            !can_block_landwalk(game, blocker, None) && {
+                let defender = game.obj(blocker).controller;
+                game.battlefield.iter().any(|l| {
+                    game.obj(*l).controller == defender && game.filter_matches(filter, defender, Some(attacker), *l)
+                })
             }
-            _ => false,
         })
         || game.protected_from(attacker, blocker)
     {
@@ -64463,5 +64472,111 @@ mod tests {
             &ManaCost::default(),
         ));
         assert_eq!(seen_choices.len(), 5, "expected 5 colors for Command Tower, got {seen_choices:?}");
+    }
+
+    #[test]
+    fn nonbasic_landwalk_works_printed_and_via_trailblazers_boots() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::DeclareBlockers);
+        let dryad = game.create_obj(db.get("Dryad Sophisticate").unwrap().clone(), 0, Zone::Battlefield);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        let blocker = game.create_obj(db.get("Runeclaw Bear").unwrap().clone(), 1, Zone::Battlefield);
+        let forest = game.create_obj(db.get("Forest").unwrap().clone(), 1, Zone::Battlefield);
+        let boots = game.create_obj(db.get("Trailblazer's Boots").unwrap().clone(), 0, Zone::Battlefield);
+        game.obj_mut(boots).attached_to = Some((bear, game.obj(bear).zcc));
+        Arc::make_mut(&mut game.battlefield).extend([dryad, bear, blocker, forest, boots]);
+
+        assert!(can_block(&game, blocker, dryad), "basic land alone should not stop Dryad Sophisticate");
+        assert!(can_block(&game, blocker, bear), "basic land alone should not stop Trailblazer's Boots");
+
+        let nonbasic = game.create_obj(db.get("Command Tower").unwrap().clone(), 1, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(nonbasic);
+        assert!(!can_block(&game, blocker, dryad), "nonbasic land must block Dryad Sophisticate");
+        assert!(!can_block(&game, blocker, bear), "nonbasic land must block Trailblazer's Boots");
+    }
+
+    #[test]
+    fn crowd_lands_enter_untapped_only_with_two_or_more_opponents() {
+        let db = crate::cards();
+        struct NoOp;
+        impl Decider for NoOp {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+        let mut d = NoOp;
+
+        // 2-player game (1 opponent): enters tapped.
+        let mut g2 = Game::new(2, 1);
+        let l2 = g2.create_obj(db.get("Luxury Suite").unwrap().clone(), 0, Zone::Hand);
+        g2.player_mut(0).hand.push(l2);
+        put_onto_battlefield(&mut g2, &mut d, l2, 0);
+        assert!(g2.obj(l2).tapped, "Luxury Suite must enter tapped with 1 opponent");
+
+        // 3-player game (2 opponents): enters untapped.
+        let mut g3 = Game::new(3, 1);
+        let l3 = g3.create_obj(db.get("Luxury Suite").unwrap().clone(), 0, Zone::Hand);
+        g3.player_mut(0).hand.push(l3);
+        put_onto_battlefield(&mut g3, &mut d, l3, 0);
+        assert!(!g3.obj(l3).tapped, "Luxury Suite must enter untapped with 2 opponents");
+
+        // After one opponent loses (leaving 1 opponent): enters tapped again.
+        g3.player_mut(2).lost = true;
+        let l3b = g3.create_obj(db.get("Morphic Pool").unwrap().clone(), 0, Zone::Hand);
+        g3.player_mut(0).hand.push(l3b);
+        put_onto_battlefield(&mut g3, &mut d, l3b, 0);
+        assert!(g3.obj(l3b).tapped, "Morphic Pool must enter tapped when only 1 opponent remains");
+    }
+
+    #[test]
+    fn righteous_valkyrie_uses_starting_life_plus_seven() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.starting_life = 40;
+        game.player_mut(0).life = 40;
+        let valk = game.create_obj(db.get("Righteous Valkyrie").unwrap().clone(), 0, Zone::Battlefield);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).extend([valk, bear]);
+
+        assert_eq!(game.power_toughness(bear), (2, 2), "no buff at 40 life in Commander");
+        game.player_mut(0).life = 46;
+        assert_eq!(game.power_toughness(bear), (2, 2), "no buff at 46 life in Commander");
+        game.player_mut(0).life = 47;
+        assert_eq!(game.power_toughness(bear), (4, 4), "buff active at 47 life in Commander");
+
+        game.starting_life = 20;
+        game.player_mut(0).life = 27;
+        assert_eq!(game.power_toughness(bear), (4, 4), "buff active at 27 life in 20-life game");
+    }
+
+    #[test]
+    fn green_goblin_mayhem_appears_in_playable_abilities_and_can_be_cast() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let norman = db.get("Norman Osborn").unwrap();
+        let goblin_back = norman.back.clone().expect("Norman Osborn transforms into Green Goblin");
+        let goblin = game.create_obj(goblin_back, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(goblin);
+        for _ in 0..3 {
+            let m = game.create_obj(db.get("Mountain").unwrap().clone(), 0, Zone::Battlefield);
+            Arc::make_mut(&mut game.battlefield).push(m);
+        }
+        let bolt = game.create_obj(db.get("Lightning Bolt").unwrap().clone(), 0, Zone::Graveyard);
+        game.player_mut(0).graveyard.push(bolt);
+        game.discarded_this_turn.push((bolt, game.obj(bolt).zcc));
+
+        assert!(playable(&game, 0).contains(&bolt), "discarded spell must be in playable()");
+        let pas = playable_abilities(&game, 0);
+        assert!(
+            pas.iter().any(|(id, _, kind, _)| *id == bolt && *kind == PlayKind::Cast),
+            "discarded spell granted mayhem by Green Goblin must appear in playable_abilities(), got {pas:?}"
+        );
     }
 }

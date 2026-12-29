@@ -975,6 +975,7 @@ impl CareerModesManager {
         const PLAYSET: i64 = 4;
         const MAX_SAVED_DECKS: i64 = 40;
         self.ensure_profile(user).await;
+        self.ensure_starter_deck_row(user).await;
         let key = user_key(user);
         let starter_id = params.first().and_then(Value::as_str).unwrap_or("").trim();
         let data = self.content();
@@ -1214,7 +1215,7 @@ impl CareerModesManager {
             let deck_raw = serde_json::to_string(&deck_copy).unwrap_or_else(|_| "{}".into());
             let _ = sqlx::query(
                 "INSERT INTO `career_decks` (`user`, `id`, `name`, `deck`, `source`, `active`, `updated`, `format`) \
-                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Constructed - Commander')",
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'Variant Magic - Commander')",
             )
             .bind(&key)
             .bind(&deck_id)
@@ -1228,7 +1229,7 @@ impl CareerModesManager {
             saved_deck = json!({
                 "id": deck_id,
                 "name": starter_name,
-                "format": "Constructed - Commander",
+                "format": "Variant Magic - Commander",
                 "deck": deck_copy,
                 "active": active,
                 "updated": now,
@@ -1253,7 +1254,102 @@ impl CareerModesManager {
         Outcome::Result(out)
     }
 
+    /// Backfills the player's chosen starter deck into `career_decks` if `profile.starter` is set and no
+    /// corresponding `career_decks` row exists (e.g. players who started before `careerStart` mirrored starters).
+    async fn ensure_starter_deck_row(&self, user: &str) {
+        let key = user_key(user);
+        let Some(starter_id) =
+            sqlx::query_scalar::<_, String>("SELECT `starter` FROM `profile` WHERE `user` = ?")
+                .bind(&key)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten()
+                .filter(|s| !s.trim().is_empty())
+        else {
+            return;
+        };
+        let source = format!("starter:{starter_id}");
+        let existing: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM `career_decks` WHERE `user` = ? AND `source` = ?")
+                .bind(&key)
+                .bind(&source)
+                .fetch_one(&self.pool)
+                .await
+                .unwrap_or(0);
+        if existing > 0 {
+            return;
+        }
+        let data = self.content();
+        let Some(starter) = data.starters.iter().find(|s| s.get("id").and_then(Value::as_str) == Some(starter_id.as_str()))
+        else {
+            return;
+        };
+        let starter_name = starter.get("name").and_then(Value::as_str).unwrap_or(&starter_id).to_string();
+        let is_cmdr = is_commander_starter(starter);
+        let format = if is_cmdr { "Variant Magic - Commander" } else { "Constructed - Freeform" };
+        // Only backfill automatically if they have no deck matching this starter's format (so explicit deletes stay deleted).
+        let matching_count: i64 = if is_cmdr {
+            sqlx::query_scalar(
+                "SELECT COUNT(*) FROM `career_decks` WHERE `user` = ? AND LOWER(`format`) LIKE '%commander%'",
+            )
+            .bind(&key)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap_or(0)
+        } else {
+            sqlx::query_scalar(
+                "SELECT COUNT(*) FROM `career_decks` WHERE `user` = ? AND LOWER(`format`) NOT LIKE '%commander%'",
+            )
+            .bind(&key)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap_or(0)
+        };
+        if matching_count > 0 {
+            return;
+        }
+        let deck_file = starter
+            .get("deck")
+            .or_else(|| starter.get("file"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        let Some(mut deck) = data
+            .resolve_deck(&format!("starters/{deck_file}"))
+            .or_else(|| data.resolve_deck(deck_file))
+        else {
+            return;
+        };
+        if let Some(m) = deck.as_object_mut() {
+            m.insert("name".into(), json!(starter_name));
+        }
+        let deck_raw = serde_json::to_string(&deck).unwrap_or_else(|_| "{}".into());
+        let has_active: i64 =
+            sqlx::query_scalar("SELECT COUNT(*) FROM `career_decks` WHERE `user` = ? AND `active` = 1")
+                .bind(&key)
+                .fetch_one(&self.pool)
+                .await
+                .unwrap_or(0);
+        let active = i64::from(has_active == 0);
+        let deck_id = uuid::Uuid::new_v4().to_string();
+        let _ = sqlx::query(
+            "INSERT INTO `career_decks` (`user`, `id`, `name`, `deck`, `source`, `active`, `updated`, `format`) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&key)
+        .bind(&deck_id)
+        .bind(&starter_name)
+        .bind(&deck_raw)
+        .bind(&source)
+        .bind(active)
+        .bind(now_ms())
+        .bind(format)
+        .execute(&self.pool)
+        .await;
+    }
+
     async fn rpc_career_decks(&self, user: &str) -> Outcome {
+        self.ensure_starter_deck_row(user).await;
         let key = user_key(user);
         let rows = sqlx::query(
             "SELECT `id`, `name`, `format`, `deck`, `active`, `updated`, `source` FROM `career_decks` \
@@ -3758,14 +3854,22 @@ impl CareerModesManager {
         if let Some(deck) = provided.filter(|v| deck_has_cards(v)) {
             return deck.clone();
         }
-        let row: Option<String> = sqlx::query_scalar(
-            "SELECT `deck` FROM `career_decks` WHERE `user` = ? ORDER BY `active` DESC, `updated` DESC LIMIT 1",
-        )
-        .bind(user_key(user))
-        .fetch_optional(&self.pool)
-        .await
-        .ok()
-        .flatten();
+        self.ensure_starter_deck_row(user).await;
+        let key = user_key(user);
+        // Prefer an active deck matching the requested format so a Commander precon never loads into a 60-card duel.
+        let fmt_sql = if commander {
+            "SELECT `deck` FROM `career_decks` WHERE `user` = ? AND LOWER(`format`) LIKE '%commander%' \
+             ORDER BY `active` DESC, `updated` DESC LIMIT 1"
+        } else {
+            "SELECT `deck` FROM `career_decks` WHERE `user` = ? AND LOWER(`format`) NOT LIKE '%commander%' \
+             ORDER BY `active` DESC, `updated` DESC LIMIT 1"
+        };
+        let row: Option<String> = sqlx::query_scalar(fmt_sql)
+            .bind(&key)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten();
         if let Some(raw) = row {
             if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {
                 if deck_has_cards(&parsed) {
@@ -5483,7 +5587,7 @@ mod tests {
                     "COMMON"
                 }
                 .into(),
-                mana_value: (i % 5 + 1) as i32,
+                mana_value: i % 5 + 1,
                 colors: 8,
                 is_land: false,
                 is_creature: i % 2 == 0,
@@ -6508,5 +6612,56 @@ mod tests {
                 .await
                 .unwrap();
         assert_eq!(red_games, 9);
+    }
+
+    #[tokio::test]
+    async fn buying_commander_precon_preserves_constructed_starter_deck() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), crate::event::EventManager::new()).await.unwrap();
+        let games = crate::game_api::GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = crate::solo::SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        cm.set_lobby(lobby);
+        cm.set_solo_pool(solo.pool().clone());
+
+        let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/career");
+        let data = CareerData::load(Some(&data_dir), None);
+        let starter_id = data
+            .starters
+            .iter()
+            .find(|s| !is_commander_starter(s))
+            .and_then(|s| s.get("id").and_then(Value::as_str))
+            .expect("60-card starter")
+            .to_string();
+        let precon_id = data
+            .starters
+            .iter()
+            .find(|s| is_commander_starter(s))
+            .and_then(|s| s.get("id").and_then(Value::as_str))
+            .expect("commander precon")
+            .to_string();
+        *cm.content.write().unwrap() = Arc::new(data);
+
+        // Simulate a player who started career with a 60-card starter before career_decks mirroring existed.
+        sqlx::query("INSERT INTO profile (user, created, starter, coins) VALUES ('inari', 1, ?, 1000)")
+            .bind(&starter_id)
+            .execute(&cm.pool)
+            .await
+            .unwrap();
+
+        let inari = Caller { user: Some("Inari".into()), connection: 1, ..Caller::default() };
+        let req = |method: &str, params: Vec<Value>| Request { id: Some(json!(1)), method: method.into(), params };
+
+        let Outcome::Result(_) = cm.call(&inari, &req("careerAcquirePrecon", vec![json!(precon_id)]), None).await
+        else {
+            panic!("expected careerAcquirePrecon result");
+        };
+        let Outcome::Result(decks) = cm.call(&inari, &req("careerDecks", vec![]), None).await else {
+            panic!("expected careerDecks result");
+        };
+        let arr = decks.as_array().unwrap();
+        assert_eq!(arr.len(), 2, "both 60-card starter and commander precon must exist: {arr:?}");
+        assert!(arr.iter().any(|d| d["source"] == json!(format!("starter:{starter_id}")) && d["active"] == json!(true)));
+        assert!(arr.iter().any(|d| d["source"] == json!(format!("starter:{precon_id}")) && d["format"] == json!("Variant Magic - Commander")));
     }
 }

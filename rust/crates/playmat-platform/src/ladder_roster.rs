@@ -447,6 +447,12 @@ fn resolve_deck_file(deck_path: &str, ladder_dir: Option<&Path>, career_dir: Opt
         }
         return None;
     }
+    if let Some(ldir) = ladder_dir {
+        let p = ldir.join("decks").join(cleaned);
+        if p.is_file() {
+            return Some(p);
+        }
+    }
     if let Some(cdir) = career_dir {
         let p = cdir.join("campaigns").join("decks").join(cleaned);
         if p.is_file() {
@@ -1070,4 +1076,24 @@ pub fn pick_pod<'a>(
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn all_ladder_roster_decks_resolve() {
+        let ladder_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/ladder");
+        let career_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/career");
+        let roster = BotRoster::load(Some(ladder_dir), Some(career_dir));
+        assert!(roster.is_loaded(), "expected bots.json to load");
+        let mut missing = Vec::new();
+        for bot in &roster.bots {
+            if let Err(e) = roster.load_bot_deck(bot) {
+                missing.push(format!("{}: {e}", bot.id));
+            }
+        }
+        assert!(missing.is_empty(), "missing bot decks: {:?}", &missing[..missing.len().min(10)]);
+    }
 }

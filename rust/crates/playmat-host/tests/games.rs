@@ -1235,6 +1235,7 @@ fn the_career_setup_java_sends_is_read_whole() {
             life_bonus: 0,
             cards: 2,
             permanents: vec![],
+            tokens: vec![],
             emblem: None,
             log: Some(" starts with: 25 life, 2 extra cards.".into()),
             timed: vec![Timed {
@@ -1256,6 +1257,7 @@ fn the_career_setup_java_sends_is_read_whole() {
             life_bonus: 5,
             cards: 1,
             permanents: vec![("Llanowar Elves".into(), true), ("Runeclaw Bear".into(), false)],
+            tokens: vec![],
             emblem: Some("Glorious Anthem".into()),
             log: Some(
                 " starts with an edge: +5 life, 1 extra card, Llanowar Elves, Runeclaw Bear, an emblem of Glorious Anthem."

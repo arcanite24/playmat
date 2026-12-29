@@ -30,7 +30,7 @@ const GROUP_LIMITS: [(&str, [usize; 6]); 5] = [
 ];
 
 /// `DeckValidator.maxCopiesMap`: basic lands and the cards with their own limits
-const MAX_COPIES: [(&str, usize); 26] = [
+const MAX_COPIES: [(&str, usize); 27] = [
     ("Plains", usize::MAX),
     ("Island", usize::MAX),
     ("Swamp", usize::MAX),
@@ -46,6 +46,7 @@ const MAX_COPIES: [(&str, usize); 26] = [
     ("Once More with Feeling", 1),
     ("Seven Dwarves", 7),
     ("Nazgul", 9),
+    ("Nazgûl", 9),
     ("Cid, Timeless Artificer", usize::MAX),
     ("Dragon's Approach", usize::MAX),
     ("Hare Apparent", usize::MAX),
@@ -134,6 +135,7 @@ impl CommanderKind {
     pub fn of(name: &str) -> Option<CommanderKind> {
         match name {
             "Variant Magic - Commander"
+            | "Constructed - Commander"
             | "Variant Magic - Duel Commander"
             | "Variant Magic - MTGO 1v1 Commander"
             | "Variant Magic - Penny Dreadful Commander" => Some(CommanderKind::Commander),
@@ -142,7 +144,7 @@ impl CommanderKind {
             "Variant Magic - Pauper Commander" => Some(CommanderKind::PauperCommander),
             "Variant Magic - Oathbreaker" => Some(CommanderKind::Oathbreaker),
             "Variant Magic - Tiny Leaders" => Some(CommanderKind::TinyLeaders),
-            "Variant Magic - Brawl" => Some(CommanderKind::Brawl),
+            "Variant Magic - Brawl" | "Constructed - Brawl" => Some(CommanderKind::Brawl),
             _ => None,
         }
     }

@@ -2621,11 +2621,13 @@ pub enum Condition {
     AfterCombat,
     /// `CastFromEverywhereSourceCondition`: this permanent was cast
     CastFromEverywhere,
-    /// `LifeCompareCondition`: your life (or an opponent's) compared with `n`
+    /// `LifeCompareCondition`: your life (or an opponent's) compared with `n` (or `starting_life + n` when `from_starting`)
     LifeCompare {
         who: String,
         cmp: Cmp,
         n: i32,
+        #[serde(default)]
+        from_starting: bool,
     },
     /// `PermanentsOnTheBattlefieldCondition` / `YouControlPermanentCondition`: the number of permanents of the filter
     /// (you control, unless `all`) compared with `n`
@@ -2825,7 +2827,9 @@ pub enum Condition {
     SoulbondOtherCanPair,
     /// `FlippedCondition`: whether the source permanent is flipped
     Flipped,
-    /// `ControlACommanderCondition`, `TwoOrMoreOpponentsCondition`: always false in non-commander 1v1 duels
+    /// `TwoOrMoreOpponentsCondition`: you have two or more opponents still in the game
+    TwoOrMoreOpponents,
+    /// `ControlACommanderCondition` / legacy always-false placeholder
     Never,
     /// `OpponentControlsMoreCondition`: an opponent controls more permanents of the filter than you
     OpponentControlsMore {
@@ -13182,7 +13186,10 @@ impl CardDb {
     }
 
     pub fn get(&self, name: &str) -> Option<Arc<CardDef>> {
-        self.cards.get(name).cloned()
+        self.cards
+            .get(name)
+            .or_else(|| name.split_once(" // ").and_then(|(front, _)| self.cards.get(front)))
+            .cloned()
     }
 
     pub fn len(&self) -> usize {
@@ -13237,5 +13244,12 @@ mod tests {
         assert!(db.get("Shock").is_some());
         assert!(db.get("Odd").is_none());
         assert_eq!(errors.len(), 1);
+    }
+
+    #[test]
+    fn split_and_prepare_names_fall_back_to_front_face() {
+        let db = crate::cards();
+        let def = db.get("Grave Researcher // Reanimate").expect("front-face fallback should find Grave Researcher");
+        assert_eq!(def.name, "Grave Researcher");
     }
 }

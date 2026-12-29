@@ -406,10 +406,22 @@ impl Root {
     /// (`tree::Ismcts`), then the playout's answers; gives the walk back for the backup
     pub fn play_tree(
         &self,
+        g: Game,
+        walk: crate::tree::Walk,
+        cap: u64,
+        stop_turn: u32,
+    ) -> (Result<Outcome, u64>, crate::tree::Walk) {
+        self.play_tree_until(g, walk, cap, stop_turn, None)
+    }
+
+    /// Like `play_tree`, stopping early once `deadline` passes.
+    pub fn play_tree_until(
+        &self,
         mut g: Game,
         walk: crate::tree::Walk,
         cap: u64,
         stop_turn: u32,
+        deadline: Option<std::time::Instant>,
     ) -> (Result<Outcome, u64>, crate::tree::Walk) {
         let seats = g.players.len();
         let mut p = Playout::new(
@@ -422,7 +434,7 @@ impl Root {
             self.seat,
             self.playbook.clone(),
             seats,
-            None,
+            deadline,
         );
         p.walk = Some(Box::new(walk));
         rules::play_from_priority_question(&mut g, &mut p, stop_turn);
@@ -532,6 +544,11 @@ impl Playout {
 
 impl Decider for Playout {
     fn answer(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+        #[cfg(not(target_arch = "wasm32"))]
+        if self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+            self.stopped = true;
+            return Answer::Stop;
+        }
         if self.next < self.script.len() {
             let a = self.script[self.next].clone();
             self.next += 1;
@@ -543,11 +560,6 @@ impl Decider for Playout {
             return a;
         }
         self.answers += 1;
-        #[cfg(not(target_arch = "wasm32"))]
-        if (self.answers & 15) == 0 && self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
-            self.stopped = true;
-            return Answer::Stop;
-        }
         if self.answers > self.cap || game.turn >= self.stop_turn {
             self.stopped = true;
             return Answer::Stop;
@@ -700,15 +712,20 @@ impl DecisionPolicy for Mcts {
         let seed = (d.game.turn as u64) << 32 ^ (root.since.len() as u64) << 8 ^ d.seat as u64;
         let cands = d.candidates;
         let seat = d.seat;
+        #[cfg(not(target_arch = "wasm32"))]
+        let deadline =
+            (cfg.time_ms > 0).then(|| std::time::Instant::now() + std::time::Duration::from_millis(cfg.time_ms as u64));
+        #[cfg(target_arch = "wasm32")]
+        let deadline: Option<std::time::Instant> = None;
         // a game copy can go to another thread but not be shared (its `Cell`s): each worker gets its own root
         let results: Vec<Stats> = if threads == 1 {
-            vec![worker(root, cands, seat, base, budget, cap, stop, 0, 1, seed)]
+            vec![worker(root, cands, seat, base, budget, cap, stop, 0, 1, seed, deadline)]
         } else {
             std::thread::scope(|s| {
                 let handles: Vec<_> = (0..threads)
                     .map(|t| {
                         let mine = root.clone();
-                        s.spawn(move || worker(&mine, cands, seat, base, budget, cap, stop, t, threads, seed))
+                        s.spawn(move || worker(&mine, cands, seat, base, budget, cap, stop, t, threads, seed, deadline))
                     })
                     .collect();
                 handles.into_iter().map(|h| h.join().expect("mcts worker")).collect()
@@ -750,6 +767,7 @@ fn worker(
     thread: usize,
     threads: usize,
     seed: u64,
+    deadline: Option<std::time::Instant>,
 ) -> Stats {
     let k = candidates.len();
     let mut s = Stats { visits: vec![0; k], value: vec![0.0; k], nodes: 0 };
@@ -761,6 +779,10 @@ fn worker(
     let mut tried = vec![false; k];
     let mut iter = 0u64;
     while s.nodes < budget {
+        #[cfg(not(target_arch = "wasm32"))]
+        if deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+            break;
+        }
         iter += 1;
         let total: u64 = s.visits.iter().sum();
         // first visits: this thread's share of the plain playouts, then the rest in order
@@ -784,7 +806,7 @@ fn worker(
         } else {
             Some(seed ^ (thread as u64) << 48 ^ iter.wrapping_mul(0x9E37_79B9_7F4A_7C15))
         };
-        match root.play_out(&candidates[i], cap, stop, shuffle) {
+        match root.play_out_until(&candidates[i], cap, stop, shuffle, deadline) {
             Ok(o) => {
                 s.nodes += o.nodes.max(1);
                 let score = eval::evaluate(&o.game, seat) as f64;

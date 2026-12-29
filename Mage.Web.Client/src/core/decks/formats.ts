@@ -45,6 +45,7 @@ function commander(deckType: string, label: string, gameTypes = COMMANDER_GAMES,
 
 const KNOWN: Record<string, FormatRules> = {
   'Variant Magic - Commander': commander('Variant Magic - Commander', 'Commander'),
+  'Constructed - Commander': commander('Variant Magic - Commander', 'Commander'),
   'Variant Magic - Duel Commander': commander('Variant Magic - Duel Commander', 'Duel Commander', ['Commander Two Player Duel']),
   'Variant Magic - MTGO 1v1 Commander': commander('Variant Magic - MTGO 1v1 Commander', 'MTGO 1v1 Commander', ['Commander Two Player Duel']),
   'Variant Magic - Centurion Commander': commander('Variant Magic - Centurion Commander', 'Centurion Commander'),
@@ -56,6 +57,7 @@ const KNOWN: Record<string, FormatRules> = {
     minDeck: 1,
   },
   'Variant Magic - Brawl': commander('Variant Magic - Brawl', 'Brawl', ['Brawl Two Player Duel', 'Brawl Free For All'], 60),
+  'Constructed - Brawl': commander('Variant Magic - Brawl', 'Brawl', ['Brawl Two Player Duel', 'Brawl Free For All'], 60),
   'Variant Magic - Oathbreaker': {
     ...commander('Variant Magic - Oathbreaker', 'Oathbreaker', ['Oathbreaker Two Player Duel', 'Oathbreaker Free For All'], 60),
     commandZone: { label: 'Command zone', cardLabel: 'Oathbreaker or signature spell', min: 2, max: 4 },

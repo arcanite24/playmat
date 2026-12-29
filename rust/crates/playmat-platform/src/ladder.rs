@@ -3281,8 +3281,8 @@ fn format_to_deck_type(format: &str) -> &'static str {
         "legacy" => "Constructed - Legacy",
         "vintage" => "Constructed - Vintage",
         "pauper" => "Constructed - Pauper",
-        "commander" => "Constructed - Commander",
-        "brawl" => "Constructed - Brawl",
+        "commander" => "Variant Magic - Commander",
+        "brawl" => "Variant Magic - Brawl",
         _ => "Constructed - Standard",
     }
 }

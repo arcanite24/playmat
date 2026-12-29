@@ -552,13 +552,25 @@ impl DecisionPolicy for NetSearch {
         let stop = d.game.turn + 1 + cfg.extra_turns;
         let per = (cfg.budget / (tried.len() * games.len()) as u64).clamp(50, cfg.playout_cap);
         let base = crate::eval::score_with(d.game, d.seat, cfg);
+        #[cfg(not(target_arch = "wasm32"))]
+        let deadline =
+            (cfg.time_ms > 0).then(|| std::time::Instant::now() + std::time::Duration::from_millis(cfg.time_ms as u64));
+        #[cfg(target_arch = "wasm32")]
+        let deadline: Option<std::time::Instant> = None;
         let mut nodes = 0;
         let mut q = vec![f32::NAN; prior.len()];
-        for &i in &tried {
+        'net_outer: for &i in &tried {
             let mut sum = 0.0;
             let mut n = 0;
             for g in &games {
-                match root.play_on(g.clone(), &[d.candidates[i].clone()], per, stop) {
+                #[cfg(not(target_arch = "wasm32"))]
+                if deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+                    if n > 0 {
+                        q[i] = (sum / n as f64) as f32;
+                    }
+                    break 'net_outer;
+                }
+                match root.play_on_until(g.clone(), &[d.candidates[i].clone()], per, stop, deadline) {
                     Ok(o) => {
                         nodes += o.nodes;
                         sum += crate::eval::value_with(&o.game, d.seat, base, cfg);
@@ -653,15 +665,24 @@ impl DecisionPolicy for Gumbel {
         let stop = d.game.turn + 1 + cfg.extra_turns;
         let per = (cfg.budget / total as u64).clamp(50, cfg.playout_cap);
         let base = crate::eval::score_with(d.game, d.seat, cfg);
+        #[cfg(not(target_arch = "wasm32"))]
+        let deadline =
+            (cfg.time_ms > 0).then(|| std::time::Instant::now() + std::time::Duration::from_millis(cfg.time_ms as u64));
+        #[cfg(target_arch = "wasm32")]
+        let deadline: Option<std::time::Instant> = None;
         let mut sum = vec![0.0f64; n];
         let mut plays = vec![0usize; n];
         let mut nodes = 0;
-        for r in 0..rounds {
+        'gumbel_rounds: for r in 0..rounds {
             let each = (total / (rounds * alive.len())).max(1);
             for &i in &alive {
                 for k in 0..each {
+                    #[cfg(not(target_arch = "wasm32"))]
+                    if deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+                        break 'gumbel_rounds;
+                    }
                     let gk = &games[(plays[i] + k) % games.len()];
-                    match root.play_on(gk.clone(), &[d.candidates[i].clone()], per, stop) {
+                    match root.play_on_until(gk.clone(), &[d.candidates[i].clone()], per, stop, deadline) {
                         Ok(res) => {
                             nodes += res.nodes;
                             sum[i] += crate::eval::value_with(&res.game, d.seat, base, cfg);

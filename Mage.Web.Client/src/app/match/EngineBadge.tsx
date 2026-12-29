@@ -47,7 +47,6 @@ export function EngineBadge({ gameId, view, showNotice }: { gameId: string; view
             </div>
           </div>
           <p className={styles.body}>{t('match.engine.notice.body')}</p>
-          <p className={styles.hint}>{t('match.engine.notice.settings')}</p>
           <div className={styles.actions}>
             <label className={styles.dontShow}>
               <input type="checkbox" checked={dontShow} onChange={(event) => setDontShow(event.target.checked)} />

@@ -232,6 +232,8 @@ pub struct Table {
     pub max_answers: u64,
     /// optional per-game wall-clock deadline (`PLAYMAT_GAME_TIMEOUT_SECS`)
     pub deadline: Option<std::time::Instant>,
+    /// optional per-stretch/per-turn AI thinking deadline set by the host for live games
+    pub turn_deadline: Option<std::time::Instant>,
     stop: bool,
 }
 
@@ -266,6 +268,7 @@ impl Table {
                 .map(|secs| std::time::Instant::now() + std::time::Duration::from_secs(secs)),
             #[cfg(target_arch = "wasm32")]
             deadline: None,
+            turn_deadline: None,
             stop: false,
         }
     }
@@ -343,6 +346,15 @@ impl Table {
 
     fn search(&mut self, game: &Game, seat: Seat, q: &Query, quick: Answer) -> Answer {
         let Some(mut cfg) = self.ai.get(seat).cloned().flatten() else { return quick };
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(dl) = self.turn_deadline {
+            let rem_ms = dl.saturating_duration_since(std::time::Instant::now()).as_millis() as u64;
+            if rem_ms < 50 {
+                return quick;
+            }
+            let cap_ms = rem_ms.min(u32::MAX as u64) as u32;
+            cfg.time_ms = if cfg.time_ms == 0 { cap_ms } else { cfg.time_ms.min(cap_ms) };
+        }
         #[cfg(not(target_arch = "wasm32"))]
         if let Some(dl) = self.deadline {
             let rem_ms = dl.saturating_duration_since(std::time::Instant::now()).as_millis() as u64;
@@ -704,6 +716,38 @@ impl Decider for Table {
     }
 }
 
+impl Table {
+    /// The AI's quick answer for `seat` without running search (used when the live thinking cap expires).
+    pub fn answer_quick(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+        self.answers += 1;
+        self.observe(game);
+        if matches!(q, Query::Priority { .. }) {
+            self.snapshot = Some(playout_copy(game));
+            self.since.clear();
+        }
+        let filtered;
+        let q = match q {
+            Query::Priority { playable } => {
+                let pol = &mut self.policy[seat];
+                filtered = Query::Priority { playable: pol.playable(game, seat, playable) };
+                &filtered
+            }
+            _ => q,
+        };
+        let quick = match q {
+            Query::Priority { playable } => self.policy[seat].priority(game, seat, playable),
+            _ => self.policy[seat].answer(game, seat, q),
+        };
+        let options = candidates(game, seat, q, &quick, usize::MAX);
+        let a = self.repeats.guard(seat, q, quick, &options);
+        if matches!(q, Query::Priority { .. }) {
+            self.policy[seat].played(&a);
+        }
+        self.since.push(a.clone());
+        a
+    }
+}
+
 fn kind(q: &Query) -> &'static str {
     match q {
         Query::Priority { .. } => "priority",
@@ -940,5 +984,24 @@ mod tests {
         let q3 = Query::Priority { playable: vec![game.player(3).hand[0]] };
         let ans3 = table.decide(&game, 3, &q3);
         assert!(q3.accepts(&ans3));
+    }
+
+    #[test]
+    fn turn_deadline_forces_quick_fallback_without_searching() {
+        let db = playmat_engine::cards();
+        let deck = crate::duel::Deck::parse("d", "20 Mountain\n20 Lightning Bolt\n20 Goblin Guide");
+        let mut game = crate::duel::new_duel(&db, [&deck, &deck], 7, 0).unwrap();
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(playmat_engine::state::Step::PrecombatMain);
+        let cfg = Config { budget: 20_000, width: 12, extra_turns: 1, time_ms: 0, ..Config::default() };
+        let mut table = Table::new(vec![Some(cfg), None]);
+        table.turn_deadline = Some(std::time::Instant::now());
+        let q = Query::Priority { playable: game.player(0).hand.clone() };
+        let start = std::time::Instant::now();
+        let ans = table.decide(&game, 0, &q);
+        assert!(q.accepts(&ans));
+        assert!(start.elapsed().as_millis() < 250, "expired turn_deadline must return quick immediately");
     }
 }

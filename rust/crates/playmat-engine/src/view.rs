@@ -703,7 +703,37 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
         }
         player["libraryCards"] = json!(counts);
     }
+    if let Some(&top) = pl.library.first() {
+        if can_see_top_card(game, p, viewer) {
+            let r = reference(game, top);
+            player["topCard"] = card_view(game, top, &r, true, names);
+        }
+    }
     player
+}
+
+/// Whether `viewer` may see the top card of `owner`'s library via static effects such as
+/// `PlayWithTheTopCardRevealedEffect` (`Conspicuous Snoop`, `Courser of Kruphix`, `Future Sight`, `Lantern of Insight`)
+/// or `LookAtTopCardOfLibraryAnyTimeEffect` (`Bolas's Citadel`, `Mystic Forge`, `Augur of Autumn`).
+fn can_see_top_card(game: &Game, owner: Seat, viewer: Seat) -> bool {
+    use crate::card::EffectDef;
+    game.any_static(|g, src, e| {
+        let (inner, cond) = match e {
+            EffectDef::ConditionalContinuousEffect { effect, condition } => (effect.as_ref(), Some(condition)),
+            other => (other, None),
+        };
+        let ctrl = g.obj(src).controller;
+        if let Some(c) = cond {
+            if !g.condition_holds(Some(c), ctrl, src) {
+                return false;
+            }
+        }
+        match inner {
+            EffectDef::PlayWithTheTopCardRevealedEffect { all } => *all || ctrl == owner,
+            EffectDef::LookAtTopCardOfLibraryAnyTimeEffect => viewer == owner && ctrl == owner,
+            _ => false,
+        }
+    })
 }
 
 /// A card view's printing (and its other face's, which shares it): set code, collector number, image number
@@ -2804,5 +2834,59 @@ mod tests {
         let cl_texts: Vec<&str> = cl[0]["rules"].as_array().unwrap().iter().filter_map(Value::as_str).collect();
         assert!(cl_texts.contains(&"<b>Commander</b> 1 time played from the command zone."), "got: {cl_texts:?}");
         assert!(cl_texts.contains(&"<b>Commander</b> did 7 combat damage to player Bob."), "got: {cl_texts:?}");
+    }
+
+    #[test]
+    fn top_card_reveal_exposes_top_card_to_allowed_viewers() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        let top = game.create_obj(db.get("Mountain").unwrap().clone(), 0, crate::state::Zone::Library);
+        game.player_mut(0).library.push(top);
+
+        // Without any reveal static, neither player sees topCard.
+        let v0 = game_view(&game, 0, &["Alice", "Bob"]);
+        let v1 = game_view(&game, 1, &["Alice", "Bob"]);
+        assert!(v0["players"][0].get("topCard").is_none());
+        assert!(v1["players"][0].get("topCard").is_none());
+
+        // Conspicuous Snoop (PlayWithTheTopCardRevealedEffect): visible to both controller and opponent.
+        let snoop = game.create_obj(db.get("Conspicuous Snoop").unwrap().clone(), 0, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(snoop);
+        let v0 = game_view(&game, 0, &["Alice", "Bob"]);
+        let v1 = game_view(&game, 1, &["Alice", "Bob"]);
+        assert_eq!(v0["players"][0]["topCard"]["name"], "Mountain");
+        assert_eq!(v1["players"][0]["topCard"]["name"], "Mountain");
+
+        // Replace with Mystic Forge (LookAtTopCardOfLibraryAnyTimeEffect): visible only to controller.
+        std::sync::Arc::make_mut(&mut game.battlefield).retain(|&id| id != snoop);
+        let forge = game.create_obj(db.get("Mystic Forge").unwrap().clone(), 0, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(forge);
+        let v0 = game_view(&game, 0, &["Alice", "Bob"]);
+        let v1 = game_view(&game, 1, &["Alice", "Bob"]);
+        assert_eq!(v0["players"][0]["topCard"]["name"], "Mountain");
+        assert!(v1["players"][0].get("topCard").is_none());
+    }
+
+    #[test]
+    fn partner_commanders_appear_in_can_play_objects_during_main1() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.commander_rules = crate::state::CommanderRules::from_game_type("Commander Two Player Duel");
+        game.starting_life = 40;
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(crate::state::Step::PrecombatMain);
+        let rograkh =
+            game.create_obj(db.get("Rograkh, Son of Rohgahh").unwrap().clone(), 0, crate::state::Zone::Command);
+        let ardenn =
+            game.create_obj(db.get("Ardenn, Intrepid Archaeologist").unwrap().clone(), 0, crate::state::Zone::Command);
+        game.register_commander(0, rograkh, false);
+        game.register_commander(0, ardenn, false);
+        let v = game_view(&game, 0, &["Alice", "Bob"]);
+        let objs = v["canPlayObjects"]["objects"].as_object().expect("objects map");
+        let rograkh_ref = crate::replay::reference(&game, rograkh);
+        let entry = objs.get(&rograkh_ref).expect("Rograkh should be in canPlayObjects");
+        assert!(!entry["basicCastAbilities"].as_array().unwrap().is_empty());
     }
 }

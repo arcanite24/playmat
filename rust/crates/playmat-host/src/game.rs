@@ -271,8 +271,98 @@ pub struct TableRules {
     pub global_emblems: Vec<String>,
 }
 
-/// A side's edge: its life set, then a life bonus, extra cards, permanents and an emblem (`CareerSetup.edge`), and
-/// the timed twists it holds (`CareerTimedTwists`)
+/// A token spawned by a Career raid boss phase twist (`twists.phases[].tokens[]`)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct TokenSetup {
+    pub name: String,
+    pub power: i32,
+    pub toughness: i32,
+    pub colors: String,
+    pub count: usize,
+    pub abilities: Vec<String>,
+}
+
+impl TokenSetup {
+    fn of(v: &Value) -> Option<TokenSetup> {
+        let name = v["name"].as_str()?.trim().to_string();
+        if name.is_empty() {
+            return None;
+        }
+        Some(TokenSetup {
+            name,
+            power: v["power"].as_i64().unwrap_or(1) as i32,
+            toughness: v["toughness"].as_i64().unwrap_or(1) as i32,
+            colors: v["colors"].as_str().unwrap_or("").to_string(),
+            count: v["count"].as_u64().unwrap_or(1).max(1) as usize,
+            abilities: v["abilities"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default(),
+        })
+    }
+
+    fn json(&self) -> Value {
+        json!({
+            "name": self.name,
+            "power": self.power,
+            "toughness": self.toughness,
+            "colors": self.colors,
+            "count": self.count,
+            "abilities": self.abilities,
+        })
+    }
+
+    fn engine(&self) -> (playmat_engine::card::TokenDef, usize) {
+        use playmat_engine::card::{AbilityDef, Color, TokenDef};
+        let mut colors = Vec::new();
+        for ch in self.colors.chars() {
+            let c = match ch.to_ascii_uppercase() {
+                'W' => Some(Color::W),
+                'U' => Some(Color::U),
+                'B' => Some(Color::B),
+                'R' => Some(Color::R),
+                'G' => Some(Color::G),
+                _ => None,
+            };
+            if let Some(c) = c {
+                if !colors.contains(&c) {
+                    colors.push(c);
+                }
+            }
+        }
+        let mut abilities = Vec::new();
+        for kw in &self.abilities {
+            match kw.trim().to_ascii_lowercase().as_str() {
+                "flying" => abilities.push(AbilityDef::FlyingAbility),
+                "haste" => abilities.push(AbilityDef::HasteAbility),
+                "deathtouch" => abilities.push(AbilityDef::DeathtouchAbility),
+                "trample" => abilities.push(AbilityDef::TrampleAbility),
+                "lifelink" => abilities.push(AbilityDef::LifelinkAbility),
+                "vigilance" => abilities.push(AbilityDef::VigilanceAbility),
+                "menace" => abilities.push(AbilityDef::MenaceAbility),
+                "reach" => abilities.push(AbilityDef::ReachAbility),
+                "first strike" | "firststrike" => abilities.push(AbilityDef::FirstStrikeAbility),
+                "double strike" | "doublestrike" => abilities.push(AbilityDef::DoubleStrikeAbility),
+                "unblockable" | "cant be blocked" => abilities.push(AbilityDef::CantBeBlockedSourceAbility),
+                _ => {}
+            }
+        }
+        let tok = TokenDef {
+            name: self.name.clone(),
+            types: vec![CardType::Creature],
+            colors,
+            subtypes: vec![self.name.clone()],
+            power: self.power,
+            toughness: self.toughness,
+            abilities,
+            ..Default::default()
+        };
+        (tok, self.count)
+    }
+}
+
+/// A side's edge: its life set, then a life bonus, extra cards, permanents, tokens and an emblem (`CareerSetup.edge`),
+/// and the timed twists it holds (`CareerTimedTwists`)
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Edge {
     pub life: Option<i32>,
@@ -280,6 +370,8 @@ pub struct Edge {
     pub cards: u32,
     /// each permanent's card name, and whether it enters tapped
     pub permanents: Vec<(String, bool)>,
+    /// tokens created when this edge applies (e.g. Raid Boss phase reinforcements)
+    pub tokens: Vec<TokenSetup>,
     /// the card whose abilities the side gets as an emblem (`EmblemOfCard`)
     pub emblem: Option<String>,
     /// the log line after the player's name (" starts with an edge: 25 life.")
@@ -755,14 +847,46 @@ impl Edge {
                     .collect()
             })
             .unwrap_or_default();
+        let tokens = v["tokens"]
+            .as_array()
+            .map(|a| a.iter().filter_map(TokenSetup::of).collect())
+            .unwrap_or_default();
+        let mut timed: Vec<Timed> =
+            v["timed"].as_array().map(|a| a.iter().filter_map(Timed::of).collect()).unwrap_or_default();
+        if let Some(phases) = v["phases"].as_array() {
+            for ph in phases {
+                let Some(at_life) = ph["atLife"].as_i64().map(|n| n as i32) else { continue };
+                let ph_tokens: Vec<TokenSetup> =
+                    ph["tokens"].as_array().map(|a| a.iter().filter_map(TokenSetup::of).collect()).unwrap_or_default();
+                let draw = ph["draw"].as_u64().unwrap_or(0) as u32;
+                let gain_life = ph["gainLife"].as_i64().unwrap_or(0) as i32;
+                let message = ph["say"].as_str().map(String::from);
+                let rule = message.clone().unwrap_or_else(|| format!("At {at_life} life or less, phase triggers."));
+                let then = (!ph_tokens.is_empty() || draw > 0).then(|| {
+                    Box::new(Edge { cards: draw, tokens: ph_tokens, ..Default::default() })
+                });
+                timed.push(Timed {
+                    when: "life".to_string(),
+                    turn: None,
+                    life: Some(at_life),
+                    card: None,
+                    who: "opponent".to_string(),
+                    rule,
+                    message,
+                    gain_life,
+                    then,
+                });
+            }
+        }
         Some(Edge {
             life: v["life"].as_i64().map(|n| n as i32),
             life_bonus: v["lifeBonus"].as_i64().unwrap_or(0) as i32,
             cards: v["cards"].as_u64().unwrap_or(0) as u32,
             permanents,
+            tokens,
             emblem: v["emblem"].as_str().map(String::from),
             log: v["log"].as_str().map(String::from),
-            timed: v["timed"].as_array().map(|a| a.iter().filter_map(Timed::of).collect()).unwrap_or_default(),
+            timed,
         })
     }
 
@@ -771,6 +895,9 @@ impl Edge {
         let mut v = json!({"lifeBonus": self.life_bonus, "cards": self.cards, "permanents": permanents});
         if let Some(life) = self.life {
             v["life"] = json!(life);
+        }
+        if !self.tokens.is_empty() {
+            v["tokens"] = Value::Array(self.tokens.iter().map(TokenSetup::json).collect());
         }
         if let Some(emblem) = &self.emblem {
             v["emblem"] = json!(emblem);
@@ -792,6 +919,7 @@ impl Edge {
             life_bonus: self.life_bonus,
             cards: self.cards,
             permanents: self.permanents.iter().filter_map(|(n, t)| Some((db.get(n)?, *t))).collect(),
+            tokens: self.tokens.iter().map(TokenSetup::engine).collect(),
             emblem: self.emblem.as_ref().and_then(|n| db.get(n)),
             log: self.log.clone(),
         }
@@ -1301,6 +1429,23 @@ fn live_ai_time_ms(n_seats: usize, skill: Option<u32>) -> u32 {
     }
 }
 
+/// Hard wall-clock cap (ms) for AI thinking across a consecutive stretch without a human prompt (matches Java's 60s
+/// cap). Override with `PLAYMAT_AI_MAX_THINK_MS` (always clamped to 60_000 ms).
+fn live_ai_max_stretch_ms() -> u64 {
+    std::env::var("PLAYMAT_AI_MAX_THINK_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|&v| v > 0)
+        .unwrap_or(55_000)
+        .min(60_000)
+}
+
+/// Per-turn wall-clock cap (ms) for an AI turn in live interactive games.
+fn live_ai_max_turn_ms(n_seats: usize) -> u64 {
+    let default_ms = if n_seats > 2 { 15_000 } else { 45_000 };
+    default_ms.min(live_ai_max_stretch_ms())
+}
+
 /// A prelude being played: its calls left, and the turn the game goes live at
 struct Replaying {
     calls: std::collections::VecDeque<(Seat, Call)>,
@@ -1368,6 +1513,13 @@ struct Host {
     hints_given: u32,
     /// the Career table's setup, played after the mulligans
     setup: Option<CareerSetup>,
+    /// whether setup life overrides / bonuses have already been applied before starting-player choice
+    setup_life_applied: bool,
+    /// live AI thinking caps: when the current AI-only stretch started, when the current turn's AI thinking started,
+    /// and when the last periodic progress view update was emitted
+    ai_stretch_started: Option<Instant>,
+    ai_turn_started: Option<(u32, Instant)>,
+    ai_last_update: Option<Instant>,
     /// the AI's personality: the seed of its dice (the first game's, so a carried-on game rolls them again the same),
     /// the turn it last leaned on, and the answers it gives in the AI's place
     lean_seed: i64,
@@ -1634,6 +1786,10 @@ impl Host {
             hints_left: start.rules.hints_left,
             hints_given: 0,
             setup: first.rules.setup.clone(),
+            setup_life_applied: false,
+            ai_stretch_started: None,
+            ai_turn_started: None,
+            ai_last_update: None,
             lean_seed: first.seed,
             leaned_turn: 0,
             lean_queue: std::collections::VecDeque::new(),
@@ -2822,6 +2978,7 @@ impl Host {
             return self.finish();
         }
         let n = self.seats.len();
+        self.apply_setup_life();
         let is_puzzle = self.setup.as_ref().and_then(|s| s.puzzle.as_ref()).is_some();
         let first = if let Some(pz) = self.setup.as_ref().and_then(|s| s.puzzle.as_ref()) {
             let human = self.humans().first().copied().unwrap_or(0);
@@ -2934,6 +3091,31 @@ impl Host {
     }
 
     /// A Career table's edges, puzzle/trial position, Horde, Archenemy, or Two-Headed Giant setup (`CareerSetup.apply`)
+    /// Applies Career setup starting life overrides/bonuses before starting-player selection and mulligans so
+    /// Raid Boss life totals (e.g. 120 life) display correctly immediately on game start.
+    fn apply_setup_life(&mut self) {
+        if self.setup_life_applied {
+            return;
+        }
+        let Some(setup) = self.setup.as_ref() else { return };
+        if setup.puzzle.is_some() {
+            return;
+        }
+        let human = self.humans().first().copied().unwrap_or(0);
+        for seat in 0..self.seats.len() {
+            let edge = if seat == human { &setup.you } else { &setup.opponent };
+            let Some(edge) = edge else { continue };
+            if let Some(life) = edge.life {
+                self.game.player_mut(seat).life = life;
+            }
+            if edge.life_bonus != 0 {
+                let p = self.game.player_mut(seat);
+                p.life = (p.life + edge.life_bonus).max(1);
+            }
+        }
+        self.setup_life_applied = true;
+    }
+
     fn apply_setup(&mut self, db: &CardDb) {
         let Some(setup) = self.setup.clone() else { return };
         let human = self.humans().first().copied().unwrap_or(0);
@@ -2951,8 +3133,14 @@ impl Host {
             for seat in 0..self.seats.len() {
                 let edge = if seat == human { &setup.you } else { &setup.opponent };
                 let Some(edge) = edge else { continue };
+                let life_applied = self.setup_life_applied;
                 let mut d = HostDecider { host: self };
-                playmat_engine::career::edge(&mut game, &mut d, seat, &edge.engine(db));
+                let mut eng = edge.engine(db);
+                if life_applied {
+                    eng.life = None;
+                    eng.life_bonus = 0;
+                }
+                playmat_engine::career::edge(&mut game, &mut d, seat, &eng);
                 let twists: Vec<_> = edge.timed.iter().filter_map(|t| t.engine(db, Some(human), seat)).collect();
                 playmat_engine::career::twists_emblem(&mut game, seat, &twists);
             }
@@ -2975,6 +3163,38 @@ impl Host {
         }
         self.game = game;
         self.log();
+    }
+
+    /// Answers an AI query while enforcing the live thinking wall-clock caps (per turn and per consecutive stretch).
+    fn ai_answer(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+        if !self.drop_stale {
+            self.table.turn_deadline = None;
+            return self.table.answer(game, seat, q);
+        }
+        let now = Instant::now();
+        let stretch_start = *self.ai_stretch_started.get_or_insert(now);
+        let turn_start = match self.ai_turn_started {
+            Some((t, started)) if t == game.turn => started,
+            _ => {
+                self.ai_turn_started = Some((game.turn, now));
+                now
+            }
+        };
+        let stretch_dl = stretch_start + Duration::from_millis(live_ai_max_stretch_ms());
+        let turn_dl = turn_start + Duration::from_millis(live_ai_max_turn_ms(self.seats.len()));
+        let deadline = stretch_dl.min(turn_dl);
+        self.table.turn_deadline = Some(deadline);
+        let ans = if now >= deadline {
+            self.table.answer_quick(game, seat, q)
+        } else {
+            self.table.answer(game, seat, q)
+        };
+        if self.ai_last_update.is_none_or(|t| t.elapsed() >= Duration::from_secs(2)) {
+            self.ai_last_update = Some(Instant::now());
+            self.game = game.clone();
+            self.update();
+        }
+        ans
     }
 
     /// The game's end: who won, `GAME_OVER`
@@ -3490,7 +3710,7 @@ impl Decider for HostDecider<'_> {
             if let Some(a) = replay_ai(h) {
                 return a;
             }
-            let a = h.table.answer(game, seat, q);
+            let a = h.ai_answer(game, seat, q);
             record_ai(h, &a);
             return a;
         }
@@ -3509,7 +3729,7 @@ impl Decider for HostDecider<'_> {
                     record_ai(h, &next);
                     return next;
                 }
-                let a = h.table.answer(game, seat, q);
+                let a = h.ai_answer(game, seat, q);
                 let personality = h.setup.as_ref().and_then(|s| s.personality);
                 if let (Some(p), true) =
                     (personality, !matches!(a, Answer::Obj(_) | Answer::Stop) && h.leaned_turn != game.turn)
@@ -3533,12 +3753,12 @@ impl Decider for HostDecider<'_> {
             }
             // the AI's clock runs while it thinks at priority (`ComputerPlayer7.priority`)
             if !matches!(q, Query::Priority { .. }) || !h.clock.on() {
-                let a = h.table.answer(game, seat, q);
+                let a = h.ai_answer(game, seat, q);
                 record_ai(h, &a);
                 return a;
             }
             h.clock.resume(seat, Instant::now());
-            let a = h.table.answer(game, seat, q);
+            let a = h.ai_answer(game, seat, q);
             let now = Instant::now();
             h.clock.pause(now);
             if h.clock.expired(seat, now) {
@@ -3562,6 +3782,9 @@ impl Decider for HostDecider<'_> {
             h.table.record(game, q, &a);
             return a;
         }
+        // a human is now being asked: reset the consecutive AI thinking stretch timer
+        h.ai_stretch_started = None;
+        h.ai_last_update = None;
         // the host's game is the engine's game while it asks
         h.game = game.clone();
         if let Query::Priority { .. } = q {
@@ -4185,5 +4408,89 @@ mod tests {
             Err(e) => e,
         };
         assert_eq!(err, "cards not yet implemented in Playmat: Fake Card Alpha, Fake Card Beta");
+    }
+
+    #[test]
+    fn raid_boss_life_applies_once_before_start_and_parses_phases() {
+        let setup_json = json!({
+            "opponent": {
+                "lifeBonus": 80,
+                "phases": [
+                    {
+                        "atLife": 80,
+                        "say": "The Ur-Dragon roars!",
+                        "tokens": [
+                            { "name": "Dragon", "power": 4, "toughness": 4, "colors": "R", "count": 2, "abilities": ["flying"] }
+                        ]
+                    },
+                    {
+                        "atLife": 40,
+                        "say": "Ancient dragonfire!",
+                        "draw": 3,
+                        "tokens": [
+                            { "name": "Dragon", "power": 5, "toughness": 5, "colors": "R", "count": 2, "abilities": ["flying", "haste"] }
+                        ]
+                    }
+                ]
+            }
+        });
+        let setup = super::CareerSetup::of(&setup_json).expect("career setup parses");
+        let opp = setup.opponent.as_ref().expect("opponent edge");
+        assert_eq!(opp.life_bonus, 80);
+        assert_eq!(opp.timed.len(), 2, "both raid phases must convert to timed life triggers");
+        assert_eq!(opp.timed[0].when, "life");
+        assert_eq!(opp.timed[0].life, Some(80));
+        assert_eq!(opp.timed[0].then.as_ref().unwrap().tokens.len(), 1);
+        assert_eq!(opp.timed[1].then.as_ref().unwrap().cards, 3);
+
+        let db = playmat_engine::cards();
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let (_calls_tx, calls_rx) = std::sync::mpsc::channel();
+        let start = super::Start {
+            game_id: "raid-test".into(),
+            seed: 42,
+            seats: vec![
+                super::SeatStart {
+                    player_id: "p0".into(),
+                    name: "Hero".into(),
+                    human: true,
+                    deck: vec!["Mountain".into(); 10],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+                super::SeatStart {
+                    player_id: "p1".into(),
+                    name: "Raid Boss".into(),
+                    human: false,
+                    deck: vec!["Mountain".into(); 10],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+            ],
+            rules: super::TableRules { starting_life: 40, setup: Some(setup), ..super::TableRules::default() },
+            timer: super::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let mut host = super::Host::new(start, &db, "chat".into(), calls_rx, tx, Default::default());
+        host.apply_setup_life();
+        assert_eq!(host.game.player(0).life, 40);
+        assert_eq!(host.game.player(1).life, 120, "raid boss must start at 120 life immediately");
+        host.apply_setup(&db);
+        assert_eq!(host.game.player(1).life, 120, "lifeBonus must not be applied twice after mulligans");
     }
 }
