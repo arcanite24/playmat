@@ -708,6 +708,32 @@ pub struct EventManager {
     state: Mutex<EventState>,
 }
 
+const MAX_TOURNAMENT_SETS: usize = 12;
+const MAX_FINISHED_TOURNAMENTS: usize = 100;
+
+fn prune_finished_tournaments(st: &mut EventState) {
+    let mut finished: Vec<(String, u64)> = st
+        .tournaments
+        .iter()
+        .filter(|(_, t)| t.state == TournamentState::Finished)
+        .map(|(id, t)| (id.clone(), t.created_ms))
+        .collect();
+    if finished.len() <= MAX_FINISHED_TOURNAMENTS {
+        return;
+    }
+    finished.sort_by_key(|(_, created)| *created);
+    let to_remove = finished.len() - MAX_FINISHED_TOURNAMENTS;
+    for (tid, _) in finished.into_iter().take(to_remove) {
+        if let Some(removed) = st.tournaments.remove(&tid) {
+            st.by_table.remove(&removed.table_id);
+            if let Some(did) = removed.draft_id {
+                st.drafts.remove(&did);
+            }
+        }
+    }
+    st.drafts.retain(|_, d| !d.finished || st.tournaments.contains_key(&d.tournament_id));
+}
+
 #[derive(Default)]
 struct EventState {
     tournaments: HashMap<String, TournamentSession>,
@@ -880,6 +906,12 @@ impl EventManager {
         let Some(player) = t.players.iter_mut().find(|p| p.name.eq_ignore_ascii_case(user)) else {
             return Err("Player not in tournament".into());
         };
+        if main_names.len() < 40 {
+            return Err("Limited deck must have at least 40 cards".into());
+        }
+        if main_names.len().saturating_add(sideboard_names.len()) > 250 {
+            return Err("Submitted deck exceeds maximum size (250 cards)".into());
+        }
         let mut remaining = player.pool.clone();
         let mut take_cards = |names: &[String]| -> Vec<LimitedCard> {
             let mut out = Vec::new();
@@ -902,7 +934,11 @@ impl EventManager {
             }
             out
         };
-        player.main_deck = take_cards(main_names);
+        let main_cards = take_cards(main_names);
+        if main_cards.len() < 40 {
+            return Err("Limited deck must have at least 40 valid cards from your pool".into());
+        }
+        player.main_deck = main_cards;
         player.sideboard = take_cards(sideboard_names);
         player.sideboard.extend(remaining);
         player.deck_submitted = true;
@@ -1001,6 +1037,7 @@ impl EventManager {
                 object_id: tid_c,
                 data: view,
             });
+            prune_finished_tournaments(&mut st);
         }
         true
     }
@@ -1103,10 +1140,14 @@ impl EventManager {
             }
             "roomWatchTournament" => {
                 let Some(user) = caller.user.clone() else {
-                    return Outcome::error(INVALID_PARAMS, "Login required");
+                    return Outcome::error(NOT_AUTHORIZED, "Login required");
                 };
                 let table_id = str_p(1);
-                Outcome::Result(json!(self.watch_tournament(&table_id, &user)))
+                let password = str_p(2);
+                match self.watch_tournament_as(&table_id, &user, caller.admin, &password) {
+                    Ok(ok) => Outcome::Result(json!(ok)),
+                    Err(e) => Outcome::error(NOT_AUTHORIZED, e),
+                }
             }
             "tournamentStart" => {
                 let Some(user) = caller.user.clone() else {
@@ -1213,12 +1254,13 @@ impl EventManager {
         };
         let pairing_system =
             if lower.contains("elimination") { PairingSystem::SingleElimination } else { PairingSystem::Swiss };
-        let sets: Vec<String> = opts["setCodes"]
+        let mut sets: Vec<String> = opts["setCodes"]
             .as_array()
             .or_else(|| opts["boosters"].as_array())
             .map(|a| a.iter().filter_map(|v| v.as_str().map(String::from)).collect())
             .filter(|v: &Vec<String>| !v.is_empty())
             .unwrap_or_else(|| vec!["FDN".into(), "FDN".into(), "FDN".into()]);
+        sets.truncate(MAX_TOURNAMENT_SETS);
         let max_players =
             opts["numberSeats"].as_u64().or_else(|| opts["seats"].as_u64()).unwrap_or(8).clamp(2, 64) as usize;
         let total_rounds = opts["numberRounds"].as_u64().unwrap_or(3).clamp(1, 10) as usize;
@@ -1255,6 +1297,7 @@ impl EventManager {
         let view = session.table_view();
         st.by_table.insert(table_id, tournament_id.clone());
         st.tournaments.insert(tournament_id, session);
+        prune_finished_tournaments(&mut st);
         view
     }
 
@@ -1347,18 +1390,33 @@ impl EventManager {
     }
 
     pub fn watch_tournament(&self, table_id: &str, user: &str) -> bool {
+        self.watch_tournament_as(table_id, user, false, "").unwrap_or(false)
+    }
+
+    pub fn watch_tournament_as(
+        &self,
+        table_id: &str,
+        user: &str,
+        is_admin: bool,
+        password: &str,
+    ) -> Result<bool, String> {
         let mut st = self.state.lock().unwrap();
         let tid = st
             .by_table
             .get(table_id)
             .cloned()
             .or_else(|| st.tournaments.contains_key(table_id).then(|| table_id.to_string()));
-        let Some(tid) = tid else { return false };
-        if let Some(t) = st.tournaments.get_mut(&tid) {
-            t.watchers.insert(user.to_string());
-            return true;
+        let Some(tid) = tid else { return Ok(false) };
+        let Some(t) = st.tournaments.get_mut(&tid) else { return Ok(false) };
+        if !t.password.is_empty() && !is_admin {
+            let is_member =
+                t.owner.eq_ignore_ascii_case(user) || t.players.iter().any(|p| p.name.eq_ignore_ascii_case(user));
+            if !is_member && t.password != password {
+                return Err("Wrong tournament password".into());
+            }
         }
-        false
+        t.watchers.insert(user.to_string());
+        Ok(true)
     }
 
     pub async fn start_tournament(
@@ -2092,5 +2150,95 @@ mod tests {
         assert_eq!(mgr.can_join_tournament_chat(&tchat, "Bob"), Some(true));
         assert_eq!(mgr.can_join_tournament_chat(&tchat, "Stranger"), Some(false));
         assert_eq!(mgr.can_join_tournament_chat("tourney-chat-unknown", "Alice"), None);
+    }
+
+    #[test]
+    fn pass2_watch_password_limited_deck_bounds_sets_cap_and_prune() {
+        let mgr = EventManager::new();
+        let many_sets: Vec<Value> = (0..25).map(|i| json!(format!("S{i:02}"))).collect();
+        let tv = mgr.create_tournament(
+            "Alice",
+            "room-1",
+            &json!({
+                "tournamentType": "Sealed Swiss",
+                "numberSeats": 2,
+                "password": "tpass",
+                "setCodes": many_sets,
+            }),
+        );
+        let table_id = tv["tableId"].as_str().unwrap().to_string();
+        let tid = tv["tournamentId"].as_str().unwrap().to_string();
+        {
+            let st = mgr.state.lock().unwrap();
+            assert_eq!(st.tournaments.get(&tid).unwrap().sets.len(), MAX_TOURNAMENT_SETS);
+        }
+
+        let bob = Caller { user: Some("Bob".into()), connection: 2, ..Caller::default() };
+        let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
+        let rt = tokio::runtime::Runtime::new().unwrap();
+
+        // #16: passworded tournament watch rejects non-member without password, allows with password or owner
+        assert!(matches!(
+            rt.block_on(mgr.call(
+                &bob,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "roomWatchTournament".into(),
+                    params: vec![json!("s2"), json!(table_id)],
+                },
+                None,
+            )),
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert_eq!(
+            rt.block_on(mgr.call(
+                &bob,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "roomWatchTournament".into(),
+                    params: vec![json!("s2"), json!(table_id), json!("tpass")],
+                },
+                None,
+            )),
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            rt.block_on(mgr.call(
+                &alice,
+                &Request {
+                    id: Some(json!(3)),
+                    method: "roomWatchTournament".into(),
+                    params: vec![json!("s1"), json!(table_id)],
+                },
+                None,
+            )),
+            Outcome::Result(json!(true))
+        );
+
+        // #17: submit_limited_deck enforces >= 40 valid cards and <= 250 total cards
+        mgr.join_tournament(&table_id, "Alice", "HUMAN", 5, "tpass").unwrap();
+        mgr.join_tournament(&table_id, "Bot", "COMPUTER_MAD", 5, "tpass").unwrap();
+        rt.block_on(mgr.start_tournament(&table_id, "Alice", None)).unwrap();
+        let short_deck: Vec<String> = vec!["Mountain".into(); 39];
+        assert!(mgr.submit_limited_deck(&table_id, "Alice", &short_deck, &[]).is_err());
+        let oversized_deck: Vec<String> = vec!["Mountain".into(); 251];
+        assert!(mgr.submit_limited_deck(&table_id, "Alice", &oversized_deck, &[]).is_err());
+        let valid_deck: Vec<String> = vec!["Mountain".into(); 40];
+        assert!(mgr.submit_limited_deck(&table_id, "Alice", &valid_deck, &[]).unwrap());
+
+        // #22c: finished tournaments are pruned past MAX_FINISHED_TOURNAMENTS (100)
+        for i in 0..105 {
+            let v = mgr.create_tournament("Alice", "room-1", &json!({"name": format!("Old {i}")}));
+            let old_tid = v["tournamentId"].as_str().unwrap().to_string();
+            let mut st = mgr.state.lock().unwrap();
+            if let Some(t) = st.tournaments.get_mut(&old_tid) {
+                t.state = TournamentState::Finished;
+                t.created_ms = i as u64;
+            }
+        }
+        let _ = mgr.create_tournament("Alice", "room-1", &json!({"name": "Trigger prune"}));
+        let finished_count =
+            mgr.state.lock().unwrap().tournaments.values().filter(|t| t.state == TournamentState::Finished).count();
+        assert!(finished_count <= MAX_FINISHED_TOURNAMENTS);
     }
 }

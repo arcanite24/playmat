@@ -37,7 +37,7 @@ const START_COINS: i64 = 100;
 /// `CareerRules.PLAYSET`
 const PLAYSET: i64 = 4;
 /// `CareerService.BASIC_NAMES`
-const BASIC_NAMES: [&str; 12] = [
+pub(crate) const BASIC_NAMES: [&str; 12] = [
     "Plains",
     "Island",
     "Swamp",
@@ -1107,7 +1107,7 @@ fn gson_deck(deck: &Value) -> Option<Value> {
         }
         let amount = match object.get("amount") {
             None | Some(Value::Null) => 0,
-            Some(value) => value.as_i64().filter(|a| i32::try_from(*a).is_ok())?,
+            Some(value) => value.as_i64().filter(|a| *a > 0 && i32::try_from(*a).is_ok())?,
         };
         out.insert("amount".into(), json!(amount));
         Some(Value::Object(out))
@@ -2091,5 +2091,32 @@ mod tests {
         let key = career_user(&rene, &mut admin).await.unwrap();
         assert_eq!(key, "rené");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn gson_deck_rejects_zero_and_negative_amounts() {
+        let neg = json!({
+            "name": "Exploit",
+            "cards": [
+                {"cardName": "Lightning Bolt", "amount": 5},
+                {"cardName": "Lightning Bolt", "amount": -2}
+            ],
+            "sideboard": []
+        });
+        assert!(gson_deck(&neg).is_none());
+
+        let zero = json!({
+            "name": "Zero",
+            "cards": [{"cardName": "Lightning Bolt", "amount": 0}],
+            "sideboard": []
+        });
+        assert!(gson_deck(&zero).is_none());
+
+        let ok = json!({
+            "name": "Valid",
+            "cards": [{"cardName": "Lightning Bolt", "amount": 4}],
+            "sideboard": []
+        });
+        assert!(gson_deck(&ok).is_some());
     }
 }

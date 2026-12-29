@@ -90,7 +90,6 @@
 	# Card pictures and Scryfall lookups, cached by the imgcache service (nginx).
 	handle /img/* {
 		header {
-			>Access-Control-Allow-Origin "*"
 			Access-Control-Allow-Methods "GET, POST, OPTIONS"
 			Access-Control-Allow-Headers "Content-Type"
 			Access-Control-Max-Age "86400"

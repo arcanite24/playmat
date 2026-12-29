@@ -339,6 +339,9 @@ impl Platform {
         if self.sessions.as_ref().is_some_and(|s| s.config.career_env_off) {
             return false;
         }
+        if outcome.options.get("noCareerPayout").and_then(Value::as_bool) == Some(true) {
+            return false;
+        }
         let all_humans: Vec<&lobby::SeatScore> = outcome.seats.iter().filter(|s| s.human).collect();
         if all_humans.is_empty() {
             return false;
@@ -548,6 +551,62 @@ impl Platform {
         false
     }
 
+    /// Dispatches a forfeit loss when a player leaves a competitive table during `SIDEBOARDING`.
+    async fn record_sideboarding_forfeit(
+        &self,
+        table_id: &str,
+        leaver: &str,
+        options: &Value,
+        seat_names: &[String],
+        winner: &str,
+    ) {
+        let seats_basic: Vec<(String, bool)> =
+            seat_names.iter().map(|n| (n.clone(), n.eq_ignore_ascii_case(leaver))).collect();
+        if let Some(ladder) = &self.ladder {
+            ladder.finish_match(table_id, table_id, Some(winner), options, &seats_basic, 0).await;
+        }
+        let wins_needed = options.get("winsNeeded").and_then(Value::as_u64).unwrap_or(2).clamp(1, 5) as i32;
+        let tid = options.get("tournamentId").and_then(Value::as_str);
+        let mid = options
+            .get("tournamentMatchId")
+            .or_else(|| options.get("matchId"))
+            .and_then(Value::as_str)
+            .unwrap_or(table_id);
+        let seat_wins: Vec<(String, i32)> = seat_names
+            .iter()
+            .map(|n| (n.clone(), if !winner.is_empty() && n.eq_ignore_ascii_case(winner) { wins_needed } else { 0 }))
+            .collect();
+        let winner_opt = (!winner.is_empty()).then_some(winner);
+        self.events.record_match_result_by_names(tid, mid, winner_opt, &seat_wins);
+        let forfeit_outcome = lobby::MatchEndOutcome {
+            table_id: table_id.to_string(),
+            match_id: options
+                .get("tournamentMatchId")
+                .or_else(|| options.get("matchId"))
+                .and_then(Value::as_str)
+                .map(str::to_string),
+            table_name: String::new(),
+            game_type: String::new(),
+            deck_type: String::new(),
+            options: options.clone(),
+            seats: seat_names
+                .iter()
+                .map(|n| lobby::SeatScore {
+                    player_name: n.clone(),
+                    human: n.eq_ignore_ascii_case(leaver),
+                    wins: if !winner.is_empty() && n.eq_ignore_ascii_case(winner) { wins_needed as usize } else { 0 },
+                })
+                .collect(),
+            wins_needed: wins_needed as usize,
+            match_over: true,
+            match_winner: winner_opt.map(str::to_string),
+            finished: None,
+        };
+        let _ = self
+            .record_standalone_career_payout(table_id, &forfeit_outcome, "forfeit", 0, &serde_json::json!({}))
+            .await;
+    }
+
     pub fn set_engine_cards(&self, names: Arc<std::collections::HashSet<String>>) {
         *self.engine_cards.write().unwrap() = Some(names.clone());
         if let Some(catalog) = self.catalog.read().unwrap().as_ref() {
@@ -626,7 +685,6 @@ impl Handlers for Platform {
         if let Some(games) = &self.games {
             games.evict_connection(caller.connection);
         }
-        self.imports.evict_session(&caller.connection.to_string());
     }
 
     async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
@@ -657,7 +715,22 @@ impl Handlers for Platform {
             return outcome;
         }
         if let Some(lobby) = self.lobby.as_ref().filter(|l| l.handles(&request.method)) {
+            let sideboarding_forfeit = if request.method == "roomLeaveTableOrTournament" {
+                match (request.params.get(2).and_then(Value::as_str), caller.user.as_deref()) {
+                    (Some(tid), Some(user)) if !tid.is_empty() => lobby
+                        .sideboarding_competitive_info(tid, user)
+                        .map(|info| (tid.to_string(), user.to_string(), info)),
+                    _ => None,
+                }
+            } else {
+                None
+            };
             let outcome = lobby.call(caller, request).await;
+            if let (Outcome::Result(_), Some((tid, leaver, (options, seat_names, winner)))) =
+                (&outcome, sideboarding_forfeit)
+            {
+                self.record_sideboarding_forfeit(&tid, &leaver, &options, &seat_names, &winner).await;
+            }
             if matches!(request.method.as_str(), "deckSubmit" | "submitDeck" | "roomLeaveTableOrTournament") {
                 self.flush_event_callbacks();
             }
@@ -699,7 +772,8 @@ impl Handlers for Platform {
                 let Some(Value::String(link)) = request.params.first() else {
                     return Outcome::error(INVALID_PARAMS, "Parameter 1 (url) must be a string");
                 };
-                return self.imports.import(link, &caller.connection.to_string()).await;
+                let rate_key = deck_import_rate_key(caller);
+                return self.imports.import(link, &rate_key).await;
             }
             _ => {}
         }
@@ -769,6 +843,13 @@ impl Handlers for Platform {
             _ => self.call(caller, request).await,
         }
     }
+}
+
+fn deck_import_rate_key(caller: &Caller) -> String {
+    if let Some(user) = caller.user.as_deref().map(str::trim).filter(|u| !u.is_empty()) {
+        return format!("user:{}", user.to_ascii_lowercase());
+    }
+    format!("ip:{}", caller.ip.trim().to_ascii_lowercase())
 }
 
 fn default_tournament_bot_deck(seat_idx: usize) -> Vec<String> {
@@ -1705,11 +1786,14 @@ mod coverage_tests {
                 .await,
             Outcome::Result(json!(true))
         );
-        platform.imports.record_rate_hit_for_test("42");
-        assert!(platform.imports.has_recent_for_test("42"));
+        platform.imports.record_rate_hit_for_test("user:alice");
+        assert!(platform.imports.has_recent_for_test("user:alice"));
 
         platform.session_ended(&caller);
-        assert!(!platform.imports.has_recent_for_test("42"));
+        assert!(
+            platform.imports.has_recent_for_test("user:alice"),
+            "session_ended must not clear deck import rate-limit state"
+        );
         assert_eq!(
             games
                 .call(
@@ -1720,5 +1804,136 @@ mod coverage_tests {
             Outcome::Result(json!(false))
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn security_no_career_payout_and_deck_import_rate_key() {
+        use serde_json::json;
+
+        let sessions = session::SessionManager::in_memory(session::ServerConfig::default()).await.unwrap();
+        let cm = career_modes::CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        let platform = Platform::with_all_services(
+            None,
+            None,
+            None,
+            event::EventManager::new(),
+            Some(sessions),
+            None,
+            None,
+            None,
+            None,
+            Some(cm),
+            None,
+        );
+        let outcome = lobby::MatchEndOutcome {
+            table_id: "puzzle-table".into(),
+            match_id: None,
+            table_name: "Puzzle".into(),
+            game_type: "Two Player Duel".into(),
+            deck_type: "Constructed - Standard".into(),
+            options: json!({"noCareerPayout": true, "career": {"user": "Alice", "kind": "puzzle"}}),
+            seats: vec![
+                lobby::SeatScore { player_name: "Alice".into(), human: true, wins: 1 },
+                lobby::SeatScore { player_name: "Bot".into(), human: false, wins: 0 },
+            ],
+            wins_needed: 1,
+            match_over: true,
+            match_winner: Some("Alice".into()),
+            finished: None,
+        };
+        assert!(!platform.record_standalone_career_payout("puzzle-game", &outcome, "over", 4, &json!({})).await);
+
+        let a1 = Caller { user: Some("  Alice ".into()), ip: "10.0.0.1".into(), connection: 1, ..Caller::default() };
+        let a2 = Caller { user: Some("alice".into()), ip: "10.0.0.2".into(), connection: 2, ..Caller::default() };
+        assert_eq!(deck_import_rate_key(&a1), "user:alice");
+        assert_eq!(deck_import_rate_key(&a1), deck_import_rate_key(&a2));
+
+        let anon = Caller { user: None, ip: "192.0.2.5".into(), connection: 3, ..Caller::default() };
+        let blank = Caller { user: Some("   ".into()), ip: "192.0.2.5".into(), connection: 4, ..Caller::default() };
+        assert_eq!(deck_import_rate_key(&anon), "ip:192.0.2.5");
+        assert_eq!(deck_import_rate_key(&blank), "ip:192.0.2.5");
+    }
+
+    #[tokio::test]
+    async fn security_sideboarding_leave_records_competitive_forfeit() {
+        use serde_json::json;
+
+        let sessions = session::SessionManager::in_memory(session::ServerConfig::default()).await.unwrap();
+        let events = event::EventManager::new();
+        let lobby = lobby::LobbyManager::in_memory(sessions.clone(), events.clone()).await.unwrap();
+        let games = game_api::GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = solo::SoloManager::in_memory(sessions.clone(), lobby.clone(), games.clone()).await.unwrap();
+        let ladder = ladder::LadderManager::in_memory(sessions.clone(), lobby.clone(), solo.clone()).await.unwrap();
+        let cm = career_modes::CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        let platform = Platform::with_all_services(
+            None,
+            None,
+            None,
+            events,
+            Some(sessions.clone()),
+            Some(lobby.clone()),
+            Some(games),
+            Some(solo),
+            Some(ladder.clone()),
+            Some(cm),
+            None,
+        );
+
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "connectUser".into(),
+                    params: vec![json!("Alice"), json!(""), json!("s1")],
+                },
+            )
+            .await;
+
+        let deck = json!({"name": "Inline", "cards": [{"cardName": "Mountain", "amount": 60}]});
+        let Outcome::Result(lp) = platform
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "ladderPlay".into(),
+                    params: vec![json!("standard"), deck, json!("bo3")],
+                },
+            )
+            .await
+        else {
+            panic!("expected ladderPlay bo3");
+        };
+        let tid = lp["tableId"].as_str().unwrap().to_string();
+        let gid = lp["gameId"].as_str().unwrap().to_string();
+
+        // Finish game 1 so the BO3 table enters SIDEBOARDING
+        let mid = lobby.record_game_result(&gid, Some("Alice"), "over", 5, None, &[]).await.unwrap();
+        assert!(!mid.match_over);
+        assert_eq!(lobby.table_by_id(&tid).unwrap().state, "SIDEBOARDING");
+
+        // Leaving during SIDEBOARDING records a forfeit loss on the ladder
+        let leave = platform
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(3)),
+                    method: "roomLeaveTableOrTournament".into(),
+                    params: vec![json!("s1"), json!(lobby::MAIN_ROOM_ID), json!(tid)],
+                },
+            )
+            .await;
+        assert!(matches!(leave, Outcome::Result(_)));
+
+        let Outcome::Result(res) = platform
+            .call(&alice, &Request { id: Some(json!(4)), method: "ladderResult".into(), params: vec![json!(tid)] })
+            .await
+        else {
+            panic!("expected ladderResult");
+        };
+        assert_eq!(res["status"], json!("lost"));
     }
 }

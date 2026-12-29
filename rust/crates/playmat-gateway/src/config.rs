@@ -24,6 +24,10 @@ pub struct Config {
     pub shadow_users: Option<Vec<String>>,
     /// games Java hands over are played on the Rust host (`XMAGE_RUST_HOST`, default off; docs/rust/GameHost.md)
     pub rust_host: bool,
+    /// allowed HTTP `Origin` values for WebSocket upgrades (`XMAGE_ALLOWED_ORIGINS`, comma separated; empty allows all)
+    pub allowed_origins: Vec<String>,
+    /// strip `@domain` suffix from `AUTH_TRUSTED_HEADER` values (`XMAGE_TRUSTED_HEADER_STRIP_DOMAIN`, default false)
+    pub strip_header_domain: bool,
 }
 
 impl Config {
@@ -34,6 +38,26 @@ impl Config {
             Some(users) => user.map(|u| users.contains(&u.to_lowercase())).unwrap_or(false),
         }
     }
+
+    /// whether an HTTP `Origin` header may open a WebSocket connection
+    pub fn origin_allowed(&self, origin: Option<&str>) -> bool {
+        if self.allowed_origins.is_empty() {
+            return true;
+        }
+        let Some(origin) = origin.map(str::trim).filter(|s| !s.is_empty()) else {
+            return false;
+        };
+        let norm = normalize_origin(origin);
+        self.allowed_origins.iter().any(|allowed| allowed == &norm)
+    }
+}
+
+fn normalize_origin(origin: &str) -> String {
+    origin.trim().trim_end_matches('/').to_ascii_lowercase()
+}
+
+fn origins(list: &str) -> Vec<String> {
+    list.split(',').map(normalize_origin).filter(|s| !s.is_empty()).collect()
 }
 
 fn names(list: &str) -> Vec<String> {
@@ -96,6 +120,8 @@ impl Config {
             routes,
             shadow_users: var("XMAGE_SHADOW_USERS").map(|v| names(&v)),
             rust_host: flag("XMAGE_RUST_HOST", standalone)?,
+            allowed_origins: var("XMAGE_ALLOWED_ORIGINS").map(|v| origins(&v)).unwrap_or_default(),
+            strip_header_domain: flag("XMAGE_TRUSTED_HEADER_STRIP_DOMAIN", false)?,
         })
     }
 }
@@ -115,7 +141,25 @@ mod tests {
             routes: RouteTable::default(),
             shadow_users: shadow_users.map(names),
             rust_host: false,
+            allowed_origins: vec![],
+            strip_header_domain: false,
         }
+    }
+
+    #[test]
+    fn allowed_origins_matching() {
+        let open = config(None);
+        assert!(open.origin_allowed(None));
+        assert!(open.origin_allowed(Some("https://anything.example")));
+
+        let mut restricted = config(None);
+        restricted.allowed_origins = origins(" https://Play.Example.com/ , http://localhost:5173 , ");
+        assert!(restricted.origin_allowed(Some("https://play.example.com")));
+        assert!(restricted.origin_allowed(Some("https://play.example.com/")));
+        assert!(restricted.origin_allowed(Some("http://localhost:5173")));
+        assert!(!restricted.origin_allowed(Some("https://evil.example")));
+        assert!(!restricted.origin_allowed(None));
+        assert!(!restricted.origin_allowed(Some("")));
     }
 
     #[test]

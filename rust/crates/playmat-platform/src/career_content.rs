@@ -191,6 +191,8 @@ pub fn load_zip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String
     const EOCD_SIG: [u8; 4] = [0x50, 0x4b, 0x05, 0x06];
     const CD_SIG: [u8; 4] = [0x50, 0x4b, 0x01, 0x02];
     const LFH_SIG: [u8; 4] = [0x50, 0x4b, 0x03, 0x04];
+    const MAX_ENTRY_BYTES: u64 = 2 * 1024 * 1024;
+    const MAX_ARCHIVE_BYTES: usize = 16 * 1024 * 1024;
 
     if bytes.len() < 22 {
         return Err("ZIP archive is too short".into());
@@ -214,6 +216,7 @@ pub fn load_zip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String
     let cd_offset = read_u32(eocd_pos + 16)? as usize;
     let mut pos = cd_offset;
     let mut entries = HashMap::new();
+    let mut total_bytes: usize = 0;
 
     for _ in 0..cd_entries {
         if bytes.get(pos..pos + 4) != Some(&CD_SIG) {
@@ -231,8 +234,11 @@ pub fn load_zip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String
         let raw_name = String::from_utf8_lossy(name_bytes).replace('\\', "/");
         pos = pos + 46 + name_len + extra_len + comment_len;
 
-        if raw_name.ends_with('/') || raw_name.contains("..") || uncomp_size > 16 * 1024 * 1024 {
+        if raw_name.ends_with('/') || raw_name.contains("..") {
             continue;
+        }
+        if uncomp_size as u64 > MAX_ENTRY_BYTES {
+            return Err(format!("ZIP entry {raw_name} exceeds 2 MB decompressed limit"));
         }
         if bytes.get(local_offset..local_offset + 4) != Some(&LFH_SIG) {
             return Err(format!("invalid local header for {raw_name}"));
@@ -244,15 +250,29 @@ pub fn load_zip_entries(bytes: &[u8]) -> Result<HashMap<String, Vec<u8>>, String
         let comp = bytes.get(data_start..data_end).ok_or_else(|| format!("truncated data for {raw_name}"))?;
 
         let decoded = match method {
-            0 => comp.to_vec(),
+            0 => {
+                if comp.len() as u64 > MAX_ENTRY_BYTES {
+                    return Err(format!("ZIP entry {raw_name} exceeds 2 MB limit"));
+                }
+                comp.to_vec()
+            }
             8 => {
-                let mut dec = DeflateDecoder::new(comp);
+                let mut dec = DeflateDecoder::new(comp).take(MAX_ENTRY_BYTES + 1);
                 let mut out = Vec::with_capacity(uncomp_size.min(1024 * 1024));
                 dec.read_to_end(&mut out).map_err(|e| format!("deflate error in {raw_name}: {e}"))?;
+                if out.len() as u64 > MAX_ENTRY_BYTES {
+                    return Err(format!("ZIP entry {raw_name} exceeds 2 MB decompressed limit"));
+                }
                 out
             }
             other => return Err(format!("unsupported ZIP compression method {other} in {raw_name}")),
         };
+        total_bytes = total_bytes
+            .checked_add(decoded.len())
+            .ok_or_else(|| "ZIP archive decompressed size overflow".to_string())?;
+        if total_bytes > MAX_ARCHIVE_BYTES {
+            return Err("ZIP archive exceeds 16 MB total decompressed limit".into());
+        }
         entries.insert(raw_name.trim_start_matches('/').to_string(), decoded);
     }
     Ok(entries)
@@ -1371,5 +1391,82 @@ mod tests {
         assert_eq!(parsed["cards"][0]["cardName"], json!("Lightning Strike"));
         assert_eq!(parsed["cards"][0]["setCode"], json!("M15"));
         assert_eq!(parsed["cards"][0]["cardNumber"], json!("155"));
+    }
+
+    #[test]
+    fn load_zip_entries_rejects_oversized_entry_and_archive_bomb() {
+        use flate2::write::DeflateEncoder;
+        use flate2::Compression;
+        use std::io::Write;
+
+        fn build_zip(files: &[(&str, Vec<u8>, u32)]) -> Vec<u8> {
+            let mut body = Vec::new();
+            let mut cd = Vec::new();
+            for (name, data, declared_uncomp) in files {
+                let mut enc = DeflateEncoder::new(Vec::new(), Compression::fast());
+                enc.write_all(data).unwrap();
+                let comp = enc.finish().unwrap();
+                let lfh_off = body.len() as u32;
+                let nbytes = name.as_bytes();
+                body.extend_from_slice(&[0x50, 0x4b, 0x03, 0x04]);
+                body.extend_from_slice(&20u16.to_le_bytes());
+                body.extend_from_slice(&0u16.to_le_bytes());
+                body.extend_from_slice(&8u16.to_le_bytes());
+                body.extend_from_slice(&0u32.to_le_bytes());
+                body.extend_from_slice(&0u32.to_le_bytes());
+                body.extend_from_slice(&(comp.len() as u32).to_le_bytes());
+                body.extend_from_slice(&declared_uncomp.to_le_bytes());
+                body.extend_from_slice(&(nbytes.len() as u16).to_le_bytes());
+                body.extend_from_slice(&0u16.to_le_bytes());
+                body.extend_from_slice(nbytes);
+                body.extend_from_slice(&comp);
+
+                cd.extend_from_slice(&[0x50, 0x4b, 0x01, 0x02]);
+                cd.extend_from_slice(&20u16.to_le_bytes());
+                cd.extend_from_slice(&20u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&8u16.to_le_bytes());
+                cd.extend_from_slice(&0u32.to_le_bytes());
+                cd.extend_from_slice(&0u32.to_le_bytes());
+                cd.extend_from_slice(&(comp.len() as u32).to_le_bytes());
+                cd.extend_from_slice(&declared_uncomp.to_le_bytes());
+                cd.extend_from_slice(&(nbytes.len() as u16).to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u16.to_le_bytes());
+                cd.extend_from_slice(&0u32.to_le_bytes());
+                cd.extend_from_slice(&lfh_off.to_le_bytes());
+                cd.extend_from_slice(nbytes);
+            }
+            let cd_off = body.len() as u32;
+            let cd_len = cd.len() as u32;
+            body.extend_from_slice(&cd);
+            body.extend_from_slice(&[0x50, 0x4b, 0x05, 0x06]);
+            body.extend_from_slice(&0u16.to_le_bytes());
+            body.extend_from_slice(&0u16.to_le_bytes());
+            body.extend_from_slice(&(files.len() as u16).to_le_bytes());
+            body.extend_from_slice(&(files.len() as u16).to_le_bytes());
+            body.extend_from_slice(&cd_len.to_le_bytes());
+            body.extend_from_slice(&cd_off.to_le_bytes());
+            body.extend_from_slice(&0u16.to_le_bytes());
+            body
+        }
+
+        // Single entry lying about its header size (zip bomb > 2 MB decompressed)
+        let big = vec![b'a'; 2 * 1024 * 1024 + 64];
+        let bomb = build_zip(&[("big.json", big, 100)]);
+        assert!(load_zip_entries(&bomb).is_err(), "entry over 2 MB decompressed must be rejected");
+
+        // Cumulative archive exceeding 16 MB across 9 entries of 2 MB each
+        let chunk = vec![b'b'; 2 * 1024 * 1024];
+        let names = ["a1.txt", "a2.txt", "a3.txt", "a4.txt", "a5.txt", "a6.txt", "a7.txt", "a8.txt", "a9.txt"];
+        let files: Vec<(&str, Vec<u8>, u32)> = names.iter().map(|n| (*n, chunk.clone(), chunk.len() as u32)).collect();
+        let huge = build_zip(&files);
+        assert!(load_zip_entries(&huge).is_err(), "archive over 16 MB cumulative must be rejected");
+
+        // Small valid entry passes
+        let ok = build_zip(&[("ok.txt", b"hello".to_vec(), 5)]);
+        assert_eq!(load_zip_entries(&ok).unwrap().get("ok.txt").map(Vec::as_slice), Some(b"hello".as_slice()));
     }
 }

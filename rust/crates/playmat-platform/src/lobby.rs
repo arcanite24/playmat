@@ -10,11 +10,62 @@ use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS
 use serde_json::{json, Value};
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tracing::{info, warn};
+
+const MAX_CHAT_MESSAGE_CHARS: usize = 500;
+const MAX_DECK_JSON_BYTES: usize = 512 * 1024;
+const COMPETITIVE_OPTION_KEYS: &[&str] = &["rated", "ladder", "career", "careerPayout", "payout", "tournamentId"];
+
+fn has_option_key(opts: &Value, key: &str) -> bool {
+    opts.get(key).is_some_and(|v| !v.is_null() && *v != Value::Bool(false))
+}
+
+fn is_competitive_options(opts: &Value) -> bool {
+    COMPETITIVE_OPTION_KEYS.iter().any(|k| has_option_key(opts, k))
+}
+
+fn is_system_managed_table(opts: &Value) -> bool {
+    has_option_key(opts, "ladder") || has_option_key(opts, "career") || has_option_key(opts, "tournamentId")
+}
+
+fn escape_html(message: &str) -> String {
+    let mut escaped = String::with_capacity(message.len());
+    for ch in message.chars() {
+        match ch {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&#39;"),
+            c => escaped.push(c),
+        }
+    }
+    escaped
+}
+
+fn deck_multiset(
+    main: &[String],
+    sideboard: &[String],
+    commanders: &[String],
+    exclude_basics: bool,
+) -> BTreeMap<String, usize> {
+    let mut counts = BTreeMap::new();
+    for card in main.iter().chain(sideboard.iter()).chain(commanders.iter()) {
+        let trimmed = card.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if exclude_basics && crate::limited::is_basic_land_name(trimmed) {
+            continue;
+        }
+        *counts.entry(trimmed.to_ascii_lowercase()).or_insert(0) += 1;
+    }
+    counts
+}
 
 const SAFE_CREATE_TABLE_OPTIONS: &[&str] = &[
     "name",
@@ -118,6 +169,7 @@ pub struct TableSeat {
     pub player_id: Option<String>,
     pub wins: usize,
     pub time_left_secs: Option<u32>,
+    pub game1_pool: Option<BTreeMap<String, usize>>,
 }
 
 #[derive(Debug, Clone)]
@@ -447,6 +499,26 @@ impl LobbyManager {
         watchers
     }
 
+    /// Returns `(table_options, all_seat_names, winner_name)` when `table_id` is in `SIDEBOARDING`,
+    /// carries competitive options, and `leaver` holds a human seat.
+    pub fn sideboarding_competitive_info(&self, table_id: &str, leaver: &str) -> Option<(Value, Vec<String>, String)> {
+        let st = self.state.lock().unwrap();
+        let table = st.tables.get(table_id)?;
+        if table.state != "SIDEBOARDING" || !is_competitive_options(&table.options) {
+            return None;
+        }
+        let is_seated_human = table.seats.iter().any(|s| {
+            !is_ai_player_type(&s.player_type)
+                && s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(leaver))
+        });
+        if !is_seated_human {
+            return None;
+        }
+        let all_seat_names: Vec<String> = table.seats.iter().filter_map(|s| s.player_name.clone()).collect();
+        let winner_name = all_seat_names.iter().find(|n| !n.eq_ignore_ascii_case(leaver)).cloned().unwrap_or_default();
+        Some((table.options.clone(), all_seat_names, winner_name))
+    }
+
     /// Removes the active lobby table for `game_id` cleanly (used by solo save-and-leave / fork / what-if).
     /// When `reset_presence` is true, resets human seats back to `"Connected"`; pass false when
     /// immediately replacing the game with a forked or what-if table.
@@ -513,6 +585,7 @@ impl LobbyManager {
                     player_id: None,
                     wins: 0,
                     time_left_secs: None,
+                    game1_pool: None,
                 }
             })
             .collect();
@@ -1052,7 +1125,8 @@ impl LobbyManager {
         let Some(viewer) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let enabled = self.sessions.accounts_enabled();
+        let directory_on = self.sessions.setting_value("directory").await.unwrap_or_else(|| "on".into()) != "off";
+        let enabled = self.sessions.accounts_enabled() && directory_on;
         let offset = params.get(1).and_then(Value::as_i64).unwrap_or(0).max(0) as usize;
         if !enabled {
             return Outcome::Result(json!({
@@ -1075,11 +1149,13 @@ impl LobbyManager {
                 continue;
             }
             let st = self.presence_of(&s.user_name).await;
-            let visible_online = st != "hidden" || is_staff || viewer.eq_ignore_ascii_case(&s.user_name);
+            if st == "hidden" && !is_staff && !viewer.eq_ignore_ascii_case(&s.user_name) {
+                continue;
+            }
             players.push(json!({
                 "name": s.user_name,
-                "online": visible_online,
-                "status": if visible_online { st } else { "offline".into() },
+                "online": true,
+                "status": st,
                 "level": 1,
             }));
         }
@@ -1191,6 +1267,7 @@ impl LobbyManager {
                 player_id: None,
                 wins: 0,
                 time_left_secs: None,
+                game1_pool: None,
             })
             .collect();
         let entry = TableEntry {
@@ -1350,7 +1427,7 @@ impl LobbyManager {
                         finished_match = Some(fm);
                         players_to_clear = players;
                     }
-                } else {
+                } else if table.state != "DUELING" {
                     for s in &mut table.seats {
                         if s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)) {
                             s.player_name = None;
@@ -1501,6 +1578,9 @@ impl LobbyManager {
                         side_names.push(card_name);
                         side_printings.push(printing);
                     }
+                }
+                if table.games.len() == 1 {
+                    seat.game1_pool = Some(deck_multiset(&deck_names, &side_names, &cmdr_names, false));
                 }
                 let mut seat_obj = json!({
                     "playerId": pid,
@@ -1691,6 +1771,21 @@ impl LobbyManager {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
         let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
+        {
+            let st = self.state.lock().unwrap();
+            let Some(table) = st.tables.get(table_id) else {
+                return Outcome::error(INVALID_PARAMS, "Table not found");
+            };
+            if !table.owner.eq_ignore_ascii_case(user) {
+                return Outcome::error(NOT_AUTHORIZED, "Only the table owner can start the match");
+            }
+            if is_system_managed_table(&table.options) {
+                return Outcome::error(NOT_AUTHORIZED, "System-managed tables start automatically");
+            }
+            if !matches!(table.state.as_str(), "WAITING" | "READY_TO_START") {
+                return Outcome::error(INVALID_PARAMS, "Table already started");
+            }
+        }
         self.launch_table_game(table_id, Some(user))
     }
 
@@ -1707,6 +1802,9 @@ impl LobbyManager {
         };
         if !table.owner.eq_ignore_ascii_case(user) {
             return Outcome::error(NOT_AUTHORIZED, "Only the table owner can swap seats");
+        }
+        if !matches!(table.state.as_str(), "WAITING" | "READY_TO_START") {
+            return Outcome::error(INVALID_PARAMS, "Cannot swap seats after the match has started");
         }
         if s1 >= table.seats.len() || s2 >= table.seats.len() {
             return Outcome::error(INVALID_PARAMS, "Invalid seat number");
@@ -1729,6 +1827,11 @@ impl LobbyManager {
         };
         if !table.owner.eq_ignore_ascii_case(user) && !caller.admin {
             return Outcome::error(NOT_AUTHORIZED, "Only the table owner can remove the table");
+        }
+        if !caller.admin
+            && (matches!(table.state.as_str(), "DUELING" | "SIDEBOARDING") || is_competitive_options(&table.options))
+        {
+            return Outcome::error(NOT_AUTHORIZED, "Cannot remove an active or competitive table");
         }
         if let Some(removed) = st.tables.remove(table_id) {
             if let Some(gid) = removed.game_id {
@@ -1755,17 +1858,62 @@ impl LobbyManager {
         };
         let table_id = params.get(1).and_then(Value::as_str).unwrap_or("");
         let deck = params.get(2).cloned().unwrap_or_else(|| json!({}));
+        if serde_json::to_vec(&deck).map(|v| v.len()).unwrap_or(usize::MAX) > MAX_DECK_JSON_BYTES {
+            return Outcome::error(INVALID_PARAMS, "Deck payload too large");
+        }
         // Route into EventManager if this table belongs to a tournament in construction
         let main_names = extract_card_names(Some(&deck), "cards");
         let side_names = extract_card_names(Some(&deck), "sideboard");
-        if matches!(self.events.submit_limited_deck(table_id, user, &main_names, &side_names), Ok(true)) {
-            return Outcome::Result(Value::Bool(true));
+        let cmdr_names = extract_card_names(Some(&deck), "commanders");
+        match self.events.submit_limited_deck(table_id, user, &main_names, &side_names) {
+            Ok(true) => return Outcome::Result(Value::Bool(true)),
+            Ok(false) => {}
+            Err(e) => return Outcome::error(INVALID_PARAMS, e),
         }
         let (found, launch_next) = {
             let mut st = self.state.lock().unwrap();
             if let Some(table) = st.tables.get_mut(table_id) {
+                let is_seated = table.seats.iter().any(|s| {
+                    !is_ai_player_type(&s.player_type)
+                        && s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user))
+                });
+                if !is_seated {
+                    return Outcome::error(NOT_AUTHORIZED, "You are not seated at this table");
+                }
+                if table.state == "SIDEBOARDING" {
+                    let is_limited = table.options.get("limited").and_then(Value::as_bool).unwrap_or(false)
+                        || table.deck_type.to_ascii_lowercase().contains("limited");
+                    if is_limited && main_names.len() < 40 {
+                        return Outcome::error(INVALID_PARAMS, "Limited deck must have at least 40 cards");
+                    }
+                    let submitted_pool = deck_multiset(&main_names, &side_names, &cmdr_names, is_limited);
+                    for seat in &table.seats {
+                        if !is_ai_player_type(&seat.player_type)
+                            && seat.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user))
+                        {
+                            if let Some(orig) = seat.game1_pool.as_ref() {
+                                let expected: BTreeMap<String, usize> = if is_limited {
+                                    orig.iter()
+                                        .filter(|(name, _)| !crate::limited::is_basic_land_name(name))
+                                        .map(|(k, v)| (k.clone(), *v))
+                                        .collect()
+                                } else {
+                                    orig.clone()
+                                };
+                                if submitted_pool != expected {
+                                    return Outcome::error(
+                                        INVALID_PARAMS,
+                                        "Sideboarded deck must match your Game 1 card pool",
+                                    );
+                                }
+                            }
+                        }
+                    }
+                }
                 for seat in &mut table.seats {
-                    if seat.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)) {
+                    if !is_ai_player_type(&seat.player_type)
+                        && seat.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user))
+                    {
                         seat.deck = Some(deck.clone());
                     }
                 }
@@ -1793,10 +1941,20 @@ impl LobbyManager {
         };
         let table_id = params.get(1).and_then(Value::as_str).unwrap_or("");
         let deck = params.get(2).cloned().unwrap_or_else(|| json!({}));
-        let mut st = self.state.lock().unwrap();
-        if let Some(table) = st.tables.get_mut(table_id) {
-            table.saved_decks.insert(user.to_lowercase(), deck);
+        if serde_json::to_vec(&deck).map(|v| v.len()).unwrap_or(usize::MAX) > MAX_DECK_JSON_BYTES {
+            return Outcome::error(INVALID_PARAMS, "Deck payload too large");
         }
+        let mut st = self.state.lock().unwrap();
+        let Some(table) = st.tables.get_mut(table_id) else {
+            return Outcome::error(INVALID_PARAMS, "Table not found");
+        };
+        let is_seated = table.seats.iter().any(|s| {
+            !is_ai_player_type(&s.player_type) && s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user))
+        });
+        if !is_seated {
+            return Outcome::error(NOT_AUTHORIZED, "You are not seated at this table");
+        }
+        table.saved_decks.insert(user.to_lowercase(), deck);
         Outcome::Result(Value::Bool(true))
     }
 
@@ -1873,6 +2031,10 @@ impl LobbyManager {
         if message.is_empty() {
             return Outcome::Result(Value::Bool(true));
         }
+        if message.chars().count() > MAX_CHAT_MESSAGE_CHARS {
+            return Outcome::error(INVALID_PARAMS, "Message is too long");
+        }
+        let escaped_message = escape_html(message);
         let (recipients, event) = {
             let mut st = self.state.lock().unwrap();
             let Some(room) = st.chats.get_mut(chat_id) else {
@@ -1886,7 +2048,7 @@ impl LobbyManager {
                 "objectId": chat_id,
                 "data": {
                     "username": user,
-                    "message": message,
+                    "message": escaped_message,
                     "time": now_ms(),
                     "color": "BLUE",
                     "messageType": "TALK",
@@ -2076,6 +2238,9 @@ fn extract_cards_and_printings(deck: Option<&Value>, field: &str) -> (Vec<String
         return (Vec::new(), Vec::new());
     };
     for item in iter_items {
+        if names.len() >= crate::validate::MAX_CARDS_PER_DECK {
+            break;
+        }
         if let Some(s) = item.as_str() {
             let trimmed = s.trim();
             if !trimmed.is_empty() {
@@ -2102,7 +2267,8 @@ fn extract_cards_and_printings(deck: Option<&Value>, field: &str) -> (Vec<String
             } else {
                 String::new()
             };
-            for _ in 0..qty.min(100) {
+            let remaining = crate::validate::MAX_CARDS_PER_DECK.saturating_sub(names.len());
+            for _ in 0..qty.min(100).min(remaining) {
                 names.push(name.to_string());
                 printings.push(printing.clone());
             }
@@ -3112,5 +3278,168 @@ mod tests {
             lobby.call(&alice, &req("chatJoin", vec![json!(tchat), json!("s1")])).await,
             Outcome::Result(json!(true))
         );
+    }
+
+    #[tokio::test]
+    async fn pass2_table_guards_sideboarding_pool_chat_cap_and_directory() {
+        let sessions =
+            SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let (tx_a, mut rx_a) = mpsc::unbounded_channel();
+        let (tx_b, mut rx_b) = mpsc::unbounded_channel();
+        let (tx_e, _rx_e) = mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_a);
+        sessions.register_connection(2, "127.0.0.2", tx_b);
+        sessions.register_connection(3, "127.0.0.3", tx_e);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
+        let eve = Caller { user: Some("Eve".into()), ip: "127.0.0.3".into(), connection: 3, ..Caller::default() };
+        for (caller, sid, name, email) in [
+            (&alice, "s1", "Alice", "alice@example.com"),
+            (&bob, "s2", "Bob", "bob@example.com"),
+            (&eve, "s3", "Eve", "eve@example.com"),
+        ] {
+            assert_eq!(
+                sessions
+                    .call(
+                        caller,
+                        &req("authRegister", vec![json!(sid), json!(name), json!("password123"), json!(email)])
+                    )
+                    .await,
+                Outcome::Result(json!(true))
+            );
+            assert_eq!(
+                sessions.call(caller, &req("connectUser", vec![json!(name), json!("password123"), json!(sid)])).await,
+                Outcome::Result(json!(true))
+            );
+        }
+
+        // #21: chat length cap + HTML escaping
+        let too_long = "x".repeat(MAX_CHAT_MESSAGE_CHARS + 1);
+        assert!(matches!(
+            lobby
+                .call(&alice, &req("chatSendMessage", vec![json!(MAIN_ROOM_CHAT_ID), json!("Alice"), json!(too_long)]))
+                .await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        let long_whisper = format!("/w Bob {}", "y".repeat(MAX_CHAT_MESSAGE_CHARS));
+        assert!(matches!(
+            lobby
+                .call(
+                    &alice,
+                    &req("chatSendMessage", vec![json!(MAIN_ROOM_CHAT_ID), json!("Alice"), json!(long_whisper)])
+                )
+                .await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        lobby.call(&bob, &req("chatJoin", vec![json!(MAIN_ROOM_CHAT_ID), json!("s2")])).await;
+        assert_eq!(
+            lobby
+                .call(
+                    &alice,
+                    &req("chatSendMessage", vec![json!(MAIN_ROOM_CHAT_ID), json!("Alice"), json!("<b>hi</b> & 'yo'")])
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+        let mut saw_escaped = false;
+        while let Ok(msg) = rx_b.try_recv() {
+            if let crate::session::PushEvent::Event(v) = msg {
+                if v["method"] == "CHATMESSAGE" {
+                    assert_eq!(v["data"]["message"], "&lt;b&gt;hi&lt;/b&gt; &amp; &#39;yo&#39;");
+                    saw_escaped = true;
+                }
+            }
+        }
+        assert!(saw_escaped);
+
+        // #28a: hidden user omitted from playerDirectory for non-staff
+        lobby.call(&bob, &req("presenceSet", vec![json!("hidden")])).await;
+        let Outcome::Result(dir) = lobby.call(&alice, &req("playerDirectory", vec![json!(""), json!(0)])).await else {
+            panic!("expected directory");
+        };
+        let names: Vec<&str> = dir["players"].as_array().unwrap().iter().filter_map(|p| p["name"].as_str()).collect();
+        assert!(!names.contains(&"Bob"));
+        assert!(names.contains(&"Alice"));
+
+        // #11b & #17: system-managed competitive Bo3 table lifecycle
+        let deck_a = json!({"cards": [{"cardName": "Mountain", "amount": 20}], "sideboard": [{"cardName": "Pyroblast", "amount": 2}]});
+        let deck_b = json!({"cards": [{"cardName": "Island", "amount": 20}], "sideboard": [{"cardName": "Hydroblast", "amount": 2}]});
+        let (tid, gid1) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Ranked Bo3",
+                "Two Player Duel",
+                "Constructed - Legacy",
+                json!({"winsNeeded": 2, "rated": true, "ladder": true}),
+                vec![
+                    SeatLaunch { name: "Alice".into(), player_type: "HUMAN".into(), skill: 5, deck: deck_a.clone() },
+                    SeatLaunch { name: "Bob".into(), player_type: "HUMAN".into(), skill: 5, deck: deck_b.clone() },
+                ],
+            )
+            .unwrap();
+        while rx_a.try_recv().is_ok() {}
+
+        // Non-admin cannot remove active/competitive table, swap seats, or restart via matchStart
+        assert!(matches!(
+            lobby.call(&alice, &req("tableRemove", vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert!(matches!(
+            lobby
+                .call(
+                    &alice,
+                    &req("tableSwapSeats", vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid), json!(0), json!(1)])
+                )
+                .await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        assert!(matches!(
+            lobby.call(&alice, &req("matchStart", vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // Leaving during DUELING does not clear seated player or deck
+        lobby.call(&bob, &req("roomLeaveTableOrTournament", vec![json!("s2"), json!(MAIN_ROOM_ID), json!(tid)])).await;
+        let t_duel = lobby.table_by_id(&tid).unwrap();
+        assert_eq!(t_duel.seats[1].player_name.as_deref(), Some("Bob"));
+        assert!(t_duel.seats[1].deck.is_some());
+
+        // Non-seated Eve cannot deckSave or deckSubmit
+        assert!(matches!(
+            lobby.call(&eve, &req("deckSave", vec![json!("s3"), json!(tid), deck_a.clone()])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert!(matches!(
+            lobby.call(&eve, &req("deckSubmit", vec![json!("s3"), json!(tid), deck_a.clone()])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // End Game 1 -> SIDEBOARDING: sideboarding_competitive_info reports forfeit details
+        let out1 = lobby.record_game_result(&gid1, Some("Alice"), "over", 5, None, &[]).await.unwrap();
+        assert!(!out1.match_over);
+        assert!(lobby.sideboarding_competitive_info(&tid, "Eve").is_none());
+        let (opts, seats, winner) = lobby.sideboarding_competitive_info(&tid, "Bob").unwrap();
+        assert_eq!(opts["rated"], true);
+        assert_eq!(seats, vec!["Alice".to_string(), "Bob".to_string()]);
+        assert_eq!(winner, "Alice");
+
+        // Swapping in a card not in Game 1 pool during SIDEBOARDING is rejected
+        let cheat_deck = json!({"cards": [{"cardName": "Black Lotus", "amount": 20}], "sideboard": [{"cardName": "Pyroblast", "amount": 2}]});
+        assert!(matches!(
+            lobby.call(&alice, &req("deckSubmit", vec![json!("s1"), json!(tid), cheat_deck])).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        // Valid sideboard swap (exact same multiset) succeeds
+        let swapped = json!({"cards": [{"cardName": "Mountain", "amount": 18}, {"cardName": "Pyroblast", "amount": 2}], "sideboard": [{"cardName": "Mountain", "amount": 2}]});
+        assert_eq!(
+            lobby.call(&alice, &req("deckSubmit", vec![json!("s1"), json!(tid), swapped])).await,
+            Outcome::Result(json!(true))
+        );
+
+        // #22a: extract_cards_and_printings caps total expanded cards at MAX_CARDS_PER_DECK
+        let huge_items: Vec<Value> = (0..40).map(|i| json!({"cardName": format!("Card {i}"), "amount": 100})).collect();
+        let (expanded, _) = extract_cards_and_printings(Some(&json!({"cards": huge_items})), "cards");
+        assert_eq!(expanded.len(), crate::validate::MAX_CARDS_PER_DECK);
     }
 }

@@ -869,7 +869,7 @@ async fn ascension_open(pool: &SqlitePool, user_key: &str) -> i64 {
         .clamp(0, MAX_ASCENSION)
 }
 
-async fn max_stat(pool: &SqlitePool, user_key: &str, counter: &str, val: i64) {
+async fn max_stat_tx(tx: &mut sqlx::SqliteConnection, user_key: &str, counter: &str, val: i64) {
     let _ = sqlx::query(
         "INSERT INTO stats (user, counter, value) VALUES (?, ?, ?) \
          ON CONFLICT(user, counter) DO UPDATE SET value = MAX(value, excluded.value)",
@@ -877,7 +877,19 @@ async fn max_stat(pool: &SqlitePool, user_key: &str, counter: &str, val: i64) {
     .bind(user_key)
     .bind(counter)
     .bind(val)
-    .execute(pool)
+    .execute(tx)
+    .await;
+}
+
+async fn add_stat_tx(tx: &mut sqlx::SqliteConnection, user_key: &str, counter: &str, delta: i64) {
+    let _ = sqlx::query(
+        "INSERT INTO stats (user, counter, value) VALUES (?, ?, ?) \
+         ON CONFLICT(user, counter) DO UPDATE SET value = value + excluded.value",
+    )
+    .bind(user_key)
+    .bind(counter)
+    .bind(delta)
+    .execute(tx)
     .await;
 }
 
@@ -1636,7 +1648,7 @@ async fn commander_pack_offer(cd: &CareerData, data: &RunData, catalog: Option<&
     }
 }
 
-async fn pay_reward_tier(pool: &SqlitePool, user_key: &str, g: &Value, wins: i64) {
+async fn pay_reward_tier_tx(tx: &mut sqlx::SqliteConnection, user_key: &str, g: &Value, wins: i64) {
     let Some(rewards) = g.get("rewards").and_then(Value::as_array) else { return };
     let mut best: Option<&Value> = None;
     for r in rewards {
@@ -1654,7 +1666,7 @@ async fn pay_reward_tier(pool: &SqlitePool, user_key: &str, g: &Value, wins: i64
             .bind(coins)
             .bind(packs)
             .bind(user_key)
-            .execute(pool)
+            .execute(&mut *tx)
             .await;
     }
     if let Some(wc) = wildcard {
@@ -1667,7 +1679,7 @@ async fn pay_reward_tier(pool: &SqlitePool, user_key: &str, g: &Value, wins: i64
         };
         if let Some(col) = col {
             let q = format!("UPDATE profile SET {col} = {col} + 1 WHERE user = ?");
-            let _ = sqlx::query(&q).bind(user_key).execute(pool).await;
+            let _ = sqlx::query(&q).bind(user_key).execute(&mut *tx).await;
         }
     }
 }
@@ -2106,6 +2118,7 @@ pub async fn abandon(pool: &SqlitePool, cd: &CareerData, user_key: &str, now: i6
 
 pub struct PlayPlan {
     pub run_id: String,
+    pub node_id: Option<String>,
     pub boss_number: usize,
     pub boss: ResolvedBoss,
     pub commander: Option<RunCard>,
@@ -2119,13 +2132,14 @@ pub async fn plan_for_play(pool: &SqlitePool, cd: &CareerData, user_key: &str) -
     if row.data.offer.is_some() {
         return Err("Make your pick before the next game.".into());
     }
-    let (boss_number, boss) = match mode_of(&row.data) {
+    let (node_id, boss_number, boss) = match mode_of(&row.data) {
         MODE_CLASSIC => {
             let list = cd.gauntlet.get("bosses").and_then(Value::as_array).cloned().unwrap_or_default();
             let idx = (row.wins as usize).min(list.len().saturating_sub(1));
             let bv =
                 list.get(idx).cloned().unwrap_or_else(|| json!({"name": "Boss", "deck": "white-1.dck", "skill": 2}));
             (
+                None,
                 row.wins as usize + 1,
                 ResolvedBoss {
                     name: bv.get("name").and_then(Value::as_str).unwrap_or("Boss").to_string(),
@@ -2143,16 +2157,16 @@ pub async fn plan_for_play(pool: &SqlitePool, cd: &CareerData, user_key: &str) -
             let here = find_node(&row.data, row.data.at.as_deref())
                 .filter(|n| is_fight(&n.node_type) && !row.data.cleared.contains(&n.id))
                 .ok_or_else(|| "Choose where to go on the map first.".to_string())?;
-            (here.row + 1, map_opponent(cd, &row.data, here))
+            (Some(here.id.clone()), here.row + 1, map_opponent(cd, &row.data, here))
         }
         MODE_BOSS_RUSH => {
             let rlen = roster_order(cd).len();
             if rlen > 0 && row.wins as usize >= rlen {
                 return Err("Every boss is beaten.".into());
             }
-            (row.wins as usize + 1, line_opponent(cd, &row.data, row.wins as usize))
+            (None, row.wins as usize + 1, line_opponent(cd, &row.data, row.wins as usize))
         }
-        _ => (row.wins as usize + 1, line_opponent(cd, &row.data, row.wins as usize)),
+        _ => (None, row.wins as usize + 1, line_opponent(cd, &row.data, row.wins as usize)),
     };
 
     let main_cards: Vec<Value> = row
@@ -2193,6 +2207,7 @@ pub async fn plan_for_play(pool: &SqlitePool, cd: &CareerData, user_key: &str) -
         .unwrap_or_else(|| "Gauntlet run".to_string());
     Ok(PlayPlan {
         run_id: row.id,
+        node_id,
         boss_number,
         boss,
         commander: row.data.commander.clone(),
@@ -2207,16 +2222,19 @@ pub async fn record_match_result(
     cd: &CareerData,
     user_key: &str,
     run_id: &str,
+    expected_node: Option<&str>,
     won: bool,
     now: i64,
 ) {
+    let Ok(mut tx) = pool.begin().await else { return };
     let db_row = sqlx::query(
-        "SELECT id, started, ended, state, wins, losses, data FROM runs WHERE id = ? AND user = ? AND kind = ?",
+        "SELECT id, started, ended, state, wins, losses, data FROM runs \
+         WHERE id = ? AND user = ? AND kind = ? AND state = 'active'",
     )
     .bind(run_id)
     .bind(user_key)
     .bind(KIND)
-    .fetch_optional(pool)
+    .fetch_optional(&mut *tx)
     .await
     .ok()
     .flatten();
@@ -2225,9 +2243,28 @@ pub async fn record_match_result(
     if row.state != "active" {
         return;
     }
+    let prev_wins = row.wins;
+    let prev_losses = row.losses;
     let g = &cd.gauntlet;
     let mode = mode_of(&row.data).to_string();
     let max_wins = rules_max_wins(g);
+
+    if mode == MODE_MAP {
+        if let Some(exp) = expected_node {
+            if row.data.at.as_deref() != Some(exp) {
+                return;
+            }
+        }
+        if let Some(at) = row.data.at.as_deref() {
+            if row.data.cleared.iter().any(|c| c == at) {
+                return;
+            }
+        }
+    }
+
+    let mut pay_wins: Option<i64> = None;
+    let mut won_boss = false;
+    let mut cleared_asc: Option<i64> = None;
 
     if won {
         row.wins += 1;
@@ -2247,9 +2284,9 @@ pub async fn record_match_result(
                     if ntype == BOSS {
                         row.state = "won".into();
                         row.ended = Some(now);
-                        add_stat(pool, user_key, "gauntlets_won", 1).await;
-                        max_stat(pool, user_key, "gauntlet_ascension_cleared", row.data.ascension + 1).await;
-                        pay_reward_tier(pool, user_key, g, row.wins.max(max_wins)).await;
+                        won_boss = true;
+                        cleared_asc = Some(row.data.ascension + 1);
+                        pay_wins = Some(row.wins.max(max_wins));
                     } else if ntype == ELITE {
                         if !has_run_rule(g, &row.data, "bandages") {
                             row.data.wounds += 1;
@@ -2265,8 +2302,8 @@ pub async fn record_match_result(
             if row.wins >= max_wins {
                 row.state = "won".into();
                 row.ended = Some(now);
-                add_stat(pool, user_key, "gauntlets_won", 1).await;
-                pay_reward_tier(pool, user_key, g, row.wins).await;
+                won_boss = true;
+                pay_wins = Some(row.wins);
             } else {
                 row.data.offer = Some(bundle_offer(cd, &row.data, &format!("classic-{}", row.wins), "bundle"));
             }
@@ -2276,7 +2313,7 @@ pub async fn record_match_result(
             if mode == MODE_BOSS_RUSH && rlen > 0 && row.wins >= rlen {
                 row.state = "won".into();
                 row.ended = Some(now);
-                pay_reward_tier(pool, user_key, g, max_wins).await;
+                pay_wins = Some(max_wins);
             } else if mode == MODE_ENDLESS {
                 row.data.offer = Some(bundle_offer(cd, &row.data, &format!("endless-{}", row.wins), "bundle"));
             }
@@ -2285,10 +2322,42 @@ pub async fn record_match_result(
         row.losses += 1;
         row.state = "lost".into();
         row.ended = Some(now);
-        pay_reward_tier(pool, user_key, g, row.wins.min(max_wins)).await;
+        pay_wins = Some(row.wins.min(max_wins));
     }
-    max_stat(pool, user_key, "gauntlet_best", row.wins).await;
-    let _ = save_row(pool, user_key, &row).await;
+
+    let Ok(serialized) = serde_json::to_string(&row.data) else { return };
+    let updated = sqlx::query(
+        "UPDATE runs SET ended = ?, state = ?, wins = ?, losses = ?, data = ? \
+         WHERE id = ? AND user = ? AND kind = ? AND state = 'active' AND wins = ? AND losses = ?",
+    )
+    .bind(row.ended)
+    .bind(&row.state)
+    .bind(row.wins)
+    .bind(row.losses)
+    .bind(serialized)
+    .bind(&row.id)
+    .bind(user_key)
+    .bind(KIND)
+    .bind(prev_wins)
+    .bind(prev_losses)
+    .execute(&mut *tx)
+    .await
+    .map(|r| r.rows_affected() == 1)
+    .unwrap_or(false);
+    if !updated {
+        return;
+    }
+    if won_boss {
+        add_stat_tx(&mut tx, user_key, "gauntlets_won", 1).await;
+    }
+    if let Some(asc) = cleared_asc {
+        max_stat_tx(&mut tx, user_key, "gauntlet_ascension_cleared", asc).await;
+    }
+    if let Some(pw) = pay_wins {
+        pay_reward_tier_tx(&mut tx, user_key, g, pw).await;
+    }
+    max_stat_tx(&mut tx, user_key, "gauntlet_best", row.wins).await;
+    let _ = tx.commit().await;
 }
 
 #[cfg(test)]
@@ -2347,5 +2416,52 @@ mod tests {
         assert_eq!(state.pools[0].len(), 3);
         assert!(state.packs[0].is_empty());
         assert_eq!(state.pick, 4);
+    }
+
+    #[tokio::test]
+    async fn record_match_result_checks_expected_node_and_prevents_double_credit() {
+        use sqlx::sqlite::{SqliteConnectOptions, SqlitePoolOptions};
+
+        let opts = SqliteConnectOptions::new().in_memory(true).shared_cache(false);
+        let pool = SqlitePoolOptions::new().max_connections(1).connect_with(opts).await.unwrap();
+        for stmt in [
+            "CREATE TABLE profile (user TEXT PRIMARY KEY, created INTEGER NOT NULL, starter TEXT NOT NULL DEFAULT '', coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, wc_common INTEGER NOT NULL DEFAULT 0, wc_uncommon INTEGER NOT NULL DEFAULT 0, wc_rare INTEGER NOT NULL DEFAULT 0, wc_mythic INTEGER NOT NULL DEFAULT 0, pack_tokens INTEGER NOT NULL DEFAULT 0)",
+            "CREATE TABLE runs (id TEXT PRIMARY KEY, user TEXT NOT NULL, kind TEXT NOT NULL, started INTEGER NOT NULL, ended INTEGER, state TEXT NOT NULL, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, data TEXT NOT NULL)",
+            "CREATE TABLE stats (user TEXT NOT NULL, counter TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (user, counter))",
+        ] {
+            sqlx::query(stmt).execute(&pool).await.unwrap();
+        }
+        sqlx::query("INSERT INTO profile (user, created, coins) VALUES ('alice', 1, 500)")
+            .execute(&pool)
+            .await
+            .unwrap();
+        let data_dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/career");
+        let cd = CareerData::load(Some(&data_dir), None);
+        let started = start(&pool, &cd, None, "alice", Some(&json!({})), 1000).await.unwrap();
+        let opts_ids: Vec<String> = started["offer"]["options"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .take(2)
+            .map(|o| o["id"].as_str().unwrap().to_string())
+            .collect();
+        let picked = pick(&pool, &cd, None, "alice", &opts_ids).await.unwrap();
+        let node_id = picked["choices"][0].as_str().unwrap().to_string();
+        move_to(&pool, &cd, "alice", &node_id).await.unwrap();
+        let plan = plan_for_play(&pool, &cd, "alice").await.unwrap();
+        assert_eq!(plan.node_id.as_deref(), Some(node_id.as_str()));
+
+        // Stale/wrong node ID is rejected
+        record_match_result(&pool, &cd, "alice", &plan.run_id, Some("wrong-node"), true, 2000).await;
+        let wins_after_wrong: i64 =
+            sqlx::query_scalar("SELECT wins FROM runs WHERE id = ?").bind(&plan.run_id).fetch_one(&pool).await.unwrap();
+        assert_eq!(wins_after_wrong, 0);
+
+        // Correct node credits once; replay on same node does not double-credit
+        record_match_result(&pool, &cd, "alice", &plan.run_id, Some(&node_id), true, 2001).await;
+        record_match_result(&pool, &cd, "alice", &plan.run_id, Some(&node_id), true, 2002).await;
+        let wins_after_double: i64 =
+            sqlx::query_scalar("SELECT wins FROM runs WHERE id = ?").bind(&plan.run_id).fetch_one(&pool).await.unwrap();
+        assert_eq!(wins_after_double, 1);
     }
 }

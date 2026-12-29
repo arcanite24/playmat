@@ -131,7 +131,8 @@ fn face_down_objects(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
     for id in ids {
         let o = game.obj(id);
         let Some(card) = o.face_up.clone() else { continue };
-        let kind = o.face_down_as.unwrap_or(crate::card::FaceDown::Morph).name();
+        let how = o.face_down_as.unwrap_or(crate::card::FaceDown::Morph);
+        let kind = how.name();
         let r = reference(game, id);
         let on_stack = o.zone == Zone::Stack;
         // the card as it is, for its controller: its view with the face-down def swapped back
@@ -140,18 +141,16 @@ fn face_down_objects(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
         // (a spell's other face has no id: "?"; a permanent's is the permanent's)
         let face = card_view(&real, id, if on_stack { "?" } else { &r }, false, names);
         let original = card_view(&real, id, &r, false, names);
-        // the face-down rules: its morph or disguise's "becomes a 2/2", then (a permanent) the infos
-        let mut rules: Vec<Value> = Vec::new();
-        if card.abilities.iter().any(|a| matches!(a, crate::card::AbilityDef::MorphAbility { .. })) {
-            rules.push(json!(
-                "{this} becomes a 2/2 face-down creature, with no text, no name, no subtypes, and no mana cost."
-            ));
-        }
+        let has_morph_rule = card.abilities.iter().any(|a| matches!(a, crate::card::AbilityDef::MorphAbility { .. }));
+        let is_public_morph = matches!(how, crate::card::FaceDown::Morph | crate::card::FaceDown::Disguise);
+        // the face-down rules: its morph or disguise's "becomes a 2/2" (only to its controller when manifested or
+        // cloaked), then (a permanent) the infos
+        let mut info_rules: Vec<Value> = Vec::new();
         if !on_stack {
             for a in &o.def.abilities {
                 if let crate::card::AbilityDef::SimpleStaticAbility { effects, rule, .. } = a {
                     if effects.is_empty() && !rule.is_empty() {
-                        rules.push(json!(rule));
+                        info_rules.push(json!(rule));
                     }
                 }
             }
@@ -160,12 +159,19 @@ fn face_down_objects(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
             let Value::Object(m) = x else { return };
             let name = if own { format!("{kind}: {}", card.name) } else { kind.to_string() };
             let none = json!({"white": false, "blue": false, "black": false, "red": false, "green": false});
+            let mut rules: Vec<Value> = Vec::new();
+            if has_morph_rule && (own || is_public_morph) {
+                rules.push(json!(
+                    "{this} becomes a 2/2 face-down creature, with no text, no name, no subtypes, and no mana cost."
+                ));
+            }
+            rules.extend(info_rules.iter().cloned());
             for (k, val) in [
                 ("name", json!(name)),
                 ("displayName", json!(name)),
                 ("displayFullName", json!(name)),
                 ("alternateName", json!(if own { card.name.as_str() } else { kind })),
-                ("rules", Value::Array(rules.clone())),
+                ("rules", Value::Array(rules)),
                 ("cardTypes", json!(["CREATURE"])),
                 ("subTypes", json!([])),
                 ("superTypes", json!([])),
@@ -232,9 +238,8 @@ fn face_down_objects(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
                 m.insert("mageObjectType".into(), json!("CARD"));
             }
             if !on_stack {
-                let how = o.face_down_as.unwrap_or(crate::card::FaceDown::Morph);
                 // a manifested or cloaked card with morph (disguise) is morphed (disguised) too, to be turned up
-                // for that cost (`ManifestEffect`'s `setMorphed`, `setDisguised`)
+                // for that cost (`ManifestEffect`'s `setMorphed`, `setDisguised`), but only visible to its controller
                 let morph = card.abilities.iter().find_map(|a| match a {
                     crate::card::AbilityDef::MorphAbility { disguise, .. } => Some(*disguise),
                     _ => None,
@@ -247,7 +252,7 @@ fn face_down_objects(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
                 ] {
                     let also = match (f, morph) {
                         (crate::card::FaceDown::Morph, Some(false)) | (crate::card::FaceDown::Disguise, Some(true)) => {
-                            matches!(how, crate::card::FaceDown::Manifest | crate::card::FaceDown::Cloak)
+                            own && matches!(how, crate::card::FaceDown::Manifest | crate::card::FaceDown::Cloak)
                         }
                         _ => false,
                     };
@@ -286,15 +291,20 @@ fn face_down_objects(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
 
 const FORETOLD: &str = r#"{"rules":[],"power":"","toughness":"","loyalty":"","defense":"","startingLoyalty":"","startingDefense":"","cardTypes":[],"subTypes":[],"superTypes":[],"color":{"white":false,"blue":false,"black":false,"red":false,"green":false},"frameColor":{"white":false,"blue":false,"black":false,"red":false,"green":false},"frameStyle":"M15_NORMAL","manaCostLeftStr":[],"manaCostRightStr":[],"manaValue":0,"rarity":"SPECIAL","mageObjectType":"CARD","isAbility":false,"isToken":false,"imageFileName":"Foretell","imageNumber":1,"extraDeckCard":false,"transformable":false,"transformed":false,"backFace":false,"flipCard":false,"faceDown":true,"isSplitCard":false,"isDoubleFacedCard":false,"artRect":"NORMAL","paid":false,"controlledByOwner":true,"rotate":false,"hideInfo":false,"canAttack":false,"canBlock":false,"inViewerOnly":false,"cardIcons":[],"originalIsCopy":false,"expansionSetCode":"XMAGE","cardNumber":"0","usesVariousArt":false,"gameObject":true,"isChoosable":false,"isSelected":false,"playableStats":{"basicManaAbilities":[],"basicPlayAbilities":[],"basicCastAbilities":[],"other":[]}}"#;
 
-/// Foretold cards exiled face down (`ForetellAbility`): "Foretell" to everyone, and to their owner "Foretell: Name"
-/// with the card as its other face
+/// Cards exiled face down (foretold, `exiled_face_down`, or `face_down`): masked for everyone who may not inspect
+/// them (owner for foretold; permitted `may_play_now` seat for non-foretell face-down exiles).
 fn face_down_exiles(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
-    for id in game.exile.iter().copied().filter(|c| game.obj(*c).foretold_turn.is_some()) {
+    for id in game.exile.iter().copied().filter(|c| {
+        let o = game.obj(*c);
+        o.foretold_turn.is_some() || o.exiled_face_down || o.face_down
+    }) {
         let o = game.obj(id);
         let r = reference(game, id);
+        let is_foretold = o.foretold_turn.is_some();
+        let label = if is_foretold { "Foretell" } else { "Face Down" };
         let mut card: Value = serde_json::from_str(FORETOLD).unwrap_or_default();
-        let own = o.owner == seat;
-        let name = if own { format!("Foretell: {}", o.def.name) } else { "Foretell".to_string() };
+        let can_see = if is_foretold { o.owner == seat } else { game.may_play_now(id, seat) };
+        let name = if can_see { format!("{label}: {}", o.def.name) } else { label.to_string() };
         for (k, x) in [
             ("cardId", json!(r)),
             ("id", json!(r)),
@@ -303,11 +313,12 @@ fn face_down_exiles(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
             ("name", json!(name)),
             ("displayName", json!(name)),
             ("displayFullName", json!(name)),
-            ("alternateName", json!(if own { o.def.name.as_str() } else { "Foretell" })),
+            ("alternateName", json!(if can_see { o.def.name.as_str() } else { label })),
+            ("imageFileName", json!(if is_foretold { "Foretell" } else { "Morph" })),
         ] {
             card[k] = x;
         }
-        if own {
+        if can_see {
             card["transformable"] = json!(true);
             card["secondCardFace"] = card_view(game, id, &r, false, names);
         }
@@ -2888,5 +2899,134 @@ mod tests {
         let rograkh_ref = crate::replay::reference(&game, rograkh);
         let entry = objs.get(&rograkh_ref).expect("Rograkh should be in canPlayObjects");
         assert!(!entry["basicCastAbilities"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn face_down_exiles_mask_hidden_cards_and_only_reveal_to_permitted_seats() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+
+        // Foretold card owned by seat 0: visible only to seat 0.
+        let ft = game.create_obj(db.get("Lightning Bolt").unwrap().clone(), 0, crate::state::Zone::Exile);
+        game.obj_mut(ft).foretold_turn = Some(1);
+        std::sync::Arc::make_mut(&mut game.exile).push(ft);
+        let ft_ref = crate::replay::reference(&game, ft);
+
+        // Gonti-style exiled_face_down card owned by seat 0, playable by seat 1: visible only to seat 1.
+        let gonti = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, crate::state::Zone::Exile);
+        game.obj_mut(gonti).exiled_face_down = true;
+        game.obj_mut(gonti).may_play = Some((1, u32::MAX));
+        std::sync::Arc::make_mut(&mut game.exile).push(gonti);
+        let gonti_ref = crate::replay::reference(&game, gonti);
+
+        // Pure face-down exile owned by seat 0 with no may_play (Bomat Courier / Asmodeus): hidden from everyone.
+        let secret = game.create_obj(db.get("Shock").unwrap().clone(), 0, crate::state::Zone::Exile);
+        game.obj_mut(secret).exiled_face_down = true;
+        std::sync::Arc::make_mut(&mut game.exile).push(secret);
+        let secret_ref = crate::replay::reference(&game, secret);
+
+        // Also cover o.face_down without exiled_face_down.
+        let fd = game.create_obj(db.get("Opt").unwrap().clone(), 0, crate::state::Zone::Exile);
+        game.obj_mut(fd).face_down = true;
+        std::sync::Arc::make_mut(&mut game.exile).push(fd);
+        let fd_ref = crate::replay::reference(&game, fd);
+
+        let v0 = game_view(&game, 0, &["Alice", "Bob"]);
+        let v1 = game_view(&game, 1, &["Alice", "Bob"]);
+
+        // Seat 0 sees its own foretold card, but NOT Gonti's card or hidden cards.
+        assert_eq!(v0["players"][0]["exile"][&ft_ref]["name"], "Foretell: Lightning Bolt");
+        assert!(v0["players"][0]["exile"][&ft_ref]["secondCardFace"].is_object());
+        assert_eq!(v0["players"][0]["exile"][&gonti_ref]["name"], "Face Down");
+        assert_eq!(v0["players"][0]["exile"][&gonti_ref]["alternateName"], "Face Down");
+        assert!(v0["players"][0]["exile"][&gonti_ref].get("secondCardFace").is_none());
+        assert_eq!(v0["players"][0]["exile"][&gonti_ref]["faceDown"], true);
+        assert_eq!(v0["players"][0]["exile"][&secret_ref]["name"], "Face Down");
+        assert!(v0["players"][0]["exile"][&secret_ref].get("secondCardFace").is_none());
+        assert_eq!(v0["players"][0]["exile"][&fd_ref]["name"], "Face Down");
+        assert!(v0["players"][0]["exile"][&fd_ref].get("secondCardFace").is_none());
+
+        // Seat 1 sees Gonti's card (in players[*].exile and exiles), but NOT seat 0's foretold or hidden cards.
+        assert_eq!(v1["players"][0]["exile"][&ft_ref]["name"], "Foretell");
+        assert!(v1["players"][0]["exile"][&ft_ref].get("secondCardFace").is_none());
+        assert_eq!(v1["players"][0]["exile"][&gonti_ref]["name"], "Face Down: Grizzly Bears");
+        assert!(v1["players"][0]["exile"][&gonti_ref]["secondCardFace"].is_object());
+        assert_eq!(v1["players"][0]["exile"][&secret_ref]["name"], "Face Down");
+        assert_eq!(v1["players"][0]["exile"][&fd_ref]["name"], "Face Down");
+        assert!(v1["exiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|z| z.get(&gonti_ref).is_some_and(|c| c["name"] == "Face Down: Grizzly Bears")));
+        assert!(v0["exiles"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|z| z.get(&gonti_ref).is_some_and(|c| c["name"] == "Face Down")));
+    }
+
+    #[test]
+    fn manifested_and_cloaked_morph_flags_and_rules_hidden_from_opponents() {
+        let db = crate::cards();
+        let morph_def = db
+            .iter()
+            .find(|c| {
+                c.abilities.iter().any(|a| matches!(a, crate::card::AbilityDef::MorphAbility { disguise: false, .. }))
+            })
+            .expect("db has a morph card")
+            .clone();
+
+        let mut game = Game::new(2, 1);
+        let id = game.create_obj(morph_def.clone(), 0, crate::state::Zone::Battlefield);
+        {
+            let o = game.obj_mut(id);
+            o.face_down = true;
+            o.face_down_as = Some(crate::card::FaceDown::Manifest);
+            o.face_up = Some(morph_def.clone());
+            o.def = std::sync::Arc::new(morph_def.face_down(crate::card::FaceDown::Manifest));
+        }
+        std::sync::Arc::make_mut(&mut game.battlefield).push(id);
+        let r = crate::replay::reference(&game, id);
+
+        let own_view = game_view(&game, 0, &["Alice", "Bob"]);
+        let opp_view = game_view(&game, 1, &["Alice", "Bob"]);
+        let own_card = &own_view["players"][0]["battlefield"][&r];
+        let opp_card = &opp_view["players"][0]["battlefield"][&r];
+
+        assert_eq!(own_card["manifested"], true);
+        assert_eq!(own_card["morphed"], true);
+        assert!(own_card["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x.as_str().is_some_and(|s| s.contains("becomes a 2/2 face-down creature"))));
+
+        assert_eq!(opp_card["manifested"], true);
+        assert_eq!(opp_card["morphed"], false);
+        assert_eq!(opp_card["disguised"], false);
+        assert!(!opp_card["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x.as_str().is_some_and(|s| s.contains("becomes a 2/2 face-down creature"))));
+
+        // A creature cast publicly with Morph still shows morphed: true and its Morph rule to opponents.
+        let m_id = game.create_obj(morph_def.clone(), 0, crate::state::Zone::Battlefield);
+        {
+            let o = game.obj_mut(m_id);
+            o.face_down = true;
+            o.face_down_as = Some(crate::card::FaceDown::Morph);
+            o.face_up = Some(morph_def.clone());
+            o.def = std::sync::Arc::new(morph_def.face_down(crate::card::FaceDown::Morph));
+        }
+        std::sync::Arc::make_mut(&mut game.battlefield).push(m_id);
+        let mr = crate::replay::reference(&game, m_id);
+        let opp_morph = &game_view(&game, 1, &["Alice", "Bob"])["players"][0]["battlefield"][&mr];
+        assert_eq!(opp_morph["morphed"], true);
+        assert!(opp_morph["rules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|x| x.as_str().is_some_and(|s| s.contains("becomes a 2/2 face-down creature"))));
     }
 }

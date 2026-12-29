@@ -62,8 +62,25 @@ pub struct Hosted {
     competitive: bool,
     /// whether spectators are allowed to watch this game (`spectatorsAllowed`, defaults to true)
     spectators_allowed: bool,
+    /// whether the game's table is password protected
+    password_protected: bool,
+    /// user name permitted to send `aiEvalReply` when browser neural AI is configured
+    local_ai_owner: Option<String>,
+    /// prevents more than one concurrent in-flight `gameAdvise` / `gamePractice` call on this game
+    assist_in_flight: Arc<AtomicBool>,
     /// direct inbox for `aiEvalReply` RPCs when a seat uses browser neural AI
     ai_eval_inbox: Mutex<Option<AiEvalInbox>>,
+}
+
+/// RAII guard releasing the single in-flight `gameAdvise` / `gamePractice` slot for a hosted game.
+pub struct AssistGuard {
+    flag: Arc<AtomicBool>,
+}
+
+impl Drop for AssistGuard {
+    fn drop(&mut self) {
+        self.flag.store(false, Ordering::Release);
+    }
 }
 
 impl Hosted {
@@ -97,6 +114,24 @@ impl Hosted {
     /// Whether spectators are permitted to watch this game.
     pub fn spectators_allowed(&self) -> bool {
         self.spectators_allowed
+    }
+
+    /// Whether the game's table is password protected.
+    pub fn password_protected(&self) -> bool {
+        self.password_protected
+    }
+
+    /// Owner user name permitted to submit `aiEvalReply` when `localAi` is configured.
+    pub fn local_ai_owner(&self) -> Option<&str> {
+        self.local_ai_owner.as_deref()
+    }
+
+    /// Attempts to claim the single in-flight `gameAdvise` / `gamePractice` slot for this game.
+    pub fn try_begin_assist(&self) -> Option<AssistGuard> {
+        self.assist_in_flight
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .ok()
+            .map(|_| AssistGuard { flag: self.assist_in_flight.clone() })
     }
 
     /// Whether `user` is currently watching this game (case-insensitive).
@@ -592,6 +627,19 @@ pub(crate) fn is_competitive_options(obj: &Value) -> bool {
     }
 }
 
+/// True when `HOST_GAME` data or its backing lobby table carries a password.
+fn is_password_protected(data: &Value, table: Option<&playmat_platform::lobby::TableEntry>) -> bool {
+    if table.is_some_and(|t| !t.password.is_empty()) {
+        return true;
+    }
+    if data.get("passworded").and_then(Value::as_bool).unwrap_or(false)
+        || data.get("passwordProtected").and_then(Value::as_bool).unwrap_or(false)
+    {
+        return true;
+    }
+    data.get("password").and_then(Value::as_str).is_some_and(|s| !s.is_empty())
+}
+
 /// Strips hidden face-down card identities (`secondCardFace`, `original`, `alternateName`, controller-revealed names)
 /// for spectators.
 fn scrub_face_down_map(map: &mut Value) {
@@ -646,6 +694,10 @@ fn watcher_view(human: &str, mut view: Value) -> Value {
         if let Some(Value::Array(players)) = v.get_mut("players") {
             for p in players {
                 p["controlled"] = json!(false);
+                if let Some(po) = p.as_object_mut() {
+                    po.remove("libraryCards");
+                    po.remove("topCard");
+                }
                 if let Some(bf) = p.get_mut("battlefield") {
                     scrub_face_down_map(bf);
                 }
@@ -936,6 +988,20 @@ impl Hosts {
             .iter()
             .map(|s| SeatInfo { player_id: s.player_id.clone(), name: s.name.clone(), human: s.human })
             .collect();
+        let table_entry = self.lobby.as_ref().and_then(|l| l.table_for_game(&game_id));
+        let table_opts = table_entry.as_ref().map(|t| &t.options);
+        let competitive = is_competitive_options(data) || table_opts.is_some_and(is_competitive_options);
+        let spectators_allowed = data.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true)
+            && table_opts.and_then(|o| o.get("spectatorsAllowed").and_then(Value::as_bool)).unwrap_or(true);
+        let password_protected = is_password_protected(data, table_entry.as_ref());
+        let local_ai_owner = data.get("localAi").filter(|v| v.is_object()).and_then(|v| {
+            v.get("ownerUser")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .or_else(|| table_entry.as_ref().map(|t| t.owner.clone()))
+        });
         let replay_ctx = ReplayContext {
             replays_dir: self.replays.clone(),
             table_id: data["tableId"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
@@ -945,6 +1011,8 @@ impl Hosts {
                 .map(|s| playmat_platform::game_api::HostedReplayPlayer { name: s.name.clone(), human: s.human })
                 .collect(),
             started_at: playmat_platform::session::now_ms(),
+            private: password_protected || !spectators_allowed,
+            spectators_allowed,
         };
         let standalone_meta = StandaloneMeta {
             match_id: data["matchId"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
@@ -976,10 +1044,6 @@ impl Hosts {
         let (calls, calls_in) = std::sync::mpsc::channel();
         let watch = infos.iter().position(|s| s.human).unwrap_or(0);
         let human = infos.get(watch).map(|s| s.player_id.clone()).unwrap_or_default();
-        let table_opts = self.lobby.as_ref().and_then(|l| l.table_for_game(&game_id)).map(|t| t.options);
-        let competitive = is_competitive_options(data) || table_opts.as_ref().is_some_and(is_competitive_options);
-        let spectators_allowed = data.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true)
-            && table_opts.as_ref().and_then(|o| o.get("spectatorsAllowed").and_then(Value::as_bool)).unwrap_or(true);
         let mut hosted = Hosted {
             calls: Mutex::new(calls.clone()),
             seats: infos,
@@ -993,6 +1057,9 @@ impl Hosts {
             token: token.clone(),
             competitive,
             spectators_allowed,
+            password_protected,
+            local_ai_owner,
+            assist_in_flight: Arc::new(AtomicBool::new(false)),
             ai_eval_inbox: Mutex::new(None),
         };
         if let Some(seat) = hosted.seat_of(user.as_deref()) {
@@ -1138,6 +1205,8 @@ struct ReplayContext {
     game_type: Option<String>,
     players: Vec<playmat_platform::game_api::HostedReplayPlayer>,
     started_at: i64,
+    private: bool,
+    spectators_allowed: bool,
 }
 
 #[derive(Default)]
@@ -1199,6 +1268,8 @@ async fn report(
                     ended_at,
                     result,
                     turns: end.turns,
+                    private: ctx.private,
+                    spectators_allowed: ctx.spectators_allowed,
                 };
                 let gid = game_id.clone();
                 match tokio::task::spawn_blocking(move || {
@@ -1437,6 +1508,21 @@ pub(crate) fn insert_test_hosted(
     competitive: bool,
     spectators_allowed: bool,
 ) -> (Arc<Hosted>, std::sync::mpsc::Receiver<(usize, Call)>) {
+    insert_test_hosted_full(hosts, game_id, chat_id, seats, competitive, spectators_allowed, false, None)
+}
+
+#[cfg(test)]
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn insert_test_hosted_full(
+    hosts: &Hosts,
+    game_id: &str,
+    chat_id: &str,
+    seats: Vec<SeatInfo>,
+    competitive: bool,
+    spectators_allowed: bool,
+    password_protected: bool,
+    local_ai_owner: Option<String>,
+) -> (Arc<Hosted>, std::sync::mpsc::Receiver<(usize, Call)>) {
     let (tx, rx) = std::sync::mpsc::channel();
     let watch = seats.iter().position(|s| s.human).unwrap_or(0);
     let human = seats.get(watch).map(|s| s.player_id.clone()).unwrap_or_default();
@@ -1453,6 +1539,9 @@ pub(crate) fn insert_test_hosted(
         token: "test-token".into(),
         competitive,
         spectators_allowed,
+        password_protected,
+        local_ai_owner,
+        assist_in_flight: Arc::new(AtomicBool::new(false)),
         ai_eval_inbox: Mutex::new(None),
     });
     hosts.games.lock().unwrap().insert(game_id.to_string(), hosted.clone());
@@ -1533,6 +1622,9 @@ mod tests {
             token: String::new(),
             competitive: false,
             spectators_allowed: true,
+            password_protected: false,
+            local_ai_owner: None,
+            assist_in_flight: Arc::new(AtomicBool::new(false)),
             ai_eval_inbox: Mutex::new(None),
         }
     }
@@ -1762,24 +1854,47 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
 
-        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let sessions =
+            SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
         let events = EventManager::new();
         let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
         let games = GameManager::new(dir.clone(), sessions.clone(), lobby.clone());
 
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         sessions.register_connection(1, "127.0.0.1", tx);
-        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
-        sessions
-            .call(
-                &alice,
-                &Request {
-                    id: Some(json!(1)),
-                    method: "connectUser".into(),
-                    params: vec![json!("Alice"), json!(""), json!("s1")],
-                },
-            )
-            .await;
+        let alice = Caller {
+            user: Some("Alice".into()),
+            ip: "127.0.0.1".into(),
+            connection: 1,
+            account: true,
+            ..Caller::default()
+        };
+        assert_eq!(
+            sessions
+                .call(
+                    &alice,
+                    &Request {
+                        id: Some(json!(0)),
+                        method: "authRegister".into(),
+                        params: vec![json!("s1"), json!("Alice"), json!("password123"), json!("alice@example.com")],
+                    },
+                )
+                .await,
+            Outcome::Result(Value::Bool(true))
+        );
+        assert_eq!(
+            sessions
+                .call(
+                    &alice,
+                    &Request {
+                        id: Some(json!(1)),
+                        method: "connectUser".into(),
+                        params: vec![json!("Alice"), json!("password123"), json!("s1")],
+                    },
+                )
+                .await,
+            Outcome::Result(Value::Bool(true))
+        );
         let Outcome::Result(tv) = lobby
             .call(
                 &alice,
@@ -1852,6 +1967,8 @@ mod tests {
                 HostedReplayPlayer { name: "Bot".into(), human: false },
             ],
             started_at: 1_700_000_000_000,
+            private: true,
+            spectators_allowed: false,
         };
         report(
             None,
@@ -2134,6 +2251,8 @@ mod tests {
                 game_type: Some("Two Player Duel".into()),
                 players: vec![],
                 started_at: 1000,
+                private: false,
+                spectators_allowed: true,
             }),
             Vec::new(),
             None,
@@ -2339,6 +2458,9 @@ mod tests {
             token: "tok".into(),
             competitive: false,
             spectators_allowed: true,
+            password_protected: false,
+            local_ai_owner: None,
+            assist_in_flight: Arc::new(AtomicBool::new(false)),
             ai_eval_inbox: Mutex::new(None),
         };
         let exported = hosted.export_puzzle_for_seat(0, Some("Bolt Win"), None, Some("win")).unwrap();
@@ -2410,6 +2532,9 @@ mod tests {
             token: "tok".into(),
             competitive: false,
             spectators_allowed: true,
+            password_protected: false,
+            local_ai_owner: None,
+            assist_in_flight: Arc::new(AtomicBool::new(false)),
             ai_eval_inbox: Mutex::new(None),
         };
         let exported = hosted.export_puzzle_for_seat(0, Some("Live Host"), None, Some("win")).unwrap();
@@ -2459,6 +2584,9 @@ mod tests {
                 token: "tok".into(),
                 competitive,
                 spectators_allowed: true,
+                password_protected: false,
+                local_ai_owner: None,
+                assist_in_flight: Arc::new(AtomicBool::new(false)),
                 ai_eval_inbox: Mutex::new(None),
             }
         };
@@ -2546,5 +2674,47 @@ mod tests {
         assert!(g.is_participant("specuser"));
         assert!(!g.is_participant("bot"));
         assert!(!g.is_participant("eve"));
+    }
+
+    #[test]
+    fn watcher_view_strips_library_cards_and_top_card() {
+        let view = json!({
+            "myHand": {},
+            "players": [
+                {
+                    "playerId": "p1",
+                    "controlled": true,
+                    "libraryCards": [{"name": "Top Secret"}],
+                    "topCard": {"name": "Top Secret"},
+                    "battlefield": {}
+                },
+                {
+                    "playerId": "p2",
+                    "controlled": false,
+                    "libraryCards": [{"name": "Other Secret"}],
+                    "topCard": {"name": "Other Secret"}
+                }
+            ]
+        });
+        let scrubbed = watcher_view("p1", view);
+        for p in scrubbed["players"].as_array().unwrap() {
+            assert!(p.get("libraryCards").is_none());
+            assert!(p.get("topCard").is_none());
+        }
+    }
+
+    #[test]
+    fn password_protected_and_assist_guard_work() {
+        assert!(!is_password_protected(&json!({}), None));
+        assert!(is_password_protected(&json!({"passworded": true}), None));
+        assert!(is_password_protected(&json!({"passwordProtected": true}), None));
+        assert!(is_password_protected(&json!({"password": "pw"}), None));
+
+        let seat = |id: &str, name: &str, human: bool| SeatInfo { player_id: id.into(), name: name.into(), human };
+        let g = hosted(vec![seat("p1", "Alice", true), seat("p2", "Bot", false)]);
+        let guard1 = g.try_begin_assist().expect("first assist slot");
+        assert!(g.try_begin_assist().is_none(), "second concurrent assist must be rejected");
+        drop(guard1);
+        assert!(g.try_begin_assist().is_some(), "slot releases on drop");
     }
 }

@@ -242,6 +242,8 @@ mod tests {
                 routes: RouteTable::default(),
                 shadow_users: None,
                 rust_host: true,
+                allowed_origins: vec![],
+                strip_header_domain: false,
             },
             metrics: Metrics::default(),
             handlers: platform,

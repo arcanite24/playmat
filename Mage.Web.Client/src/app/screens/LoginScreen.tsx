@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { APP_NAME, DISCORD_URL } from '../brand';
 import { CommitStamp } from '../CommitStamp';
 import { api, rpc } from '../connection';
+import { assertSafeRedirectUrl } from '../../core/util/safeUrl';
 import { useT, type MessageKey } from '../i18n';
 import { RichText } from '../i18n/RichText';
 import type { InviteCheck, ServerInfo } from '../../protocol/generated/views';
@@ -212,7 +213,7 @@ export function LoginScreen() {
   async function startGithub() {
     setWorking(true);
     try {
-      const url = await api.githubStart();
+      const url = assertSafeRedirectUrl(await api.githubStart());
       keepSignInState(url);
       window.location.assign(url);
     } catch (error) {
@@ -263,7 +264,7 @@ export function LoginScreen() {
   async function startOidc() {
     setWorking(true);
     try {
-      const url = await api.oidcStart();
+      const url = assertSafeRedirectUrl(await api.oidcStart());
       keepSignInState(url);
       window.location.assign(url);
     } catch (error) {

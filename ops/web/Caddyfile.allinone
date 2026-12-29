@@ -78,7 +78,6 @@
 	# Card pictures and Scryfall API lookups proxied directly to Scryfall
 	handle /img/* {
 		header {
-			>Access-Control-Allow-Origin "*"
 			Access-Control-Allow-Methods "GET, POST, OPTIONS"
 			Access-Control-Allow-Headers "Content-Type"
 			Access-Control-Max-Age "86400"
@@ -87,6 +86,8 @@
 		respond @preflight 204
 
 		handle_path /img/cards/* {
+			@notRead not method GET HEAD
+			respond @notRead 405
 			reverse_proxy https://cards.scryfall.io {
 				header_up Host cards.scryfall.io
 				header_up User-Agent "PlaymatXMageImageCache/1.0 (+https://github.com/arcanite24/playmat)"
@@ -100,6 +101,8 @@
 			}
 		}
 		handle_path /img/backs/* {
+			@notRead not method GET HEAD
+			respond @notRead 405
 			reverse_proxy https://backs.scryfall.io {
 				header_up Host backs.scryfall.io
 				header_up User-Agent "PlaymatXMageImageCache/1.0 (+https://github.com/arcanite24/playmat)"
@@ -113,6 +116,8 @@
 			}
 		}
 		handle_path /img/api/* {
+			@notPost not method POST
+			respond @notPost 405
 			reverse_proxy https://api.scryfall.com {
 				header_up Host api.scryfall.com
 				header_up User-Agent "PlaymatXMageImageCache/1.0 (+https://github.com/arcanite24/playmat)"

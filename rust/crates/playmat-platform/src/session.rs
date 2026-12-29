@@ -36,6 +36,8 @@ const FEEDBACK_MAX_TITLE_BYTES: usize = 200;
 const FEEDBACK_MAX_KIND_BYTES: usize = 64;
 const FEEDBACK_MAX_BODY_BYTES: usize = 4096;
 const DELETE_TRIES_PER_HOUR: usize = 5;
+const MAX_OAUTH_STATES: usize = 4096;
+const MAX_MODERATION_MINUTES: i64 = 525_600;
 /// Free sleeves (Mage.Web.Client stores/decks.ts SLEEVE_COLORS, Support.java FREE_SLEEVES).
 const FREE_SLEEVES: &[&str] = &["#20302b", "#1f2a44", "#3b1f2b", "#4a2a17", "#2c2c2e", "#3e3a2a", "#24403f", "#5a2320"];
 /// Free playmat cloths (Mage.Web.Client match/playmats.ts FREE_CLOTHS, Support.java FREE_CLOTHS).
@@ -173,6 +175,8 @@ pub struct ServerConfig {
     pub github_sponsors_secret: String,
     pub rust_engine_opt_in: bool,
     pub career_env_off: bool,
+    pub access_mode: String,
+    pub allowlist: Vec<String>,
     pub public_url: String,
     pub mail_configured: bool,
     pub mail_smtp_host: Option<String>,
@@ -221,6 +225,8 @@ impl Default for ServerConfig {
             github_sponsors_secret: String::new(),
             rust_engine_opt_in: true,
             career_env_off: false,
+            access_mode: "open".into(),
+            allowlist: Vec::new(),
             public_url: "http://localhost:5173".into(),
             mail_configured: false,
             mail_smtp_host: None,
@@ -244,6 +250,11 @@ impl ServerConfig {
         };
         let career_env_off =
             env("XMAGE_CAREER").is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "off" | "false" | "0"));
+        let access_mode = match env("XMAGE_ACCESS").map(|v| v.to_ascii_lowercase()).as_deref() {
+            Some("allowlist") => "allowlist".into(),
+            _ => "open".into(),
+        };
+        let allowlist = env("XMAGE_ALLOWLIST").map(|v| parse_allowlist_env(&v)).unwrap_or_default();
         let mail_smtp_host = env("XMAGE_MAIL_SMTP_HOST").or_else(|| env("XMAGE_MAIL_HOST"));
         let mail_smtp_port = env("XMAGE_MAIL_SMTP_PORT").and_then(|v| v.parse::<u16>().ok());
         let mail_user = env("XMAGE_MAIL_USER");
@@ -291,6 +302,8 @@ impl ServerConfig {
             github_sponsors_secret: env("XMAGE_GITHUB_SPONSORS_SECRET").unwrap_or_default(),
             rust_engine_opt_in: if standalone { false } else { env_bool("XMAGE_RUST_OPT_IN", true) },
             career_env_off,
+            access_mode,
+            allowlist,
             public_url: env("XMAGE_PUBLIC_URL").unwrap_or_else(|| "http://localhost:5173".into()),
             mail_configured,
             mail_smtp_host,
@@ -748,8 +761,75 @@ impl SessionManager {
         live.muted_memory.get(&user.to_lowercase()).is_some_and(|&until| until > now)
     }
 
+    pub fn session_user_by_id(&self, session_id: &str) -> Option<String> {
+        let live = self.live.lock().unwrap();
+        live.sessions.get(session_id).map(|s| s.info.user_name.clone())
+    }
+
+    pub async fn staff_rank_of_user(&self, user: &str) -> u8 {
+        if user.eq_ignore_ascii_case("Admin") {
+            return 3;
+        }
+        if !self.config.owner.is_empty() && user.eq_ignore_ascii_case(&self.config.owner) {
+            return 3;
+        }
+        let role: Option<String> = sqlx::query_scalar("SELECT `role` FROM `admin_staff` WHERE `key` = ?")
+            .bind(user.to_lowercase())
+            .fetch_optional(&self.admin)
+            .await
+            .ok()
+            .flatten();
+        match role.as_deref() {
+            Some("owner") => 3,
+            Some("admin") => 2,
+            Some("moderator") => 1,
+            _ => 0,
+        }
+    }
+
+    pub async fn require_staff_with_rank(&self, caller: &Caller, min_rank: u8) -> Result<(String, u8), Outcome> {
+        let Some((role, actor)) = self.staff_role_of(caller).await else {
+            return Err(Outcome::error(NOT_AUTHORIZED, "Staff only"));
+        };
+        let rank = match role {
+            "owner" => 3,
+            "admin" => 2,
+            "moderator" => 1,
+            _ => 0,
+        };
+        if rank < min_rank {
+            return Err(Outcome::error(NOT_AUTHORIZED, "Insufficient staff role"));
+        }
+        Ok((actor, rank))
+    }
+
+    pub async fn check_moderation_target(
+        &self,
+        actor: &str,
+        actor_rank: u8,
+        target: &str,
+        forbid_self: bool,
+    ) -> Result<(), Outcome> {
+        let target = target.trim();
+        if target.is_empty() {
+            return Err(Outcome::error(INVALID_PARAMS, "Target user is required"));
+        }
+        if forbid_self && target.eq_ignore_ascii_case(actor) {
+            return Err(Outcome::error(INVALID_PARAMS, "You cannot lock or deactivate yourself"));
+        }
+        if !self.config.owner.is_empty() && target.eq_ignore_ascii_case(&self.config.owner) {
+            return Err(Outcome::error(NOT_AUTHORIZED, "Cannot moderate the server owner"));
+        }
+        let target_rank = self.staff_rank_of_user(target).await;
+        if target_rank >= actor_rank {
+            return Err(Outcome::error(NOT_AUTHORIZED, "Cannot moderate a user with equal or higher staff role"));
+        }
+        Ok(())
+    }
+
     pub async fn set_muted(&self, user: &str, minutes: i64) -> bool {
-        let until = if minutes > 0 { now_ms() + minutes * 60_000 } else { 0 };
+        let mins = minutes.clamp(0, MAX_MODERATION_MINUTES);
+        let until = if mins > 0 { now_ms().saturating_add(mins.saturating_mul(60_000)) } else { 0 };
         self.live.lock().unwrap().muted_memory.insert(user.to_lowercase(), until);
         let ts = if until > 0 { Some(format_date(until)) } else { None };
         let _ = sqlx::query("UPDATE authorized_user SET chatLockedUntil = ? WHERE name = ?")
@@ -768,7 +848,8 @@ impl SessionManager {
 
     pub async fn set_locked(&self, user: &str, minutes: i64) -> bool {
         let now = now_ms();
-        let until = if minutes > 0 { now + minutes * 60_000 } else { 0 };
+        let mins = minutes.clamp(0, MAX_MODERATION_MINUTES);
+        let until = if mins > 0 { now.saturating_add(mins.saturating_mul(60_000)) } else { 0 };
         self.live.lock().unwrap().locked_memory.insert(user.to_lowercase(), until);
         let ts = if until > 0 { Some(format_date(until)) } else { None };
         let _ = sqlx::query("UPDATE authorized_user SET lockedUntil = ? WHERE name = ?")
@@ -903,12 +984,12 @@ impl SessionManager {
         if caller.admin {
             return Some(("owner", "Admin".to_string()));
         }
+        if !self.config.accounts || !caller.account {
+            return None;
+        }
         let user = caller.user.as_deref()?;
         if !self.config.owner.is_empty() && user.eq_ignore_ascii_case(&self.config.owner) {
             return Some(("owner", user.to_string()));
-        }
-        if !caller.account && !self.config.accounts {
-            return None;
         }
         // Session signed in via OIDC with the configured admin group gets owner role for the session's life
         let is_oidc_admin = {
@@ -1164,7 +1245,7 @@ impl SessionManager {
                 if password.is_empty() {
                     return Outcome::Result(Value::Bool(false));
                 }
-                if self.config.passwords_off {
+                if self.config.passwords_off || self.config.oidc_only {
                     return Outcome::error(NOT_AUTHORIZED, "Password sign-in is disabled");
                 }
                 let ip_key = format!("ip:{}", caller.ip);
@@ -1413,6 +1494,9 @@ impl SessionManager {
         if !self.config.accounts {
             return Outcome::error(INVALID_PARAMS, "Accounts are disabled on this server");
         }
+        if self.config.oidc_only || self.config.passwords_off {
+            return Outcome::error(NOT_AUTHORIZED, "Password registration is disabled");
+        }
         let name = p_str(params, 1).trim().to_string();
         let mut password = p_str(params, 2).to_string();
         let email = p_str(params, 3).trim().to_string();
@@ -1457,32 +1541,6 @@ impl SessionManager {
             );
         }
 
-        // Check invite / allowlist policy
-        let reg_open = self.setting_value("registration").await.unwrap_or_else(|| "open".into()) == "open";
-        let allowlist_mode = self.current_access_mode().await == "allowlist";
-        let is_owner = !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner);
-        if (!reg_open || allowlist_mode) && !is_owner {
-            let listed = self.is_listed_name_or_email(&name, &email).await;
-            if !listed {
-                let Some(code) = invite_code.as_deref().filter(|c| !c.is_empty()) else {
-                    return Outcome::error(INVALID_PARAMS, "An invite code or allowlist entry is required");
-                };
-                if let Err(reason) = self.consume_invite(code, &name, now).await {
-                    return Outcome::error(INVALID_PARAMS, reason);
-                }
-                let _ = sqlx::query(
-                    "INSERT INTO `allow_entry` (`name`, `email`, `note`, `addedBy`, `addedAt`) VALUES (?, ?, ?, ?, ?)",
-                )
-                .bind(&name)
-                .bind(&email)
-                .bind(format!("invite {code}"))
-                .bind("invite")
-                .bind(now)
-                .execute(&self.admin)
-                .await;
-            }
-        }
-
         let exists: Option<String> = sqlx::query_scalar("SELECT name FROM authorized_user WHERE name = ? OR email = ?")
             .bind(&name)
             .bind(&email)
@@ -1492,6 +1550,24 @@ impl SessionManager {
             .flatten();
         if exists.is_some() {
             return Outcome::error(INVALID_PARAMS, "That user name or email is already registered");
+        }
+
+        // Check invite / allowlist policy without consuming the invite before insert succeeds
+        let reg_open = self.setting_value("registration").await.unwrap_or_else(|| "open".into()) == "open";
+        let allowlist_mode = self.current_access_mode().await == "allowlist";
+        let is_owner = !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner);
+        let mut pending_invite: Option<String> = None;
+        if (!reg_open || allowlist_mode) && !is_owner {
+            let listed = self.is_listed_name_or_email(&name, &email).await;
+            if !listed {
+                let Some(code) = invite_code.as_deref().filter(|c| !c.is_empty()) else {
+                    return Outcome::error(INVALID_PARAMS, "An invite code or allowlist entry is required");
+                };
+                if let Err(reason) = self.check_invite(code, now).await {
+                    return Outcome::error(INVALID_PARAMS, reason);
+                }
+                pending_invite = Some(code.to_string());
+            }
         }
 
         let salt = random_bytes(16);
@@ -1513,6 +1589,24 @@ impl SessionManager {
         {
             warn!("authRegister insert failed: {e}");
             return Outcome::error(INVALID_PARAMS, "Could not register account");
+        }
+
+        if let Some(code) = pending_invite {
+            if let Err(reason) = self.consume_invite(&code, &name, now).await {
+                let _ =
+                    sqlx::query("DELETE FROM authorized_user WHERE name = ?").bind(&name).execute(&self.accounts).await;
+                return Outcome::error(INVALID_PARAMS, reason);
+            }
+            let _ = sqlx::query(
+                "INSERT INTO `allow_entry` (`name`, `email`, `note`, `addedBy`, `addedAt`) VALUES (?, ?, ?, ?, ?)",
+            )
+            .bind(&name)
+            .bind(&email)
+            .bind(format!("invite {code}"))
+            .bind("invite")
+            .bind(now)
+            .execute(&self.admin)
+            .await;
         }
         Outcome::Result(Value::Bool(true))
     }
@@ -1604,12 +1698,13 @@ impl SessionManager {
         .bind(&account_name)
         .execute(&self.accounts)
         .await;
-        // Password change revokes remembered logins and restore tokens
+        // Password change revokes remembered logins, restore tokens, and active sessions
         self.revoke_restore_tokens(&account_name);
         let _ = sqlx::query("DELETE FROM remembered_login WHERE name = ?")
             .bind(&account_name)
             .execute(&self.accounts)
             .await;
+        self.evict_user(&account_name, 4000, "passwordReset");
         Outcome::Result(Value::Bool(true))
     }
 
@@ -1667,7 +1762,11 @@ impl SessionManager {
                 if issuer.contains(".well-known/openid-configuration") {
                     return Outcome::Result(Value::Null);
                 }
-                format!("{}/logout", issuer.trim_end_matches('/'))
+                let fallback = format!("{}/logout", issuer.trim_end_matches('/'));
+                if !is_safe_oidc_url(&fallback) {
+                    return Outcome::Result(Value::Null);
+                }
+                fallback
             }
         };
         let state = random_hex(16);
@@ -1847,6 +1946,9 @@ impl SessionManager {
         let Some(owner) = self.session_user(caller) else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        if self.setting_value("sharedDecks").await.unwrap_or_else(|| "on".into()) == "off" {
+            return Outcome::error(INVALID_PARAMS, "Shared decks are disabled on this server");
+        }
         let deck_id = p_str(params, 0).trim();
         let shared = params.get(1).and_then(Value::as_bool).unwrap_or(false);
         if deck_id.is_empty() {
@@ -1893,6 +1995,9 @@ impl SessionManager {
         let Some(viewer) = self.session_user(caller) else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        if self.setting_value("sharedDecks").await.unwrap_or_else(|| "on".into()) == "off" {
+            return Outcome::error(INVALID_PARAMS, "Shared decks are disabled on this server");
+        }
         let rows = sqlx::query(
             "SELECT s.`ownerName`, s.`deckId`, s.`sharedAt`, d.`name`, d.`updatedAt`, d.`data` \
              FROM `web_deck_share` s \
@@ -1932,6 +2037,9 @@ impl SessionManager {
         let Some(viewer) = self.session_user(caller) else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        if self.setting_value("sharedDecks").await.unwrap_or_else(|| "on".into()) == "off" {
+            return Outcome::error(INVALID_PARAMS, "Shared decks are disabled on this server");
+        }
         let owner = p_str(params, 0).trim();
         let deck_id = p_str(params, 1).trim();
         let key = format!("{}/{deck_id}", owner.to_lowercase());
@@ -2596,6 +2704,16 @@ impl SessionManager {
         Outcome::Result(json!({"valid": true, "reason": Value::Null, "expiresAt": expires_at}))
     }
 
+    fn insert_oauth_state(&self, state: String, entry: OAuthState, now: i64) -> Result<(), Outcome> {
+        let mut live = self.live.lock().unwrap();
+        live.oauth_states.retain(|_, s| now - s.created_at < CODE_TTL_MS);
+        if live.oauth_states.len() >= MAX_OAUTH_STATES {
+            return Err(Outcome::error(RATE_LIMITED, "Too many pending sign-ins. Try again shortly."));
+        }
+        live.oauth_states.insert(state, entry);
+        Ok(())
+    }
+
     fn rpc_github_start(&self) -> Outcome {
         if self.config.passwords_off || self.config.oidc_only {
             return Outcome::error(NOT_AUTHORIZED, "GitHub sign-in is disabled");
@@ -2604,11 +2722,12 @@ impl SessionManager {
             return Outcome::error(INVALID_PARAMS, "GitHub sign-in is not configured");
         };
         let state = random_hex(16);
-        self.live.lock().unwrap().oauth_states.insert(
+        let now = now_ms();
+        if let Err(o) = self.insert_oauth_state(
             state.clone(),
             OAuthState {
                 provider: "github".into(),
-                created_at: now_ms(),
+                created_at: now,
                 nonce: None,
                 resume_secret: None,
                 verified_id: None,
@@ -2619,7 +2738,10 @@ impl SessionManager {
                 verified_id_token: None,
                 verified_id_token_exp: 0,
             },
-        );
+            now,
+        ) {
+            return o;
+        }
         let url = format!(
             "https://github.com/login/oauth/authorize?client_id={}&scope=read:user%20user:email&state={}",
             url_encode(client_id),
@@ -2845,6 +2967,20 @@ impl SessionManager {
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(|ep| resolve_oidc_endpoint(&url, ep));
+        for ep in [
+            Some(authorization_endpoint.as_str()),
+            Some(token_endpoint.as_str()),
+            jwks_uri.as_deref(),
+            userinfo_endpoint.as_deref(),
+            end_session_endpoint.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        {
+            if !is_safe_oidc_url(ep) {
+                return Err("OIDC discovery endpoint must use https:// (or http://localhost)".into());
+            }
+        }
         let algs = doc
             .get("id_token_signing_alg_values_supported")
             .and_then(Value::as_array)
@@ -2912,16 +3048,21 @@ impl SessionManager {
                         format!("{} cannot be reached right now: {err}", self.config.oidc_name),
                     );
                 }
-                format!("{}/authorize", issuer.trim_end_matches('/'))
+                let fallback = format!("{}/authorize", issuer.trim_end_matches('/'));
+                if !is_safe_oidc_url(&fallback) {
+                    return Outcome::error(INVALID_PARAMS, "OIDC issuer must use https:// (or http://localhost)");
+                }
+                fallback
             }
         };
         let state = random_hex(16);
         let nonce = random_hex(16);
-        self.live.lock().unwrap().oauth_states.insert(
+        let now = now_ms();
+        if let Err(o) = self.insert_oauth_state(
             state.clone(),
             OAuthState {
                 provider: "oidc".into(),
-                created_at: now_ms(),
+                created_at: now,
                 nonce: Some(nonce.clone()),
                 resume_secret: None,
                 verified_id: None,
@@ -2932,7 +3073,10 @@ impl SessionManager {
                 verified_id_token: None,
                 verified_id_token_exp: 0,
             },
-        );
+            now,
+        ) {
+            return o;
+        }
         let redirect = format!("{}/auth/oidc", self.config.public_url.trim_end_matches('/'));
         let scope = self.oidc_authorization_scope();
         let sep = if auth_endpoint.contains('?') { '&' } else { '?' };
@@ -3010,90 +3154,97 @@ impl SessionManager {
                 (sub, display, email, email_verified, groups, id_token, id_token_exp)
             }
             StateSnap::Pending { nonce } => {
-                let (Some(client_id), Some(_issuer)) = (&self.config.oidc_client_id, &self.config.oidc_issuer) else {
-                    return Outcome::error(
-                        INVALID_PARAMS,
-                        "OIDC token exchange requires configured discovery endpoint",
-                    );
-                };
-                if code.is_empty() {
-                    return Outcome::error(INVALID_PARAMS, "OIDC authorization code is required");
-                }
-                let discovery = match self.fetch_oidc_discovery().await {
-                    Ok(d) => d,
-                    Err(e) => return Outcome::error(INTERNAL_ERROR, e),
-                };
-                let client = match reqwest::Client::builder()
-                    .connect_timeout(Duration::from_secs(5))
-                    .timeout(Duration::from_secs(10))
-                    .build()
-                {
-                    Ok(c) => c,
-                    Err(e) => return Outcome::error(INTERNAL_ERROR, format!("HTTP client error: {e}")),
-                };
-
-                // 1. Exchange authorization code at token_endpoint
-                let redirect = format!("{}/auth/oidc", self.config.public_url.trim_end_matches('/'));
-                let mut form = format!(
-                    "grant_type=authorization_code&code={}&redirect_uri={}&client_id={}",
-                    url_encode(code),
-                    url_encode(&redirect),
-                    url_encode(client_id),
-                );
-                if let Some(secret) = self.config.oidc_client_secret.as_deref().filter(|s| !s.is_empty()) {
-                    form.push_str("&client_secret=");
-                    form.push_str(&url_encode(secret));
-                }
-                let tok_res = client
-                    .post(&discovery.token_endpoint)
-                    .header("Accept", "application/json")
-                    .header("Content-Type", "application/x-www-form-urlencoded")
-                    .header("User-Agent", "playmat-gateway")
-                    .body(form)
-                    .send()
-                    .await;
-                let Ok(tok_resp) = tok_res else {
-                    return Outcome::error(INTERNAL_ERROR, "Could not reach OIDC token endpoint");
-                };
-                if !tok_resp.status().is_success() {
-                    return Outcome::error(INVALID_PARAMS, "OIDC authorization code rejected");
-                }
-                let tok_text = tok_resp.text().await.unwrap_or_default();
-                let tok_json: Value = serde_json::from_str(&tok_text).unwrap_or(Value::Null);
-                if tok_json.get("error").is_some() {
-                    return Outcome::error(INVALID_PARAMS, "OIDC authorization code rejected");
-                }
-                let id_token =
-                    tok_json.get("id_token").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
-                let access_token =
-                    tok_json.get("access_token").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
-
-                // 2. Extract and verify claims from ID token (and/or userinfo_endpoint fallback)
-                let mut sub = String::new();
-                let mut email = String::new();
-                let mut email_verified = false;
-                let mut preferred_username = String::new();
-                let mut full_name = String::new();
-                let mut groups: Vec<String> = Vec::new();
-                let mut exp_secs: i64 = 0;
-
-                if let Some(raw_jwt) = id_token {
-                    let (header, claims, signing_input, sig_bytes) = match parse_jwt_parts(raw_jwt) {
-                        Ok(v) => v,
-                        Err(e) => return Outcome::error(INVALID_PARAMS, e),
+                let pending_res: Result<_, Outcome> = async {
+                    let (Some(client_id), Some(_issuer)) = (&self.config.oidc_client_id, &self.config.oidc_issuer)
+                    else {
+                        return Err(Outcome::error(
+                            INVALID_PARAMS,
+                            "OIDC token exchange requires configured discovery endpoint",
+                        ));
                     };
-                    let alg = header.get("alg").and_then(Value::as_str).unwrap_or("");
-                    if alg.is_empty() || alg.eq_ignore_ascii_case("none") || alg.starts_with("HS") {
-                        return Outcome::error(INVALID_PARAMS, "OIDC ID token uses an unsupported algorithm");
+                    if code.is_empty() {
+                        return Err(Outcome::error(INVALID_PARAMS, "OIDC authorization code is required"));
                     }
-                    if !discovery.algs.is_empty() && !discovery.algs.iter().any(|a| a == alg) {
-                        return Outcome::error(INVALID_PARAMS, "OIDC ID token algorithm is not advertised by provider");
+                    let discovery = match self.fetch_oidc_discovery().await {
+                        Ok(d) => d,
+                        Err(e) => return Err(Outcome::error(INTERNAL_ERROR, e)),
+                    };
+                    let client = match reqwest::Client::builder()
+                        .connect_timeout(Duration::from_secs(5))
+                        .timeout(Duration::from_secs(10))
+                        .build()
+                    {
+                        Ok(c) => c,
+                        Err(e) => return Err(Outcome::error(INTERNAL_ERROR, format!("HTTP client error: {e}"))),
+                    };
+
+                    // 1. Exchange authorization code at token_endpoint
+                    let redirect = format!("{}/auth/oidc", self.config.public_url.trim_end_matches('/'));
+                    let mut form = format!(
+                        "grant_type=authorization_code&code={}&redirect_uri={}&client_id={}",
+                        url_encode(code),
+                        url_encode(&redirect),
+                        url_encode(client_id),
+                    );
+                    if let Some(secret) = self.config.oidc_client_secret.as_deref().filter(|s| !s.is_empty()) {
+                        form.push_str("&client_secret=");
+                        form.push_str(&url_encode(secret));
                     }
-                    if let Some(jwks_uri) = &discovery.jwks_uri {
+                    let tok_res = client
+                        .post(&discovery.token_endpoint)
+                        .header("Accept", "application/json")
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .header("User-Agent", "playmat-gateway")
+                        .body(form)
+                        .send()
+                        .await;
+                    let Ok(tok_resp) = tok_res else {
+                        return Err(Outcome::error(INTERNAL_ERROR, "Could not reach OIDC token endpoint"));
+                    };
+                    if !tok_resp.status().is_success() {
+                        return Err(Outcome::error(INVALID_PARAMS, "OIDC authorization code rejected"));
+                    }
+                    let tok_text = tok_resp.text().await.unwrap_or_default();
+                    let tok_json: Value = serde_json::from_str(&tok_text).unwrap_or(Value::Null);
+                    if tok_json.get("error").is_some() {
+                        return Err(Outcome::error(INVALID_PARAMS, "OIDC authorization code rejected"));
+                    }
+                    let id_token =
+                        tok_json.get("id_token").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+                    let access_token =
+                        tok_json.get("access_token").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
+
+                    // 2. Extract and verify claims from ID token (and/or userinfo_endpoint fallback)
+                    let mut sub = String::new();
+                    let mut email = String::new();
+                    let mut email_verified = false;
+                    let mut preferred_username = String::new();
+                    let mut full_name = String::new();
+                    let mut groups: Vec<String> = Vec::new();
+                    let mut exp_secs: i64 = 0;
+
+                    if let Some(raw_jwt) = id_token {
+                        let (header, claims, signing_input, sig_bytes) = match parse_jwt_parts(raw_jwt) {
+                            Ok(v) => v,
+                            Err(e) => return Err(Outcome::error(INVALID_PARAMS, e)),
+                        };
+                        let alg = header.get("alg").and_then(Value::as_str).unwrap_or("");
+                        if alg.is_empty() || alg.eq_ignore_ascii_case("none") || alg.starts_with("HS") {
+                            return Err(Outcome::error(INVALID_PARAMS, "OIDC ID token uses an unsupported algorithm"));
+                        }
+                        if !discovery.algs.is_empty() && !discovery.algs.iter().any(|a| a == alg) {
+                            return Err(Outcome::error(
+                                INVALID_PARAMS,
+                                "OIDC ID token algorithm is not advertised by provider",
+                            ));
+                        }
+                        let Some(jwks_uri) = &discovery.jwks_uri else {
+                            return Err(Outcome::error(INVALID_PARAMS, "OIDC discovery document is missing jwks_uri"));
+                        };
                         let kid = header.get("kid").and_then(Value::as_str);
                         let mut jwks = match self.fetch_oidc_jwks(&client, jwks_uri, false).await {
                             Ok(j) => j,
-                            Err(e) => return Outcome::error(INTERNAL_ERROR, e),
+                            Err(e) => return Err(Outcome::error(INTERNAL_ERROR, e)),
                         };
                         let mut verified = verify_jws_with_jwks(alg, kid, &signing_input, &sig_bytes, &jwks);
                         if !verified && kid.is_some() {
@@ -3103,134 +3254,145 @@ impl SessionManager {
                             }
                         }
                         if !verified {
-                            return Outcome::error(INVALID_PARAMS, "OIDC ID token signature verification failed");
+                            return Err(Outcome::error(INVALID_PARAMS, "OIDC ID token signature verification failed"));
                         }
-                    }
-                    // Validate standard OIDC claims
-                    let iss = claims.get("iss").and_then(Value::as_str).unwrap_or("");
-                    if iss.trim_end_matches('/') != discovery.issuer.trim_end_matches('/') {
-                        return Outcome::error(INVALID_PARAMS, "OIDC ID token issuer mismatch");
-                    }
-                    let aud_ok = match claims.get("aud") {
-                        Some(Value::String(a)) => a == client_id,
-                        Some(Value::Array(arr)) => arr.iter().any(|v| v.as_str() == Some(client_id.as_str())),
-                        _ => false,
-                    };
-                    if !aud_ok {
-                        return Outcome::error(INVALID_PARAMS, "OIDC ID token audience mismatch");
-                    }
-                    exp_secs = claims.get("exp").and_then(Value::as_i64).unwrap_or(0);
-                    if exp_secs <= 0 || exp_secs * 1000 <= now - 60_000 {
-                        return Outcome::error(INVALID_PARAMS, "OIDC ID token has expired");
-                    }
-                    if let Some(expected_nonce) = nonce.as_deref().filter(|n| !n.is_empty()) {
-                        let got_nonce = claims.get("nonce").and_then(Value::as_str).unwrap_or("");
-                        if !ct_eq(got_nonce.as_bytes(), expected_nonce.as_bytes()) {
-                            return Outcome::error(INVALID_PARAMS, "OIDC ID token nonce mismatch");
+                        // Validate standard OIDC claims
+                        let iss = claims.get("iss").and_then(Value::as_str).unwrap_or("");
+                        if iss.trim_end_matches('/') != discovery.issuer.trim_end_matches('/') {
+                            return Err(Outcome::error(INVALID_PARAMS, "OIDC ID token issuer mismatch"));
                         }
+                        let aud_ok = match claims.get("aud") {
+                            Some(Value::String(a)) => a == client_id,
+                            Some(Value::Array(arr)) => arr.iter().any(|v| v.as_str() == Some(client_id.as_str())),
+                            _ => false,
+                        };
+                        if !aud_ok {
+                            return Err(Outcome::error(INVALID_PARAMS, "OIDC ID token audience mismatch"));
+                        }
+                        exp_secs = claims.get("exp").and_then(Value::as_i64).unwrap_or(0);
+                        if exp_secs <= 0 || exp_secs * 1000 <= now - 60_000 {
+                            return Err(Outcome::error(INVALID_PARAMS, "OIDC ID token has expired"));
+                        }
+                        if let Some(expected_nonce) = nonce.as_deref().filter(|n| !n.is_empty()) {
+                            let got_nonce = claims.get("nonce").and_then(Value::as_str).unwrap_or("");
+                            if !ct_eq(got_nonce.as_bytes(), expected_nonce.as_bytes()) {
+                                return Err(Outcome::error(INVALID_PARAMS, "OIDC ID token nonce mismatch"));
+                            }
+                        }
+                        sub = claims.get("sub").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                        email = claims.get("email").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                        email_verified = claims.get("email_verified").and_then(Value::as_bool).unwrap_or(false);
+                        preferred_username =
+                            claims.get("preferred_username").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                        full_name = claims.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                        groups = extract_oidc_groups(&claims, &self.config.oidc_groups_claim);
                     }
-                    sub = claims.get("sub").and_then(Value::as_str).unwrap_or("").trim().to_string();
-                    email = claims.get("email").and_then(Value::as_str).unwrap_or("").trim().to_string();
-                    email_verified = claims.get("email_verified").and_then(Value::as_bool).unwrap_or(false);
-                    preferred_username =
-                        claims.get("preferred_username").and_then(Value::as_str).unwrap_or("").trim().to_string();
-                    full_name = claims.get("name").and_then(Value::as_str).unwrap_or("").trim().to_string();
-                    groups = extract_oidc_groups(&claims, &self.config.oidc_groups_claim);
-                }
 
-                // Fallback or enrichment from userinfo_endpoint using the access token
-                let needs_userinfo = sub.is_empty()
-                    || email.is_empty()
-                    || (preferred_username.is_empty() && full_name.is_empty())
-                    || (groups.is_empty() && self.config.oidc_admin_group.is_some());
-                if needs_userinfo {
-                    if let (Some(ui_ep), Some(at)) = (&discovery.userinfo_endpoint, access_token) {
-                        if let Ok(ui_resp) = client
-                            .get(ui_ep)
-                            .header("Accept", "application/json")
-                            .header("User-Agent", "playmat-gateway")
-                            .bearer_auth(at)
-                            .send()
-                            .await
-                        {
-                            if ui_resp.status().is_success() {
-                                let ui_text = ui_resp.text().await.unwrap_or_default();
-                                if let Ok(profile) = serde_json::from_str::<Value>(&ui_text) {
-                                    let ui_sub =
-                                        profile.get("sub").and_then(Value::as_str).unwrap_or("").trim().to_string();
-                                    if !sub.is_empty() && !ui_sub.is_empty() && ui_sub != sub {
-                                        return Outcome::error(
-                                            INVALID_PARAMS,
-                                            "OIDC userinfo subject does not match ID token",
-                                        );
-                                    }
-                                    if sub.is_empty() {
-                                        sub = ui_sub;
-                                    }
-                                    if email.is_empty() {
-                                        email = profile
-                                            .get("email")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("")
-                                            .trim()
-                                            .to_string();
-                                        email_verified =
-                                            profile.get("email_verified").and_then(Value::as_bool).unwrap_or(false);
-                                    }
-                                    if preferred_username.is_empty() {
-                                        preferred_username = profile
-                                            .get("preferred_username")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("")
-                                            .trim()
-                                            .to_string();
-                                    }
-                                    if full_name.is_empty() {
-                                        full_name = profile
-                                            .get("name")
-                                            .and_then(Value::as_str)
-                                            .unwrap_or("")
-                                            .trim()
-                                            .to_string();
-                                    }
-                                    if groups.is_empty() {
-                                        groups = extract_oidc_groups(&profile, &self.config.oidc_groups_claim);
+                    // Fallback or enrichment from userinfo_endpoint using the access token
+                    let needs_userinfo = sub.is_empty()
+                        || email.is_empty()
+                        || (preferred_username.is_empty() && full_name.is_empty())
+                        || (groups.is_empty() && self.config.oidc_admin_group.is_some());
+                    if needs_userinfo {
+                        if let (Some(ui_ep), Some(at)) = (&discovery.userinfo_endpoint, access_token) {
+                            if let Ok(ui_resp) = client
+                                .get(ui_ep)
+                                .header("Accept", "application/json")
+                                .header("User-Agent", "playmat-gateway")
+                                .bearer_auth(at)
+                                .send()
+                                .await
+                            {
+                                if ui_resp.status().is_success() {
+                                    let ui_text = ui_resp.text().await.unwrap_or_default();
+                                    if let Ok(profile) = serde_json::from_str::<Value>(&ui_text) {
+                                        let ui_sub =
+                                            profile.get("sub").and_then(Value::as_str).unwrap_or("").trim().to_string();
+                                        if !sub.is_empty() && !ui_sub.is_empty() && ui_sub != sub {
+                                            return Err(Outcome::error(
+                                                INVALID_PARAMS,
+                                                "OIDC userinfo subject does not match ID token",
+                                            ));
+                                        }
+                                        if sub.is_empty() {
+                                            sub = ui_sub;
+                                        }
+                                        if email.is_empty() {
+                                            email = profile
+                                                .get("email")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("")
+                                                .trim()
+                                                .to_string();
+                                            email_verified =
+                                                profile.get("email_verified").and_then(Value::as_bool).unwrap_or(false);
+                                        }
+                                        if preferred_username.is_empty() {
+                                            preferred_username = profile
+                                                .get("preferred_username")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("")
+                                                .trim()
+                                                .to_string();
+                                        }
+                                        if full_name.is_empty() {
+                                            full_name = profile
+                                                .get("name")
+                                                .and_then(Value::as_str)
+                                                .unwrap_or("")
+                                                .trim()
+                                                .to_string();
+                                        }
+                                        if groups.is_empty() {
+                                            groups = extract_oidc_groups(&profile, &self.config.oidc_groups_claim);
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                if sub.is_empty() {
-                    return Outcome::error(INVALID_PARAMS, "OIDC response did not include a subject identifier");
-                }
-                let display = if !preferred_username.is_empty() {
-                    preferred_username
-                } else if !full_name.is_empty() {
-                    full_name
-                } else if let Some((local, _)) = email.split_once('@') {
-                    local.to_string()
-                } else {
-                    sub.clone()
-                };
+                    if sub.is_empty() {
+                        return Err(Outcome::error(
+                            INVALID_PARAMS,
+                            "OIDC response did not include a subject identifier",
+                        ));
+                    }
+                    let display = if !preferred_username.is_empty() {
+                        preferred_username
+                    } else if !full_name.is_empty() {
+                        full_name
+                    } else if let Some((local, _)) = email.split_once('@') {
+                        local.to_string()
+                    } else {
+                        sub.clone()
+                    };
 
-                // Store verified identity on state in case a naming retry is needed
-                let resume = random_hex(16);
-                {
-                    let mut live = self.live.lock().unwrap();
-                    if let Some(st) = live.oauth_states.get_mut(state) {
-                        st.verified_id = Some(sub.clone());
-                        st.verified_login = Some(display.clone());
-                        st.verified_email = Some(email.clone());
-                        st.verified_email_verified = email_verified;
-                        st.verified_groups = groups.clone();
-                        st.verified_id_token = id_token.map(str::to_string);
-                        st.verified_id_token_exp = exp_secs;
-                        st.resume_secret = Some(resume);
+                    // Store verified identity on state in case a naming retry is needed
+                    let resume = random_hex(16);
+                    {
+                        let mut live = self.live.lock().unwrap();
+                        if let Some(st) = live.oauth_states.get_mut(state) {
+                            st.verified_id = Some(sub.clone());
+                            st.verified_login = Some(display.clone());
+                            st.verified_email = Some(email.clone());
+                            st.verified_email_verified = email_verified;
+                            st.verified_groups = groups.clone();
+                            st.verified_id_token = id_token.map(str::to_string);
+                            st.verified_id_token_exp = exp_secs;
+                            st.resume_secret = Some(resume);
+                        }
+                    }
+                    Ok((sub, display, email, email_verified, groups, id_token.map(str::to_string), exp_secs))
+                }
+                .await;
+                match pending_res {
+                    Ok(v) => v,
+                    Err(o) => {
+                        self.live.lock().unwrap().oauth_states.remove(state);
+                        return o;
                     }
                 }
-                (sub, display, email, email_verified, groups, id_token.map(str::to_string), exp_secs)
             }
         };
 
@@ -3248,10 +3410,14 @@ impl SessionManager {
                 is_oidc_admin,
             )
             .await;
-        if let Outcome::Result(ref val) = outcome {
-            if val.get("userName").is_some() {
+        match &outcome {
+            Outcome::Result(val) if val.get("userName").is_some() => {
                 self.live.lock().unwrap().oauth_states.remove(state);
             }
+            Outcome::Error { .. } => {
+                self.live.lock().unwrap().oauth_states.remove(state);
+            }
+            _ => {}
         }
         outcome
     }
@@ -3290,6 +3456,12 @@ impl SessionManager {
         };
 
         let account = if let Some(acc) = existing_valid {
+            if let Err(msg) = self.check_account_login_allowed(&acc, now).await {
+                return Outcome::error(
+                    NOT_AUTHORIZED,
+                    if msg.is_empty() { "Account not available".into() } else { msg },
+                );
+            }
             let _ = sqlx::query(
                 "INSERT OR REPLACE INTO `oidc_link` (`sub`, `displayName`, `email`, `account`, `linkedAt`, `lastToken`, `lastTokenExp`) \
                  VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -3339,12 +3511,22 @@ impl SessionManager {
                     "resume": resume,
                 }));
             }
+            let reg_open = self.setting_value("registration").await.unwrap_or_else(|| "open".into()) == "open";
+            let allowlist_mode = self.current_access_mode().await == "allowlist";
+            let is_owner = !self.config.owner.is_empty() && candidate.eq_ignore_ascii_case(&self.config.owner);
+            if (!reg_open || allowlist_mode)
+                && !is_owner
+                && !is_oidc_admin
+                && !self.is_listed_name_or_email(&candidate, email).await
+            {
+                return Outcome::error(NOT_AUTHORIZED, "Registration is restricted; an allowlist entry is required");
+            }
             let salt = random_bytes(16);
             let pw = random_hex(16);
             let digest = shiro_hash(&pw, &salt, SHIRO_ITERATIONS);
             let mail = if email.is_empty() { format!("{candidate}@oauth.local") } else { email.to_string() };
-            let _ = sqlx::query(
-                "INSERT OR IGNORE INTO authorized_user (name, password, salt, hashAlgorithm, hashIterations, email, active) \
+            if let Err(e) = sqlx::query(
+                "INSERT INTO authorized_user (name, password, salt, hashAlgorithm, hashIterations, email, active) \
                  VALUES (?, ?, ?, 'SHA-256', ?, ?, 1)",
             )
             .bind(&candidate)
@@ -3353,7 +3535,11 @@ impl SessionManager {
             .bind(SHIRO_ITERATIONS)
             .bind(&mail)
             .execute(&self.accounts)
-            .await;
+            .await
+            {
+                warn!("finish_oidc_link insert failed for {candidate}: {e}");
+                return Outcome::error(INVALID_PARAMS, "That user name or email is already registered");
+            }
             let _ = sqlx::query(
                 "INSERT OR REPLACE INTO `oidc_link` (`sub`, `displayName`, `email`, `account`, `linkedAt`, `lastToken`, `lastTokenExp`) \
                  VALUES (?, ?, ?, ?, ?, ?, ?)",
@@ -3460,27 +3646,31 @@ impl SessionManager {
             acc
         } else if let Some(name) = chosen_name.filter(|s| !s.trim().is_empty()) {
             let name = name.trim().to_string();
-            if !self.is_valid_username(&name) {
-                return Outcome::error(
-                    INVALID_PARAMS,
+            let name_valid = self.is_valid_username(&name);
+            let reserved = name.eq_ignore_ascii_case("Admin");
+            let taken = reserved
+                || sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
+                    .bind(&name)
+                    .fetch_optional(&self.accounts)
+                    .await
+                    .ok()
+                    .flatten()
+                    .is_some();
+            if !name_valid || taken {
+                let problem = if !name_valid {
                     format!(
                         "Name must be {} to {} letters, numbers, _ or -",
                         self.config.min_user_name_length, self.config.max_user_name_length
-                    ),
-                );
-            }
-            if name.eq_ignore_ascii_case("Admin") {
-                return Outcome::error(INVALID_PARAMS, "That name is reserved. Choose another.");
-            }
-            let taken = sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
-                .bind(&name)
-                .fetch_optional(&self.accounts)
-                .await
-                .ok()
-                .flatten()
-                .is_some();
-            if taken {
-                return Outcome::error(INVALID_PARAMS, "That name is taken. Choose another.");
+                    )
+                } else if reserved {
+                    "That name is reserved. Choose another.".to_string()
+                } else {
+                    "That name is taken. Choose another.".to_string()
+                };
+                return Outcome::Result(json!({
+                    "suggestedName": login,
+                    "nameProblem": problem,
+                }));
             }
             let reg_open = self.setting_value("registration").await.unwrap_or_else(|| "open".into()) == "open";
             let allowlist_mode = self.current_access_mode().await == "allowlist";
@@ -5034,7 +5224,8 @@ impl SessionManager {
         if let Some(m) = self.live.lock().unwrap().access_mode.clone() {
             return m;
         }
-        let m = self.setting_value("access.mode").await.unwrap_or_else(|| "open".into());
+        let default_mode = if self.config.access_mode.eq_ignore_ascii_case("allowlist") { "allowlist" } else { "open" };
+        let m = self.setting_value("access.mode").await.unwrap_or_else(|| default_mode.into());
         self.live.lock().unwrap().access_mode = Some(m.clone());
         m
     }
@@ -5049,18 +5240,38 @@ impl SessionManager {
     }
 
     async fn is_listed_name_or_email(&self, name: &str, email: &str) -> bool {
-        let count: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM `allow_entry` WHERE LOWER(`name`) = ? OR LOWER(`email`) = ?")
-                .bind(name.to_lowercase())
-                .bind(email.to_lowercase())
+        let name_lc = name.trim().to_lowercase();
+        let email_lc = email.trim().to_lowercase();
+        if self
+            .config
+            .allowlist
+            .iter()
+            .any(|e| (!name_lc.is_empty() && e == &name_lc) || (!email_lc.is_empty() && e == &email_lc))
+        {
+            return true;
+        }
+        let count: i64 = if email_lc.is_empty() {
+            sqlx::query_scalar("SELECT COUNT(*) FROM `allow_entry` WHERE LOWER(`name`) = ?")
+                .bind(&name_lc)
                 .fetch_one(&self.admin)
                 .await
-                .unwrap_or(0);
+                .unwrap_or(0)
+        } else {
+            sqlx::query_scalar("SELECT COUNT(*) FROM `allow_entry` WHERE LOWER(`name`) = ? OR LOWER(`email`) = ?")
+                .bind(&name_lc)
+                .bind(&email_lc)
+                .fetch_one(&self.admin)
+                .await
+                .unwrap_or(0)
+        };
         count > 0
     }
 
     async fn is_allowlisted(&self, name: &str) -> bool {
         if !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner) {
+            return true;
+        }
+        if self.is_listed_name_or_email(name, "").await {
             return true;
         }
         let email: String = sqlx::query_scalar("SELECT email FROM authorized_user WHERE name = ?")
@@ -5070,7 +5281,36 @@ impl SessionManager {
             .ok()
             .flatten()
             .unwrap_or_default();
-        self.is_listed_name_or_email(name, &email).await
+        if !email.is_empty() && self.is_email_verified(name, &email).await {
+            return self.is_listed_name_or_email("", &email).await;
+        }
+        false
+    }
+
+    async fn check_invite(&self, code: &str, now: i64) -> Result<(), String> {
+        let row = sqlx::query("SELECT `expiresAt`, `maxUses`, `uses`, `revoked` FROM `invite` WHERE `code` = ?")
+            .bind(code)
+            .fetch_optional(&self.admin)
+            .await
+            .ok()
+            .flatten();
+        let Some(row) = row else {
+            return Err("Invite code not found".into());
+        };
+        let expires_at: i64 = row.try_get(0).unwrap_or(0);
+        let max_uses: i64 = row.try_get(1).unwrap_or(0);
+        let uses: i64 = row.try_get(2).unwrap_or(0);
+        let revoked: bool = row.try_get(3).unwrap_or(false);
+        if revoked {
+            return Err("Invite code was revoked".into());
+        }
+        if expires_at > 0 && expires_at < now {
+            return Err("Invite code expired".into());
+        }
+        if uses >= max_uses {
+            return Err("Invite code has no uses left".into());
+        }
+        Ok(())
     }
 
     async fn consume_invite(&self, code: &str, user: &str, now: i64) -> Result<(), String> {
@@ -5099,12 +5339,19 @@ impl SessionManager {
             return Err("Invite code has no uses left".into());
         }
         let next_used = if used_by.is_empty() { user.to_string() } else { format!("{used_by}, {user}") };
-        let _ = sqlx::query("UPDATE `invite` SET `uses` = ?, `usedBy` = ? WHERE `code` = ?")
-            .bind(uses + 1)
-            .bind(&next_used)
-            .bind(code)
-            .execute(&self.admin)
-            .await;
+        let updated = sqlx::query(
+            "UPDATE `invite` SET `uses` = `uses` + 1, `usedBy` = ? \
+             WHERE `code` = ? AND `revoked` = 0 AND `uses` < `maxUses`",
+        )
+        .bind(&next_used)
+        .bind(code)
+        .execute(&self.admin)
+        .await
+        .map(|r| r.rows_affected())
+        .unwrap_or(0);
+        if updated != 1 {
+            return Err("Invite code has no uses left".into());
+        }
         Ok(())
     }
 
@@ -5969,6 +6216,38 @@ pub fn base64url_decode(input: &str) -> Option<Vec<u8>> {
         _ => return None,
     }
     base64_decode(&s)
+}
+
+fn parse_allowlist_env(raw: &str) -> Vec<String> {
+    let text = if let Some(path) = raw.strip_prefix('@') {
+        match std::fs::read_to_string(path.trim()) {
+            Ok(contents) => contents,
+            Err(e) => {
+                warn!("XMAGE_ALLOWLIST file {path} could not be read: {e}");
+                return Vec::new();
+            }
+        }
+    } else {
+        raw.to_string()
+    };
+    let sep = if raw.starts_with('@') { ['\n', '\r'] } else { [',', '\n'] };
+    text.split(|c| sep.contains(&c) || (raw.starts_with('@') && c == '\r'))
+        .map(|line| {
+            if raw.starts_with('@') { line.split('#').next().unwrap_or("") } else { line }.trim().to_lowercase()
+        })
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
+fn is_safe_oidc_url(raw: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(raw) else {
+        return false;
+    };
+    match parsed.scheme() {
+        "https" => parsed.host_str().is_some_and(|h| !h.is_empty()),
+        "http" => parsed.host_str().is_some_and(|h| matches!(h, "localhost" | "127.0.0.1" | "::1" | "[::1]")),
+        _ => false,
+    }
 }
 
 fn resolve_oidc_endpoint(base_url: &str, endpoint: &str) -> String {
@@ -6984,11 +7263,28 @@ mod tests {
         assert!(!nonce.is_empty());
         *expected_nonce.lock().unwrap() = nonce.clone();
 
-        // 2. Tampered signature is rejected
+        // 2. Tampered signature is rejected and consumes the OIDC state
         let bad = mgr.call(&caller, &req("oidcFinish", vec![json!(state), json!("tampered-code")])).await;
         assert!(matches!(bad, Outcome::Error { .. }), "tampered JWT must be rejected");
+        assert!(!mgr.live.lock().unwrap().oauth_states.contains_key(&state));
 
-        // 3. Valid token exchange succeeds and flags oidcAdmin + returns idTokenRef
+        // 3. Start a fresh OIDC flow; valid token exchange succeeds and flags oidcAdmin + returns idTokenRef
+        let Outcome::Result(Value::String(auth_url2)) = mgr.call(&caller, &req("oidcStart", vec![])).await else {
+            panic!("expected second oidcStart url");
+        };
+        let parsed2 = url::Url::parse(&auth_url2).unwrap();
+        let mut state = String::new();
+        let mut nonce = String::new();
+        for (k, v) in parsed2.query_pairs() {
+            if k == "state" {
+                state = v.into_owned();
+            } else if k == "nonce" {
+                nonce = v.into_owned();
+            }
+        }
+        assert!(!state.is_empty());
+        assert!(!nonce.is_empty());
+        *expected_nonce.lock().unwrap() = nonce.clone();
         let Outcome::Result(finished) =
             mgr.call(&caller, &req("oidcFinish", vec![json!(state), json!("good-code")])).await
         else {
@@ -7818,21 +8114,67 @@ mod tests {
             Outcome::Result(json!(true))
         );
 
-        // Invalid username rejected
-        assert!(matches!(
-            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("bad name!")).await,
-            Outcome::Error { code: INVALID_PARAMS, .. }
-        ));
-        // Admin reserved (case-insensitive) rejected
-        assert!(matches!(
-            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("admin")).await,
-            Outcome::Error { code: INVALID_PARAMS, .. }
-        ));
-        // Existing account rejected (case-insensitive)
-        assert!(matches!(
-            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("alice")).await,
-            Outcome::Error { code: INVALID_PARAMS, .. }
-        ));
+        // Invalid username returns suggestedName + nameProblem (R1, matching finish_oidc_link)
+        let Outcome::Result(bad_name) =
+            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("bad name!")).await
+        else {
+            panic!("expected nameProblem result for invalid username");
+        };
+        assert_eq!(bad_name["suggestedName"], "octocat");
+        assert!(bad_name["nameProblem"].as_str().is_some_and(|s| !s.is_empty()));
+        // Admin reserved (case-insensitive) returns suggestedName + nameProblem
+        let Outcome::Result(reserved_name) =
+            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("admin")).await
+        else {
+            panic!("expected nameProblem result for reserved username");
+        };
+        assert_eq!(reserved_name["suggestedName"], "octocat");
+        assert!(reserved_name["nameProblem"].as_str().is_some_and(|s| s.contains("reserved")));
+        // Existing account (case-insensitive) returns suggestedName + nameProblem
+        let Outcome::Result(taken_name) =
+            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("alice")).await
+        else {
+            panic!("expected nameProblem result for taken username");
+        };
+        assert_eq!(taken_name["suggestedName"], "octocat");
+        assert!(taken_name["nameProblem"].as_str().is_some_and(|s| s.contains("taken")));
+
+        // rpc_github_finish keeps oauth_states[state] and returns resume on nameProblem retry (R1)
+        let retry_state = "gh-state-retry".to_string();
+        mgr.live.lock().unwrap().oauth_states.insert(
+            retry_state.clone(),
+            OAuthState {
+                provider: "github".into(),
+                created_at: now_ms(),
+                nonce: None,
+                resume_secret: Some("resume-retry".into()),
+                verified_id: Some("101".into()),
+                verified_login: Some("octocat".into()),
+                verified_email: Some("octo@example.com".into()),
+                verified_email_verified: false,
+                verified_groups: Vec::new(),
+                verified_id_token: None,
+                verified_id_token_exp: 0,
+            },
+        );
+        let Outcome::Result(retry_res) =
+            mgr.call(&c1, &req("githubFinish", vec![json!(retry_state), json!("resume-retry"), json!("alice")])).await
+        else {
+            panic!("expected nameProblem result on githubFinish retry");
+        };
+        assert_eq!(retry_res["suggestedName"], "octocat");
+        assert_eq!(retry_res["resume"], "resume-retry");
+        assert!(retry_res["nameProblem"].as_str().is_some());
+        assert!(mgr.live.lock().unwrap().oauth_states.contains_key("gh-state-retry"));
+        // Subsequent retry with a free valid name completes and consumes state
+        let Outcome::Result(retry_ok) = mgr
+            .call(&c1, &req("githubFinish", vec![json!(retry_state), json!("resume-retry"), json!("OctoCat2")]))
+            .await
+        else {
+            panic!("expected githubFinish success on rename retry");
+        };
+        assert_eq!(retry_ok["userName"], "OctoCat2");
+        assert!(!mgr.live.lock().unwrap().oauth_states.contains_key("gh-state-retry"));
 
         // Closed registration rejects unallowlisted new account
         mgr.set_setting_raw("registration", "closed", "Owner").await;
@@ -8335,5 +8677,385 @@ mod tests {
             panic!("expected admin adminAccounts");
         };
         assert_eq!(admin_by_email["total"], 1);
+    }
+
+    #[tokio::test]
+    async fn pass2_staff_role_requires_accounts_and_account_flag() {
+        // Guest mode with owner set: non-admin caller claiming owner name is NOT staff
+        let guest_mgr = SessionManager::in_memory(ServerConfig {
+            accounts: false,
+            owner: "Boss".into(),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        let spoof = Caller { user: Some("Boss".into()), account: false, ip: "127.0.0.1".into(), ..Caller::default() };
+        assert_eq!(guest_mgr.staff_role_of(&spoof).await, None);
+        let spoof_acc =
+            Caller { user: Some("Boss".into()), account: true, ip: "127.0.0.1".into(), ..Caller::default() };
+        assert_eq!(guest_mgr.staff_role_of(&spoof_acc).await, None);
+
+        // Accounts mode with account=false cannot spoof owner
+        let acc_mgr =
+            SessionManager::in_memory(ServerConfig { accounts: true, owner: "Boss".into(), ..ServerConfig::default() })
+                .await
+                .unwrap();
+        assert_eq!(acc_mgr.staff_role_of(&spoof).await, None);
+        assert_eq!(acc_mgr.staff_role_of(&spoof_acc).await, Some(("owner", "Boss".into())));
+
+        // Real admin flag still works regardless of accounts mode
+        let admin = Caller { admin: true, ip: "127.0.0.1".into(), ..Caller::default() };
+        assert_eq!(guest_mgr.staff_role_of(&admin).await, Some(("owner", "Admin".into())));
+    }
+
+    #[tokio::test]
+    async fn pass2_oidc_rejects_insecure_endpoints_and_missing_jwks_uri() {
+        assert!(is_safe_oidc_url("https://auth.example.com/authorize"));
+        assert!(is_safe_oidc_url("http://localhost:8080/oauth/token"));
+        assert!(is_safe_oidc_url("http://127.0.0.1:9000/jwks"));
+        assert!(is_safe_oidc_url("http://[::1]:9000/jwks"));
+        assert!(!is_safe_oidc_url("http://auth.example.com/authorize"));
+        assert!(!is_safe_oidc_url("javascript:alert(1)"));
+        assert!(!is_safe_oidc_url("data:text/html,hi"));
+        assert!(!is_safe_oidc_url("not-a-url"));
+
+        // Discovery returning insecure http:// endpoint is rejected
+        let (bad_addr, bad_srv) = spawn_mock_http(|_method, _path, _auth, _body| {
+            (
+                200,
+                json!({
+                    "issuer": "https://issuer.example",
+                    "authorization_endpoint": "http://evil.example/auth",
+                    "token_endpoint": "https://issuer.example/token",
+                    "jwks_uri": "https://issuer.example/jwks"
+                })
+                .to_string(),
+            )
+        })
+        .await;
+        let bad_mgr = SessionManager::in_memory(ServerConfig {
+            accounts: true,
+            oidc_issuer: Some(format!("http://{bad_addr}/.well-known/openid-configuration")),
+            oidc_client_id: Some("cid".into()),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        assert!(bad_mgr.fetch_oidc_discovery().await.is_err());
+        bad_srv.abort();
+
+        // Missing jwks_uri fails closed when an id_token is returned, and consumes oauth_states[state]
+        let fake_hdr = base64url_encode(br#"{"alg":"RS256","typ":"JWT"}"#);
+        let fake_pay = base64url_encode(
+            json!({
+                "iss": "https://issuer.example",
+                "aud": "cid",
+                "sub": "u1",
+                "exp": (now_ms() / 1000) + 3600,
+                "nonce": "n1"
+            })
+            .to_string()
+            .as_bytes(),
+        );
+        let fake_jwt = format!("{fake_hdr}.{fake_pay}.sig");
+        let (addr, srv) = spawn_mock_http(move |method, path, _auth, _body| {
+            if method == "GET" && path == "/.well-known/openid-configuration" {
+                (
+                    200,
+                    json!({
+                        "issuer": "https://issuer.example",
+                        "authorization_endpoint": "/auth",
+                        "token_endpoint": "/token"
+                    })
+                    .to_string(),
+                )
+            } else {
+                (200, json!({"access_token": "at", "id_token": fake_jwt}).to_string())
+            }
+        })
+        .await;
+        let mgr = SessionManager::in_memory(ServerConfig {
+            accounts: true,
+            oidc_issuer: Some(format!("http://{addr}/.well-known/openid-configuration")),
+            oidc_client_id: Some("cid".into()),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        mgr.live.lock().unwrap().oauth_states.insert(
+            "st-no-jwks".into(),
+            OAuthState {
+                provider: "oidc".into(),
+                created_at: now_ms(),
+                nonce: Some("n1".into()),
+                resume_secret: None,
+                verified_id: None,
+                verified_login: None,
+                verified_email: None,
+                verified_email_verified: false,
+                verified_groups: Vec::new(),
+                verified_id_token: None,
+                verified_id_token_exp: 0,
+            },
+        );
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let res = mgr.call(&c1, &req("oidcFinish", vec![json!("st-no-jwks"), json!("code-1")])).await;
+        assert!(matches!(res, Outcome::Error { code: INVALID_PARAMS, .. }));
+        assert!(!mgr.live.lock().unwrap().oauth_states.contains_key("st-no-jwks"));
+        srv.abort();
+    }
+
+    #[tokio::test]
+    async fn pass2_env_access_allowlist_and_verified_email_rule() {
+        let dir = std::env::temp_dir().join(format!("playmat-allow-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("allow.txt");
+        std::fs::write(&file, "# comment\nCarol\ndave@example.com # inline\n").unwrap();
+        assert_eq!(parse_allowlist_env("Alice, Bob@Example.COM "), vec!["alice", "bob@example.com"]);
+        assert_eq!(parse_allowlist_env(&format!("@{}", file.display())), vec!["carol", "dave@example.com"]);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        let mgr = SessionManager::in_memory(ServerConfig {
+            accounts: true,
+            access_mode: "allowlist".into(),
+            allowlist: vec!["carol".into(), "dave@example.com".into()],
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        assert_eq!(mgr.current_access_mode().await, "allowlist");
+        // Username match works without email verification
+        assert!(mgr.is_allowlisted("Carol").await);
+
+        // Register Dave with allowlisted email, NOT yet verified
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req("authRegister", vec![json!(""), json!("Dave"), json!("password123"), json!("dave@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        // Unverified email does NOT pass is_allowlisted
+        assert!(!mgr.is_allowlisted("Dave").await);
+        // Once email is verified, allowlist passes
+        sqlx::query("INSERT INTO email_verified (name, email, verifiedAt) VALUES ('Dave', 'dave@example.com', 1)")
+            .execute(&mgr.accounts)
+            .await
+            .unwrap();
+        assert!(mgr.is_allowlisted("Dave").await);
+    }
+
+    #[tokio::test]
+    async fn pass2_oidc_link_policies_password_disable_invite_order_oauth_cap_reset_evict_and_shared_decks() {
+        // 1. oidc_only and passwords_off reject password login (even with dummy restore/remember) and registration
+        let locked_cfg = ServerConfig { accounts: true, oidc_only: true, ..ServerConfig::default() };
+        let locked_mgr = SessionManager::in_memory(locked_cfg).await.unwrap();
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        assert!(matches!(
+            locked_mgr
+                .call(
+                    &c1,
+                    &req(
+                        "authRegister",
+                        vec![json!(""), json!("Alice"), json!("password123"), json!("alice@example.com")],
+                    ),
+                )
+                .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert!(matches!(
+            locked_mgr
+                .call(
+                    &c1,
+                    &req(
+                        "connectUser",
+                        vec![
+                            json!("Alice"),
+                            json!("password123"),
+                            json!(""),
+                            json!("dummy-restore"),
+                            Value::Null,
+                            Value::Null,
+                            json!("dummy-remember"),
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // 2. finish_oidc_link enforces registration/allowlist and active/locked status
+        let mgr = SessionManager::in_memory(ServerConfig {
+            accounts: true,
+            owner: "Owner".into(),
+            github_client_id: Some("gh".into()),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        let (tx1, mut rx1) = mpsc::unbounded_channel();
+        mgr.register_connection(1, "127.0.0.1", tx1);
+        mgr.set_setting_raw("registration", "closed", "Owner").await;
+        assert!(matches!(
+            mgr.finish_oidc_link("st", "sub-1", "NewUser", "nu@example.com", false, Some("NewUser"), None, 0, false)
+                .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        // Existing account created while open, then deactivated -> finish_oidc_link rejects
+        mgr.set_setting_raw("registration", "open", "Owner").await;
+        let Outcome::Result(linked) = mgr
+            .finish_oidc_link("st", "sub-2", "Alice", "alice@example.com", true, Some("Alice"), None, 0, false)
+            .await
+        else {
+            panic!("expected oidc link creation");
+        };
+        assert_eq!(linked["userName"], "Alice");
+        mgr.set_active("Alice", false).await;
+        assert!(matches!(
+            mgr.finish_oidc_link("st", "sub-2", "Alice", "alice@example.com", true, None, None, 0, false).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        mgr.set_active("Alice", true).await;
+
+        // 3. authRegister checks conflict BEFORE consuming invite
+        mgr.set_setting_raw("registration", "closed", "Owner").await;
+        sqlx::query(
+            "INSERT INTO `invite` (`code`, `note`, `createdBy`, `createdAt`, `expiresAt`, `maxUses`, `uses`, `revoked`, `usedBy`) \
+             VALUES ('inv-1', 'one', 'Owner', 1, 0, 1, 0, 0, '')",
+        )
+        .execute(&mgr.admin)
+        .await
+        .unwrap();
+        assert!(matches!(
+            mgr.call(
+                &c1,
+                &req(
+                    "authRegister",
+                    vec![json!(""), json!("Alice"), json!("password123"), json!("other@example.com"), json!("inv-1")],
+                ),
+            )
+            .await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        let uses_after_conflict: i64 = sqlx::query_scalar("SELECT `uses` FROM `invite` WHERE `code` = 'inv-1'")
+            .fetch_one(&mgr.admin)
+            .await
+            .unwrap();
+        assert_eq!(uses_after_conflict, 0);
+
+        // 4. authResetPassword evicts active session
+        mgr.set_setting_raw("registration", "open", "Owner").await;
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req("authRegister", vec![json!(""), json!("Bob"), json!("password123"), json!("bob@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Bob"), json!("password123")])).await,
+            Outcome::Result(json!(true))
+        );
+        while rx1.try_recv().is_ok() {}
+        assert_eq!(
+            mgr.call(&c1, &req("authSendTokenToEmail", vec![json!(""), json!("bob@example.com")])).await,
+            Outcome::Result(json!(true))
+        );
+        let code = mgr.live.lock().unwrap().reset_codes.get("bob@example.com").unwrap().code.clone();
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req(
+                    "authResetPassword",
+                    vec![json!(""), json!("bob@example.com"), json!(code), json!("newpassword123")],
+                ),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert!(!mgr.is_online("Bob"));
+        match rx1.try_recv().expect("reset password should evict active session") {
+            PushEvent::Close { code, reason } => {
+                assert_eq!(code, 4000);
+                assert_eq!(reason, "passwordReset");
+            }
+            _ => panic!("expected Close event"),
+        }
+
+        // 5. sharedDecks runtime setting enforced
+        let bob = Caller {
+            user: Some("Bob".into()),
+            account: true,
+            ip: "127.0.0.1".into(),
+            connection: 1,
+            ..Caller::default()
+        };
+        mgr.set_setting_raw("sharedDecks", "off", "Owner").await;
+        assert!(matches!(
+            mgr.call(&bob, &req("deckShareSet", vec![json!("d1"), json!(true)])).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        assert!(matches!(
+            mgr.call(&bob, &req("deckSharedList", vec![])).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        assert!(matches!(
+            mgr.call(&bob, &req("deckSharedGet", vec![json!("Bob"), json!("d1")])).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+
+        // 6. oauth_states prunes expired entries and caps pending states
+        {
+            let mut live = mgr.live.lock().unwrap();
+            let now = now_ms();
+            live.oauth_states.clear();
+            live.oauth_states.insert(
+                "expired".into(),
+                OAuthState {
+                    provider: "github".into(),
+                    created_at: now - CODE_TTL_MS - 1000,
+                    nonce: None,
+                    resume_secret: None,
+                    verified_id: None,
+                    verified_login: None,
+                    verified_email: None,
+                    verified_email_verified: false,
+                    verified_groups: Vec::new(),
+                    verified_id_token: None,
+                    verified_id_token_exp: 0,
+                },
+            );
+            for i in 0..MAX_OAUTH_STATES {
+                live.oauth_states.insert(
+                    format!("s{i}"),
+                    OAuthState {
+                        provider: "github".into(),
+                        created_at: now,
+                        nonce: None,
+                        resume_secret: None,
+                        verified_id: None,
+                        verified_login: None,
+                        verified_email: None,
+                        verified_email_verified: false,
+                        verified_groups: Vec::new(),
+                        verified_id_token: None,
+                        verified_id_token_exp: 0,
+                    },
+                );
+            }
+        }
+        assert!(matches!(mgr.call(&c1, &req("githubStart", vec![])).await, Outcome::Error { code: RATE_LIMITED, .. }));
+        assert!(!mgr.live.lock().unwrap().oauth_states.contains_key("expired"));
+
+        // 7. set_muted and set_locked clamp huge minutes without overflow
+        assert!(mgr.set_muted("Bob", i64::MAX).await);
+        assert!(mgr.set_locked("Bob", i64::MAX).await);
+        let max_expected = now_ms() + MAX_MODERATION_MINUTES * 60_000 + 60_000;
+        let live = mgr.live.lock().unwrap();
+        assert!(live.muted_memory["bob"] <= max_expected);
+        assert!(live.locked_memory["bob"] <= max_expected);
     }
 }

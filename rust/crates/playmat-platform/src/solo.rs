@@ -88,7 +88,11 @@ fn expand_deck_section(deck: Option<&Value>, field: &str) -> Vec<String> {
     let Some(arr) = deck.and_then(|d| d.get(field)).and_then(Value::as_array) else {
         return out;
     };
+    let cap = crate::validate::MAX_CARDS_PER_DECK;
     for entry in arr {
+        if out.len() >= cap {
+            break;
+        }
         if let Some(name) = entry.as_str() {
             let trimmed = name.trim();
             if !trimmed.is_empty() {
@@ -107,6 +111,9 @@ fn expand_deck_section(deck: Option<&Value>, field: &str) -> Vec<String> {
             let amount =
                 obj.get("amount").or_else(|| obj.get("count")).and_then(Value::as_i64).unwrap_or(1).clamp(0, 100);
             for _ in 0..amount {
+                if out.len() >= cap {
+                    break;
+                }
                 out.push(name.to_string());
             }
         }
@@ -282,6 +289,7 @@ pub struct SoloManager {
     games_in_flight: Arc<AtomicUsize>,
     host_runtime: RwLock<Option<Arc<dyn HostRuntime>>>,
     reload_hooks: Mutex<Vec<ReloadHook>>,
+    career_data: RwLock<Option<Arc<crate::career_content::CareerData>>>,
 }
 
 const COMPETITIVE_OPTION_KEYS: &[&str] = &["rated", "ladder", "career", "careerPayout", "payout", "tournamentId"];
@@ -350,6 +358,7 @@ impl SoloManager {
             games_in_flight: Arc::new(AtomicUsize::new(0)),
             host_runtime: RwLock::new(None),
             reload_hooks: Mutex::new(Vec::new()),
+            career_data: RwLock::new(None),
         }))
     }
 
@@ -818,8 +827,12 @@ impl SoloManager {
         if game_id.is_empty() {
             return Outcome::Result(Value::Array(Vec::new()));
         }
-        if let Err(e) = self.check_solo_game_access(game_id, user).await {
-            return e;
+        let table = match self.check_solo_game_access(game_id, user).await {
+            Ok(t) => t,
+            Err(e) => return e,
+        };
+        if table.as_ref().is_some_and(|t| is_competitive_options(&t.options)) {
+            return Outcome::error(NOT_AUTHORIZED, "Competitive or Career games cannot expose solo turn history.");
         }
         let mem = self.games.recorded_turns(game_id);
         if !mem.is_empty() {
@@ -868,6 +881,9 @@ impl SoloManager {
             Ok(t) => t,
             Err(e) => return e,
         };
+        if table.as_ref().is_some_and(|t| is_competitive_options(&t.options)) {
+            return Outcome::error(NOT_AUTHORIZED, "Competitive or Career games cannot be branched.");
+        }
         let wanted_turn = params.get(1).and_then(Value::as_i64);
         let turns = self.load_turns_for(game_id, user).await;
         let chosen = match wanted_turn {
@@ -1450,6 +1466,7 @@ impl SoloManager {
     }
 
     async fn run_content_reload_hooks(&self) -> Vec<crate::career_content::ContentPackReport> {
+        *self.career_data.write().unwrap() = None;
         let hooks = self.reload_hooks.lock().unwrap().clone();
         let mut merged: Vec<crate::career_content::ContentPackReport> = Vec::new();
         for hook in hooks {
@@ -1523,7 +1540,17 @@ impl SoloManager {
         if file.is_empty() {
             return Outcome::error(INVALID_PARAMS, "file is required");
         }
-        let data = crate::career_content::CareerData::load_default(Some(&self.packs_dir));
+        let data = {
+            let cached = self.career_data.read().unwrap().clone();
+            match cached {
+                Some(d) => d,
+                None => {
+                    let loaded = Arc::new(crate::career_content::CareerData::load_default(Some(&self.packs_dir)));
+                    *self.career_data.write().unwrap() = Some(loaded.clone());
+                    loaded
+                }
+            }
+        };
         if let Some(deck) = data.resolve_deck(file) {
             return Outcome::Result(deck);
         }
@@ -2831,5 +2858,49 @@ mod tests {
         let res_table = lobby.table_for_game(resumed["gameId"].as_str().unwrap()).expect("resumed table");
         assert!(!is_competitive_options(&res_table.options));
         assert_eq!(res_table.options.get("lines"), Some(&json!(true)));
+    }
+
+    #[tokio::test]
+    async fn solo_turns_and_what_if_reject_competitive_and_expand_caps_cards() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+
+        let (_, gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Ranked Career",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"career": {"user": "Alice", "kind": "duel"}}),
+                default_solo_seats("Alice"),
+            )
+            .unwrap();
+        assert!(matches!(
+            solo.call(&alice, &req("soloTurns", vec![json!(gid)])).await,
+            Outcome::Error { code, .. } if code == NOT_AUTHORIZED
+        ));
+        assert!(matches!(
+            solo.call(&alice, &req("soloWhatIf", vec![json!(gid), json!(1)])).await,
+            Outcome::Error { code, .. } if code == NOT_AUTHORIZED
+        ));
+
+        let huge_deck = json!({
+            "cards": (0..50).map(|i| json!({"cardName": format!("Card {i}"), "amount": 100})).collect::<Vec<_>>()
+        });
+        let expanded = expand_deck_section(Some(&huge_deck), "cards");
+        assert_eq!(expanded.len(), crate::validate::MAX_CARDS_PER_DECK);
+
+        // metaDeck populates cache and returns cleanly on repeated calls
+        let Outcome::Result(_) = solo.call(&alice, &req("metaDeck", vec![json!("missing.dck")])).await else {
+            panic!("expected metaDeck result");
+        };
+        assert!(solo.career_data.read().unwrap().is_some());
     }
 }

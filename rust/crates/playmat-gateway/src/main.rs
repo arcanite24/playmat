@@ -320,6 +320,17 @@ async fn upgrade(
     let Ok(upgrade) = upgrade else {
         return (StatusCode::BAD_REQUEST, "WebSocket only\n").into_response();
     };
+    if !app.config.allowed_origins.is_empty() {
+        let mut origins = headers.get_all(axum::http::header::ORIGIN).iter();
+        let origin = match (origins.next(), origins.next()) {
+            (Some(first), None) => first.to_str().ok(),
+            _ => None,
+        };
+        if !app.config.origin_allowed(origin) {
+            warn!("Rejected WebSocket upgrade from {peer}: disallowed origin {:?}", origin);
+            return (StatusCode::FORBIDDEN, "Origin not allowed\n").into_response();
+        }
+    }
     let options = Options::default()
         .with_low_latency_compression()
         .with_limits(app.config.max_message_bytes, app.config.max_message_bytes)

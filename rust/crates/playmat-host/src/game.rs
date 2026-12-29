@@ -2558,7 +2558,7 @@ impl Host {
             self.players.iter().position(|p| p == target_id).or_else(|| (0..self.seats.len()).find(|s| *s != from));
         let Some(target) = target.filter(|t| *t != from) else { return };
         if !self.seats[target].human {
-            if self.no_practice.is_some() {
+            if self.no_practice.is_some() || self.humans().len() != 1 {
                 let name = self.names[target].clone();
                 self.inform_seat(from, &format!("You cannot ask to see {name}'s hand cards in this game."));
                 return;
@@ -4595,6 +4595,16 @@ mod tests {
         let evt = rx.try_recv().expect("refusal message");
         assert_eq!(evt.method, "CHATMESSAGE");
         assert_eq!(evt.to, Some(0));
+
+        let (mut mixed, mixed_rx) = make_test_host(
+            vec![("p0", "Alice", true), ("p1", "Bob", true), ("p2", "AI", false)],
+            super::TableRules::default(),
+        );
+        mixed.request_hand_permission(0, Some(&json!("p2")));
+        assert!(!mixed.game.watched_hands.contains(&(0, 2)), "must not auto-grant AI hand view in multi-human pods");
+        let mixed_evt = mixed_rx.try_recv().expect("refusal message");
+        assert_eq!(mixed_evt.method, "CHATMESSAGE");
+        assert_eq!(mixed_evt.to, Some(0));
 
         let (mut casual, _) =
             make_test_host(vec![("p0", "Alice", true), ("p1", "AI", false)], super::TableRules::default());

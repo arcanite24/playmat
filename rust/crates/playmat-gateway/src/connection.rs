@@ -131,14 +131,27 @@ fn next_connection() -> u64 {
     NEXT.fetch_add(1, Ordering::Relaxed)
 }
 
+pub(crate) fn join_forwarded_for(headers: &HeaderMap) -> Option<String> {
+    let values: Vec<&str> = headers.get_all("x-forwarded-for").iter().filter_map(|v| v.to_str().ok()).collect();
+    (!values.is_empty()).then(|| values.join(", "))
+}
+
+pub(crate) fn extract_signed_on(headers: &HeaderMap, header_name: Option<&str>, strip_domain: bool) -> Option<String> {
+    let hdr = header_name?;
+    let raw = headers.get(hdr).and_then(|v| v.to_str().ok()).map(str::trim).filter(|s| !s.is_empty())?;
+    let value = if strip_domain { raw.split_once('@').map(|(user, _)| user.trim()).unwrap_or(raw) } else { raw };
+    (!value.is_empty()).then(|| value.to_string())
+}
+
 /// Runs one connection until either side closes.
 pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: HeaderMap) {
     let metrics = &app.metrics;
     Metrics::add(&metrics.connections_total, 1);
     metrics.connections_open.fetch_add(1, Ordering::Relaxed);
+    let xff_joined = join_forwarded_for(&headers);
     let ip = crate::net::client_ip(
         peer,
-        headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()),
+        xff_joined.as_deref(),
         headers.get("x-real-ip").and_then(|v| v.to_str().ok()),
         &app.config.trusted_proxies,
     );
@@ -146,9 +159,7 @@ pub async fn run(app: Arc<App>, client: HttpWebSocket, peer: IpAddr, headers: He
 
     let trusted = app.config.trusted_proxies.iter().any(|proxy| proxy.contains(peer));
     let signed_on = if trusted {
-        app.sessions.config.trusted_header.as_deref().and_then(|hdr| {
-            headers.get(hdr).and_then(|v| v.to_str().ok()).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
-        })
+        extract_signed_on(&headers, app.sessions.config.trusted_header.as_deref(), app.config.strip_header_domain)
     } else {
         None
     };
@@ -620,7 +631,22 @@ async fn on_client_text<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
     send_client: &S,
     text: String,
 ) -> bool {
-    if text.len() > app.config.max_message_bytes {
+    let too_large = text.len() > app.config.max_message_bytes;
+    {
+        let mut limit = shared.limit.lock().unwrap();
+        if !limit.try_acquire() {
+            limit.strikes += 1;
+            Metrics::add(&app.metrics.rate_limited, 1);
+            let error = json!({"code": -32003, "message": "Too many requests, slow down"});
+            let id = (!too_large).then(|| Request::parse(&text).and_then(|r| r.id)).flatten();
+            send_client(match id {
+                Some(id) => json!({"jsonrpc": "2.0", "id": id, "error": error}).to_string(),
+                None => json!({"jsonrpc": "2.0", "error": error}).to_string(),
+            });
+            return limit.strikes <= MAX_RATE_LIMIT_STRIKES;
+        }
+    }
+    if too_large {
         if app.config.java_url.is_some() {
             // Java answers it (too large); pass it on so the error is the same
             let _ = to_java.send(Frame::text(Bytes::from(text)));
@@ -642,19 +668,6 @@ async fn on_client_text<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
         }
         return true;
     };
-    {
-        let mut limit = shared.limit.lock().unwrap();
-        if !limit.try_acquire() {
-            limit.strikes += 1;
-            Metrics::add(&app.metrics.rate_limited, 1);
-            let error = json!({"code": -32003, "message": "Too many requests, slow down"});
-            send_client(match &request.id {
-                Some(id) => json!({"jsonrpc": "2.0", "id": id, "error": error}).to_string(),
-                None => json!({"jsonrpc": "2.0", "error": error}).to_string(),
-            });
-            return limit.strikes <= MAX_RATE_LIMIT_STRIKES;
-        }
-    }
     handle_request(app, shared, bucket, to_java, send_client, text, request).await;
     true
 }
@@ -713,13 +726,13 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
                 HostReply::Later(answer) => {
                     // the host answers at its next look at the player's calls (advice can think for seconds)
                     let send_client = send_client.clone();
-                    tokio::task::spawn_blocking(move || {
-                        let reply = match answer.recv_timeout(std::time::Duration::from_secs(30)) {
-                            Ok(Ok(result)) => json!({"jsonrpc": "2.0", "id": id, "result": result}),
-                            Ok(Err(why)) => {
+                    tokio::spawn(async move {
+                        let reply = match tokio::time::timeout(std::time::Duration::from_secs(30), answer).await {
+                            Ok(Ok(Ok(result))) => json!({"jsonrpc": "2.0", "id": id, "result": result}),
+                            Ok(Ok(Err(why))) => {
                                 json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32602, "message": why}})
                             }
-                            Err(_) => json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32602,
+                            _ => json!({"jsonrpc": "2.0", "id": id, "error": {"code": -32602,
                                 "message": "Ask when the game waits for you to act."}}),
                         };
                         send_client(reply.to_string());
@@ -881,7 +894,41 @@ async fn handle_request<S: Fn(String) -> bool + Clone + Send + Sync + 'static>(
 enum HostReply {
     Now(Value),
     Error(i64, String),
-    Later(std::sync::mpsc::Receiver<Result<Value, String>>),
+    Later(tokio::sync::oneshot::Receiver<Result<Value, String>>),
+}
+
+async fn recv_mpsc_async<T>(rx: std::sync::mpsc::Receiver<T>) -> Option<T> {
+    loop {
+        match rx.try_recv() {
+            Ok(val) => return Some(val),
+            Err(std::sync::mpsc::TryRecvError::Empty) => {
+                tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+            }
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => return None,
+        }
+    }
+}
+
+fn can_spectate_or_inspect(app: &App, hosted: &crate::host::Hosted, game_id: &str, caller: &Caller) -> bool {
+    let Some(user) = caller.user.as_deref() else {
+        return false;
+    };
+    if caller.admin || hosted.seat_of(Some(user)).is_some() {
+        return true;
+    }
+    match app.lobby.as_ref().and_then(|l| l.table_for_game(game_id)) {
+        Some(t) => {
+            let is_privileged = t.owner.eq_ignore_ascii_case(user)
+                || t.seats.iter().any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)))
+                || t.watchers.iter().any(|w| w.eq_ignore_ascii_case(user));
+            is_privileged
+                || (hosted.spectators_allowed()
+                    && !hosted.password_protected()
+                    && t.options.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true)
+                    && t.password.is_empty())
+        }
+        None => hosted.spectators_allowed() && !hosted.password_protected(),
+    }
 }
 
 /// A call about a game the Rust host plays: passed to the host as its user's seat's, and its reply. None: not such a
@@ -931,22 +978,7 @@ async fn hosted_call(
         // a spectator: the game is the host's, so Java has no game to watch (`GameManager.watchGame`)
         "gameWatchStart" => {
             let Some(user) = caller.user.as_deref() else { return Some(Now(Value::Bool(false))) };
-            let allowed = match app.lobby.as_ref().and_then(|l| l.table_for_game(game_id)) {
-                Some(t) => {
-                    let is_privileged = caller.admin
-                        || t.owner.eq_ignore_ascii_case(user)
-                        || t.seats
-                            .iter()
-                            .any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)))
-                        || t.watchers.iter().any(|w| w.eq_ignore_ascii_case(user));
-                    is_privileged
-                        || (hosted.spectators_allowed()
-                            && t.options.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true)
-                            && t.password.is_empty())
-                }
-                None => caller.admin || hosted.spectators_allowed(),
-            };
-            if !allowed {
+            if !can_spectate_or_inspect(app, &hosted, game_id, &caller) {
                 return Some(Now(Value::Bool(false)));
             }
             let subscriber = crate::host::Subscriber { connection, events: shared.host_events.clone() };
@@ -964,6 +996,12 @@ async fn hosted_call(
                     "Not connected. Log in first".into(),
                 ));
             }
+            if !can_spectate_or_inspect(app, &hosted, game_id, &caller) {
+                return Some(HostReply::Error(
+                    playmat_protocol::jsonrpc::NOT_AUTHORIZED,
+                    "Not allowed to view this game".into(),
+                ));
+            }
             return Some(Now(json!(hosted.watcher_names())));
         }
         "chatFindByGame" => {
@@ -971,6 +1009,12 @@ async fn hosted_call(
                 return Some(HostReply::Error(
                     playmat_protocol::jsonrpc::NOT_AUTHORIZED,
                     "Not connected. Log in first".into(),
+                ));
+            }
+            if !can_spectate_or_inspect(app, &hosted, game_id, &caller) {
+                return Some(HostReply::Error(
+                    playmat_protocol::jsonrpc::NOT_AUTHORIZED,
+                    "Not allowed to view this game".into(),
                 ));
             }
             return Some(Now(Value::from(hosted.chat_id.clone())));
@@ -991,22 +1035,24 @@ async fn hosted_call(
             hosted.subscribe(seat, crate::host::Subscriber { connection, events: shared.host_events.clone() });
         }
         "gameAdvise" => {
+            let Some(guard) = hosted.try_begin_assist() else {
+                return Some(HostReply::Error(-32003, "Another advice or practice request is already running.".into()));
+            };
             let skill = request.params.get(2).and_then(Value::as_u64).unwrap_or(6) as u32;
             let (tx, rx) = std::sync::mpsc::channel();
-            let (out, answer) = std::sync::mpsc::channel();
+            let (out, answer) = tokio::sync::oneshot::channel();
             hosted.call(seat, playmat_host::Call::Advise(skill.clamp(1, 10), tx));
             // a Career game's hint (its advice says how many are left) is counted by Java at once
-            let tell = (
-                tokio::runtime::Handle::current(),
-                app.config.java_url.clone(),
-                game_id.to_string(),
-                hosted.token().to_string(),
-            );
-            std::thread::spawn(move || {
-                if let Ok(advice) = rx.recv_timeout(std::time::Duration::from_secs(30)) {
+            let java_url = app.config.java_url.clone();
+            let game_id_owned = game_id.to_string();
+            let token = hosted.token().to_string();
+            tokio::spawn(async move {
+                let _guard = guard;
+                if let Ok(Some(advice)) =
+                    tokio::time::timeout(std::time::Duration::from_secs(30), recv_mpsc_async(rx)).await
+                {
                     if advice.get("hintsLeft").is_some() {
-                        let (handle, java_url, game_id, token) = tell;
-                        handle.spawn(crate::host::assisted(java_url, game_id, token, "hint"));
+                        tokio::spawn(crate::host::assisted(java_url, game_id_owned, token, "hint"));
                     }
                     let _ = out.send(Ok(advice));
                 }
@@ -1014,21 +1060,32 @@ async fn hosted_call(
             return Some(HostReply::Later(answer));
         }
         "gamePractice" => {
+            let Some(guard) = hosted.try_begin_assist() else {
+                return Some(HostReply::Error(-32003, "Another advice or practice request is already running.".into()));
+            };
             let p = |i: usize| request.params.get(i).cloned().unwrap_or(Value::Null);
             let tool = p(2).as_str().unwrap_or("").to_string();
             let card = p(3).as_str().map(str::to_string);
             let amount = p(4).as_i64().unwrap_or(1) as i32;
             let (tx, rx) = std::sync::mpsc::channel();
-            let (out, answer) = std::sync::mpsc::channel();
+            let (out, answer) = tokio::sync::oneshot::channel();
             hosted.call(seat, playmat_host::Call::Practice(tool, card, amount, Some(tx)));
-            std::thread::spawn(move || {
-                if let Ok(problem) = rx.recv_timeout(std::time::Duration::from_secs(30)) {
+            tokio::spawn(async move {
+                let _guard = guard;
+                if let Ok(Some(problem)) =
+                    tokio::time::timeout(std::time::Duration::from_secs(30), recv_mpsc_async(rx)).await
+                {
                     let _ = out.send(if problem.is_empty() { Ok(Value::Bool(true)) } else { Err(problem) });
                 }
             });
             return Some(HostReply::Later(answer));
         }
         "aiEvalReply" => {
+            if let Some(owner) = hosted.local_ai_owner() {
+                if !user.eq_ignore_ascii_case(owner) {
+                    return Some(Now(Value::Bool(false)));
+                }
+            }
             let request_id = request.params.get(1).and_then(Value::as_u64).unwrap_or(0);
             let outputs = request.params.get(2).unwrap_or(&Value::Null);
             let error = request.params.get(3).and_then(Value::as_str);
@@ -1265,6 +1322,8 @@ mod tests {
                 routes: RouteTable::default(),
                 shadow_users: None,
                 rust_host,
+                allowed_origins: vec![],
+                strip_header_domain: false,
             },
             metrics: Metrics::default(),
             handlers: platform,
@@ -1516,5 +1575,91 @@ mod tests {
         let pw_watch = Request { id: Some(json!(14)), method: "gameWatchStart".into(), params: vec![json!(pw_gid)] };
         assert!(matches!(hosted_call(&app, &eve, &noop, &pw_watch).await, Some(HostReply::Now(Value::Bool(false)))));
         assert!(matches!(hosted_call(&app, &alice, &noop, &pw_watch).await, Some(HostReply::Now(Value::Bool(true)))));
+    }
+
+    #[tokio::test]
+    async fn password_protected_without_table_and_local_ai_owner_and_assist_concurrency() {
+        let app = make_app(None, true).await;
+        let seats = vec![
+            crate::host::SeatInfo { player_id: "p1".into(), name: "Alice".into(), human: true },
+            crate::host::SeatInfo { player_id: "p2".into(), name: "Bob".into(), human: true },
+        ];
+        let (hosted, _rx) = crate::host::insert_test_hosted_full(
+            &app.hosts,
+            "g-priv",
+            "c-priv",
+            seats,
+            false,
+            true,
+            true,
+            Some("Alice".into()),
+        );
+        let noop = |_: String| true;
+        let eve = make_shared(Some("Eve"), 20);
+        let alice = make_shared(Some("Alice"), 21);
+        let bob = make_shared(Some("Bob"), 22);
+
+        // No lobby table present: password_protected=true denies unprivileged Eve on watch/watchers/chatFind
+        let watch = Request { id: Some(json!(1)), method: "gameWatchStart".into(), params: vec![json!("g-priv")] };
+        let watchers = Request { id: Some(json!(2)), method: "gameWatchers".into(), params: vec![json!("g-priv")] };
+        let chat_find = Request { id: Some(json!(3)), method: "chatFindByGame".into(), params: vec![json!("g-priv")] };
+        assert!(matches!(hosted_call(&app, &eve, &noop, &watch).await, Some(HostReply::Now(Value::Bool(false)))));
+        assert!(matches!(hosted_call(&app, &eve, &noop, &watchers).await, Some(HostReply::Error(-32001, _))));
+        assert!(matches!(hosted_call(&app, &eve, &noop, &chat_find).await, Some(HostReply::Error(-32001, _))));
+        assert!(matches!(hosted_call(&app, &alice, &noop, &watchers).await, Some(HostReply::Now(Value::Array(_)))));
+        assert!(matches!(hosted_call(&app, &alice, &noop, &chat_find).await, Some(HostReply::Now(Value::String(_)))));
+
+        // local_ai_owner restricts aiEvalReply to Alice (Bob is seated but not owner)
+        let eval_req = Request {
+            id: Some(json!(4)),
+            method: "aiEvalReply".into(),
+            params: vec![json!("g-priv"), json!(1), json!({})],
+        };
+        assert!(matches!(hosted_call(&app, &bob, &noop, &eval_req).await, Some(HostReply::Now(Value::Bool(false)))));
+
+        // Concurrent gameAdvise / gamePractice rejected while an assist slot is held
+        let _guard = hosted.try_begin_assist().unwrap();
+        let advise = Request { id: Some(json!(5)), method: "gameAdvise".into(), params: vec![json!("g-priv")] };
+        assert!(matches!(hosted_call(&app, &alice, &noop, &advise).await, Some(HostReply::Error(-32003, _))));
+        let practice = Request {
+            id: Some(json!(6)),
+            method: "gamePractice".into(),
+            params: vec![json!("g-priv"), json!(""), json!("draw")],
+        };
+        assert!(matches!(hosted_call(&app, &alice, &noop, &practice).await, Some(HostReply::Error(-32003, _))));
+    }
+
+    #[tokio::test]
+    async fn rate_limit_runs_before_parse_and_header_helpers() {
+        let app = make_app(Some("ws://127.0.0.1:9999/ws"), false).await;
+        let shared = make_shared(None, 30);
+        {
+            let mut limit = shared.limit.lock().unwrap();
+            limit.tokens = 0.0;
+            limit.refilled = std::time::Instant::now();
+        }
+        let (to_java, mut java_rx) = mpsc::unbounded_channel();
+        let sent = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let send_client = {
+            let sent = sent.clone();
+            move |s: String| {
+                sent.lock().unwrap().push(serde_json::from_str(&s).unwrap());
+                true
+            }
+        };
+        assert!(on_client_text(&app, &shared, 0, &to_java, &send_client, "{not json".into()).await);
+        assert!(java_rx.try_recv().is_err(), "malformed frame must be rate-limited before forwarding");
+        assert_eq!(sent.lock().unwrap().pop().unwrap()["error"]["code"], -32003);
+
+        let mut headers = HeaderMap::new();
+        headers.append("x-forwarded-for", "203.0.113.1".parse().unwrap());
+        headers.append("x-forwarded-for", "198.51.100.2".parse().unwrap());
+        assert_eq!(join_forwarded_for(&headers).as_deref(), Some("203.0.113.1, 198.51.100.2"));
+
+        headers.insert("remote-user", "alice@example.com".parse().unwrap());
+        assert_eq!(extract_signed_on(&headers, Some("remote-user"), false).as_deref(), Some("alice@example.com"));
+        assert_eq!(extract_signed_on(&headers, Some("remote-user"), true).as_deref(), Some("alice"));
+        headers.insert("remote-user", "@example.com".parse().unwrap());
+        assert_eq!(extract_signed_on(&headers, Some("remote-user"), true), None);
     }
 }

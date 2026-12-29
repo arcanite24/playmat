@@ -1,5 +1,5 @@
 //! Decks imported by link from deck websites (`deckImportFromUrl`, `deckImportSources`), as Java's
-//! `DeckImportService` does: the same five sites, the same five minute cache, ten imports a minute per connection,
+//! `DeckImportService` does: the same five sites, the same five minute cache, ten imports a minute per user (or IP),
 //! and a site that keeps failing in ways that mean it changed or blocks us is reported as degraded for half an hour.
 //!
 //! Links Java would read differently are declined (anything outside plain ASCII, `%` escapes, user info, IPv6 hosts,
@@ -338,7 +338,7 @@ impl DeckImports {
         }
     }
 
-    /// `deckImportFromUrl`; `session`: who is importing, for the per-connection limit
+    /// `deckImportFromUrl`; `session`: normalized user or IP key for the rate limit
     pub async fn import(&self, link: &str, session: &str) -> Outcome {
         match self.import_deck(link, session).await {
             Some(Ok(deck)) => Outcome::Result(deck),
@@ -425,9 +425,9 @@ impl DeckImports {
         )
     }
 
-    /// Evicts per-connection rate-limit history for `session`.
+    /// Evicts rate-limit history for `session`.
     pub fn evict_session(&self, session: &str) {
-        self.recent.lock().unwrap().remove(session);
+        self.recent.lock().unwrap().remove(&session.trim().to_ascii_lowercase());
     }
 
     #[cfg(test)]
@@ -438,15 +438,19 @@ impl DeckImports {
 
     #[cfg(test)]
     pub(crate) fn has_recent_for_test(&self, session: &str) -> bool {
-        self.recent.lock().unwrap().contains_key(session)
+        self.recent.lock().unwrap().contains_key(&session.trim().to_ascii_lowercase())
     }
 
     fn check_rate(&self, session: &str, now: u64) -> bool {
+        let key = session.trim().to_ascii_lowercase();
         let mut recent = self.recent.lock().unwrap();
-        let times = recent.entry(session.to_string()).or_default();
-        while times.front().is_some_and(|&first| now.saturating_sub(first) >= 60_000) {
-            times.pop_front();
-        }
+        recent.retain(|_, times| {
+            while times.front().is_some_and(|&first| now.saturating_sub(first) >= 60_000) {
+                times.pop_front();
+            }
+            !times.is_empty()
+        });
+        let times = recent.entry(key).or_default();
         if times.len() >= IMPORTS_PER_MINUTE {
             return false;
         }
@@ -595,5 +599,24 @@ mod tests {
         assert_eq!(reason(&imports.import(&long, "s").await).as_deref(), Some("unsupported"));
         assert!(matches!(imports.import("HTTPS://ARCHIDEKT.COM:443/decks/5#top", "s").await, Outcome::Result(_)));
         assert_eq!(calls.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn rate_limit_normalizes_keys_and_lazily_prunes_expired_entries() {
+        let (imports, _calls, clock) = service(Ok(archidekt()));
+        for id in 1..=10 {
+            let key = if id % 2 == 0 { "  USER:Alice  " } else { "user:alice" };
+            let out = imports.import(&format!("https://archidekt.com/decks/{id}"), key).await;
+            assert!(matches!(out, Outcome::Result(_)), "import {id} should succeed");
+        }
+        let limited = imports.import("https://archidekt.com/decks/11", "User:ALICE").await;
+        assert_eq!(reason(&limited).as_deref(), Some("rate_limited"));
+        assert!(imports.has_recent_for_test("user:alice"));
+
+        clock.fetch_add(60_000, Ordering::Relaxed);
+        let out = imports.import("https://archidekt.com/decks/12", "user:bob").await;
+        assert!(matches!(out, Outcome::Result(_)));
+        assert!(!imports.has_recent_for_test("user:alice"), "expired user entry should be pruned lazily");
+        assert!(imports.has_recent_for_test("user:bob"));
     }
 }

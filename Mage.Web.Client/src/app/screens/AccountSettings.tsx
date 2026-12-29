@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../connection';
 import { t as translate, useT } from '../i18n';
+import { assertSafeRedirectUrl } from '../../core/util/safeUrl';
 import { useEmailStatus } from '../queries';
-import { useSession } from '../stores/session';
+import { clearLocalSession, useSession } from '../stores/session';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { downloadText } from '../ui/download';
@@ -119,7 +120,14 @@ function DeleteAccountDialog({ open, onOpenChange, userName, github, oidc }: { o
       return;
     }
     if (logoutUrl) {
-      window.location.assign(logoutUrl);
+      await clearLocalSession();
+      try {
+        window.location.assign(assertSafeRedirectUrl(logoutUrl));
+      } catch (error) {
+        setProblem(error instanceof Error ? error.message : String(error));
+        setWorking(false);
+        navigate('/login', { replace: true, state: { notice: translate('login.deleted') } });
+      }
       return;
     }
     // gone: to the sign-in screen, which says so, and this device forgets the account

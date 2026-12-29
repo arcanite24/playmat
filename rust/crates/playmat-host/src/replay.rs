@@ -70,6 +70,10 @@ impl ReplayWriter {
             }
             if let Some(Value::Array(players)) = v.get_mut("players") {
                 for p in players {
+                    if let Some(po) = p.as_object_mut() {
+                        po.remove("libraryCards");
+                        po.remove("topCard");
+                    }
                     if let Some(bf) = p.get_mut("battlefield") {
                         scrub_face_down_map(bf);
                     }
@@ -183,7 +187,10 @@ mod tests {
                     },
                     "exile": {
                         "pe1": hidden_card("Foretell", "Doomskar", "faceDown"),
-                    }
+                        "pe2": hidden_card("Face Down", "Gonti Pick", "faceDown"),
+                    },
+                    "libraryCards": {"Black Lotus": 1},
+                    "topCard": {"name": "Ancestral Recall"}
                 }
             ]
         });
@@ -202,11 +209,15 @@ mod tests {
         }
         assert_eq!(parsed["hands"]["Alice"]["c1"]["name"], json!("Mountain"));
 
+        assert!(v["players"][0].get("libraryCards").is_none(), "replay view must strip players[*].libraryCards");
+        assert!(v["players"][0].get("topCard").is_none(), "replay view must strip players[*].topCard");
+
         for (card, expected) in [
             (&v["stack"]["s1"], "Morph"),
             (&v["exiles"][0]["e1"], "Foretell"),
             (&v["players"][0]["battlefield"]["b1"], "Manifest"),
             (&v["players"][0]["exile"]["pe1"], "Foretell"),
+            (&v["players"][0]["exile"]["pe2"], "Face Down"),
         ] {
             assert_eq!(card["name"], json!(expected));
             assert_eq!(card["displayName"], json!(expected));

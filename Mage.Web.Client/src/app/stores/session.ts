@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { api, DEFAULT_SERVER_URL, rpc } from '../connection';
 import { ConnectionError, RpcError, type ConnectionStatus } from '../../core/rpc/RpcClient';
+import { assertSafeRedirectUrl } from '../../core/util/safeUrl';
 import { forgetOpenGames } from './openGames';
 import { readJson, writeJson } from './persist';
 
@@ -316,22 +317,28 @@ export const useSession = create<SessionState>((set, get) => ({
     } catch {
       // leaving anyway
     }
-    sessionPassword = '';
-    // signing out means this device asks for the password next time
-    await forgetDevice(get().serverUrl, get().userName);
-    // leaving for good gives the tables up, so the token (and the games to rejoin) are of no use any more
-    if (!keepGames) {
-      writeJson<RememberedRestore | null>(RESTORE_KEY, null);
-      forgetOpenGames(get().serverUrl, get().userName);
-    }
-    writeJson<RememberedLogin>(LOGIN_KEY, { serverUrl: get().serverUrl, userName: get().userName, passwordless: false, account: false });
-    rpc.disconnect();
-    set({ phase: 'signedOut', roomId: null, signedInElsewhere: false, staleLogin: false, signedInViaOidc: false });
+    await clearLocalSession(keepGames);
     // the provider bounces the browser back to the sign-in screen; when its session is gone, the next
     // "Sign in with <provider>" asks for the passkey again instead of silently re-creating the person
-    if (logoutUrl) window.location.assign(logoutUrl);
+    if (logoutUrl) window.location.assign(assertSafeRedirectUrl(logoutUrl));
   },
 }));
+
+/** Clears local auth storage and disconnects RPC without calling the server or redirecting. */
+export async function clearLocalSession(keepGames = false): Promise<void> {
+  const { serverUrl, userName } = useSession.getState();
+  sessionPassword = '';
+  // signing out means this device asks for the password next time
+  await forgetDevice(serverUrl, userName);
+  // leaving for good gives the tables up, so the token (and the games to rejoin) are of no use any more
+  if (!keepGames) {
+    writeJson<RememberedRestore | null>(RESTORE_KEY, null);
+    forgetOpenGames(serverUrl, userName);
+  }
+  writeJson<RememberedLogin>(LOGIN_KEY, { serverUrl, userName, passwordless: false, account: false });
+  rpc.disconnect();
+  useSession.setState({ phase: 'signedOut', roomId: null, signedInElsewhere: false, staleLogin: false, signedInViaOidc: false });
+}
 
 rpc.onStatus((connection) => {
   useSession.setState({ connection });

@@ -47,6 +47,18 @@ pub const METHODS: &[&str] = &[
     "ladderMythicStandings",
 ];
 
+const LEAGUE_METHODS: &[&str] = &[
+    "leagueState",
+    "leagueStart",
+    "leagueSets",
+    "leagueOpen",
+    "leagueDecks",
+    "leagueSaveDeck",
+    "leagueCraftMissing",
+    "leagueDeleteDeck",
+    "leaguePlay",
+];
+
 const HOME_LAYOUT_KEY: &str = "home.layout";
 const HOME_MAX_JSON: usize = 8192;
 const HOME_MAX_WIDGETS: usize = 24;
@@ -228,8 +240,22 @@ impl LadderManager {
         METHODS.contains(&method)
     }
 
+    async fn career_enabled(&self) -> bool {
+        if self.sessions.config.career_env_off {
+            return false;
+        }
+        let val = match self.sessions.setting_value("runtime.career").await {
+            Some(v) => Some(v),
+            None => self.sessions.setting_value("career").await,
+        };
+        !val.is_some_and(|v| v.trim().eq_ignore_ascii_case("off"))
+    }
+
     pub async fn call(&self, caller: &Caller, request: &Request, catalog: Option<&Catalog>) -> Outcome {
         let p = &request.params;
+        if LEAGUE_METHODS.contains(&request.method.as_str()) && !self.career_enabled().await {
+            return Outcome::error(INVALID_PARAMS, "Career is turned off on this server.");
+        }
         match request.method.as_str() {
             // Home (3)
             "homeLayoutGet" => self.rpc_home_layout_get(caller).await,
@@ -549,6 +575,9 @@ impl LadderManager {
         let lpool = self.league_pool();
         self.ensure_league_tables(&lpool).await;
         let has_career_pool = self.career_pool.read().unwrap().is_some();
+        if has_career_pool && catalog.is_none() {
+            return Outcome::error(INTERNAL_ERROR, "Card catalog is unavailable; cannot verify card rarity.");
+        }
         if has_career_pool {
             self.ensure_career_aux_tables(&lpool).await;
         }
@@ -585,11 +614,18 @@ impl LadderManager {
             // Add non-basic starter cards into career.db `cards` (capped at PLAYSET = 4 per name).
             for (_, deck) in &loaded_decks {
                 let needs = collect_deck_card_needs(deck);
-                for (name, (qty, set_code, card_number, raw_rarity)) in needs {
+                for (name, (qty, set_code, card_number)) in needs {
                     if is_basic_land_name(&name) {
                         continue;
                     }
-                    let rarity = normalize_rarity(&raw_rarity, &name, catalog, &set_code, &card_number).await;
+                    let (rarity, cat_sc, cat_cn) = match normalize_rarity(&name, catalog, &set_code, &card_number).await
+                    {
+                        Ok(resolved) => resolved,
+                        Err(err) => {
+                            tracing::warn!(card = %name, "{err}");
+                            continue;
+                        }
+                    };
                     if rarity == "land" {
                         continue;
                     }
@@ -603,8 +639,20 @@ impl LadderManager {
                     .unwrap_or(0);
                     let add = qty.min((PLAYSET - owned).max(0));
                     if add > 0 {
-                        let sc = if set_code.is_empty() { "FDN".to_string() } else { set_code };
-                        let cn = if card_number.is_empty() { name.clone() } else { card_number };
+                        let sc = if !cat_sc.is_empty() {
+                            cat_sc
+                        } else if !set_code.is_empty() {
+                            set_code
+                        } else {
+                            "FDN".to_string()
+                        };
+                        let cn = if !cat_cn.is_empty() {
+                            cat_cn
+                        } else if !card_number.is_empty() {
+                            card_number
+                        } else {
+                            name.clone()
+                        };
                         let _ = sqlx::query(
                             "INSERT INTO `cards` (`user`, `set_code`, `card_number`, `name`, `rarity`, `count`) \
                              VALUES (?, ?, ?, ?, ?, ?) \
@@ -870,7 +918,14 @@ impl LadderManager {
                 let mut rng = SeededRng::new((now_ms() as u64) ^ (uuid::Uuid::new_v4().as_u128() as u64));
                 let pack = generate_booster(&info, &pool, &mut rng);
                 for c in pack {
-                    let rarity = normalize_rarity(&c.rarity, &c.name, None, &c.set_code, &c.card_number).await;
+                    let rarity = if is_basic_land_name(&c.name) {
+                        "land".to_string()
+                    } else if let Some(mapped) = map_catalog_rarity(&c.rarity) {
+                        mapped.to_string()
+                    } else {
+                        tracing::warn!(card = %c.name, raw_rarity = %c.rarity, "leagueOpen: skipping card with unknown rarity");
+                        continue;
+                    };
                     let mut obj = json!({
                         "name": c.name,
                         "setCode": c.set_code,
@@ -1086,19 +1141,38 @@ impl LadderManager {
             let owned = self.read_owned_map(&pool, &key).await;
             let wanted = collect_deck_card_needs(&deck_val);
             let mut missing: Vec<(String, String, String, String, i64)> = Vec::new();
-            for (name, (qty, set_code, card_number, raw_rarity)) in wanted {
+            for (name, (qty, set_code, card_number)) in wanted {
                 if is_basic_land_name(&name) {
                     continue;
                 }
                 let have = owned.get(&name.to_lowercase()).copied().unwrap_or(0);
                 let need = (qty.min(PLAYSET) - have).max(0);
                 if need > 0 {
-                    let rarity = normalize_rarity(&raw_rarity, &name, catalog, &set_code, &card_number).await;
+                    let (rarity, cat_sc, cat_cn) = match normalize_rarity(&name, catalog, &set_code, &card_number).await
+                    {
+                        Ok(resolved) => resolved,
+                        Err(msg) => {
+                            let code = if catalog.is_none() { INTERNAL_ERROR } else { INVALID_PARAMS };
+                            return Outcome::error(code, msg);
+                        }
+                    };
                     if rarity == "land" {
                         continue;
                     }
-                    let sc = if set_code.is_empty() { "FDN".into() } else { set_code };
-                    let cn = if card_number.is_empty() { name.clone() } else { card_number };
+                    let sc = if !cat_sc.is_empty() {
+                        cat_sc
+                    } else if !set_code.is_empty() {
+                        set_code
+                    } else {
+                        "FDN".into()
+                    };
+                    let cn = if !cat_cn.is_empty() {
+                        cat_cn
+                    } else if !card_number.is_empty() {
+                        card_number
+                    } else {
+                        name.clone()
+                    };
                     missing.push((name, sc, cn, rarity, need));
                 }
             }
@@ -1109,12 +1183,18 @@ impl LadderManager {
                 let mut need_u = 0i64;
                 let mut need_r = 0i64;
                 let mut need_m = 0i64;
-                for (_, _, _, rarity, count) in &missing {
+                for (name, _, _, rarity, count) in &missing {
                     match rarity.as_str() {
                         "mythic" => need_m += *count,
                         "rare" => need_r += *count,
                         "uncommon" => need_u += *count,
-                        _ => need_c += *count,
+                        "common" => need_c += *count,
+                        _ => {
+                            return Outcome::error(
+                                INVALID_PARAMS,
+                                format!("Card '{name}' has an unrecognized rarity."),
+                            );
+                        }
                     }
                 }
                 let spend_c = need_c.min(wc_common);
@@ -1277,17 +1357,17 @@ impl LadderManager {
         let mut need_r = 0i64;
         let mut need_m = 0i64;
         let mut copies = 0i64;
-        let unknown: Vec<String> = Vec::new();
+        let mut unknown: Vec<String> = Vec::new();
 
         let career_pool = self.career_pool.read().unwrap().clone();
         if let Some(pool) = career_pool {
             self.ensure_career_aux_tables(&pool).await;
             let owned = self.read_owned_map(&pool, &key).await;
             let wanted = collect_deck_card_needs(deck);
-            let mut entries: Vec<(String, i64, String, String, String)> =
-                wanted.into_iter().map(|(n, (q, sc, cn, rr))| (n, q, sc, cn, rr)).collect();
+            let mut entries: Vec<(String, i64, String, String)> =
+                wanted.into_iter().map(|(n, (q, sc, cn))| (n, q, sc, cn)).collect();
             entries.sort_by(|a, b| a.0.cmp(&b.0));
-            for (cname, qty, sc, cn, rr) in entries {
+            for (cname, qty, sc, cn) in entries {
                 if is_basic_land_name(&cname) {
                     continue;
                 }
@@ -1295,14 +1375,21 @@ impl LadderManager {
                 let lacking = (qty.min(PLAYSET) - have).max(0);
                 if lacking > 0 {
                     missing_list.push(format!("{cname}: {qty} in the deck, {have} owned"));
-                    let rarity = normalize_rarity(&rr, &cname, catalog, &sc, &cn).await;
-                    if rarity != "land" {
-                        copies += lacking;
-                        match rarity.as_str() {
-                            "mythic" => need_m += lacking,
-                            "rare" => need_r += lacking,
-                            "uncommon" => need_u += lacking,
-                            _ => need_c += lacking,
+                    match normalize_rarity(&cname, catalog, &sc, &cn).await {
+                        Ok((rarity, _, _)) => {
+                            if rarity != "land" {
+                                copies += lacking;
+                                match rarity.as_str() {
+                                    "mythic" => need_m += lacking,
+                                    "rare" => need_r += lacking,
+                                    "uncommon" => need_u += lacking,
+                                    "common" => need_c += lacking,
+                                    _ => unknown.push(cname),
+                                }
+                            }
+                        }
+                        Err(_) => {
+                            unknown.push(cname);
                         }
                     }
                 }
@@ -2013,6 +2100,7 @@ impl LadderManager {
             let pod = params.get(2).and_then(Value::as_bool).unwrap_or(false) && format == "commander";
             let deck = match params.get(1) {
                 Some(Value::String(deck_id)) if !deck_id.trim().is_empty() => {
+                    let deck_id = deck_id.trim();
                     let row = sqlx::query(
                         "SELECT `name`, `format`, `deck`, `updated` FROM `league_decks` WHERE `id` = ? AND `user` = ?",
                     )
@@ -2051,26 +2139,33 @@ impl LadderManager {
                                     format!("{dname} isn't legal in {}: {}.", cap_format(&format), preview.join("; ")),
                                 );
                             }
-                            if deck_has_cards(&parsed) {
-                                parsed
-                            } else {
-                                fallback_bot_deck(&format, 0)
+                            if !deck_has_cards(&parsed) {
+                                return Outcome::error(INVALID_PARAMS, "League deck has no cards.");
                             }
+                            parsed
                         }
                         None => return Outcome::error(INVALID_PARAMS, "League deck not found"),
                     }
                 }
-                Some(v) if deck_has_cards(v) => v.clone(),
-                _ => fallback_bot_deck(&format, 0),
+                _ => return Outcome::error(INVALID_PARAMS, "Select a saved League deck to play."),
             };
             ("league".to_string(), pod, deck)
         } else {
-            let q = params
-                .get(2)
-                .and_then(Value::as_str)
-                .map(|s| s.trim().to_lowercase())
-                .filter(|s| !s.is_empty())
-                .unwrap_or_else(|| default_queue.to_string());
+            let q = match params.get(2) {
+                None | Some(Value::Null) => default_queue.to_string(),
+                Some(Value::String(s)) => {
+                    let trimmed = s.trim().to_lowercase();
+                    if trimmed.is_empty() {
+                        default_queue.to_string()
+                    } else {
+                        trimmed
+                    }
+                }
+                Some(_) => return Outcome::error(INVALID_PARAMS, "Invalid ladder queue."),
+            };
+            if !matches!(q.as_str(), "open" | "bo3" | "pod") {
+                return Outcome::error(INVALID_PARAMS, format!("Invalid ladder queue: {q}."));
+            }
             let pod = (q == "pod") && format == "commander";
             let deck = match params.get(1) {
                 Some(v) if deck_has_cards(v) => v.clone(),
@@ -3395,20 +3490,19 @@ fn fallback_bot_deck(format: &str, idx: usize) -> Value {
     })
 }
 
-fn collect_deck_card_needs(deck: &Value) -> HashMap<String, (i64, String, String, String)> {
-    let mut needs: HashMap<String, (i64, String, String, String)> = HashMap::new();
+fn collect_deck_card_needs(deck: &Value) -> HashMap<String, (i64, String, String)> {
+    let mut needs: HashMap<String, (i64, String, String)> = HashMap::new();
     for field in ["cards", "sideboard", "commanders"] {
         let Some(arr) = deck.get(field).and_then(Value::as_array) else { continue };
         for item in arr {
-            let (name, qty, set_code, card_number, rarity) = if let Some(s) = item.as_str() {
-                (s.trim().to_string(), 1i64, String::new(), String::new(), String::new())
+            let (name, qty, set_code, card_number) = if let Some(s) = item.as_str() {
+                (s.trim().to_string(), 1i64, String::new(), String::new())
             } else if let Some(n) = item.get("cardName").or_else(|| item.get("name")).and_then(Value::as_str) {
                 (
                     n.trim().to_string(),
                     item.get("amount").or_else(|| item.get("quantity")).and_then(Value::as_i64).unwrap_or(1).max(1),
                     item.get("setCode").and_then(Value::as_str).unwrap_or("").trim().to_string(),
                     item.get("cardNumber").and_then(Value::as_str).unwrap_or("").trim().to_string(),
-                    item.get("rarity").and_then(Value::as_str).unwrap_or("").trim().to_string(),
                 )
             } else {
                 continue;
@@ -3416,7 +3510,7 @@ fn collect_deck_card_needs(deck: &Value) -> HashMap<String, (i64, String, String
             if name.is_empty() {
                 continue;
             }
-            let entry = needs.entry(name).or_insert((0, set_code.clone(), card_number.clone(), rarity.clone()));
+            let entry = needs.entry(name).or_insert((0, set_code.clone(), card_number.clone()));
             entry.0 += qty;
             if entry.1.is_empty() && !set_code.is_empty() {
                 entry.1 = set_code;
@@ -3424,42 +3518,106 @@ fn collect_deck_card_needs(deck: &Value) -> HashMap<String, (i64, String, String
             if entry.2.is_empty() && !card_number.is_empty() {
                 entry.2 = card_number;
             }
-            if entry.3.is_empty() && !rarity.is_empty() {
-                entry.3 = rarity;
-            }
         }
     }
     needs
 }
 
+fn map_catalog_rarity(raw: &str) -> Option<&'static str> {
+    match raw.trim().to_ascii_uppercase().as_str() {
+        "LAND" => Some("land"),
+        "COMMON" => Some("common"),
+        "UNCOMMON" => Some("uncommon"),
+        "RARE" | "SPECIAL" | "BONUS" => Some("rare"),
+        "MYTHIC" => Some("mythic"),
+        _ => None,
+    }
+}
+
+fn card_name_matches(expected: &str, found: &str) -> bool {
+    if found.eq_ignore_ascii_case(expected) {
+        return true;
+    }
+    let exp_low = expected.to_ascii_lowercase();
+    let found_low = found.to_ascii_lowercase();
+    found_low.split(" // ").next() == Some(exp_low.as_str()) || exp_low.split(" // ").next() == Some(found_low.as_str())
+}
+
 async fn normalize_rarity(
-    raw: &str,
     name: &str,
     catalog: Option<&Catalog>,
     set_code: &str,
     card_number: &str,
-) -> String {
+) -> Result<(String, String, String), String> {
     if is_basic_land_name(name) {
-        return "land".into();
+        return Ok(("land".into(), set_code.to_string(), card_number.to_string()));
     }
-    let mut r = raw.trim().to_ascii_uppercase();
-    if r.is_empty() {
-        if let (Some(cat), false, false) = (catalog, set_code.is_empty(), card_number.is_empty()) {
-            if let Ok(Some((_, _, _, cat_rarity, basic))) = cat.printing(set_code, card_number).await {
+    let Some(cat) = catalog else {
+        return Err("Card catalog is unavailable; cannot verify card rarity.".into());
+    };
+    if !set_code.is_empty() && !card_number.is_empty() {
+        if let Ok(Some((cname, sc, cn, cat_rarity, basic))) = cat.printing(set_code, card_number).await {
+            if card_name_matches(name, &cname) {
                 if basic {
-                    return "land".into();
+                    return Ok(("land".into(), sc, cn));
                 }
-                r = cat_rarity.to_ascii_uppercase();
+                if let Some(mapped) = map_catalog_rarity(&cat_rarity) {
+                    return Ok((mapped.to_string(), sc, cn));
+                }
+                return Err(format!("Card '{name}' has an unrecognized rarity in the catalog."));
             }
         }
     }
-    match r.as_str() {
-        "LAND" => "land".into(),
-        "UNCOMMON" => "uncommon".into(),
-        "RARE" | "SPECIAL" | "BONUS" => "rare".into(),
-        "MYTHIC" => "mythic".into(),
-        _ => "common".into(),
+    if let Some(cover) = cat.lookup_card_cover(name).await {
+        let sc = cover.get("setCode").and_then(Value::as_str).unwrap_or("");
+        let cn = cover.get("cardNumber").and_then(Value::as_str).unwrap_or("");
+        if !sc.is_empty() && !cn.is_empty() {
+            if let Ok(Some((cname, csc, ccn, cat_rarity, basic))) = cat.printing(sc, cn).await {
+                if card_name_matches(name, &cname) {
+                    if basic {
+                        return Ok(("land".into(), csc, ccn));
+                    }
+                    if let Some(mapped) = map_catalog_rarity(&cat_rarity) {
+                        return Ok((mapped.to_string(), csc, ccn));
+                    }
+                    return Err(format!("Card '{name}' has an unrecognized rarity in the catalog."));
+                }
+            }
+        }
     }
+    let entry = crate::catalog::Entry { name: Some(name.to_string()), set_code: None, number: None };
+    if let Ok(views) = cat.lookup(&[Some(entry)]).await {
+        if let Some(view) = views.first().filter(|v| v.is_object()) {
+            let sc = view.get("expansionSetCode").or_else(|| view.get("setCode")).and_then(Value::as_str).unwrap_or("");
+            let cn = view.get("cardNumber").and_then(Value::as_str).unwrap_or("");
+            if !sc.is_empty() && !cn.is_empty() {
+                if let Ok(Some((cname, csc, ccn, cat_rarity, basic))) = cat.printing(sc, cn).await {
+                    if card_name_matches(name, &cname) {
+                        if basic {
+                            return Ok(("land".into(), csc, ccn));
+                        }
+                        if let Some(mapped) = map_catalog_rarity(&cat_rarity) {
+                            return Ok((mapped.to_string(), csc, ccn));
+                        }
+                        return Err(format!("Card '{name}' has an unrecognized rarity in the catalog."));
+                    }
+                }
+            }
+            if let Some(raw_r) = view.get("rarity").and_then(Value::as_str) {
+                let is_basic = view
+                    .get("superTypes")
+                    .and_then(Value::as_array)
+                    .is_some_and(|arr| arr.iter().any(|t| t.as_str().is_some_and(|s| s.eq_ignore_ascii_case("BASIC"))));
+                if is_basic {
+                    return Ok(("land".into(), sc.to_string(), cn.to_string()));
+                }
+                if let Some(mapped) = map_catalog_rarity(raw_r) {
+                    return Ok((mapped.to_string(), sc.to_string(), cn.to_string()));
+                }
+            }
+        }
+    }
+    Err(format!("Card '{name}' could not be found in the catalog."))
 }
 
 fn summarize_deck_field(deck: &Value, field: &str) -> Vec<Value> {
@@ -3641,10 +3799,93 @@ mod tests {
         assert!(standings.as_array().unwrap().iter().any(|r| r["bot"] == json!(true)));
     }
 
+    async fn build_test_catalog(entries: &[(&str, &str, &str, &str, &str)]) -> (std::path::PathBuf, Catalog) {
+        use sqlx::sqlite::SqliteConnectOptions;
+        use sqlx::ConnectOptions;
+        let dir = std::env::temp_dir().join(format!("playmat-ladder-cat-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let cat_path = dir.join("catalog.sqlite");
+        {
+            let mut db =
+                SqliteConnectOptions::new().filename(&cat_path).create_if_missing(true).connect().await.unwrap();
+            for sql in [
+                "CREATE TABLE meta (key TEXT PRIMARY KEY, value BLOB NOT NULL)",
+                "INSERT INTO meta (key, value) VALUES ('stamp', X'353A31')",
+                "CREATE TABLE printings (id INTEGER PRIMARY KEY, set_code TEXT NOT NULL, card_number TEXT NOT NULL, name TEXT NOT NULL, view BLOB NOT NULL, rarity TEXT NOT NULL, extra_deck INTEGER NOT NULL, mass_land_destruction INTEGER NOT NULL, extra_turn INTEGER NOT NULL, identity INTEGER NOT NULL, commander_flags INTEGER NOT NULL)",
+                "CREATE TABLE exact (set_code TEXT NOT NULL, card_number TEXT NOT NULL, printing INTEGER NOT NULL, PRIMARY KEY (set_code, card_number))",
+                "CREATE TABLE names (kind INTEGER NOT NULL, query TEXT NOT NULL, position INTEGER NOT NULL, printing INTEGER NOT NULL)",
+                "CREATE TABLE sets (code TEXT PRIMARY KEY, standard_legal INTEGER NOT NULL, release_date INTEGER NOT NULL)",
+                "CREATE TABLE results (method TEXT PRIMARY KEY, json TEXT NOT NULL)",
+                "CREATE TABLE cards (ord INTEGER PRIMARY KEY, printing INTEGER NOT NULL, name_rank INTEGER NOT NULL, name TEXT NOT NULL, set_code TEXT NOT NULL, card_number TEXT NOT NULL, card_number_int INTEGER NOT NULL, rarity TEXT NOT NULL, types TEXT, subtypes TEXT, supertypes TEXT, mana_value INTEGER NOT NULL, colors INTEGER NOT NULL, identity INTEGER NOT NULL, various_art INTEGER NOT NULL, double_faced INTEGER NOT NULL, modal_double_faced INTEGER NOT NULL, search_names TEXT NOT NULL, search_rules TEXT NOT NULL, search_types TEXT NOT NULL)",
+                "CREATE TABLE enums (kind TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, include_in_search INTEGER NOT NULL, PRIMARY KEY (kind, position))",
+                "CREATE TABLE format_sets (format TEXT NOT NULL, position INTEGER NOT NULL, set_code TEXT NOT NULL, PRIMARY KEY (format, position))",
+                "CREATE TABLE formats (name TEXT PRIMARY KEY, plain INTEGER NOT NULL, title TEXT, short_name TEXT, deck_min INTEGER, sideboard_min INTEGER)",
+                "CREATE TABLE format_cards (format TEXT NOT NULL, list TEXT NOT NULL, position INTEGER NOT NULL, name TEXT NOT NULL, PRIMARY KEY (format, list, position))",
+                "CREATE TABLE brackets (list TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY (list, value))",
+                "CREATE TABLE booster_sets (code TEXT PRIMARY KEY, name TEXT NOT NULL, has_boosters INTEGER NOT NULL, num_common INTEGER NOT NULL, num_uncommon INTEGER NOT NULL, num_rare INTEGER NOT NULL, num_land INTEGER NOT NULL, ratio_mythic REAL NOT NULL, has_basic_lands INTEGER NOT NULL)",
+                "CREATE TABLE cubes (name TEXT PRIMARY KEY, cards_json TEXT NOT NULL)",
+                "INSERT INTO results (method, json) VALUES ('getBasicLandSets', '[]')",
+                "INSERT INTO booster_sets VALUES ('FDN', 'Foundations', 1, 1, 1, 1, 0, 8.0, 1)",
+                "INSERT INTO results (method, json) VALUES ('getExpansionSets', '[{\"setCode\":\"FDN\",\"name\":\"Foundations\",\"releaseDate\":1731628800000,\"type\":\"CORE\",\"hasBoosters\":true,\"hasBasicLands\":true}]')",
+            ] {
+                sqlx::query(sql).execute(&mut db).await.unwrap();
+            }
+            for (idx, (set_code, card_number, name, rarity, supertypes)) in entries.iter().enumerate() {
+                let id = (idx + 1) as i64;
+                let cn_int = card_number.parse::<i64>().unwrap_or(id);
+                sqlx::query(
+                    "INSERT INTO printings (id, set_code, card_number, name, view, rarity, extra_deck, mass_land_destruction, extra_turn, identity, commander_flags) \
+                     VALUES (?, ?, ?, ?, X'', ?, 0, 0, 0, 0, 0)",
+                )
+                .bind(id)
+                .bind(*set_code)
+                .bind(*card_number)
+                .bind(*name)
+                .bind(*rarity)
+                .execute(&mut db)
+                .await
+                .unwrap();
+                sqlx::query("INSERT INTO exact (set_code, card_number, printing) VALUES (?, ?, ?)")
+                    .bind(set_code.to_lowercase())
+                    .bind(card_number.to_lowercase())
+                    .bind(id)
+                    .execute(&mut db)
+                    .await
+                    .unwrap();
+                sqlx::query(
+                    "INSERT INTO cards (ord, printing, name_rank, name, set_code, card_number, card_number_int, rarity, types, subtypes, supertypes, mana_value, colors, identity, various_art, double_faced, modal_double_faced, search_names, search_rules, search_types) \
+                     VALUES (?, ?, 1, ?, ?, ?, ?, ?, 'Creature', '', ?, 2, 0, 0, 0, 0, 0, '', '', '')",
+                )
+                .bind(id)
+                .bind(id)
+                .bind(*name)
+                .bind(*set_code)
+                .bind(*card_number)
+                .bind(cn_int)
+                .bind(*rarity)
+                .bind(*supertypes)
+                .execute(&mut db)
+                .await
+                .unwrap();
+            }
+        }
+        let catalog = Catalog::open(&cat_path).await.unwrap();
+        (dir, catalog)
+    }
+
     #[tokio::test]
     async fn ladder_and_league_play_create_real_tables_and_league_state_reads_career_profile() {
         use crate::career_modes::CareerModesManager;
         use crate::session::PushEvent;
+
+        let (cat_dir, catalog) = build_test_catalog(&[
+            ("FDN", "146", "Savannah Lions", "RARE", ""),
+            ("FDN", "201", "Heartfire Immolator", "UNCOMMON", ""),
+            ("FDN", "901", "Unique Test Bolt A", "COMMON", ""),
+            ("FDN", "902", "Unique Test Angel B", "UNCOMMON", ""),
+            ("FDN", "903", "Unique Test Dragon C", "RARE", ""),
+        ])
+        .await;
 
         let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
         let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
@@ -3671,7 +3912,7 @@ mod tests {
         .unwrap();
 
         // leagueState reads actual profile balances instead of hardcoded constants
-        let Outcome::Result(ls) = ladder.call(&alice, &req("leagueState", vec![]), None).await else {
+        let Outcome::Result(ls) = ladder.call(&alice, &req("leagueState", vec![]), Some(&catalog)).await else {
             panic!("expected leagueState");
         };
         assert_eq!(ls["coins"], 175);
@@ -3687,7 +3928,7 @@ mod tests {
                     "leagueStart",
                     vec![json!("standard"), json!(["standard/starter.dck", "standard/act1-skies.dck"])],
                 ),
-                None,
+                Some(&catalog),
             )
             .await
         else {
@@ -3701,14 +3942,14 @@ mod tests {
                 .unwrap();
         assert!(owned_count > 0, "leagueStart should grant starter cards to collection");
 
-        // Save a League deck with missing cards and craft them using real profile wildcards + coins
+        // Save a League deck with missing cards (forged rarity on Dragon C is ignored) and craft from catalog rarities
         let deck_payload = json!({
             "name": "Red League",
             "cards": [
                 {"cardName": "Mountain", "amount": 20},
                 {"cardName": "Unique Test Bolt A", "amount": 2, "rarity": "COMMON"},
-                {"cardName": "Unique Test Angel B", "amount": 1, "rarity": "UNCOMMON"},
-                {"cardName": "Unique Test Dragon C", "amount": 1, "rarity": "RARE"},
+                {"cardName": "Unique Test Angel B", "amount": 1, "rarity": "COMMON"},
+                {"cardName": "Unique Test Dragon C", "amount": 1, "rarity": "COMMON"},
             ],
             "sideboard": [],
         });
@@ -3716,7 +3957,7 @@ mod tests {
             .call(
                 &alice,
                 &req("leagueSaveDeck", vec![json!(""), json!("Red League"), json!("standard"), deck_payload]),
-                None,
+                Some(&catalog),
             )
             .await
         else {
@@ -3727,7 +3968,7 @@ mod tests {
         assert_eq!(saved["missing"].as_array().unwrap().len(), 3);
 
         let Outcome::Result(crafted) =
-            ladder.call(&alice, &req("leagueCraftMissing", vec![json!(deck_id)]), None).await
+            ladder.call(&alice, &req("leagueCraftMissing", vec![json!(deck_id)]), Some(&catalog)).await
         else {
             panic!("expected leagueCraftMissing");
         };
@@ -3739,7 +3980,7 @@ mod tests {
 
         // leagueOpen spends league tokens first
         let Outcome::Result(opened) =
-            ladder.call(&alice, &req("leagueOpen", vec![json!("standard"), json!("FDN")]), None).await
+            ladder.call(&alice, &req("leagueOpen", vec![json!("standard"), json!("FDN")]), Some(&catalog)).await
         else {
             panic!("expected leagueOpen");
         };
@@ -3773,7 +4014,7 @@ mod tests {
 
         // leaguePlay creates a real LobbyManager table with the saved League deck
         let Outcome::Result(lgp) =
-            ladder.call(&alice, &req("leaguePlay", vec![json!("standard"), json!(deck_id)]), None).await
+            ladder.call(&alice, &req("leaguePlay", vec![json!("standard"), json!(deck_id)]), Some(&catalog)).await
         else {
             panic!("expected leaguePlay");
         };
@@ -3786,6 +4027,7 @@ mod tests {
         assert_eq!(lg_host["data"]["career"]["kind"], "league");
         let PushEvent::Event(lg_start) = rx.try_recv().unwrap() else { panic!("expected START_GAME") };
         assert_eq!(lg_start["method"], "START_GAME");
+        let _ = std::fs::remove_dir_all(&cat_dir);
     }
 
     #[tokio::test]
@@ -3893,5 +4135,202 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(status, "void");
+    }
+
+    #[tokio::test]
+    async fn security_league_rarity_resolved_strictly_from_catalog() {
+        use crate::career_modes::CareerModesManager;
+
+        let (cat_dir, catalog) = build_test_catalog(&[
+            ("FDN", "901", "Common Bolt", "COMMON", ""),
+            ("FDN", "904", "Mythic Titan", "MYTHIC", ""),
+        ])
+        .await;
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions.clone(), lobby.clone(), solo)
+            .await
+            .unwrap()
+            .with_career(cm.pool().clone());
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+
+        sqlx::query(
+            "INSERT INTO `profile` (`user`, `created`, `starter`, `coins`, `wc_common`, `wc_uncommon`, `wc_rare`, `wc_mythic`, `pack_tokens`) \
+             VALUES ('alice', 1000, 'red', 100, 4, 0, 0, 0, 0)",
+        )
+        .execute(cm.pool())
+        .await
+        .unwrap();
+
+        // leagueStart with career pool and no catalog fails before writing league state
+        assert!(matches!(
+            ladder
+                .call(
+                    &alice,
+                    &req(
+                        "leagueStart",
+                        vec![json!("standard"), json!(["standard/starter.dck", "standard/act1-skies.dck"])],
+                    ),
+                    None,
+                )
+                .await,
+            Outcome::Error { code: INTERNAL_ERROR, .. }
+        ));
+
+        // Forged rarity AND forged (setCode, cardNumber) pointing to a common printing still resolves to MYTHIC
+        let forged = json!({
+            "name": "Forged Mythic",
+            "cards": [{"cardName": "Mythic Titan", "setCode": "FDN", "cardNumber": "901", "amount": 1, "rarity": "COMMON"}],
+            "sideboard": [],
+        });
+        let Outcome::Result(saved_mythic) = ladder
+            .call(
+                &alice,
+                &req("leagueSaveDeck", vec![json!(""), json!("Forged Mythic"), json!("standard"), forged]),
+                Some(&catalog),
+            )
+            .await
+        else {
+            panic!("expected leagueSaveDeck");
+        };
+        let mythic_id = saved_mythic["id"].as_str().unwrap().to_string();
+        assert_eq!(saved_mythic["craft"]["mythic"], json!(1));
+        assert_eq!(saved_mythic["craft"]["common"], json!(0));
+        assert_eq!(saved_mythic["craft"]["affordable"], json!(false));
+
+        // Missing catalog errors instead of falling back to common
+        assert!(matches!(
+            ladder.call(&alice, &req("leagueCraftMissing", vec![json!(mythic_id)]), None).await,
+            Outcome::Error { code: INTERNAL_ERROR, .. }
+        ));
+
+        // With catalog and 0 mythic wildcards, crafting rejects forged mythic
+        assert!(matches!(
+            ladder.call(&alice, &req("leagueCraftMissing", vec![json!(mythic_id)]), Some(&catalog)).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+
+        // Unknown card errors instead of falling back to common
+        let unknown_deck = json!({
+            "name": "Unknown Deck",
+            "cards": [{"cardName": "Totally Fake Card", "amount": 1, "rarity": "COMMON"}],
+            "sideboard": [],
+        });
+        let Outcome::Result(saved_unknown) = ladder
+            .call(
+                &alice,
+                &req("leagueSaveDeck", vec![json!(""), json!("Unknown Deck"), json!("standard"), unknown_deck]),
+                Some(&catalog),
+            )
+            .await
+        else {
+            panic!("expected leagueSaveDeck");
+        };
+        let unknown_id = saved_unknown["id"].as_str().unwrap().to_string();
+        assert_eq!(saved_unknown["craft"]["unknown"], json!(["Totally Fake Card"]));
+        assert_eq!(saved_unknown["craft"]["affordable"], json!(false));
+        assert!(matches!(
+            ladder.call(&alice, &req("leagueCraftMissing", vec![json!(unknown_id)]), Some(&catalog)).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+
+        // Grant 1 mythic wildcard: crafting spends mythic wildcard, not common
+        sqlx::query("UPDATE `profile` SET `wc_mythic` = 1 WHERE `user` = 'alice'").execute(cm.pool()).await.unwrap();
+        let Outcome::Result(crafted) =
+            ladder.call(&alice, &req("leagueCraftMissing", vec![json!(mythic_id)]), Some(&catalog)).await
+        else {
+            panic!("expected leagueCraftMissing to succeed");
+        };
+        assert_eq!(crafted["crafted"], json!(1));
+        assert_eq!(crafted["wildcards"], json!({"common": 4, "uncommon": 0, "rare": 0, "mythic": 0}));
+        let _ = std::fs::remove_dir_all(&cat_dir);
+    }
+
+    #[tokio::test]
+    async fn security_ladder_play_queue_and_league_deck_validation() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions.clone(), lobby.clone(), solo).await.unwrap();
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+
+        let inline_deck = json!({"name": "Inline", "cards": [{"cardName": "Mountain", "amount": 60}]});
+        for params in [
+            vec![json!("standard")],
+            vec![json!("standard"), json!("")],
+            vec![json!("standard"), inline_deck.clone()],
+            vec![json!("standard"), json!("does-not-exist")],
+        ] {
+            assert!(
+                matches!(
+                    ladder.call(&alice, &req("leaguePlay", params.clone()), None).await,
+                    Outcome::Error { code: INVALID_PARAMS, .. }
+                ),
+                "leaguePlay must reject {params:?}"
+            );
+        }
+
+        for bad_queue in [json!("league"), json!("custom"), json!(123)] {
+            assert!(
+                matches!(
+                    ladder
+                        .call(
+                            &alice,
+                            &req("ladderPlay", vec![json!("standard"), inline_deck.clone(), bad_queue.clone()]),
+                            None
+                        )
+                        .await,
+                    Outcome::Error { code: INVALID_PARAMS, .. }
+                ),
+                "ladderPlay must reject queue {bad_queue:?}"
+            );
+        }
+
+        let Outcome::Result(bo3) =
+            ladder.call(&alice, &req("ladderPlay", vec![json!("standard"), inline_deck, json!("bo3")]), None).await
+        else {
+            panic!("expected ladderPlay bo3 to succeed");
+        };
+        let tid = bo3["tableId"].as_str().unwrap();
+        let table = lobby.table_by_id(tid).unwrap();
+        assert_eq!(table.options["queue"], json!("bo3"));
+        assert_eq!(table.options["winsNeeded"], json!(2));
+    }
+
+    #[tokio::test]
+    async fn security_league_rpcs_rejected_when_career_off() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions.clone(), lobby.clone(), solo).await.unwrap();
+        let admin = Caller { user: Some("admin".into()), admin: true, ..Caller::default() };
+        let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
+
+        assert!(matches!(
+            sessions.call(&admin, &req("adminSetSetting", vec![json!("career"), json!("off")])).await,
+            Outcome::Result(_)
+        ));
+        for method in LEAGUE_METHODS {
+            assert!(
+                matches!(
+                    ladder.call(&alice, &req(method, vec![json!("standard")]), None).await,
+                    Outcome::Error { code: INVALID_PARAMS, .. }
+                ),
+                "expected {method} to be rejected when career is off"
+            );
+        }
+        // Non-League ladder RPCs remain available
+        assert!(matches!(
+            ladder.call(&alice, &req("ladderState", vec![json!("standard"), json!("open")]), None).await,
+            Outcome::Result(_)
+        ));
     }
 }

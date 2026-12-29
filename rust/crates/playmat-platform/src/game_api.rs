@@ -102,9 +102,9 @@ impl GameManager {
     pub async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
         let p = &request.params;
         match request.method.as_str() {
-            "replayList" => self.rpc_replay_list(caller),
-            "replayPage" => self.rpc_replay_page(caller, p),
-            "replayInit" => self.rpc_replay_init(caller, p),
+            "replayList" => self.rpc_replay_list(caller).await,
+            "replayPage" => self.rpc_replay_page(caller, p).await,
+            "replayInit" => self.rpc_replay_init(caller, p).await,
             "replayStart" => self.rpc_replay_step(caller, p, 0, true),
             "replayStop" => self.rpc_replay_stop(caller, p),
             "replayNext" => self.rpc_replay_step(caller, p, 1, false),
@@ -166,28 +166,39 @@ impl GameManager {
         }
     }
 
-    fn rpc_replay_list(&self, caller: &Caller) -> Outcome {
-        if caller.user.is_none() {
+    async fn rpc_replay_list(&self, caller: &Caller) -> Outcome {
+        let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Log in to see replays");
-        }
-        let Ok(entries) = std::fs::read_dir(&self.replays_dir) else {
-            return Outcome::Result(json!([]));
         };
-        let mut items: Vec<(i64, Value)> = Vec::new();
-        for entry in entries.flatten() {
-            let path = entry.path();
-            let Some(fname) = path.file_name().and_then(|s| s.to_str()) else { continue };
-            let Some(game_id) = fname.strip_suffix(".ndjson.gz") else { continue };
-            if let Ok(header) = read_replay_header(&path, game_id) {
-                let ended_at = header.get("endedAt").and_then(Value::as_i64).unwrap_or(0);
-                items.push((ended_at, header));
+        let is_staff = self.sessions.staff_role_of(caller).await.is_some();
+        let dir = self.replays_dir.clone();
+        let user_owned = user.to_string();
+        let items = tokio::task::spawn_blocking(move || {
+            let Ok(entries) = std::fs::read_dir(&dir) else {
+                return Vec::new();
+            };
+            let mut items: Vec<(i64, Value)> = Vec::new();
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let Some(fname) = path.file_name().and_then(|s| s.to_str()) else { continue };
+                let Some(game_id) = fname.strip_suffix(".ndjson.gz") else { continue };
+                if let Ok(header) = read_replay_header(&path, game_id) {
+                    if !can_view_replay(&header, &user_owned, is_staff) {
+                        continue;
+                    }
+                    let ended_at = header.get("endedAt").and_then(Value::as_i64).unwrap_or(0);
+                    items.push((ended_at, header));
+                }
             }
-        }
-        items.sort_by_key(|a| std::cmp::Reverse(a.0));
-        Outcome::Result(Value::Array(items.into_iter().map(|(_, v)| v).collect()))
+            items.sort_by_key(|a| std::cmp::Reverse(a.0));
+            items.into_iter().map(|(_, v)| v).collect::<Vec<Value>>()
+        })
+        .await
+        .unwrap_or_default();
+        Outcome::Result(Value::Array(items))
     }
 
-    fn rpc_replay_page(&self, caller: &Caller, params: &[Value]) -> Outcome {
+    async fn rpc_replay_page(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Log in to watch replays");
         };
@@ -197,9 +208,16 @@ impl GameManager {
         let Some(path) = self.replay_file(game_id) else {
             return Outcome::Result(Value::Null);
         };
-        let Ok((header, events)) = read_replay_file(&path, user) else {
+        let is_staff = self.sessions.staff_role_of(caller).await.is_some();
+        let reveal_hand = self.sessions.accounts_enabled();
+        let user_owned = user.to_string();
+        let read = tokio::task::spawn_blocking(move || read_replay_file(&path, &user_owned, reveal_hand)).await;
+        let Ok(Ok((header, events))) = read else {
             return Outcome::error(INTERNAL_ERROR, "The replay can't be read");
         };
+        if !can_view_replay(&header, user, is_staff) {
+            return Outcome::error(NOT_AUTHORIZED, "This replay is private");
+        }
         let total = events.len();
         let slice: Vec<Value> = events.into_iter().skip(start).take(count).collect();
         Outcome::Result(json!({
@@ -210,7 +228,7 @@ impl GameManager {
         }))
     }
 
-    fn rpc_replay_init(&self, caller: &Caller, params: &[Value]) -> Outcome {
+    async fn rpc_replay_init(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Log in first");
         };
@@ -218,14 +236,22 @@ impl GameManager {
         let Some(path) = self.replay_file(game_id) else {
             return Outcome::error(INVALID_PARAMS, "Replay not found");
         };
-        let Ok((_, events)) = read_replay_file(&path, user) else {
+        let is_staff = self.sessions.staff_role_of(caller).await.is_some();
+        let reveal_hand = self.sessions.accounts_enabled();
+        let user_owned = user.to_string();
+        let read = tokio::task::spawn_blocking(move || read_replay_file(&path, &user_owned, reveal_hand)).await;
+        let Ok(Ok((header, events))) = read else {
             return Outcome::error(INTERNAL_ERROR, "Replay could not be opened");
         };
+        if !can_view_replay(&header, user, is_staff) {
+            return Outcome::error(NOT_AUTHORIZED, "This replay is private");
+        }
         let first = events.first().cloned();
-        self.playbacks
-            .lock()
-            .unwrap()
-            .insert((caller.connection, game_id.to_string()), ReplayPlayback { events, cursor: 0 });
+        {
+            let mut pb = self.playbacks.lock().unwrap();
+            pb.retain(|(conn, _), _| *conn != caller.connection);
+            pb.insert((caller.connection, game_id.to_string()), ReplayPlayback { events, cursor: 0 });
+        }
         if let Some(ev) = first {
             self.sessions.push_to_connection(
                 caller.connection,
@@ -304,6 +330,8 @@ pub struct HostedReplayMetadata {
     pub ended_at: i64,
     pub result: String,
     pub turns: u32,
+    pub private: bool,
+    pub spectators_allowed: bool,
 }
 
 /// Finalizes `<game_id>.ndjson.gz.part` into `<game_id>.ndjson.gz` with a `ReplayInfo` header line
@@ -359,6 +387,12 @@ pub fn finalize_hosted_replay(replays_dir: &Path, game_id: &str, meta: &HostedRe
     header.insert("turns".into(), json!(meta.turns));
     header.insert("events".into(), json!(event_lines.len()));
     header.insert("truncated".into(), json!(event_lines.len() >= MAX_REPLAY_EVENTS));
+    if meta.private {
+        header.insert("private".into(), json!(true));
+    }
+    if !meta.spectators_allowed {
+        header.insert("spectatorsAllowed".into(), json!(false));
+    }
 
     let tmp_path = replays_dir.join(format!("{game_id}.ndjson.gz.tmp"));
     let final_path = replays_dir.join(format!("{game_id}.ndjson.gz"));
@@ -397,7 +431,26 @@ fn read_replay_header(path: &Path, game_id: &str) -> anyhow::Result<Value> {
     Ok(v)
 }
 
-fn read_replay_file(path: &Path, viewer: &str) -> anyhow::Result<(Value, Vec<Value>)> {
+fn is_replay_private(header: &Value) -> bool {
+    header.get("private").and_then(Value::as_bool) == Some(true)
+        || header.get("spectatorsAllowed").and_then(Value::as_bool) == Some(false)
+}
+
+fn is_replay_participant(header: &Value, user: &str) -> bool {
+    header.get("players").and_then(Value::as_array).is_some_and(|players| {
+        players.iter().any(|p| {
+            p.as_str()
+                .or_else(|| p.get("name").and_then(Value::as_str))
+                .is_some_and(|name| name.eq_ignore_ascii_case(user))
+        })
+    })
+}
+
+fn can_view_replay(header: &Value, user: &str, is_staff: bool) -> bool {
+    !is_replay_private(header) || is_staff || is_replay_participant(header, user)
+}
+
+fn read_replay_file(path: &Path, viewer: &str, reveal_hand: bool) -> anyhow::Result<(Value, Vec<Value>)> {
     let file = std::fs::File::open(path)?;
     let reader = BufReader::new(GzDecoder::new(file));
     let mut lines = reader.lines();
@@ -412,8 +465,13 @@ fn read_replay_file(path: &Path, viewer: &str) -> anyhow::Result<(Value, Vec<Val
         }
         let Ok(mut ev) = serde_json::from_str::<Value>(trimmed) else { continue };
         if let Some(hands) = ev.as_object_mut().and_then(|m| m.remove("hands")) {
-            if let Some(my_hand) = hands.get(viewer).cloned() {
-                ev.as_object_mut().unwrap().insert("myHand".into(), my_hand);
+            if reveal_hand {
+                if let Some(my_hand) = hands
+                    .as_object()
+                    .and_then(|m| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(viewer)).map(|(_, v)| v.clone()))
+                {
+                    ev.as_object_mut().unwrap().insert("myHand".into(), my_hand);
+                }
             }
         }
         events.push(ev);
@@ -442,7 +500,8 @@ mod tests {
             gz.finish().unwrap();
         }
 
-        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let sessions =
+            SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
         let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
         let games = GameManager::new(dir.clone(), sessions, lobby);
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
@@ -501,12 +560,15 @@ mod tests {
             ended_at: 2000,
             result: "Player Alice is the winner".into(),
             turns: 4,
+            private: false,
+            spectators_allowed: true,
         };
         assert!(finalize_hosted_replay(&dir, gid, &meta).unwrap());
         assert!(!part_path.exists());
         assert!(dir.join(format!("{gid}.ndjson.gz")).is_file());
 
-        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let sessions =
+            SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
         let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
         let games = GameManager::new(dir.clone(), sessions, lobby);
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
@@ -541,6 +603,170 @@ mod tests {
         assert_eq!(page["events"][0]["myHand"], json!(["Sol Ring"]));
         assert!(page["events"][0].get("hands").is_none());
         assert_eq!(page["events"][1]["log"]["message"], "Alice casts Sol Ring");
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn security_replay_privacy_my_hand_and_playback_cap() {
+        let dir = std::env::temp_dir().join(format!("playmat-replay-sec-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+
+        let pub_gid = "33333333-3333-4333-8333-333333333333";
+        let priv_gid = "44444444-4444-4444-8444-444444444444";
+        let nospec_gid = "55555555-5555-4555-8555-555555555555";
+        for (gid, extra_header) in
+            [(pub_gid, ""), (priv_gid, r#","private":true"#), (nospec_gid, r#","spectatorsAllowed":false"#)]
+        {
+            let f = std::fs::File::create(dir.join(format!("{gid}.ndjson.gz"))).unwrap();
+            let mut gz = GzEncoder::new(f, Compression::default());
+            writeln!(
+                gz,
+                r#"{{"gameId":"{gid}","players":[{{"name":"Alice","human":true}},{{"name":"Bob","human":true}}],"endedAt":1000{extra_header}}}"#
+            )
+            .unwrap();
+            writeln!(gz, r#"{{"t":1,"view":{{"turn":1}},"hands":{{"Alice":["Bolt"],"Bob":["Island"]}}}}"#).unwrap();
+            gz.finish().unwrap();
+        }
+
+        // With accounts disabled, myHand must not be revealed even to a matching name
+        let no_acct_sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let no_acct_lobby = LobbyManager::in_memory(no_acct_sessions.clone(), EventManager::new()).await.unwrap();
+        let no_acct_games = GameManager::new(dir.clone(), no_acct_sessions, no_acct_lobby);
+        let alice_no_acct = Caller { user: Some("alice".into()), connection: 1, ..Caller::default() };
+        let Outcome::Result(no_acct_page) = no_acct_games
+            .call(
+                &alice_no_acct,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "replayPage".into(),
+                    params: vec![json!(pub_gid), json!(0), json!(10)],
+                },
+            )
+            .await
+        else {
+            panic!("expected page");
+        };
+        assert!(no_acct_page["events"][0].get("myHand").is_none());
+        assert!(no_acct_page["events"][0].get("hands").is_none());
+
+        // With accounts enabled: case-insensitive myHand, privacy enforcement, and 1-playback cap
+        let sessions =
+            SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(dir.clone(), sessions, lobby);
+        let alice = Caller { user: Some("alice".into()), connection: 10, ..Caller::default() };
+        let eve = Caller { user: Some("Eve".into()), connection: 11, ..Caller::default() };
+        let staff = Caller { user: Some("Mod".into()), admin: true, connection: 12, ..Caller::default() };
+
+        // Eve sees only public replay; Alice and staff see all 3
+        let Outcome::Result(eve_list) =
+            games.call(&eve, &Request { id: Some(json!(2)), method: "replayList".into(), params: vec![] }).await
+        else {
+            panic!("expected list");
+        };
+        assert_eq!(eve_list.as_array().unwrap().len(), 1);
+        assert_eq!(eve_list[0]["gameId"], pub_gid);
+
+        let Outcome::Result(alice_list) =
+            games.call(&alice, &Request { id: Some(json!(3)), method: "replayList".into(), params: vec![] }).await
+        else {
+            panic!("expected list");
+        };
+        assert_eq!(alice_list.as_array().unwrap().len(), 3);
+
+        // Eve denied private and spectatorsAllowed:false replays on page and init
+        for blocked in [priv_gid, nospec_gid] {
+            assert!(matches!(
+                games
+                    .call(
+                        &eve,
+                        &Request {
+                            id: Some(json!(4)),
+                            method: "replayPage".into(),
+                            params: vec![json!(blocked), json!(0), json!(10)],
+                        },
+                    )
+                    .await,
+                Outcome::Error { code: NOT_AUTHORIZED, .. }
+            ));
+            assert!(matches!(
+                games
+                    .call(
+                        &eve,
+                        &Request { id: Some(json!(5)), method: "replayInit".into(), params: vec![json!(blocked)] }
+                    )
+                    .await,
+                Outcome::Error { code: NOT_AUTHORIZED, .. }
+            ));
+        }
+
+        // Staff and participant can view private replay; participant gets case-insensitive myHand
+        let Outcome::Result(alice_page) = games
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(6)),
+                    method: "replayPage".into(),
+                    params: vec![json!(priv_gid), json!(0), json!(10)],
+                },
+            )
+            .await
+        else {
+            panic!("expected page");
+        };
+        assert_eq!(alice_page["events"][0]["myHand"], json!(["Bolt"]));
+        assert!(matches!(
+            games
+                .call(
+                    &staff,
+                    &Request {
+                        id: Some(json!(7)),
+                        method: "replayPage".into(),
+                        params: vec![json!(priv_gid), json!(0), json!(10)],
+                    },
+                )
+                .await,
+            Outcome::Result(_)
+        ));
+
+        // Second replayInit on same connection evicts the first playback
+        assert_eq!(
+            games
+                .call(
+                    &alice,
+                    &Request { id: Some(json!(8)), method: "replayInit".into(), params: vec![json!(pub_gid)] }
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            games
+                .call(
+                    &alice,
+                    &Request { id: Some(json!(9)), method: "replayInit".into(), params: vec![json!(priv_gid)] }
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            games
+                .call(
+                    &alice,
+                    &Request { id: Some(json!(10)), method: "replayNext".into(), params: vec![json!(pub_gid)] }
+                )
+                .await,
+            Outcome::Result(json!(false))
+        );
+        assert_eq!(
+            games
+                .call(
+                    &alice,
+                    &Request { id: Some(json!(11)), method: "replayNext".into(), params: vec![json!(priv_gid)] },
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
