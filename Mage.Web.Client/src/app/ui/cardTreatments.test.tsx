@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fireEvent, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PermanentView } from '../../protocol/generated/views';
@@ -344,5 +346,21 @@ describe('CardFace treatment rendering', () => {
     expect(container.querySelector('[class*="foilStage"]')).toBeNull();
     expect(container.querySelector('[class*="foilTilt"]')).toBeNull();
     useSettings.setState({ settings: DEFAULT_SETTINGS });
+  });
+
+  it('counter-orients shine and glint sweeps for tapped cards (#654)', () => {
+    const permanentCss = readFileSync(resolve(__dirname, '../match/PermanentStack.module.css'), 'utf8');
+    expect(permanentCss).toContain('.body.tapped .fxStrike::before');
+    expect(permanentCss).toContain('linear-gradient(10deg,');
+    expect(permanentCss).toContain('skewY(18deg)');
+    expect(permanentCss).toContain('@keyframes kw-glint-tapped');
+    expect(permanentCss).toContain('translate: 0 -475%');
+
+    const overlayCss = readFileSync(resolve(__dirname, './cardTreatments/CardTreatmentOverlay.module.css'), 'utf8');
+    expect(overlayCss).toContain('rotate(calc(-90deg + var(--ly, 0.32) * -10deg))');
+    expect(overlayCss).toContain('.surface[data-tapped].entering::after');
+    expect(overlayCss).toContain('linear-gradient(20deg,');
+    expect(overlayCss).toContain('@keyframes board-sweep-tapped');
+    expect(overlayCss).toContain('translateY(-110%)');
   });
 });

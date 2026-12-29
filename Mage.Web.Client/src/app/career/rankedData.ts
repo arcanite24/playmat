@@ -172,6 +172,10 @@ export function findActiveRankedGameId(state: LadderState | null | undefined): s
 /** Re-opens (or switches back to) an active ranked/league game and returns its route path (#617). */
 export async function resumeRankedGame(gameId: string, tableId: string | null | undefined, returnPath: string): Promise<string> {
   usePlay.setState({ tableId: tableId ?? null, returnPath });
+  const existing = useGames.getState().sessions[gameId];
+  if (existing && (existing.getState().gameOver || existing.getState().resyncing)) {
+    useGames.getState().forget(gameId);
+  }
   if (!useGames.getState().sessions[gameId]) {
     useGames.getState().open(gameId, null, 'play', {
       tableId: tableId ?? null,

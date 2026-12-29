@@ -943,6 +943,25 @@ async fn answer(
                     }
                 }
             }
+            if app.config.java_url.is_none() && request.method == "roomLeaveTableOrTournament" {
+                let table_id = request.params.get(2).and_then(Value::as_str).unwrap_or("");
+                if !table_id.is_empty() {
+                    if let Some(table) = app.lobby.as_ref().and_then(|l| l.table_by_id(table_id)) {
+                        if let Some(game_id) = table.game_id.as_deref() {
+                            if let Some(hosted) = app.hosts.get(game_id) {
+                                if let Some(seat) = hosted.seat_of(caller.user.as_deref()) {
+                                    hosted.call(seat, playmat_host::Call::Quit);
+                                    Metrics::add(&app.metrics.requests_rust, 1);
+                                    if let Some(id) = &request.id {
+                                        send_client(Outcome::Result(Value::Bool(true)).reply(id));
+                                    }
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
             let outcome = app.handlers.call(&caller, &request).await;
             if outcome == Outcome::Declined {
                 if app.config.java_url.is_some() {
@@ -955,11 +974,15 @@ async fn answer(
                 return;
             }
             // When login succeeded in Rust, synchronize connection Caller & reset state diff cache
+            let mut logged_in_user: Option<String> = None;
             if matches!(request.method.as_str(), "connectUser" | "connectAdmin")
                 && outcome == Outcome::Result(Value::Bool(true))
             {
                 if let Some((user, admin, account, sid)) = app.sessions.caller_for_connection(caller.connection) {
                     shared.states.lock().unwrap().new_session();
+                    if request.method == "connectUser" {
+                        logged_in_user = user.clone();
+                    }
                     let mut c = shared.caller.lock().unwrap();
                     c.user = user;
                     c.admin = admin;
@@ -981,6 +1004,27 @@ async fn answer(
             Metrics::add(&app.metrics.requests_rust, 1);
             if let Some(id) = &request.id {
                 send_client(outcome.reply(id));
+            }
+            if app.config.java_url.is_none() {
+                if let (Some(user), Some(lobby)) = (logged_in_user.as_deref(), app.lobby.as_ref()) {
+                    for (table_id, game_id, player_id, table_name) in lobby.active_games_for_user(user) {
+                        if app.hosts.get(&game_id).is_some() {
+                            app.sessions.push_to_connection(
+                                caller.connection,
+                                json!({
+                                    "method": "START_GAME",
+                                    "objectId": game_id,
+                                    "data": {
+                                        "gameId": game_id,
+                                        "playerId": player_id,
+                                        "currentTableId": table_id,
+                                        "gameType": table_name,
+                                    }
+                                }),
+                            );
+                        }
+                    }
+                }
             }
         }
         Route::Shadow => {

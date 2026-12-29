@@ -693,9 +693,26 @@
   left: -60%;
   width: 40%;
   background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.55) 45%, rgb(220 235 255 / 0.85) 50%, transparent 58%);
+  translate: 0 0;
   transform: skewX(-18deg);
   mix-blend-mode: screen;
   animation: kw-glint 4.5s ease-in-out infinite;
+}
+
+/* When the parent .card is rotated +90deg clockwise (tapped), sweep bottom-to-top in card-local space
+   so the glint travels left-to-right across the battlefield in absolute screen orientation (#654). */
+.body.tapped .fxStrike::before,
+.body.tapped .fxDoubleStrike::before,
+.body.tapped .fxDoubleStrike::after {
+  top: auto;
+  bottom: -60%;
+  left: -20%;
+  right: -20%;
+  width: auto;
+  height: 40%;
+  background: linear-gradient(10deg, transparent, rgb(255 255 255 / 0.55) 45%, rgb(220 235 255 / 0.85) 50%, transparent 58%);
+  transform: skewY(18deg);
+  animation-name: kw-glint-tapped;
 }
 
 .fxDoubleStrike::after {
@@ -712,6 +729,17 @@
   92%,
   100% {
     translate: 475% 0;
+  }
+}
+
+@keyframes kw-glint-tapped {
+  0%,
+  78% {
+    translate: 0 0;
+  }
+  92%,
+  100% {
+    translate: 0 -475%;
   }
 }
 

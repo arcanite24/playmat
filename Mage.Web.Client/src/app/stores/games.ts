@@ -206,6 +206,8 @@ events.on('START_GAME', (message) => {
     .map(([previousId]) => previousId);
   if (finished.length > 0) setTimeout(() => finished.forEach((previousId) => useGames.getState().forget(previousId)), 2000);
   attention('Your game is starting', 'Come back to the table: your opponents are here.', { kind: 'gameStart', tag: `game:${gameId}` });
+  const existing = useGames.getState().sessions[gameId];
+  if (existing?.getState().gameOver) useGames.getState().forget(gameId);
   useGames.getState().open(gameId, message.playerId ?? null, 'play', {
     tableId: message.currentTableId ?? null,
     parentTableId: message.parentTableId ?? null,

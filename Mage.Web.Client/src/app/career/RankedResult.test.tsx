@@ -1,9 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, test, vi } from 'vitest';
+import { api } from '../connection';
 import { registerMessages } from '../i18n';
 import career from '../i18n/en/career';
+import { useGames } from '../stores/games';
 import { ActiveRankedControls, Recent, ResultCard } from './CareerRankedScreen';
+import { resumeRankedGame } from './rankedData';
 
 registerMessages(career);
 
@@ -91,5 +94,27 @@ describe('ResultCard', () => {
     expect(screen.getByText('Conceding ends the match as a loss.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('button', { name: 'Confirm concede' })).toBeNull();
+  });
+
+  test('resumeRankedGame clears a stale gameOver session and rejoins (#653)', async () => {
+    const gameId = 'g-stale-653';
+    const joinSpy = vi.spyOn(api, 'gameJoin').mockResolvedValue(true as never);
+    try {
+      const stale = useGames.getState().open(gameId, 'p1', 'play', { tableId: 't-653', parentTableId: null });
+      stale.markResyncing();
+      stale.endAbsent();
+      expect(stale.getState().gameOver).toBeTruthy();
+
+      const path = await resumeRankedGame(gameId, 't-653', '/career/ranked?format=commander');
+      expect(path).toBe(`/game/${gameId}`);
+      expect(joinSpy).toHaveBeenCalledWith(gameId);
+      const fresh = useGames.getState().sessions[gameId];
+      expect(fresh).toBeDefined();
+      expect(fresh).not.toBe(stale);
+      expect(fresh.getState().gameOver).toBeNull();
+    } finally {
+      useGames.getState().forget(gameId);
+      joinSpy.mockRestore();
+    }
   });
 });

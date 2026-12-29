@@ -342,6 +342,33 @@ impl LobbyManager {
         false
     }
 
+    /// Returns a snapshot of the active lobby table with `table_id`, if present.
+    pub fn table_by_id(&self, table_id: &str) -> Option<TableEntry> {
+        self.state.lock().unwrap().tables.get(table_id).cloned()
+    }
+
+    /// Returns `(table_id, game_id, player_id, table_name)` for every active table with a live
+    /// game where `user` holds a non-AI seat.
+    pub fn active_games_for_user(&self, user: &str) -> Vec<(String, String, String, String)> {
+        let st = self.state.lock().unwrap();
+        let mut out = Vec::new();
+        for table in st.tables.values() {
+            let Some(ref game_id) = table.game_id else {
+                continue;
+            };
+            for seat in &table.seats {
+                if !is_ai_player_type(&seat.player_type)
+                    && seat.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user))
+                {
+                    let player_id = seat.player_id.clone().unwrap_or_default();
+                    out.push((table.table_id.clone(), game_id.clone(), player_id, table.name.clone()));
+                    break;
+                }
+            }
+        }
+        out
+    }
+
     /// Returns true if an active lobby table with `table_id` exists.
     pub fn has_table(&self, table_id: &str) -> bool {
         self.state.lock().unwrap().tables.contains_key(table_id)
@@ -1207,7 +1234,11 @@ impl LobbyManager {
             let mut st = self.state.lock().unwrap();
             if let Some(table) = st.tables.get_mut(table_id) {
                 found = true;
-                if table.state == "SIDEBOARDING" {
+                let other_humans = table.seats.iter().any(|s| {
+                    !is_ai_player_type(&s.player_type)
+                        && s.player_name.as_deref().is_some_and(|n| !n.eq_ignore_ascii_case(user))
+                });
+                if table.state == "SIDEBOARDING" || (table.state == "DUELING" && !other_humans) {
                     let was_seated = table
                         .seats
                         .iter()
@@ -1226,6 +1257,12 @@ impl LobbyManager {
                             None => "quit".to_string(),
                         };
                         let table = st.tables.remove(table_id).expect("table present");
+                        if let Some(ref gid) = table.game_id {
+                            st.game_to_table.remove(gid);
+                        }
+                        for g in &table.games {
+                            st.game_to_table.remove(g);
+                        }
                         st.chats.remove(&table.chat_id);
                         let fm = FinishedMatch {
                             table_id: table.table_id.clone(),

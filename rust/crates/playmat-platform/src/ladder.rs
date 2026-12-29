@@ -1605,11 +1605,24 @@ impl LadderManager {
         .flatten()
         {
             let tid: String = active.try_get(0).unwrap_or_default();
-            if !tid.is_empty() && self.lobby.has_table(&tid) {
-                return (Some(tid), None);
-            } else if !tid.is_empty() && self.lobby.table_for_game(&tid).is_some() {
-                return (None, Some(tid));
-            } else if !tid.is_empty() {
+            if !tid.is_empty() {
+                if let Some(table) = self.lobby.table_by_id(&tid) {
+                    if table
+                        .seats
+                        .iter()
+                        .any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user_key)))
+                    {
+                        return (Some(tid), table.game_id.clone());
+                    }
+                } else if let Some(table) = self.lobby.table_for_game(&tid) {
+                    if table
+                        .seats
+                        .iter()
+                        .any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user_key)))
+                    {
+                        return (Some(table.table_id), Some(tid));
+                    }
+                }
                 let _ = sqlx::query(
                     "UPDATE `ladder_games` SET `status` = 'void', `ended` = ? WHERE `id` = ? AND `status` = 'playing'",
                 )
@@ -3835,5 +3848,50 @@ mod tests {
         assert_eq!(standings[0]["rating"], json!(1719));
         assert_eq!(standings[0]["you"], json!(true));
         assert_eq!(standings[0]["games"], json!(219));
+    }
+
+    #[tokio::test]
+    async fn active_ranked_game_returns_table_and_game_id_and_voids_when_table_gone() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions.clone(), lobby.clone(), solo).await.unwrap();
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+
+        let Outcome::Result(opened) = ladder.call(&alice, &req("ladderPlay", vec![json!("standard")]), None).await
+        else {
+            panic!("expected ladderPlay");
+        };
+        let tid = opened["tableId"].as_str().unwrap().to_string();
+        let gid = opened["gameId"].as_str().unwrap().to_string();
+
+        let Outcome::Result(state) =
+            ladder.call(&alice, &req("ladderState", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected ladderState");
+        };
+        assert_eq!(state["playing"], json!(true));
+        assert_eq!(state["playingTableId"], json!(tid));
+        assert_eq!(state["playingGameId"], json!(gid));
+
+        assert!(lobby.force_remove_table(&tid));
+        let Outcome::Result(after) =
+            ladder.call(&alice, &req("ladderState", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected ladderState after remove");
+        };
+        assert_eq!(after["playing"], json!(false));
+        assert!(after["playingTableId"].is_null());
+        assert!(after["playingGameId"].is_null());
+        let status: String = sqlx::query_scalar("SELECT `status` FROM `ladder_games` WHERE `id` = ?")
+            .bind(&tid)
+            .fetch_one(&ladder.pool)
+            .await
+            .unwrap();
+        assert_eq!(status, "void");
     }
 }

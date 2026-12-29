@@ -53,7 +53,7 @@
 .surface[data-tapped] .sheen::before {
   transform:
     translate3d(calc(var(--lx, -0.44) * -18%), calc(var(--ly, 0.32) * -18%), 0)
-    rotate(calc(34deg + var(--lx, -0.44) * 10deg));
+    rotate(calc(-90deg + var(--ly, 0.32) * -10deg));
 }
 
 .glare::before {
@@ -674,12 +674,23 @@
   animation: board-sweep 520ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 
+/* Counter-rotate ETB sweep when the card enters tapped (+90deg CW) so light moves left-to-right on screen (#654). */
+.surface[data-tapped].entering::after {
+  background: linear-gradient(20deg, transparent 36%, rgb(255 255 255 / 0.42) 50%, transparent 64%);
+  transform: translateY(110%);
+  animation-name: board-sweep-tapped;
+}
+
 .entering[data-finish='matte']::after {
   opacity: 0.3;
 }
 
 @keyframes board-sweep {
   to { transform: translateX(110%); }
+}
+
+@keyframes board-sweep-tapped {
+  to { transform: translateY(-110%); }
 }
 
 .still .emissive,
