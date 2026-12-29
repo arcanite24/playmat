@@ -64718,6 +64718,40 @@ mod tests {
     }
 
     #[test]
+    fn wills_choose_both_while_you_control_a_commander() {
+        let db = crate::cards();
+        let wills = [
+            "Akroma's Will",
+            "Collective Override",
+            "Drown in Dreams",
+            "Jeska's Will",
+            "Kamahl's Will",
+            "Klauth's Will",
+            "Nexus Mentality",
+            "Sakashima's Will",
+            "Szat's Will",
+            "Will of the Abzan",
+            "Will of the Jeskai",
+            "Will of the Mardu",
+            "Will of the Sultai",
+            "Will of the Temur",
+        ];
+        for name in wills {
+            let mut game = Game::new(2, 1);
+            let spell = game.create_obj(db.get(name).unwrap().clone(), 0, Zone::Hand);
+            let def = game.obj(spell).def.clone();
+            let (more, condition) = def.spell.more_modes.as_ref().expect(name);
+            assert_eq!((def.spell.max_modes, *more), (1, 2), "{name}");
+            assert!(!game.condition_holds(Some(condition), 0, spell), "{name} without a commander");
+            let commander = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+            game.obj_mut(commander).is_commander = true;
+            Arc::make_mut(&mut game.battlefield).push(commander);
+            assert!(game.condition_holds(Some(condition), 0, spell), "{name} with a commander");
+            assert!(!game.condition_holds(Some(condition), 1, spell), "{name} for the other player");
+        }
+    }
+
+    #[test]
     fn roaming_throne_chooses_type_and_doubles_trigger() {
         let db = crate::cards();
         let mut game = Game::new(2, 1);
