@@ -94,6 +94,11 @@ impl GameManager {
         self.turn_lines.lock().unwrap().get(game_id).cloned().unwrap_or_default()
     }
 
+    /// Evicts any active replay playback buffers held by `connection`.
+    pub fn evict_connection(&self, connection: u64) {
+        self.playbacks.lock().unwrap().retain(|(conn, _), _| *conn != connection);
+    }
+
     pub async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
         let p = &request.params;
         match request.method.as_str() {
@@ -109,6 +114,9 @@ impl GameManager {
                 self.rpc_replay_step(caller, p, moves, false)
             }
             "hostGameEnded" => {
+                if !is_internal_host_caller(caller) {
+                    return Outcome::error(METHOD_NOT_FOUND, "Method not found");
+                }
                 let gid = p.first().and_then(Value::as_str).unwrap_or("");
                 let winner = p.get(2).and_then(Value::as_str).filter(|s| !s.is_empty());
                 let reason = p.get(4).and_then(Value::as_str).unwrap_or("finished");
@@ -116,6 +124,9 @@ impl GameManager {
                 Outcome::Result(Value::Bool(true))
             }
             "hostGameTurn" => {
+                if !is_internal_host_caller(caller) {
+                    return Outcome::error(METHOD_NOT_FOUND, "Method not found");
+                }
                 let gid = p.first().and_then(Value::as_str).unwrap_or("").to_string();
                 let turn = p.get(2).and_then(Value::as_i64).unwrap_or(0);
                 let active = p.get(3).and_then(Value::as_str).unwrap_or("").to_string();
@@ -129,8 +140,16 @@ impl GameManager {
                 }
                 Outcome::Result(Value::Bool(true))
             }
-            "hostGameAssisted" => Outcome::Result(Value::Bool(true)),
+            "hostGameAssisted" => {
+                if !is_internal_host_caller(caller) {
+                    return Outcome::error(METHOD_NOT_FOUND, "Method not found");
+                }
+                Outcome::Result(Value::Bool(true))
+            }
             "gameWatchers" => {
+                if caller.user.is_none() {
+                    return Outcome::error(NOT_AUTHORIZED, "Log in first");
+                }
                 let gid = p.first().and_then(Value::as_str).unwrap_or("");
                 Outcome::Result(json!(self.lobby.watchers_for_game(gid)))
             }
@@ -263,6 +282,10 @@ impl GameManager {
 }
 
 const MAX_REPLAY_EVENTS: usize = 20_000;
+
+fn is_internal_host_caller(caller: &Caller) -> bool {
+    caller.connection == 0 && caller.user.is_none() && caller.ip.is_empty()
+}
 
 #[derive(Debug, Clone)]
 pub struct HostedReplayPlayer {

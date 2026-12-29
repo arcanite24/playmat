@@ -284,6 +284,22 @@ pub struct SoloManager {
     reload_hooks: Mutex<Vec<ReloadHook>>,
 }
 
+const COMPETITIVE_OPTION_KEYS: &[&str] = &["rated", "ladder", "career", "careerPayout", "payout", "tournamentId"];
+
+fn has_option_key(opts: &Value, key: &str) -> bool {
+    opts.get(key).is_some_and(|v| !v.is_null() && *v != Value::Bool(false))
+}
+
+fn is_competitive_options(opts: &Value) -> bool {
+    COMPETITIVE_OPTION_KEYS.iter().any(|k| has_option_key(opts, k))
+}
+
+fn strip_competitive_options(opts: &mut serde_json::Map<String, Value>) {
+    for key in COMPETITIVE_OPTION_KEYS {
+        opts.remove(*key);
+    }
+}
+
 /// Returns true iff `user` is the sole human player seated at `table` (or the table owner if no human seat exists).
 fn is_solo_owner_of_table(table: &TableEntry, user: &str) -> bool {
     let human_seats: Vec<&str> = table
@@ -705,6 +721,7 @@ impl SoloManager {
         });
         let mut options = data.get("options").filter(|v| v.is_object()).cloned().unwrap_or_else(|| json!({}));
         if let Some(obj) = options.as_object_mut() {
+            strip_competitive_options(obj);
             obj.insert("lines".into(), json!(true));
             if let Some(p) = prelude.as_ref() {
                 obj.insert("prelude".into(), p.clone());
@@ -745,6 +762,9 @@ impl SoloManager {
             Ok(None) => return Outcome::error(INVALID_PARAMS, "That game is no longer running."),
             Err(e) => return e,
         };
+        if is_competitive_options(&table.options) {
+            return Outcome::error(INVALID_PARAMS, "Competitive or Career games cannot be saved and left.");
+        }
         self.save_game_snapshot(user, game_id, Some(&table)).await;
         self.leave_running_game(user, game_id, true);
         Outcome::Result(Value::Bool(true))
@@ -762,6 +782,9 @@ impl SoloManager {
             Ok(t) => t,
             Err(e) => return e,
         };
+        if table.as_ref().is_some_and(|t| is_competitive_options(&t.options)) {
+            return Outcome::error(INVALID_PARAMS, "Competitive or Career games cannot be forked.");
+        }
         let turns = self.load_turns_for(game_id, user).await;
         let prelude = turns.last().and_then(|t| t.get("line")).filter(|v| v.is_object()).cloned();
         let table_name = table.as_ref().map(|t| t.name.clone()).unwrap_or_else(|| "Solo Fork".into());
@@ -769,6 +792,7 @@ impl SoloManager {
         let deck_type = table.as_ref().map(|t| t.deck_type.clone()).unwrap_or_else(|| "Constructed - Freeform".into());
         let mut options = table.as_ref().map(|t| t.options.clone()).unwrap_or_else(|| json!({}));
         if let Some(obj) = options.as_object_mut() {
+            strip_competitive_options(obj);
             obj.insert("lines".into(), json!(true));
             if let Some(p) = prelude.as_ref() {
                 obj.insert("prelude".into(), p.clone());
@@ -857,11 +881,7 @@ impl SoloManager {
         let deck_type = table.as_ref().map(|t| t.deck_type.clone()).unwrap_or_else(|| "Constructed - Freeform".into());
         let mut options = table.as_ref().map(|t| t.options.clone()).unwrap_or_else(|| json!({}));
         if let Some(obj) = options.as_object_mut() {
-            obj.remove("career");
-            obj.remove("careerPayout");
-            obj.remove("payout");
-            obj.remove("rated");
-            obj.remove("ladder");
+            strip_competitive_options(obj);
             obj.insert("lines".into(), json!(true));
             if let Some(p) = prelude.as_ref() {
                 obj.insert("prelude".into(), p.clone());
@@ -906,6 +926,15 @@ impl SoloManager {
         let game_id = params.first().and_then(Value::as_str).unwrap_or("").trim();
         if game_id.is_empty() {
             return Outcome::error(INVALID_PARAMS, "gameId is required");
+        }
+        let Some(table) = self.lobby.table_for_game(game_id) else {
+            return Outcome::error(INVALID_PARAMS, "That game isn't running.");
+        };
+        if !is_solo_owner_of_table(&table, user) {
+            return Outcome::error(NOT_AUTHORIZED, "Only the sole human player can export a solo game as a puzzle.");
+        }
+        if is_competitive_options(&table.options) || has_option_key(&table.options, "noPractice") {
+            return Outcome::error(INVALID_PARAMS, "Competitive or no-practice games cannot be exported as puzzles.");
         }
         let name = params.get(2).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
         let text = params.get(3).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty());
@@ -2235,7 +2264,7 @@ mod tests {
         let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
         let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
         let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
-        let solo = SoloManager::in_memory(sessions, lobby, games).await.unwrap();
+        let solo = SoloManager::in_memory(sessions, lobby.clone(), games).await.unwrap();
         solo.set_host_runtime(Arc::new(MockHostRuntime { delay_ms: 0 }));
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
 
@@ -2315,9 +2344,19 @@ mod tests {
         assert_eq!(pod_fetched["status"], json!("done"));
         assert_eq!(pod_fetched["result"]["winsBySeat"], json!([1, 1, 1, 1]));
 
-        // Live puzzle export delegates to host runtime
+        // Live puzzle export requires a non-competitive solo table owned by the caller
+        let (_, solo_gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Solo Export Test",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"lines": true}),
+                default_solo_seats("Alice"),
+            )
+            .unwrap();
         let Outcome::Result(exported) =
-            solo.call(&alice, &req("gamePuzzleExport", vec![json!("g-live"), json!("s1"), json!("Bolt Lethal")])).await
+            solo.call(&alice, &req("gamePuzzleExport", vec![json!(solo_gid), json!("s1"), json!("Bolt Lethal")])).await
         else {
             panic!("expected puzzle export");
         };
@@ -2341,7 +2380,7 @@ mod tests {
         let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
         let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
         let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
-        let solo = SoloManager::in_memory(sessions, lobby, games).await.unwrap();
+        let solo = SoloManager::in_memory(sessions, lobby.clone(), games).await.unwrap();
         solo.set_host_runtime(Arc::new(MockHostRuntime { delay_ms: 200 }));
         let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
 
@@ -2640,5 +2679,157 @@ mod tests {
                 &format!("{label} pvp saveAndLeave"),
             );
         }
+    }
+
+    #[tokio::test]
+    async fn puzzle_export_and_solo_ops_reject_competitive_and_non_solo_tables() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        solo.set_host_runtime(Arc::new(MockHostRuntime { delay_ms: 0 }));
+
+        let (tx_a, _rx_a) = tokio::sync::mpsc::unbounded_channel();
+        let (tx_b, _rx_b) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_a);
+        sessions.register_connection(2, "127.0.0.1", tx_b);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), ip: "127.0.0.1".into(), connection: 2, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        sessions.call(&bob, &req("connectUser", vec![json!("Bob"), json!(""), json!("s2")])).await;
+
+        // Every competitive/noPractice flag blocks gamePuzzleExport; competitive flags also block saveAndLeave and fork.
+        let blocked_options = [
+            ("rated", json!({"rated": true})),
+            ("ladder", json!({"ladder": true})),
+            ("career", json!({"career": {"user": "Alice", "kind": "duel"}})),
+            ("careerPayout", json!({"careerPayout": true})),
+            ("payout", json!({"payout": {"coins": 20}})),
+            ("tournamentId", json!({"tournamentId": "t-1"})),
+        ];
+        for (label, opts) in blocked_options {
+            let (_, gid) = lobby
+                .create_and_start_match(
+                    "Alice",
+                    label,
+                    "Two Player Duel",
+                    "Constructed - Freeform",
+                    opts,
+                    default_solo_seats("Alice"),
+                )
+                .unwrap();
+            assert!(
+                matches!(
+                    solo.call(&alice, &req("gamePuzzleExport", vec![json!(gid), json!("s1")])).await,
+                    Outcome::Error { .. }
+                ),
+                "gamePuzzleExport must reject {label}"
+            );
+            assert!(
+                matches!(
+                    solo.call(&alice, &req("soloSaveAndLeave", vec![json!(gid), json!("s1")])).await,
+                    Outcome::Error { .. }
+                ),
+                "soloSaveAndLeave must reject {label}"
+            );
+            assert!(
+                matches!(
+                    solo.call(&alice, &req("soloFork", vec![json!(gid), json!("s1")])).await,
+                    Outcome::Error { .. }
+                ),
+                "soloFork must reject {label}"
+            );
+        }
+
+        // noPractice alone also blocks gamePuzzleExport.
+        let (_, np_gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "NoPractice",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"noPractice": true}),
+                default_solo_seats("Alice"),
+            )
+            .unwrap();
+        assert!(matches!(
+            solo.call(&alice, &req("gamePuzzleExport", vec![json!(np_gid), json!("s1")])).await,
+            Outcome::Error { .. }
+        ));
+
+        // Non-owner and PvP tables block gamePuzzleExport.
+        let (_, alice_gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Alice Solo",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"lines": true}),
+                default_solo_seats("Alice"),
+            )
+            .unwrap();
+        assert!(matches!(
+            solo.call(&bob, &req("gamePuzzleExport", vec![json!(alice_gid), json!("s2")])).await,
+            Outcome::Error { .. }
+        ));
+
+        let pvp_seats = vec![
+            SeatLaunch {
+                name: "Alice".into(),
+                player_type: "HUMAN".into(),
+                skill: 6,
+                deck: default_solo_deck("Mountain", "Raging Goblin", "Lightning Bolt"),
+            },
+            SeatLaunch {
+                name: "Bob".into(),
+                player_type: "HUMAN".into(),
+                skill: 6,
+                deck: default_solo_deck("Forest", "Grizzly Bears", "Giant Growth"),
+            },
+        ];
+        let (_, pvp_gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "PvP Export",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"lines": true}),
+                pvp_seats,
+            )
+            .unwrap();
+        assert!(matches!(
+            solo.call(&alice, &req("gamePuzzleExport", vec![json!(pvp_gid), json!("s1")])).await,
+            Outcome::Error { .. }
+        ));
+
+        // soloResume strips competitive option keys stored in a saved game.
+        let poisoned = json!({
+            "tableName": "Poisoned Save",
+            "gameType": "Two Player Duel",
+            "deckType": "Constructed - Freeform",
+            "options": {
+                "rated": true,
+                "ladder": true,
+                "career": {"user": "Alice"},
+                "careerPayout": true,
+                "payout": {"coins": 500},
+                "tournamentId": "t-9",
+                "lines": true
+            }
+        });
+        sqlx::query(
+            "INSERT INTO `solo_saves` (`id`, `user`, `name`, `format`, `turn`, `updatedAt`, `data`) \
+             VALUES ('save-poison', 'Alice', 'Poisoned', 'Constructed - Freeform', 1, 1, ?)",
+        )
+        .bind(poisoned.to_string())
+        .execute(solo.pool())
+        .await
+        .unwrap();
+        let Outcome::Result(resumed) = solo.call(&alice, &req("soloResume", vec![json!("save-poison")])).await else {
+            panic!("expected soloResume to succeed with stripped options");
+        };
+        let res_table = lobby.table_for_game(resumed["gameId"].as_str().unwrap()).expect("resumed table");
+        assert!(!is_competitive_options(&res_table.options));
+        assert_eq!(res_table.options.get("lines"), Some(&json!(true)));
     }
 }

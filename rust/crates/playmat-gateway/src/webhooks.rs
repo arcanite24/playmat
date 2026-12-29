@@ -66,7 +66,7 @@ fn json_response(status: StatusCode, payload: Value) -> Response {
         .into_response()
 }
 
-fn bearer_matches_admin(app: &App, headers: &HeaderMap) -> bool {
+pub(crate) fn bearer_matches_admin(app: &App, headers: &HeaderMap) -> bool {
     let admin_pw = app.sessions.config.admin_password.trim();
     if admin_pw.is_empty() {
         return false;
@@ -77,7 +77,8 @@ fn bearer_matches_admin(app: &App, headers: &HeaderMap) -> bool {
     let Some((scheme, token)) = auth.trim().split_once(' ') else {
         return false;
     };
-    scheme.eq_ignore_ascii_case("bearer") && token.trim() == admin_pw
+    scheme.eq_ignore_ascii_case("bearer")
+        && playmat_platform::session::ct_eq(token.trim().as_bytes(), admin_pw.as_bytes())
 }
 
 fn is_direct_loopback(peer: Option<SocketAddr>, headers: &HeaderMap) -> bool {
@@ -87,8 +88,8 @@ fn is_direct_loopback(peer: Option<SocketAddr>, headers: &HeaderMap) -> bool {
         && !headers.contains_key("forwarded")
 }
 
-/// Authorizes deploy/admin maintenance calls: direct loopback (matching `Health.java`) or `Bearer <admin_password>`.
-fn authorize_maintenance(app: &App, peer: Option<SocketAddr>, headers: &HeaderMap) -> Option<&'static str> {
+/// Authorizes deploy/admin calls: direct loopback (matching `Health.java`) or `Bearer <admin_password>`.
+pub(crate) fn authorize_maintenance(app: &App, peer: Option<SocketAddr>, headers: &HeaderMap) -> Option<&'static str> {
     if bearer_matches_admin(app, headers) {
         Some("admin")
     } else if is_direct_loopback(peer, headers) {
@@ -438,6 +439,61 @@ mod tests {
         bearer_headers.insert(header::AUTHORIZATION, "Bearer secret-admin".parse().unwrap());
         assert_eq!(authorize_maintenance(&app, Some(remote), &bearer_headers), Some("admin"));
 
+        // GET /metrics and GET /totals enforce direct loopback or admin bearer auth
+        let (code, _) = http_call_raw(addr, "GET", "/metrics", &[]).await;
+        assert_eq!(code, 200);
+        let (code, _) = http_call_raw(addr, "GET", "/metrics", &[("X-Forwarded-For", "203.0.113.10")]).await;
+        assert_eq!(code, 403);
+        let (code, _) = http_call_raw(
+            addr,
+            "GET",
+            "/metrics",
+            &[("X-Forwarded-For", "203.0.113.10"), ("Authorization", "Bearer secret-admin")],
+        )
+        .await;
+        assert_eq!(code, 200);
+
+        let (code, _) = http_call_raw(addr, "GET", "/totals", &[("X-Forwarded-For", "203.0.113.10")]).await;
+        assert_eq!(code, 403);
+        let (code, _) = http_call_raw(addr, "GET", "/totals", &[]).await;
+        // totals is unset in test_app, so authorized callers get 404 rather than 403
+        assert_eq!(code, 404);
+        let (code, _) = http_call_raw(
+            addr,
+            "GET",
+            "/totals",
+            &[("X-Forwarded-For", "203.0.113.10"), ("Authorization", "Bearer wrong-admin!")],
+        )
+        .await;
+        assert_eq!(code, 403);
+
+        // Constant-time bearer helper checks
+        let mut wrong_len = HeaderMap::new();
+        wrong_len.insert(header::AUTHORIZATION, "Bearer short".parse().unwrap());
+        assert!(!bearer_matches_admin(&app, &wrong_len));
+        assert!(bearer_matches_admin(&app, &bearer_headers));
+
         server.abort();
+    }
+
+    async fn http_call_raw(
+        addr: SocketAddr,
+        method: &str,
+        path: &str,
+        extra_headers: &[(&str, &str)],
+    ) -> (u16, String) {
+        let mut stream = tokio::net::TcpStream::connect(addr).await.unwrap();
+        let mut req = format!("{method} {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n");
+        for (k, v) in extra_headers {
+            req.push_str(&format!("{k}: {v}\r\n"));
+        }
+        req.push_str("\r\n");
+        stream.write_all(req.as_bytes()).await.unwrap();
+        let mut raw = Vec::new();
+        stream.read_to_end(&mut raw).await.unwrap();
+        let text = String::from_utf8(raw).unwrap();
+        let (head, resp_body) = text.split_once("\r\n\r\n").unwrap();
+        let status: u16 = head.lines().next().unwrap().split_whitespace().nth(1).unwrap().parse().unwrap();
+        (status, resp_body.to_string())
     }
 }

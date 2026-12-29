@@ -622,6 +622,13 @@ impl Handlers for Platform {
         matches!(method, "deckImportFromUrl" | "githubFinish" | "oidcFinish" | "adminDiscordTest")
     }
 
+    fn session_ended(&self, caller: &Caller) {
+        if let Some(games) = &self.games {
+            games.evict_connection(caller.connection);
+        }
+        self.imports.evict_session(&caller.connection.to_string());
+    }
+
     async fn call(&self, caller: &Caller, request: &Request) -> Outcome {
         if CATALOG_META_METHODS.contains(&request.method.as_str()) {
             return self.catalog_meta_call(&request.method).await;
@@ -658,7 +665,7 @@ impl Handlers for Platform {
         }
         if let Some(games) = self.games.as_ref().filter(|g| g.handles(&request.method)) {
             let outcome = games.call(caller, request).await;
-            if request.method == "hostGameTurn" {
+            if request.method == "hostGameTurn" && matches!(outcome, Outcome::Result(_)) {
                 if let Some(solo) = &self.solo {
                     let gid = request.params.first().and_then(Value::as_str).unwrap_or("");
                     let turn = request.params.get(2).and_then(Value::as_i64).unwrap_or(0);
@@ -892,6 +899,8 @@ fn flush_event_callbacks_inner(
                             "winsNeeded": wins_needed,
                             "limited": limited,
                             "rollbackTurnsAllowed": false,
+                            "noPractice": true,
+                            "noAdvice": true,
                         });
                         let seats = vec![
                             lobby::SeatLaunch {
@@ -915,7 +924,10 @@ fn flush_event_callbacks_inner(
                             options,
                             seats,
                         ) {
-                            Ok(ids) => launched.push(ids),
+                            Ok((table_id, game_id)) => {
+                                events.register_launched_pairing(tid, match_id, &table_id);
+                                launched.push((table_id, game_id));
+                            }
                             Err(e) => warn!("Tournament pairing {match_id} could not start: {e}"),
                         }
                     }
@@ -932,6 +944,7 @@ fn flush_event_callbacks_inner(
                                 continue;
                             }
                         }
+                        events.register_launched_pairing(tid, match_id, "bot-sim");
                         let (mut d1, c1, s1) = solo::extract_sim_deck(Some(&p1_deck), false);
                         if d1.is_empty() {
                             d1 = default_tournament_bot_deck(0);
@@ -1006,6 +1019,7 @@ fn flush_event_callbacks_inner(
                         } else {
                             (p2_id.as_str(), 0, wins_needed as i32)
                         };
+                        events.register_launched_pairing(tid, match_id, "bot-sim");
                         events.record_match_result(Some(tid), match_id, Some(winner), w1, w2);
                     }
                 }
@@ -1315,6 +1329,8 @@ mod coverage_tests {
                 r1_game_id = ev["objectId"].as_str().unwrap().to_string();
                 r1_match_id = ev["data"]["matchId"].as_str().unwrap().to_string();
                 assert_eq!(ev["data"]["tournamentId"], tid);
+                assert!(ev["data"]["noPractice"].is_string());
+                assert!(ev["data"]["noAdvice"].is_string());
             }
             methods.push(m);
         }
@@ -1341,10 +1357,36 @@ mod coverage_tests {
         assert!(r2_methods.contains(&"HOST_GAME".to_string()));
         assert!(r2_methods.contains(&"START_GAME".to_string()));
 
-        // Also verify Platform::call("hostGameTurn") persists to solo_turns
+        // External callers cannot invoke hostGame* callbacks or gameWatchers without auth
+        for method in ["hostGameEnded", "hostGameTurn", "hostGameAssisted"] {
+            assert!(matches!(
+                platform
+                    .call(
+                        &alice,
+                        &Request {
+                            id: Some(json!(5)),
+                            method: method.into(),
+                            params: vec![json!("g-plat-turn"), json!("tok"), json!(3), json!("p-alice"), json!({})],
+                        },
+                    )
+                    .await,
+                Outcome::Error { .. }
+            ));
+        }
+        assert!(matches!(
+            platform
+                .call(
+                    &Caller::default(),
+                    &Request { id: Some(json!(5)), method: "gameWatchers".into(), params: vec![json!("g-plat-turn")] },
+                )
+                .await,
+            Outcome::Error { code: playmat_protocol::jsonrpc::NOT_AUTHORIZED, .. }
+        ));
+
+        // Internal standalone host caller (Caller::default()) still persists hostGameTurn to solo_turns
         let _ = platform
             .call(
-                &alice,
+                &Caller::default(),
                 &Request {
                     id: Some(json!(5)),
                     method: "hostGameTurn".into(),
@@ -1353,7 +1395,7 @@ mod coverage_tests {
                         json!("tok"),
                         json!(3),
                         json!("p-alice"),
-                        json!({"turn": 3, "calls": []}),
+                        json!({"turn": 3, "start": {"seats": [{"name": "Alice", "human": true}]}, "calls": []}),
                     ],
                 },
             )
@@ -1625,6 +1667,58 @@ mod coverage_tests {
             finished: None,
         };
         assert!(platform.record_standalone_career_payout("game-casual", &casual, "over", 10, &summary).await);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn security_session_ended_evicts_playbacks_and_deck_import_recent() {
+        use flate2::write::GzEncoder;
+        use flate2::Compression;
+        use serde_json::json;
+        use std::io::Write;
+
+        let dir = std::env::temp_dir().join(format!("playmat-evict-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let replay_path = dir.join("evict-game.ndjson.gz");
+        {
+            let file = std::fs::File::create(&replay_path).unwrap();
+            let mut gz = GzEncoder::new(file, Compression::default());
+            writeln!(gz, r#"{{"info":{{"gameId":"evict-game","players":[]}}}}"#).unwrap();
+            writeln!(gz, r#"{{"t":1,"log":{{"message":"turn 1"}}}}"#).unwrap();
+            gz.finish().unwrap();
+        }
+
+        let sessions = session::SessionManager::in_memory(session::ServerConfig::default()).await.unwrap();
+        let events = event::EventManager::new();
+        let lobby = lobby::LobbyManager::in_memory(sessions.clone(), events.clone()).await.unwrap();
+        let games = game_api::GameManager::new(dir.clone(), sessions.clone(), lobby.clone());
+        let platform =
+            Platform::with_services(None, None, None, events, Some(sessions), Some(lobby), Some(games.clone()), None);
+
+        let caller = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 42, ..Caller::default() };
+        assert_eq!(
+            games
+                .call(
+                    &caller,
+                    &Request { id: Some(json!(1)), method: "replayInit".into(), params: vec![json!("evict-game")] }
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+        platform.imports.record_rate_hit_for_test("42");
+        assert!(platform.imports.has_recent_for_test("42"));
+
+        platform.session_ended(&caller);
+        assert!(!platform.imports.has_recent_for_test("42"));
+        assert_eq!(
+            games
+                .call(
+                    &caller,
+                    &Request { id: Some(json!(2)), method: "replayNext".into(), params: vec![json!("evict-game")] }
+                )
+                .await,
+            Outcome::Result(json!(false))
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

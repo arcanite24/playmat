@@ -58,6 +58,10 @@ pub struct Hosted {
     pub chat_id: String,
     /// what `hostGameTurn` and `hostGameEnded` carry to Java
     token: String,
+    /// true when the game is rated, ladder, career, tournament, or has practice tools disabled
+    competitive: bool,
+    /// whether spectators are allowed to watch this game (`spectatorsAllowed`, defaults to true)
+    spectators_allowed: bool,
     /// direct inbox for `aiEvalReply` RPCs when a seat uses browser neural AI
     ai_eval_inbox: Mutex<Option<AiEvalInbox>>,
 }
@@ -74,15 +78,35 @@ impl Hosted {
         inbox.is_some_and(|i| i.deliver_json(request_id, outputs, error))
     }
 
-    /// The seat of a user's player: the human seat of that name. A connection whose user isn't known yet (it calls
-    /// right after its login) is the only human's, in a game with one.
+    /// The seat of a user's player: the human seat of that name. An unidentified caller never matches any seat.
     pub fn seat_of(&self, user: Option<&str>) -> Option<usize> {
-        let humans: Vec<usize> = (0..self.seats.len()).filter(|s| self.seats[*s].human).collect();
-        match user {
-            Some(u) => humans.into_iter().find(|s| self.seats[*s].name.eq_ignore_ascii_case(u)),
-            None if humans.len() == 1 => Some(humans[0]),
-            None => None,
-        }
+        let u = user?;
+        self.seats.iter().position(|s| s.human && s.name.eq_ignore_ascii_case(u))
+    }
+
+    /// Number of human seats in this game.
+    pub fn human_count(&self) -> usize {
+        self.seats.iter().filter(|s| s.human).count()
+    }
+
+    /// Whether this game is competitive (rated, ladder, career, tournament, or practice tools disabled).
+    pub fn is_competitive(&self) -> bool {
+        self.competitive
+    }
+
+    /// Whether spectators are permitted to watch this game.
+    pub fn spectators_allowed(&self) -> bool {
+        self.spectators_allowed
+    }
+
+    /// Whether `user` is currently watching this game (case-insensitive).
+    pub fn is_watcher(&self, user: &str) -> bool {
+        self.watchers.lock().unwrap().iter().any(|(_, u)| u.eq_ignore_ascii_case(user))
+    }
+
+    /// Whether `user` is a seated human player or a current watcher of this game.
+    pub fn is_participant(&self, user: &str) -> bool {
+        self.seat_of(Some(user)).is_some() || self.is_watcher(user)
     }
 
     /// a callback for a seat's tabs; none: every player's
@@ -179,6 +203,9 @@ impl Hosted {
         text: Option<&str>,
         objective: Option<&str>,
     ) -> Result<Value, String> {
+        if self.human_count() != 1 || self.competitive {
+            return Err("Puzzles can only be saved from non-competitive solo games.".into());
+        }
         let (tx, rx) = std::sync::mpsc::channel();
         let sent = self
             .calls
@@ -235,8 +262,11 @@ impl Hosted {
 
         let mut left = Vec::new();
         let you_hand = card_map_names(view.get("myHand"));
-        let opp_hand =
-            opp_seat.and_then(|s| views.get(&s)).map(|v| card_map_names(v.get("myHand"))).unwrap_or_default();
+        let opp_hand = opp_seat
+            .filter(|&s| self.seats.get(s).is_some_and(|si| !si.human))
+            .and_then(|s| views.get(&s))
+            .map(|v| card_map_names(v.get("myHand")))
+            .unwrap_or_default();
 
         let you_side = extract_puzzle_side(you_player, you_hand, &mut left, "your");
         let opp_side = extract_puzzle_side(opp_player, opp_hand, &mut left, "the opponent's");
@@ -526,11 +556,44 @@ impl HostRuntime for Hosts {
         let Some(seat) = hosted.seat_of(Some(user)) else {
             return Err("You are not seated in that game.".into());
         };
+        if hosted.human_count() != 1 || hosted.is_competitive() {
+            return Err("Puzzles can only be saved from non-competitive solo games.".into());
+        }
+        if let Some(table) = self.lobby.as_ref().and_then(|l| l.table_for_game(game_id)) {
+            if is_competitive_options(&table.options) {
+                return Err("Puzzles can only be saved from non-competitive solo games.".into());
+            }
+        }
         hosted.export_puzzle_for_seat(seat, name, text, objective)
     }
 }
 
-/// Strips hidden face-down card identities (`secondCardFace`, `original`, controller-revealed names) for spectators.
+/// True when a table's options or `HOST_GAME` data mark a game as competitive or practice-restricted.
+pub(crate) fn is_competitive_options(obj: &Value) -> bool {
+    let Some(map) = obj.as_object() else { return false };
+    if map.get("rated").and_then(Value::as_bool).unwrap_or(false)
+        || map.get("ladder").and_then(Value::as_bool).unwrap_or(false)
+        || map.get("careerPayout").and_then(Value::as_bool).unwrap_or(false)
+    {
+        return true;
+    }
+    if map.get("career").is_some_and(|v| !v.is_null() && *v != Value::Bool(false))
+        || map.get("payout").is_some_and(|v| !v.is_null() && *v != Value::Bool(false))
+    {
+        return true;
+    }
+    if map.get("tournamentId").and_then(Value::as_str).is_some_and(|s| !s.trim().is_empty()) {
+        return true;
+    }
+    match map.get("noPractice") {
+        Some(Value::Bool(true)) => true,
+        Some(Value::String(s)) if !s.trim().is_empty() => true,
+        _ => false,
+    }
+}
+
+/// Strips hidden face-down card identities (`secondCardFace`, `original`, `alternateName`, controller-revealed names)
+/// for spectators.
 fn scrub_face_down_map(map: &mut Value) {
     let Some(objs) = map.as_object_mut() else { return };
     for card in objs.values_mut() {
@@ -540,6 +603,7 @@ fn scrub_face_down_map(map: &mut Value) {
         if face_down {
             c.remove("secondCardFace");
             c.remove("original");
+            c.remove("alternateName");
             if let Some(prefix) =
                 c.get("name").and_then(Value::as_str).and_then(|name| name.split_once(": ")).map(|(p, _)| p.to_string())
             {
@@ -560,9 +624,15 @@ fn watcher_view(human: &str, mut view: Value) -> Value {
         v.insert("special".into(), json!(false));
         v.insert("lookedAt".into(), json!([]));
         v.insert("opponentHands".into(), json!({}));
+        v.insert("watchedHands".into(), json!({}));
         v.remove("canPlayObjects");
         if let Some(stack) = v.get_mut("stack") {
             scrub_face_down_map(stack);
+        }
+        if let Some(Value::Array(exiles)) = v.get_mut("exiles") {
+            for zone in exiles.iter_mut() {
+                scrub_face_down_map(zone);
+            }
         }
         if let Some(Value::Array(events)) = v.get_mut("events") {
             for e in events.iter_mut() {
@@ -578,6 +648,9 @@ fn watcher_view(human: &str, mut view: Value) -> Value {
                 p["controlled"] = json!(false);
                 if let Some(bf) = p.get_mut("battlefield") {
                     scrub_face_down_map(bf);
+                }
+                if let Some(exile) = p.get_mut("exile") {
+                    scrub_face_down_map(exile);
                 }
             }
         }
@@ -903,6 +976,10 @@ impl Hosts {
         let (calls, calls_in) = std::sync::mpsc::channel();
         let watch = infos.iter().position(|s| s.human).unwrap_or(0);
         let human = infos.get(watch).map(|s| s.player_id.clone()).unwrap_or_default();
+        let table_opts = self.lobby.as_ref().and_then(|l| l.table_for_game(&game_id)).map(|t| t.options);
+        let competitive = is_competitive_options(data) || table_opts.as_ref().is_some_and(is_competitive_options);
+        let spectators_allowed = data.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true)
+            && table_opts.as_ref().and_then(|o| o.get("spectatorsAllowed").and_then(Value::as_bool)).unwrap_or(true);
         let mut hosted = Hosted {
             calls: Mutex::new(calls.clone()),
             seats: infos,
@@ -914,6 +991,8 @@ impl Hosts {
             human,
             chat_id: chat_id.clone(),
             token: token.clone(),
+            competitive,
+            spectators_allowed,
             ai_eval_inbox: Mutex::new(None),
         };
         if let Some(seat) = hosted.seat_of(user.as_deref()) {
@@ -1350,6 +1429,38 @@ pub fn call_of(method: &str, params: &[Value]) -> Option<Call> {
 }
 
 #[cfg(test)]
+pub(crate) fn insert_test_hosted(
+    hosts: &Hosts,
+    game_id: &str,
+    chat_id: &str,
+    seats: Vec<SeatInfo>,
+    competitive: bool,
+    spectators_allowed: bool,
+) -> (Arc<Hosted>, std::sync::mpsc::Receiver<(usize, Call)>) {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let watch = seats.iter().position(|s| s.human).unwrap_or(0);
+    let human = seats.get(watch).map(|s| s.player_id.clone()).unwrap_or_default();
+    let hosted = Arc::new(Hosted {
+        calls: Mutex::new(tx),
+        seats,
+        subscribers: Mutex::new(Vec::new()),
+        watchers: Mutex::new(Vec::new()),
+        watched: Mutex::new(None),
+        latest_views: Mutex::new(HashMap::new()),
+        watch,
+        human,
+        chat_id: chat_id.to_string(),
+        token: "test-token".into(),
+        competitive,
+        spectators_allowed,
+        ai_eval_inbox: Mutex::new(None),
+    });
+    hosts.games.lock().unwrap().insert(game_id.to_string(), hosted.clone());
+    hosts.chats.lock().unwrap().insert(chat_id.to_string(), game_id.to_string());
+    (hosted, rx)
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1420,6 +1531,8 @@ mod tests {
             human: String::new(),
             chat_id: String::new(),
             token: String::new(),
+            competitive: false,
+            spectators_allowed: true,
             ai_eval_inbox: Mutex::new(None),
         }
     }
@@ -1434,7 +1547,7 @@ mod tests {
         assert_eq!(people.seat_of(None), None, "an unknown user isn't guessed between two");
         let solo = hosted(vec![seat("Computer", false), seat("ann", true)]);
         assert_eq!(solo.seat_of(Some("Computer")), None, "nobody plays the AI's seat");
-        assert_eq!(solo.seat_of(None), Some(1), "right after a login, the only human's");
+        assert_eq!(solo.seat_of(None), None, "an unauthenticated caller never claims the solo human seat");
         // a seat's callbacks go to its tabs only; the log to both
         let (a, mut a_rx) = tokio::sync::mpsc::unbounded_channel();
         let (b, mut b_rx) = tokio::sync::mpsc::unbounded_channel();
@@ -1910,67 +2023,40 @@ mod tests {
         };
         assert_eq!(ladder_start_evt["method"], "START_GAME");
 
-        // Launch a lobby table carrying tournament + ladder + careerPayout metadata
-        let Outcome::Result(tv) = lobby
-            .call(
-                &alice,
-                &Request {
-                    id: Some(json!(5)),
-                    method: "roomCreateTable".into(),
-                    params: vec![
-                        json!("s1"),
-                        json!(MAIN_ROOM_ID),
-                        json!({
-                            "name": "Integrated Match",
-                            "rated": true,
-                            "queue": "open",
-                            "format": "standard",
-                            "careerPayout": true,
-                            "tournamentId": tourney_id,
-                            "tournamentMatchId": pairing_match_id,
-                        }),
-                    ],
-                },
-            )
-            .await
-        else {
-            panic!("expected TableView");
-        };
-        let tid = tv["tableId"].as_str().unwrap().to_string();
-        for (name, pt) in [("Alice", "HUMAN"), ("Bot", "COMPUTER_MAD")] {
-            lobby
-                .call(
-                    &alice,
-                    &Request {
-                        id: Some(json!(6)),
-                        method: "roomJoinTable".into(),
-                        params: vec![
-                            json!("s1"),
-                            json!(MAIN_ROOM_ID),
-                            json!(tid),
-                            json!(name),
-                            json!(pt),
-                            json!(6),
-                            json!({}),
-                        ],
+        // Launch a server-side lobby table carrying tournament + ladder + careerPayout metadata
+        let (tid, gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Integrated Match",
+                "Two Player Duel",
+                "Constructed - Standard",
+                json!({
+                    "name": "Integrated Match",
+                    "rated": true,
+                    "queue": "open",
+                    "format": "standard",
+                    "careerPayout": true,
+                    "tournamentId": tourney_id,
+                    "tournamentMatchId": pairing_match_id,
+                }),
+                vec![
+                    playmat_platform::lobby::SeatLaunch {
+                        name: "Alice".into(),
+                        player_type: "HUMAN".into(),
+                        skill: 6,
+                        deck: json!({}),
                     },
-                )
-                .await;
-        }
-        lobby
-            .call(
-                &alice,
-                &Request {
-                    id: Some(json!(7)),
-                    method: "matchStart".into(),
-                    params: vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)],
-                },
+                    playmat_platform::lobby::SeatLaunch {
+                        name: "Bot".into(),
+                        player_type: "COMPUTER_MAD".into(),
+                        skill: 6,
+                        deck: json!({}),
+                    },
+                ],
             )
-            .await;
-        let playmat_platform::session::PushEvent::Event(host_evt) = rx_a.try_recv().unwrap() else {
-            panic!("expected HOST_GAME");
-        };
-        let gid = host_evt["objectId"].as_str().unwrap().to_string();
+            .expect("create_and_start_match");
+        events.register_launched_pairing(&tourney_id, &pairing_match_id, &tid);
+        while rx_a.try_recv().is_ok() {}
 
         let end = Report {
             winner: Some("pid-alice".into()),
@@ -2251,6 +2337,8 @@ mod tests {
             human: "p1".into(),
             chat_id: "chat-1".into(),
             token: "tok".into(),
+            competitive: false,
+            spectators_allowed: true,
             ai_eval_inbox: Mutex::new(None),
         };
         let exported = hosted.export_puzzle_for_seat(0, Some("Bolt Win"), None, Some("win")).unwrap();
@@ -2320,6 +2408,8 @@ mod tests {
             human: "p1".into(),
             chat_id: "chat-2".into(),
             token: "tok".into(),
+            competitive: false,
+            spectators_allowed: true,
             ai_eval_inbox: Mutex::new(None),
         };
         let exported = hosted.export_puzzle_for_seat(0, Some("Live Host"), None, Some("win")).unwrap();
@@ -2331,5 +2421,130 @@ mod tests {
         assert!(id.starts_with("p-"));
         assert_eq!(id.len(), 14);
         assert_ne!(id, "p-placeholder0");
+    }
+
+    #[test]
+    fn puzzle_export_refuses_multiplayer_and_competitive_games() {
+        let seat = |id: &str, name: &str, human: bool| SeatInfo { player_id: id.into(), name: name.into(), human };
+        let make = |seats: Vec<SeatInfo>, competitive: bool| {
+            let (calls, calls_in) = std::sync::mpsc::channel();
+            drop(calls_in);
+            let mut views = HashMap::new();
+            views.insert(
+                0usize,
+                json!({
+                    "myPlayerId": "p1",
+                    "myHand": {"h1": {"name": "Bolt"}},
+                    "players": [{"playerId": "p1", "life": 20}, {"playerId": "p2", "life": 20}]
+                }),
+            );
+            views.insert(
+                1usize,
+                json!({
+                    "myPlayerId": "p2",
+                    "myHand": {"h2": {"name": "Secret Foil"}},
+                    "players": [{"playerId": "p1", "life": 20}, {"playerId": "p2", "life": 20}]
+                }),
+            );
+            Hosted {
+                calls: Mutex::new(calls),
+                seats,
+                subscribers: Mutex::new(Vec::new()),
+                watchers: Mutex::new(Vec::new()),
+                watched: Mutex::new(None),
+                latest_views: Mutex::new(views),
+                watch: 0,
+                human: "p1".into(),
+                chat_id: "chat-sec".into(),
+                token: "tok".into(),
+                competitive,
+                spectators_allowed: true,
+                ai_eval_inbox: Mutex::new(None),
+            }
+        };
+
+        // Two human seats: refused (must not leak opponent hand via fallback view)
+        let pvp = make(vec![seat("p1", "Alice", true), seat("p2", "Bob", true)], false);
+        assert!(pvp.export_puzzle_for_seat(0, None, None, None).is_err());
+
+        // Competitive solo game: refused
+        let comp = make(vec![seat("p1", "Alice", true), seat("p2", "Bot", false)], true);
+        assert!(comp.export_puzzle_for_seat(0, None, None, None).is_err());
+
+        // Flag detection covers all competitive and noPractice flags
+        assert!(!is_competitive_options(&json!({})));
+        assert!(is_competitive_options(&json!({"rated": true})));
+        assert!(is_competitive_options(&json!({"ladder": true})));
+        assert!(is_competitive_options(&json!({"careerPayout": true})));
+        assert!(is_competitive_options(&json!({"career": {"mode": "ladder"}})));
+        assert!(is_competitive_options(&json!({"payout": {"coins": 10}})));
+        assert!(is_competitive_options(&json!({"tournamentId": "t-1"})));
+        assert!(is_competitive_options(&json!({"noPractice": "Practice tools are off."})));
+        assert!(is_competitive_options(&json!({"noPractice": true})));
+    }
+
+    #[test]
+    fn watcher_view_scrubs_alternate_name_watched_hands_and_exile_zones() {
+        let view = json!({
+            "myHand": {"h": {"name": "Bolt"}},
+            "watchedHands": {"Alice": {"w1": {"name": "Hidden Hand Card"}}},
+            "players": [{
+                "playerId": "h",
+                "controlled": true,
+                "battlefield": {
+                    "b1": {
+                        "name": "Morph: Secret Bear",
+                        "alternateName": "Secret Bear",
+                        "faceDown": true,
+                        "secondCardFace": {"name": "Secret Bear"}
+                    }
+                },
+                "exile": {
+                    "e1": {
+                        "name": "Foretell: Doomskar",
+                        "displayName": "Foretell: Doomskar",
+                        "displayFullName": "Foretell: Doomskar",
+                        "alternateName": "Doomskar",
+                        "faceDown": true,
+                        "secondCardFace": {"name": "Doomskar"}
+                    }
+                }
+            }],
+            "exiles": [{
+                "e2": {
+                    "name": "Foretell: Alrund's Epiphany",
+                    "alternateName": "Alrund's Epiphany",
+                    "faceDown": true,
+                    "original": {"name": "Alrund's Epiphany"}
+                }
+            }]
+        });
+        let scrubbed = watcher_view("h", view);
+        assert_eq!(scrubbed["watchedHands"], json!({}));
+        let bf = &scrubbed["players"][0]["battlefield"]["b1"];
+        assert!(bf.get("alternateName").is_none());
+        assert!(bf.get("secondCardFace").is_none());
+        assert_eq!(bf["name"], "Morph");
+        let pe = &scrubbed["players"][0]["exile"]["e1"];
+        assert!(pe.get("alternateName").is_none());
+        assert!(pe.get("secondCardFace").is_none());
+        assert_eq!(pe["name"], "Foretell");
+        assert_eq!(pe["displayName"], "Foretell");
+        let ex = &scrubbed["exiles"][0]["e2"];
+        assert!(ex.get("alternateName").is_none());
+        assert!(ex.get("original").is_none());
+        assert_eq!(ex["name"], "Foretell");
+    }
+
+    #[test]
+    fn participant_checks_include_seated_players_and_watchers_only() {
+        let seat = |id: &str, name: &str, human: bool| SeatInfo { player_id: id.into(), name: name.into(), human };
+        let g = hosted(vec![seat("p1", "Alice", true), seat("p2", "Bot", false)]);
+        let (w_tx, _w_rx) = tokio::sync::mpsc::unbounded_channel();
+        assert!(g.watch("g1", Subscriber { connection: 9, events: w_tx }, "SpecUser".into()));
+        assert!(g.is_participant("alice"));
+        assert!(g.is_participant("specuser"));
+        assert!(!g.is_participant("bot"));
+        assert!(!g.is_participant("eve"));
     }
 }

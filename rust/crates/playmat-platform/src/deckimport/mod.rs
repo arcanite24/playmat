@@ -425,6 +425,22 @@ impl DeckImports {
         )
     }
 
+    /// Evicts per-connection rate-limit history for `session`.
+    pub fn evict_session(&self, session: &str) {
+        self.recent.lock().unwrap().remove(session);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn record_rate_hit_for_test(&self, session: &str) {
+        let now = (self.clock)();
+        let _ = self.check_rate(session, now);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn has_recent_for_test(&self, session: &str) -> bool {
+        self.recent.lock().unwrap().contains_key(session)
+    }
+
     fn check_rate(&self, session: &str, now: u64) -> bool {
         let mut recent = self.recent.lock().unwrap();
         let times = recent.entry(session.to_string()).or_default();

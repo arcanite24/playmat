@@ -396,7 +396,14 @@ async fn health(State(app): State<Arc<App>>) -> Response {
     (status_code, [(axum::http::header::CONTENT_TYPE, "application/json")], payload.to_string()).into_response()
 }
 
-async fn metrics(State(app): State<Arc<App>>) -> Response {
+async fn metrics(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    if webhooks::authorize_maintenance(&app, Some(peer), &headers).is_none() {
+        return (StatusCode::FORBIDDEN, "forbidden\n").into_response();
+    }
     let mut text = app.metrics.render();
     if app.hosts.enabled {
         app.hosts.render(&mut text);
@@ -405,7 +412,14 @@ async fn metrics(State(app): State<Arc<App>>) -> Response {
 }
 
 /// `GET /totals`: the counters kept across restarts, by day, with the last seven days summed
-async fn totals_report(State(app): State<Arc<App>>) -> Response {
+async fn totals_report(
+    State(app): State<Arc<App>>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    headers: HeaderMap,
+) -> Response {
+    if webhooks::authorize_maintenance(&app, Some(peer), &headers).is_none() {
+        return (StatusCode::FORBIDDEN, "forbidden\n").into_response();
+    }
     match &app.totals {
         Some(_) => {
             app.save_totals();

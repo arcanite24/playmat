@@ -16,6 +16,57 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tracing::{info, warn};
 
+const SAFE_CREATE_TABLE_OPTIONS: &[&str] = &[
+    "name",
+    "gameType",
+    "deckType",
+    "winsNeeded",
+    "freeMulligans",
+    "mulliganType",
+    "customStartLifeEnabled",
+    "customStartLife",
+    "customStartHandSizeEnabled",
+    "customStartHandSize",
+    "planeChase",
+    "password",
+    "limited",
+    "rollbackTurnsAllowed",
+    "seed",
+    "spectatorsAllowed",
+    "matchTimeLimit",
+    "matchBufferTime",
+    "attackOption",
+    "range",
+    "skillLevel",
+    "quitRatio",
+    "minimumRating",
+    "edhPowerLevel",
+    "bannedUsers",
+    "playerTypes",
+    "localAi",
+    "numPlayers",
+    "startingLife",
+    "rollbackTurns",
+    "startHandSize",
+    "mulliganKind",
+    "priorityTime",
+    "bufferTime",
+    "aiSkill",
+    "allyTeams",
+];
+
+fn sanitize_create_table_options(raw: Option<&Value>) -> Value {
+    let mut out = serde_json::Map::new();
+    if let Some(map) = raw.and_then(Value::as_object) {
+        for (k, v) in map {
+            if SAFE_CREATE_TABLE_OPTIONS.contains(&k.as_str()) {
+                out.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    Value::Object(out)
+}
+
 pub const MAIN_ROOM_ID: &str = "00000000-0000-4000-8000-000000000001";
 pub const MAIN_ROOM_CHAT_ID: &str = "00000000-0000-4000-8000-000000000002";
 
@@ -1106,7 +1157,7 @@ impl LobbyManager {
             return Outcome::error(INVALID_PARAMS, "Maintenance is scheduled; new tables are paused");
         }
         let room_id = params.get(1).and_then(Value::as_str).unwrap_or(MAIN_ROOM_ID).to_string();
-        let options = params.get(2).cloned().unwrap_or_else(|| json!({}));
+        let options = sanitize_create_table_options(params.get(2));
         let name =
             options.get("name").and_then(Value::as_str).filter(|s| !s.trim().is_empty()).unwrap_or("Match").to_string();
         let game_type = options.get("gameType").and_then(Value::as_str).unwrap_or("Two Player Duel").to_string();
@@ -1176,8 +1227,16 @@ impl LobbyManager {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
         let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
-        let name = params.get(3).and_then(Value::as_str).unwrap_or(caller_user).to_string();
         let player_type = normalize_player_type(params.get(4).and_then(Value::as_str).unwrap_or("HUMAN"));
+        let is_ai = is_ai_player_type(&player_type);
+        if !is_ai && !player_type.eq_ignore_ascii_case("HUMAN") {
+            return Outcome::error(INVALID_PARAMS, "Invalid player type");
+        }
+        let name = if is_ai {
+            params.get(3).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).unwrap_or("Bot").to_string()
+        } else {
+            caller_user.to_string()
+        };
         let skill = params.get(5).and_then(Value::as_i64).unwrap_or(6);
         let deck = params.get(6).cloned().unwrap_or_else(|| json!({}));
         let password = params.get(7).and_then(Value::as_str).unwrap_or("");
@@ -1189,13 +1248,19 @@ impl LobbyManager {
         if table.state != "WAITING" {
             return Outcome::error(INVALID_PARAMS, "Table already started");
         }
-        let is_ai = is_ai_player_type(&player_type);
-        if !is_ai
-            && !table.password.is_empty()
-            && table.password != password
-            && !table.owner.eq_ignore_ascii_case(caller_user)
-        {
+        if !table.password.is_empty() && table.password != password && !table.owner.eq_ignore_ascii_case(caller_user) {
             return Outcome::error(NOT_AUTHORIZED, "Wrong table password");
+        }
+        if is_ai && !table.owner.eq_ignore_ascii_case(caller_user) {
+            return Outcome::error(NOT_AUTHORIZED, "Only the table owner can add AI players");
+        }
+        if !is_ai
+            && table.seats.iter().any(|s| {
+                !is_ai_player_type(&s.player_type)
+                    && s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(&name))
+            })
+        {
+            return Outcome::error(INVALID_PARAMS, "You are already seated at this table");
         }
         let seat_idx = table
             .seats
@@ -1341,10 +1406,21 @@ impl LobbyManager {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
         let table_id = params.get(2).and_then(Value::as_str).unwrap_or("");
+        let password = params.get(3).and_then(Value::as_str).unwrap_or("");
         let mut st = self.state.lock().unwrap();
         let Some(table) = st.tables.get_mut(table_id) else {
             return Outcome::Result(Value::Bool(false));
         };
+        let is_seated_or_owner = table.owner.eq_ignore_ascii_case(user)
+            || table.seats.iter().any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)));
+        if !is_seated_or_owner && !caller.admin {
+            if !table.options.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true) {
+                return Outcome::error(NOT_AUTHORIZED, "Spectators are not allowed at this table");
+            }
+            if !table.password.is_empty() && table.password != password {
+                return Outcome::error(NOT_AUTHORIZED, "Wrong table password");
+            }
+        }
         table.watchers.insert(user.to_string());
         if let Some(gid) = &table.game_id {
             self.sessions.push_to_user(
@@ -1518,9 +1594,7 @@ impl LobbyManager {
             }
             if let Some(local_ai) = opts.get("localAi").filter(|v| v.is_object()) {
                 let mut local_ai = local_ai.clone();
-                if local_ai.get("ownerUser").and_then(Value::as_str).is_none_or(str::is_empty) {
-                    local_ai["ownerUser"] = json!(table.owner);
-                }
+                local_ai["ownerUser"] = json!(table.owner);
                 host_data["localAi"] = local_ai;
             }
             if let Some(attack_option) = opts.get("attackOption").and_then(Value::as_str).filter(|s| !s.is_empty()) {
@@ -1549,9 +1623,21 @@ impl LobbyManager {
             if let Some(ally_teams) = opts.get("allyTeams").filter(|v| v.is_array()) {
                 host_data["allyTeams"] = ally_teams.clone();
             }
-            for key in ["aiPin", "aiPlaybook", "noAdvice", "noPractice"] {
+            for key in ["aiPin", "aiPlaybook"] {
                 if let Some(val) = opts.get(key).and_then(Value::as_str).filter(|s| !s.is_empty()) {
                     host_data[key] = json!(val);
+                }
+            }
+            for (key, default_reason) in [
+                ("noAdvice", "Hints are not allowed in this game."),
+                ("noPractice", "Practice tools are not allowed in this game."),
+            ] {
+                if let Some(val) = opts.get(key) {
+                    if let Some(s) = val.as_str().filter(|s| !s.is_empty()) {
+                        host_data[key] = json!(s);
+                    } else if val.as_bool() == Some(true) {
+                        host_data[key] = json!(default_reason);
+                    }
                 }
             }
             if let Some(hints_left) = opts.get("hintsLeft").and_then(Value::as_u64) {
@@ -1719,13 +1805,48 @@ impl LobbyManager {
             return Outcome::error(NOT_AUTHORIZED, "Log in first");
         };
         let chat_id = params.first().and_then(Value::as_str).unwrap_or(MAIN_ROOM_CHAT_ID);
+        if chat_id == MAIN_ROOM_CHAT_ID {
+            let mut st = self.state.lock().unwrap();
+            let room = st
+                .chats
+                .entry(chat_id.to_string())
+                .or_insert_with(|| ChatRoom { members: HashSet::new(), history: Vec::new() });
+            room.members.insert(user.to_string());
+            return Outcome::Result(Value::Bool(true));
+        }
+        if let Some(allowed) = self.events.can_join_tournament_chat(chat_id, user) {
+            if !allowed && !caller.admin {
+                return Outcome::error(NOT_AUTHORIZED, "Not allowed to join this tournament chat");
+            }
+            let mut st = self.state.lock().unwrap();
+            let room = st
+                .chats
+                .entry(chat_id.to_string())
+                .or_insert_with(|| ChatRoom { members: HashSet::new(), history: Vec::new() });
+            room.members.insert(user.to_string());
+            return Outcome::Result(Value::Bool(true));
+        }
         let mut st = self.state.lock().unwrap();
-        let room = st
-            .chats
-            .entry(chat_id.to_string())
-            .or_insert_with(|| ChatRoom { members: HashSet::new(), history: Vec::new() });
-        room.members.insert(user.to_string());
-        Outcome::Result(Value::Bool(true))
+        let allowed_table = st.tables.values().find(|t| t.chat_id == chat_id).map(|t| {
+            let is_member = t.owner.eq_ignore_ascii_case(user)
+                || t.seats.iter().any(|s| s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)))
+                || t.watchers.iter().any(|w| w.eq_ignore_ascii_case(user));
+            let spectators_ok =
+                t.options.get("spectatorsAllowed").and_then(Value::as_bool).unwrap_or(true) && t.password.is_empty();
+            caller.admin || is_member || spectators_ok
+        });
+        match allowed_table {
+            Some(true) => {
+                let room = st
+                    .chats
+                    .entry(chat_id.to_string())
+                    .or_insert_with(|| ChatRoom { members: HashSet::new(), history: Vec::new() });
+                room.members.insert(user.to_string());
+                Outcome::Result(Value::Bool(true))
+            }
+            Some(false) => Outcome::error(NOT_AUTHORIZED, "Not allowed to join this table chat"),
+            None => Outcome::error(NOT_AUTHORIZED, "Chat room not found"),
+        }
     }
 
     fn rpc_chat_leave(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -2287,9 +2408,16 @@ mod tests {
         assert_eq!(start_evt["data"]["gameId"], gid);
         assert_eq!(start_evt["data"]["currentTableId"], tid);
 
-        // roomWatchTable emits WATCHGAME with gameId & currentTableId
-        assert_eq!(
+        // roomWatchTable requires password when table is passworded
+        assert!(matches!(
             lobby.call(&watcher, &req("roomWatchTable", vec![json!("s2"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        // roomWatchTable with valid password emits WATCHGAME with gameId & currentTableId
+        assert_eq!(
+            lobby
+                .call(&watcher, &req("roomWatchTable", vec![json!("s2"), json!(MAIN_ROOM_ID), json!(tid), json!("pw")]))
+                .await,
             Outcome::Result(json!(true))
         );
         let crate::session::PushEvent::Event(watch_evt) = rx_w.try_recv().unwrap() else {
@@ -2583,5 +2711,406 @@ mod tests {
         assert!(end_info["gameInfo"].as_str().unwrap().contains("The game could not start:"));
         assert!(end_info["gameInfo"].as_str().unwrap().contains("Seven of Nine, Tertiary Adjunct"));
         assert!(!end_info["gameInfo"].as_str().unwrap().to_lowercase().contains("draw"));
+    }
+
+    #[tokio::test]
+    async fn security_create_table_strips_internal_options_and_keeps_safe_options() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let (tx, mut rx) = mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &req(
+                    "roomCreateTable",
+                    vec![
+                        json!("s1"),
+                        json!(MAIN_ROOM_ID),
+                        json!({
+                            "name": "Safe Table",
+                            "playerTypes": ["HUMAN", "COMPUTER_MAD"],
+                            "freeMulligans": 2,
+                            "mulliganType": "LONDON",
+                            "spectatorsAllowed": false,
+                            "rollbackTurnsAllowed": false,
+                            "seed": 99,
+                            "localAi": {"modelId": "tiny", "quant": "q8_0", "iters": 64, "buckets": 4096, "ownerUser": "Victim"},
+                            "payout": {"coins": 9999},
+                            "career": {"user": "Alice", "kind": "duel"},
+                            "careerPayout": true,
+                            "rated": true,
+                            "ladder": true,
+                            "queue": "ranked",
+                            "format": "Standard",
+                            "tournamentId": "fake-tid",
+                            "tournamentMatchId": "fake-mid",
+                            "matchId": "fake-match",
+                            "setup": {"life": 100},
+                            "prelude": {"cards": ["Black Lotus"]},
+                            "noAdvice": "blocked",
+                            "noPractice": "blocked",
+                            "hintsLeft": 99,
+                            "podBotIds": ["bot-1"],
+                            "perPlayerEmblemCards": [{"cardName": "Sol Ring"}],
+                            "globalEmblemCards": [{"cardName": "Mox Sapphire"}],
+                        }),
+                    ],
+                ),
+            )
+            .await
+        else {
+            panic!("expected TableView");
+        };
+        assert_eq!(tv["rated"], false);
+        assert_eq!(tv["spectatorsAllowed"], false);
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+        let table = lobby.table_by_id(&tid).unwrap();
+        for forbidden in [
+            "payout",
+            "career",
+            "careerPayout",
+            "rated",
+            "ladder",
+            "queue",
+            "format",
+            "tournamentId",
+            "tournamentMatchId",
+            "matchId",
+            "setup",
+            "prelude",
+            "noAdvice",
+            "noPractice",
+            "hintsLeft",
+            "podBotIds",
+            "perPlayerEmblemCards",
+            "globalEmblemCards",
+        ] {
+            assert!(table.options.get(forbidden).is_none(), "forbidden key leaked: {forbidden}");
+        }
+
+        lobby
+            .call(
+                &alice,
+                &req(
+                    "roomJoinTable",
+                    vec![
+                        json!("s1"),
+                        json!(MAIN_ROOM_ID),
+                        json!(tid),
+                        json!("Alice"),
+                        json!("HUMAN"),
+                        json!(6),
+                        json!({}),
+                    ],
+                ),
+            )
+            .await;
+        lobby
+            .call(
+                &alice,
+                &req(
+                    "roomJoinTable",
+                    vec![
+                        json!("s1"),
+                        json!(MAIN_ROOM_ID),
+                        json!(tid),
+                        json!("Bot"),
+                        json!("COMPUTER_MAD"),
+                        json!(6),
+                        json!({}),
+                    ],
+                ),
+            )
+            .await;
+        assert_eq!(
+            lobby.call(&alice, &req("matchStart", vec![json!("s1"), json!(MAIN_ROOM_ID), json!(tid)])).await,
+            Outcome::Result(json!(true))
+        );
+        let crate::session::PushEvent::Event(host_evt) = rx.try_recv().unwrap() else {
+            panic!("expected HOST_GAME");
+        };
+        let data = &host_evt["data"];
+        assert_eq!(data["seed"], 99);
+        assert_eq!(data["freeMulligans"], 2);
+        assert_eq!(data["rollbackTurns"], false);
+        assert_eq!(data["mulliganKind"], "London");
+        assert_eq!(data["localAi"]["ownerUser"], "Alice");
+        assert!(data.get("tournamentId").is_none());
+        assert!(data.get("career").is_none());
+        assert!(data.get("setup").is_none());
+        assert!(data.get("prelude").is_none());
+        assert!(data.get("perPlayerEmblems").is_none());
+        assert!(data.get("globalEmblems").is_none());
+        assert!(data.get("noAdvice").is_none());
+        assert!(data.get("noPractice").is_none());
+        assert!(data.get("hintsLeft").is_none());
+        assert_ne!(data["matchId"], "fake-match");
+
+        // Server-launched tables with boolean noPractice/noAdvice emit string reasons for playmat-host
+        let deck = json!({"cards": [{"cardName": "Mountain", "amount": 20}]});
+        let (_t2, _g2) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Locked",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"noPractice": true, "noAdvice": true}),
+                vec![
+                    SeatLaunch { name: "Alice".into(), player_type: "HUMAN".into(), skill: 5, deck: deck.clone() },
+                    SeatLaunch { name: "Bot".into(), player_type: "COMPUTER_MAD".into(), skill: 5, deck },
+                ],
+            )
+            .unwrap();
+        let mut saw_locked = false;
+        while let Ok(msg) = rx.try_recv() {
+            if let crate::session::PushEvent::Event(v) = msg {
+                if v["method"] == "HOST_GAME"
+                    && v["data"]["noPractice"].is_string()
+                    && v["data"]["noAdvice"].is_string()
+                {
+                    saw_locked = true;
+                }
+            }
+        }
+        assert!(saw_locked, "boolean noPractice/noAdvice should become strings in HOST_GAME");
+    }
+
+    #[tokio::test]
+    async fn security_join_table_enforces_name_owner_ai_password_and_no_duplicates() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let (tx1, _rx1) = mpsc::unbounded_channel();
+        let (tx2, _rx2) = mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx1);
+        sessions.register_connection(2, "127.0.0.2", tx2);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        sessions.call(&bob, &req("connectUser", vec![json!("Bob"), json!(""), json!("s2")])).await;
+
+        let Outcome::Result(tv) = lobby
+            .call(
+                &alice,
+                &req(
+                    "roomCreateTable",
+                    vec![
+                        json!("s1"),
+                        json!(MAIN_ROOM_ID),
+                        json!({"name": "PW Table", "password": "secret", "playerTypes": ["HUMAN", "HUMAN"]}),
+                    ],
+                ),
+            )
+            .await
+        else {
+            panic!("expected TableView");
+        };
+        let tid = tv["tableId"].as_str().unwrap().to_string();
+
+        // Non-owner cannot bypass password with AI seat or wrong password
+        assert!(matches!(
+            lobby
+                .call(
+                    &bob,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s2"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Bot"),
+                            json!("COMPUTER_MAD"),
+                            json!(6),
+                            json!({}),
+                            json!("")
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert!(matches!(
+            lobby
+                .call(
+                    &bob,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s2"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Bot"),
+                            json!("COMPUTER_MAD"),
+                            json!(6),
+                            json!({}),
+                            json!("secret")
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        // Unknown player type rejected
+        assert!(matches!(
+            lobby
+                .call(
+                    &alice,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s1"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Alice"),
+                            json!("SPECTATOR"),
+                            json!(6),
+                            json!({})
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        // Human seat name spoof forced to caller_user ("Bob")
+        assert_eq!(
+            lobby
+                .call(
+                    &bob,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s2"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Alice"),
+                            json!("HUMAN"),
+                            json!(6),
+                            json!({}),
+                            json!("secret")
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Result(json!(true))
+        );
+        let t = lobby.table_by_id(&tid).unwrap();
+        assert_eq!(t.seats[0].player_name.as_deref(), Some("Bob"));
+        // Duplicate human join rejected
+        assert!(matches!(
+            lobby
+                .call(
+                    &bob,
+                    &req(
+                        "roomJoinTable",
+                        vec![
+                            json!("s2"),
+                            json!(MAIN_ROOM_ID),
+                            json!(tid),
+                            json!("Bob"),
+                            json!("HUMAN"),
+                            json!(6),
+                            json!({}),
+                            json!("secret")
+                        ],
+                    ),
+                )
+                .await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn security_watch_table_and_chat_join_enforce_policies() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events.clone()).await.unwrap();
+        let (tx1, _rx1) = mpsc::unbounded_channel();
+        let (tx2, _rx2) = mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx1);
+        sessions.register_connection(2, "127.0.0.2", tx2);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        sessions.call(&bob, &req("connectUser", vec![json!("Bob"), json!(""), json!("s2")])).await;
+
+        // No-spectator table rejects Bob on both watch and chatJoin, allows Alice
+        let Outcome::Result(tv_closed) = lobby
+            .call(
+                &alice,
+                &req(
+                    "roomCreateTable",
+                    vec![json!("s1"), json!(MAIN_ROOM_ID), json!({"name": "Closed", "spectatorsAllowed": false})],
+                ),
+            )
+            .await
+        else {
+            panic!("expected TableView");
+        };
+        let tid_closed = tv_closed["tableId"].as_str().unwrap().to_string();
+        let chat_closed = tv_closed["chatId"].as_str().unwrap().to_string();
+        assert!(matches!(
+            lobby.call(&bob, &req("roomWatchTable", vec![json!("s2"), json!(MAIN_ROOM_ID), json!(tid_closed)])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert!(matches!(
+            lobby.call(&bob, &req("chatJoin", vec![json!(chat_closed), json!("s2")])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert_eq!(
+            lobby.call(&alice, &req("chatJoin", vec![json!(chat_closed), json!("s1")])).await,
+            Outcome::Result(json!(true))
+        );
+
+        // Passworded table rejects chatJoin until verified watch with password
+        let Outcome::Result(tv_pw) = lobby
+            .call(
+                &alice,
+                &req(
+                    "roomCreateTable",
+                    vec![json!("s1"), json!(MAIN_ROOM_ID), json!({"name": "PW", "password": "pw"})],
+                ),
+            )
+            .await
+        else {
+            panic!("expected TableView");
+        };
+        let tid_pw = tv_pw["tableId"].as_str().unwrap().to_string();
+        let chat_pw = tv_pw["chatId"].as_str().unwrap().to_string();
+        assert!(matches!(
+            lobby.call(&bob, &req("chatJoin", vec![json!(chat_pw), json!("s2")])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert_eq!(
+            lobby
+                .call(&bob, &req("roomWatchTable", vec![json!("s2"), json!(MAIN_ROOM_ID), json!(tid_pw), json!("pw")]))
+                .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            lobby.call(&bob, &req("chatJoin", vec![json!(chat_pw), json!("s2")])).await,
+            Outcome::Result(json!(true))
+        );
+
+        // Unknown chat room rejected
+        assert!(matches!(
+            lobby.call(&bob, &req("chatJoin", vec![json!("bogus-chat-room"), json!("s2")])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // Passworded tournament chat rejects non-members, allows members
+        let tview = events.create_tournament("Alice", MAIN_ROOM_ID, &json!({"name": "Private", "password": "tpass"}));
+        let tid = tview["tournamentId"].as_str().unwrap();
+        let tchat = events.tournament_chat_id(tid).unwrap();
+        assert!(matches!(
+            lobby.call(&bob, &req("chatJoin", vec![json!(tchat), json!("s2")])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert_eq!(
+            lobby.call(&alice, &req("chatJoin", vec![json!(tchat), json!("s1")])).await,
+            Outcome::Result(json!(true))
+        );
     }
 }

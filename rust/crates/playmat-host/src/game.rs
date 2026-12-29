@@ -2558,6 +2558,11 @@ impl Host {
             self.players.iter().position(|p| p == target_id).or_else(|| (0..self.seats.len()).find(|s| *s != from));
         let Some(target) = target.filter(|t| *t != from) else { return };
         if !self.seats[target].human {
+            if self.no_practice.is_some() {
+                let name = self.names[target].clone();
+                self.inform_seat(from, &format!("You cannot ask to see {name}'s hand cards in this game."));
+                return;
+            }
             if !self.game.watched_hands.contains(&(from, target)) {
                 self.game.watched_hands.push((from, target));
             }
@@ -2762,8 +2767,8 @@ impl Host {
         if let Some(why) = &self.no_practice {
             return why.clone();
         }
-        if self.ai.is_none() || !self.seats[seat].human {
-            return "Practice tools only work in a game against the computer.".into();
+        if self.ai.is_none() || self.humans().len() != 1 || !self.seats.get(seat).is_some_and(|s| s.human) {
+            return "Practice tools only work in a solo game against the computer.".into();
         }
         let tool = tool.trim().to_uppercase();
         match tool.as_str() {
@@ -2788,8 +2793,8 @@ impl Host {
         if self.hints_left == Some(0) {
             return advice_none("You've used this game's hints.");
         }
-        if self.ai.is_none() {
-            return advice_none("Advice only works in a game against the computer.");
+        if self.ai.is_none() || self.humans().len() != 1 || !self.seats.get(seat).is_some_and(|s| s.human) {
+            return advice_none("Advice only works in a solo game against the computer.");
         }
         let Some((for_seat, q)) = self.open_query.clone() else {
             return advice_none("Ask while the game waits for you to act.");
@@ -2866,6 +2871,12 @@ impl Host {
         let n = self.game.players.len();
         if seat >= n {
             return Err("You are not seated in that game.".into());
+        }
+        if let Some(why) = &self.no_practice {
+            return Err(why.clone());
+        }
+        if self.humans().len() != 1 || !self.seats.get(seat).is_some_and(|s| s.human) {
+            return Err("Puzzle export only works in a solo game against the computer.".into());
         }
         let opp_seat = (0..n).find(|&s| s != seat && !self.game.player(s).lost).or_else(|| (0..n).find(|&s| s != seat));
 
@@ -4485,5 +4496,109 @@ mod tests {
         assert_eq!(host.game.player(1).life, 120, "raid boss must start at 120 life immediately");
         host.apply_setup(&db);
         assert_eq!(host.game.player(1).life, 120, "lifeBonus must not be applied twice after mulligans");
+    }
+
+    fn make_test_host(
+        seats: Vec<(&str, &str, bool)>,
+        rules: super::TableRules,
+    ) -> (super::Host, std::sync::mpsc::Receiver<super::Event>) {
+        let db = playmat_engine::cards();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let (_calls_tx, calls_rx) = std::sync::mpsc::channel();
+        let start = super::Start {
+            game_id: "sec-host-test".into(),
+            seed: 7,
+            seats: seats
+                .into_iter()
+                .map(|(id, name, human)| super::SeatStart {
+                    player_id: id.into(),
+                    name: name.into(),
+                    human,
+                    deck: vec!["Mountain".into(); 10],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                })
+                .collect(),
+            rules,
+            timer: super::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let host = super::Host::new(start, &db, "chat".into(), calls_rx, tx, Default::default());
+        (host, rx)
+    }
+
+    #[test]
+    fn export_puzzle_refuses_multi_human_and_no_practice() {
+        let (mixed, _) = make_test_host(
+            vec![("p0", "Alice", true), ("p1", "Bob", true), ("p2", "AI", false)],
+            super::TableRules::default(),
+        );
+        assert!(mixed.export_puzzle(0, None, None, None).is_err());
+
+        let (pvp, _) = make_test_host(vec![("p0", "Alice", true), ("p1", "Bob", true)], super::TableRules::default());
+        assert!(pvp.export_puzzle(0, None, None, None).is_err());
+
+        let (ranked, _) = make_test_host(
+            vec![("p0", "Alice", true), ("p1", "AI", false)],
+            super::TableRules { no_practice: Some("Ranked game".into()), ..super::TableRules::default() },
+        );
+        assert_eq!(ranked.export_puzzle(0, None, None, None).unwrap_err(), "Ranked game");
+
+        let (solo, _) = make_test_host(vec![("p0", "Alice", true), ("p1", "AI", false)], super::TableRules::default());
+        assert!(solo.export_puzzle(0, Some("Solo"), None, Some("win")).is_ok());
+        assert!(solo.export_puzzle(1, Some("AI"), None, Some("win")).is_err());
+    }
+
+    #[test]
+    fn practice_and_advise_refuse_multi_human_mixed_pod() {
+        let (mut mixed, _) = make_test_host(
+            vec![("p0", "Alice", true), ("p1", "Bob", true), ("p2", "AI", false)],
+            super::TableRules::default(),
+        );
+        assert!(mixed.ai.is_some());
+        mixed.open_query = Some((0, Query::Priority { playable: Vec::new() }));
+
+        let err = mixed.queue_practice(0, "DRAW".into(), None, 1);
+        assert!(!err.is_empty(), "mixed pod must refuse practice");
+        assert!(mixed.practice.is_empty());
+        assert!(!mixed.practiced);
+
+        let advice = mixed.advise(0, 5);
+        assert_eq!(advice["kind"], json!("NONE"), "mixed pod must refuse advice");
+
+        let (mut solo, _) =
+            make_test_host(vec![("p0", "Alice", true), ("p1", "AI", false)], super::TableRules::default());
+        assert_eq!(solo.queue_practice(0, "DRAW".into(), None, 1), "");
+        assert_eq!(solo.practice.len(), 1);
+        assert!(solo.practiced);
+    }
+
+    #[test]
+    fn request_hand_permission_refuses_ai_when_no_practice() {
+        let (mut ranked, rx) = make_test_host(
+            vec![("p0", "Alice", true), ("p1", "AI", false)],
+            super::TableRules { no_practice: Some("Ranked game".into()), ..super::TableRules::default() },
+        );
+        ranked.request_hand_permission(0, Some(&json!("p1")));
+        assert!(!ranked.game.watched_hands.contains(&(0, 1)), "must not grant AI hand view when no_practice is set");
+        let evt = rx.try_recv().expect("refusal message");
+        assert_eq!(evt.method, "CHATMESSAGE");
+        assert_eq!(evt.to, Some(0));
+
+        let (mut casual, _) =
+            make_test_host(vec![("p0", "Alice", true), ("p1", "AI", false)], super::TableRules::default());
+        casual.request_hand_permission(0, Some(&json!("p1")));
+        assert!(casual.game.watched_hands.contains(&(0, 1)), "casual game still allows AI hand view");
     }
 }

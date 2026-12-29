@@ -158,6 +158,28 @@ const PROGRESS_GAME_COLUMNS: &[(&str, &str)] = &[
 
 const DEFAULT_RENOWN_XP: i64 = 5000;
 
+/// Free Table Talk sticker IDs shipped in `career/cosmetics.json` and `Mage.Web.Client/src/app/match/emotes/emoteSets.ts`.
+const FREE_EMOTE_PHRASES: &[&str] = &["hello", "good-game", "well-played", "thinking", "oops", "thanks"];
+
+fn pet_style_required_tier(style: &str) -> Option<i64> {
+    match style {
+        "crown" | "shades" => Some(3),
+        "wizard-hat" | "mana-collar" => Some(4),
+        "astral-aura" => Some(5),
+        _ => None,
+    }
+}
+
+fn pet_tier_for_bond(xp: i64) -> i64 {
+    let mut tier = 1;
+    for (idx, req) in [100, 250, 600, 1200].iter().enumerate() {
+        if xp >= *req {
+            tier = (idx as i64) + 2;
+        }
+    }
+    tier
+}
+
 fn is_commander_starter(s: &Value) -> bool {
     s.get("track").and_then(Value::as_str).is_some_and(|t| t.eq_ignore_ascii_case("commander"))
         || s.get("format").and_then(Value::as_str).is_some_and(|f| f.to_ascii_lowercase().contains("commander"))
@@ -562,18 +584,7 @@ impl CareerModesManager {
             "careerQuestTracker" => self.rpc_career_quest_tracker(user, p).await,
             "careerRedeemSwarmCredits" => self.rpc_career_redeem_swarm_credits(user, p).await,
             "careerSetProgress" => self.rpc_career_set_progress(user, catalog).await,
-            "gameEmote" => {
-                let game_id = p.first().and_then(Value::as_str).unwrap_or("");
-                let emote = p.get(1).and_then(Value::as_str).unwrap_or("");
-                if !game_id.is_empty() && !emote.is_empty() {
-                    self.sessions.broadcast(json!({
-                        "method": "GAME_EMOTE",
-                        "objectId": game_id,
-                        "data": {"player": user, "emote": emote, "at": now_ms()},
-                    }));
-                }
-                Outcome::Result(Value::Bool(true))
-            }
+            "gameEmote" => self.rpc_game_emote(user, p).await,
 
             // --- CareerModes (33) ---
             "careerCampaigns" => self.rpc_career_campaigns(user).await,
@@ -2343,6 +2354,9 @@ impl CareerModesManager {
                     return;
                 }
                 let pz_id = opp.strip_prefix("puzzle:").unwrap_or(opp);
+                if pz_id.starts_with("custom:") {
+                    return;
+                }
                 let existing = sqlx::query(
                     "SELECT `attempts`, `solved_at`, `stars` FROM `puzzle_results` WHERE `user` = ? AND `puzzle` = ?",
                 )
@@ -3527,21 +3541,190 @@ impl CareerModesManager {
     }
 
     async fn rpc_career_set_pet_style(&self, user: &str, params: &[Value]) -> Outcome {
-        let pet_id = params.first().and_then(Value::as_str).unwrap_or("").trim();
-        let style = params.get(1).and_then(Value::as_str).unwrap_or("default").trim();
+        let pet_id = params.first().and_then(Value::as_str).unwrap_or("").trim().to_ascii_lowercase();
         if pet_id.is_empty() {
             return Outcome::error(INVALID_PARAMS, "petId is required");
         }
+        let raw_style = params.get(1).and_then(Value::as_str).map(|s| s.trim().to_ascii_lowercase());
+        let chosen_style = match raw_style.as_deref() {
+            None | Some("") | Some("none") | Some("default") => None,
+            Some(s) => Some(s),
+        };
+        if let Some(style) = chosen_style {
+            if pet_style_required_tier(style).is_none() {
+                return Outcome::error(INVALID_PARAMS, "Unknown companion style.");
+            }
+        }
+        if !self.user_owns_pet(user, &pet_id).await {
+            return Outcome::error(NOT_AUTHORIZED, "You have not unlocked this companion.");
+        }
+        let bond: i64 =
+            sqlx::query_scalar("SELECT `bond` FROM `career_pets` WHERE `player` = ? AND LOWER(`petId`) = ? LIMIT 1")
+                .bind(user)
+                .bind(&pet_id)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or(0);
+        let tier = pet_tier_for_bond(bond);
+        if let Some(style) = chosen_style {
+            let needed = pet_style_required_tier(style).unwrap_or(i64::MAX);
+            if tier < needed {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    format!("Reach Bond Tier {needed} with this companion to equip that style."),
+                );
+            }
+        }
+        let stored_style = chosen_style.unwrap_or("default");
         let _ = sqlx::query(
-            "INSERT INTO `career_pets` (`player`, `petId`, `bond`, `style`) VALUES (?, ?, 0, ?) \
+            "INSERT INTO `career_pets` (`player`, `petId`, `bond`, `style`) VALUES (?, ?, ?, ?) \
              ON CONFLICT(`player`, `petId`) DO UPDATE SET `style` = excluded.`style`",
         )
         .bind(user)
-        .bind(pet_id)
-        .bind(style)
+        .bind(&pet_id)
+        .bind(bond)
+        .bind(stored_style)
         .execute(&self.pool)
         .await;
-        Outcome::Result(json!({"petId": pet_id, "bond": 0, "style": style}))
+        Outcome::Result(json!({
+            "petId": pet_id,
+            "bond": bond,
+            "style": stored_style,
+        }))
+    }
+
+    async fn user_owns_pet(&self, user: &str, pet_id: &str) -> bool {
+        let key = user_key(user);
+        let unlocked = sqlx::query_scalar::<_, i64>(
+            "SELECT 1 FROM `unlocks` WHERE `user` = ? AND `kind` = 'pet' AND LOWER(`item`) = ? LIMIT 1",
+        )
+        .bind(&key)
+        .bind(pet_id)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        .is_some();
+        if unlocked {
+            return true;
+        }
+        let is_free = self.content().build_cosmetics_catalog().iter().any(|item| {
+            item.get("kind").and_then(Value::as_str) == Some("pet")
+                && item.get("free").and_then(Value::as_bool) == Some(true)
+                && item.get("id").and_then(Value::as_str).is_some_and(|id| id.eq_ignore_ascii_case(pet_id))
+        });
+        if is_free {
+            return true;
+        }
+        if let Some(db_dir) = self.sessions.db_dir() {
+            if let Some(mut conn) = crate::support::open_read_only(&db_dir.join("support.db")).await {
+                let has_perk = sqlx::query_scalar::<_, i64>(
+                    "SELECT 1 FROM perks WHERE account = ? AND kind = 'pet' AND LOWER(item) = ? LIMIT 1",
+                )
+                .bind(user)
+                .bind(pet_id)
+                .fetch_optional(&mut conn)
+                .await
+                .ok()
+                .flatten()
+                .is_some();
+                if has_perk {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    async fn rpc_game_emote(&self, user: &str, params: &[Value]) -> Outcome {
+        let game_id = params.first().and_then(Value::as_str).unwrap_or("").trim();
+        let emote = params.get(1).and_then(Value::as_str).unwrap_or("").trim();
+        if game_id.is_empty() || emote.is_empty() {
+            return Outcome::Result(Value::Bool(false));
+        }
+        let lobby = self.lobby.read().unwrap().clone();
+        let Some(lobby) = lobby else {
+            return Outcome::Result(Value::Bool(false));
+        };
+        let Some(table) = lobby.table_for_game(game_id) else {
+            return Outcome::Result(Value::Bool(false));
+        };
+        let is_seated = table.seats.iter().any(|s| {
+            !s.player_type.to_ascii_lowercase().contains("computer")
+                && s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user))
+        });
+        if !is_seated {
+            return Outcome::Result(Value::Bool(false));
+        }
+        if !self.user_can_use_emote(user, emote).await {
+            return Outcome::Result(Value::Bool(false));
+        }
+        let event = json!({
+            "method": "GAME_EMOTE",
+            "objectId": game_id,
+            "data": {"player": user, "emote": emote, "at": now_ms()},
+        });
+        let mut recipients: HashSet<String> = HashSet::new();
+        for seat in &table.seats {
+            if !seat.player_type.to_ascii_lowercase().contains("computer") {
+                if let Some(name) = seat.player_name.as_deref().filter(|n| !n.trim().is_empty()) {
+                    recipients.insert(name.to_lowercase());
+                }
+            }
+        }
+        for watcher in table.watchers.iter().chain(lobby.watchers_for_game(game_id).iter()) {
+            if !watcher.trim().is_empty() {
+                recipients.insert(watcher.to_lowercase());
+            }
+        }
+        for recipient in recipients {
+            self.sessions.push_to_user(&recipient, event.clone());
+        }
+        Outcome::Result(Value::Bool(true))
+    }
+
+    async fn user_can_use_emote(&self, user: &str, emote: &str) -> bool {
+        if FREE_EMOTE_PHRASES.contains(&emote) {
+            return true;
+        }
+        let catalog = self.content().build_cosmetics_catalog();
+        let mut found_set: Option<(String, bool)> = None;
+        for item in &catalog {
+            if item.get("kind").and_then(Value::as_str) != Some("emote") {
+                continue;
+            }
+            let Some(set_id) = item.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            let has_sticker = item
+                .get("stickers")
+                .and_then(Value::as_array)
+                .is_some_and(|arr| arr.iter().any(|s| s.get("id").and_then(Value::as_str) == Some(emote)));
+            if has_sticker {
+                let is_free = item.get("free").and_then(Value::as_bool) == Some(true);
+                found_set = Some((set_id.to_string(), is_free));
+                break;
+            }
+        }
+        let Some((set_id, is_free)) = found_set else {
+            return false;
+        };
+        if is_free {
+            return true;
+        }
+        let key = user_key(user);
+        sqlx::query_scalar::<_, i64>(
+            "SELECT 1 FROM `unlocks` WHERE `user` = ? AND `kind` = 'emote' AND `item` = ? LIMIT 1",
+        )
+        .bind(&key)
+        .bind(&set_id)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        .is_some()
     }
 
     async fn rpc_career_profile_of(&self, params: &[Value]) -> Outcome {
@@ -3944,6 +4127,10 @@ impl CareerModesManager {
                 deck,
             });
         }
+        let mut options = options;
+        if let Some(obj) = options.as_object_mut() {
+            obj.entry("noPractice".to_string()).or_insert_with(|| json!(true));
+        }
         lobby
             .create_and_start_match(user, table_name, game_type, deck_type, options, seats)
             .map_err(|e| Outcome::error(INVALID_PARAMS, e))
@@ -3998,6 +4185,7 @@ impl CareerModesManager {
         }
         let options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "aiSkill": eff_skill,
             "career": {
                 "user": user,
@@ -4139,6 +4327,7 @@ impl CareerModesManager {
         }
         let options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "startingLife": 40,
             "aiSkill": eff_skill,
             "attackOption": if is_pod { "MULTIPLE" } else { "" },
@@ -4190,6 +4379,7 @@ impl CareerModesManager {
                     let puzzle_name = puzzle.get("name").and_then(Value::as_str).unwrap_or("Trial").to_string();
                     let options = json!({
                         "rollbackTurnsAllowed": false,
+                        "noPractice": true,
                         "aiSkill": 4,
                         "noAdvice": "Trials do not allow hints.",
                         "career": {
@@ -4331,6 +4521,7 @@ impl CareerModesManager {
         let is_pod = ai_seats.len() > 1;
         let mut options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "aiSkill": opp_skill,
             "career": {
                 "user": user,
@@ -4374,20 +4565,24 @@ impl CareerModesManager {
         let placeholder_you = placeholder_deck("Plains");
         let placeholder_opp = placeholder_deck("Swamp");
         let puzzle_name = puzzle.get("name").and_then(Value::as_str).unwrap_or("Puzzle").to_string();
-        let options = json!({
+        let is_custom = ref_id.starts_with("puzzle:custom:");
+        let mut options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "aiSkill": 4,
             "noAdvice": "Puzzles do not allow hints.",
-            "career": {
-                "user": user,
-                "kind": "puzzle",
-                "opponent": ref_id,
-                "tier": 1,
-            },
             "setup": {
                 "puzzle": puzzle,
             },
         });
+        if !is_custom {
+            options["career"] = json!({
+                "user": user,
+                "kind": "puzzle",
+                "opponent": ref_id,
+                "tier": 1,
+            });
+        }
         match self.launch_mode_match(
             user,
             &format!("Puzzle: {puzzle_name}"),
@@ -4533,6 +4728,7 @@ impl CareerModesManager {
         let deck_type = if commander { "Constructed - Commander" } else { "Constructed - Freeform" };
         let options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "startingLife": if commander { 40 } else { 20 },
             "aiSkill": 3,
             "career": {
@@ -4648,6 +4844,7 @@ impl CareerModesManager {
         let deck_type = if commander { "Constructed - Commander" } else { "Constructed - Freeform" };
         let options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "startingLife": challenger_life,
             "planeChase": plane_chase,
             "attackOption": "MULTIPLE",
@@ -4739,6 +4936,7 @@ impl CareerModesManager {
         let deck_type = if commander { "Constructed - Commander" } else { "Constructed - Freeform" };
         let options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "startingLife": team_life,
             "planeChase": plane_chase,
             "allyTeams": [0, 0, 1, 1],
@@ -4825,6 +5023,7 @@ impl CareerModesManager {
         };
         let mut options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "aiSkill": opp_skill,
             "career": {
                 "user": user,
@@ -4883,6 +5082,7 @@ impl CareerModesManager {
         }
         let mut options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "limited": !commander,
             "planeChase": plan.plane_chase,
             "aiSkill": plan.boss.skill,
@@ -4969,6 +5169,7 @@ impl CareerModesManager {
         };
         let options = json!({
             "rollbackTurnsAllowed": false,
+            "noPractice": true,
             "limited": true,
             "aiSkill": 5,
             "career": {
@@ -5940,7 +6141,11 @@ mod tests {
             assert_eq!(host_ev["method"], "HOST_GAME", "{method}");
             assert_eq!(host_ev["objectId"], game_id, "{method}");
             assert_eq!(host_ev["data"]["tableId"], table_id, "{method}");
-            assert!(host_ev["data"]["career"].is_object(), "{method} missing career metadata");
+            if method == "careerPuzzleFilePlay" {
+                assert!(host_ev["data"].get("career").is_none(), "{method} must omit career metadata");
+            } else {
+                assert!(host_ev["data"]["career"].is_object(), "{method} missing career metadata");
+            }
             let seats = host_ev["data"]["seats"].as_array().unwrap();
             assert!(seats.len() >= 2, "{method} needs at least 2 seats");
             for s in seats {
@@ -6662,5 +6867,211 @@ mod tests {
             .any(|d| d["source"] == json!(format!("starter:{starter_id}")) && d["active"] == json!(true)));
         assert!(arr.iter().any(|d| d["source"] == json!(format!("starter:{precon_id}"))
             && d["format"] == json!("Variant Magic - Commander")));
+    }
+
+    #[tokio::test]
+    async fn career_modes_no_practice_custom_puzzle_pet_style_and_game_emote() {
+        use crate::session::PushEvent;
+
+        let dir = std::env::temp_dir().join(format!("playmat-cm-sec-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("career.db");
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), crate::event::EventManager::new()).await.unwrap();
+        let cm = CareerModesManager::open(Some(&db_path), sessions.clone()).await.unwrap().with_lobby(lobby.clone());
+        let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../../data/career");
+        *cm.content.write().unwrap() = Arc::new(CareerData::load(Some(&data_dir), None));
+
+        let (tx_a, mut rx_a) = tokio::sync::mpsc::unbounded_channel();
+        let (tx_b, mut rx_b) = tokio::sync::mpsc::unbounded_channel();
+        let (tx_c, mut rx_c) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_a);
+        sessions.register_connection(2, "127.0.0.1", tx_b);
+        sessions.register_connection(3, "127.0.0.1", tx_c);
+        let alice = Caller { user: Some("Alice".into()), account: true, connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), account: true, connection: 2, ..Caller::default() };
+        let carol = Caller { user: Some("Carol".into()), account: true, connection: 3, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        sessions.call(&bob, &req("connectUser", vec![json!("Bob"), json!(""), json!("s2")])).await;
+        sessions.call(&carol, &req("connectUser", vec![json!("Carol"), json!(""), json!("s3")])).await;
+
+        cm.ensure_profile("Alice").await;
+
+        // #7: All career table launchers set noPractice = true
+        let Outcome::Result(duel) = cm.call(&alice, &req("careerPlay", vec![json!("wren")]), None).await else {
+            panic!("expected careerPlay");
+        };
+        let duel_t = lobby.table_for_game(duel["gameId"].as_str().unwrap()).unwrap();
+        assert_eq!(duel_t.options["noPractice"], json!(true));
+
+        let Outcome::Result(cmdr) =
+            cm.call(&alice, &req("careerCommanderPlay", vec![json!("cmdr-ghalta")]), None).await
+        else {
+            panic!("expected careerCommanderPlay");
+        };
+        assert_eq!(lobby.table_for_game(cmdr["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(camp) =
+            cm.call(&alice, &req("careerCampaignPlay", vec![json!("five-paths"), json!("white-1")]), None).await
+        else {
+            panic!("expected careerCampaignPlay");
+        };
+        assert_eq!(lobby.table_for_game(camp["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(pz) = cm.call(&alice, &req("careerPuzzlePlay", vec![json!("first-bolt")]), None).await
+        else {
+            panic!("expected careerPuzzlePlay");
+        };
+        assert_eq!(lobby.table_for_game(pz["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(dpz) = cm.call(&alice, &req("careerDailyPuzzlePlay", vec![]), None).await else {
+            panic!("expected careerDailyPuzzlePlay");
+        };
+        assert_eq!(lobby.table_for_game(dpz["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(mpz) = cm.call(&alice, &req("careerMinedPuzzlePlay", vec![json!("mp-1")]), None).await
+        else {
+            panic!("expected careerMinedPuzzlePlay");
+        };
+        assert_eq!(lobby.table_for_game(mpz["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(horde) = cm.call(&alice, &req("careerHordePlay", vec![json!("shamblers")]), None).await
+        else {
+            panic!("expected careerHordePlay");
+        };
+        assert_eq!(lobby.table_for_game(horde["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(arch) =
+            cm.call(&alice, &req("careerArchenemyPlay", vec![json!("hunt-tyrant")]), None).await
+        else {
+            panic!("expected careerArchenemyPlay");
+        };
+        assert_eq!(lobby.table_for_game(arch["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(thg) =
+            cm.call(&alice, &req("careerThgPlay", vec![json!("guild-clash"), json!("boros-vanguard")]), None).await
+        else {
+            panic!("expected careerThgPlay");
+        };
+        assert_eq!(lobby.table_for_game(thg["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let Outcome::Result(ch) = cm.call(&alice, &req("careerChallengePlay", vec![]), None).await else {
+            panic!("expected careerChallengePlay");
+        };
+        assert_eq!(lobby.table_for_game(ch["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        // #14: Custom puzzles omit career payout block and skip rewards in record_mode_outcome
+        let Outcome::Result(custom_pz) = cm
+            .call(&alice, &req("careerPuzzleFilePlay", vec![json!({"id": "user-win", "name": "Free Win"})]), None)
+            .await
+        else {
+            panic!("expected careerPuzzleFilePlay");
+        };
+        let custom_t = lobby.table_for_game(custom_pz["gameId"].as_str().unwrap()).unwrap();
+        assert!(custom_t.options.get("career").is_none());
+        let coins_before: i64 =
+            sqlx::query_scalar("SELECT coins FROM profile WHERE user = 'alice'").fetch_one(&cm.pool).await.unwrap();
+        cm.record_mode_outcome("Alice", "puzzle", Some("puzzle:custom:user-win"), true, 1, now_ms()).await;
+        let coins_after: i64 =
+            sqlx::query_scalar("SELECT coins FROM profile WHERE user = 'alice'").fetch_one(&cm.pool).await.unwrap();
+        assert_eq!(coins_after, coins_before);
+        let custom_row: Option<i64> =
+            sqlx::query_scalar("SELECT 1 FROM puzzle_results WHERE user = 'alice' AND puzzle = 'custom:user-win'")
+                .fetch_optional(&cm.pool)
+                .await
+                .unwrap();
+        assert!(custom_row.is_none());
+
+        // #15: rpc_career_set_pet_style checks pet ownership, valid style, and bond tier
+        assert!(matches!(
+            cm.call(&alice, &req("careerSetPetStyle", vec![json!("ember-fox"), json!("none")]), None).await,
+            Outcome::Error { .. }
+        ));
+        sqlx::query("INSERT INTO unlocks (user, kind, item, at) VALUES ('alice', 'pet', 'ember-fox', 1)")
+            .execute(&cm.pool)
+            .await
+            .unwrap();
+        assert!(matches!(
+            cm.call(&alice, &req("careerSetPetStyle", vec![json!("ember-fox"), json!("made-up")]), None).await,
+            Outcome::Error { .. }
+        ));
+        assert!(matches!(
+            cm.call(&alice, &req("careerSetPetStyle", vec![json!("ember-fox"), json!("crown")]), None).await,
+            Outcome::Error { .. }
+        ));
+        sqlx::query(
+            "INSERT INTO career_pets (player, petId, bond, style) VALUES ('Alice', 'ember-fox', 250, 'default')",
+        )
+        .execute(&cm.pool)
+        .await
+        .unwrap();
+        let Outcome::Result(styled) =
+            cm.call(&alice, &req("careerSetPetStyle", vec![json!("ember-fox"), json!("crown")]), None).await
+        else {
+            panic!("expected tier 3 crown style to succeed");
+        };
+        assert_eq!(styled["style"], json!("crown"));
+        assert_eq!(styled["bond"], json!(250));
+        assert!(matches!(
+            cm.call(&alice, &req("careerSetPetStyle", vec![json!("ember-fox"), json!("astral-aura")]), None).await,
+            Outcome::Error { .. }
+        ));
+
+        // #16: gameEmote checks seating, allowlist/unlocks, and scopes delivery to table participants + watchers
+        while rx_a.try_recv().is_ok() {}
+        while rx_b.try_recv().is_ok() {}
+        while rx_c.try_recv().is_ok() {}
+        let duel_gid = duel["gameId"].as_str().unwrap();
+        let duel_tid = duel["tableId"].as_str().unwrap();
+
+        // Non-seated player rejected
+        assert_eq!(
+            cm.call(&bob, &req("gameEmote", vec![json!(duel_gid), json!("hello")]), None).await,
+            Outcome::Result(json!(false))
+        );
+        // Arbitrary / unowned emote rejected
+        assert_eq!(
+            cm.call(&alice, &req("gameEmote", vec![json!(duel_gid), json!("not-a-sticker")]), None).await,
+            Outcome::Result(json!(false))
+        );
+        assert_eq!(
+            cm.call(&alice, &req("gameEmote", vec![json!(duel_gid), json!("owl-sleepy")]), None).await,
+            Outcome::Result(json!(false))
+        );
+        assert!(rx_a.try_recv().is_err() && rx_b.try_recv().is_err() && rx_c.try_recv().is_err());
+
+        // Carol watches duel_tid; Bob does not
+        let watch_res = lobby
+            .call(&carol, &req("roomWatchTable", vec![json!("s3"), json!("main"), json!(duel_tid), json!("")]))
+            .await;
+        assert_eq!(watch_res, Outcome::Result(json!(true)), "carol should be able to watch duel table");
+        while rx_c.try_recv().is_ok() {}
+
+        assert_eq!(
+            cm.call(&alice, &req("gameEmote", vec![json!(duel_gid), json!("hello")]), None).await,
+            Outcome::Result(json!(true))
+        );
+        let PushEvent::Event(ev_a) = rx_a.try_recv().expect("seated sender receives emote") else {
+            panic!("expected event for alice");
+        };
+        let PushEvent::Event(ev_c) = rx_c.try_recv().expect("watcher receives emote") else {
+            panic!("expected event for carol");
+        };
+        assert_eq!(ev_a["method"], "GAME_EMOTE");
+        assert_eq!(ev_a["data"]["emote"], "hello");
+        assert_eq!(ev_c["method"], "GAME_EMOTE");
+        assert!(rx_b.try_recv().is_err(), "uninvolved user must not receive GAME_EMOTE");
+
+        // Unlocked paid emote set succeeds
+        sqlx::query("INSERT INTO unlocks (user, kind, item, at) VALUES ('alice', 'emote', 'critters', 1)")
+            .execute(&cm.pool)
+            .await
+            .unwrap();
+        assert_eq!(
+            cm.call(&alice, &req("gameEmote", vec![json!(duel_gid), json!("owl-sleepy")]), None).await,
+            Outcome::Result(json!(true))
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

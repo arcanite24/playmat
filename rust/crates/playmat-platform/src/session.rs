@@ -28,7 +28,18 @@ const MAX_OPEN_REPORTS_PER_REPORTER: i64 = 10;
 const MAX_LOOKS: usize = 16;
 const FEEDBACK_PER_HOUR: usize = 5;
 const REGISTER_PER_HOUR: usize = 5;
+const RESET_EMAIL_PER_HOUR: usize = 5;
+const RESET_EMAIL_IP_PER_HOUR: usize = 10;
+const CLIENT_ERROR_PER_HOUR: usize = 30;
+const CLIENT_ERROR_MAX_BYTES: usize = 4096;
+const FEEDBACK_MAX_TITLE_BYTES: usize = 200;
+const FEEDBACK_MAX_KIND_BYTES: usize = 64;
+const FEEDBACK_MAX_BODY_BYTES: usize = 4096;
 const DELETE_TRIES_PER_HOUR: usize = 5;
+/// Free sleeves (Mage.Web.Client stores/decks.ts SLEEVE_COLORS, Support.java FREE_SLEEVES).
+const FREE_SLEEVES: &[&str] = &["#20302b", "#1f2a44", "#3b1f2b", "#4a2a17", "#2c2c2e", "#3e3a2a", "#24403f", "#5a2320"];
+/// Free playmat cloths (Mage.Web.Client match/playmats.ts FREE_CLOTHS, Support.java FREE_CLOTHS).
+const FREE_CLOTHS: &[&str] = &["green", "navy", "plum", "oxblood", "teal", "charcoal"];
 pub const MAX_MAINTENANCE_MINUTES: i64 = 24 * 60;
 const MAX_NOTICE_CHARS: usize = 300;
 const DEFAULT_SUPPORT_GOAL_CENTS: i64 = 4000;
@@ -749,8 +760,15 @@ impl SessionManager {
         true
     }
 
+    fn revoke_restore_tokens(&self, user: &str) {
+        let now = now_ms();
+        let mut live = self.live.lock().unwrap();
+        live.restore_tokens.retain(|_, (u, exp)| *exp > now && !u.eq_ignore_ascii_case(user));
+    }
+
     pub async fn set_locked(&self, user: &str, minutes: i64) -> bool {
-        let until = if minutes > 0 { now_ms() + minutes * 60_000 } else { 0 };
+        let now = now_ms();
+        let until = if minutes > 0 { now + minutes * 60_000 } else { 0 };
         self.live.lock().unwrap().locked_memory.insert(user.to_lowercase(), until);
         let ts = if until > 0 { Some(format_date(until)) } else { None };
         let _ = sqlx::query("UPDATE authorized_user SET lockedUntil = ? WHERE name = ?")
@@ -758,7 +776,8 @@ impl SessionManager {
             .bind(user)
             .execute(&self.accounts)
             .await;
-        if until > now_ms() {
+        if until > now {
+            self.revoke_restore_tokens(user);
             self.evict_user(user, 4000, "Account locked by staff");
         }
         true
@@ -773,6 +792,8 @@ impl SessionManager {
             .map(|r| r.rows_affected() > 0)
             .unwrap_or(false);
         if !active {
+            self.revoke_restore_tokens(user);
+            let _ = sqlx::query("DELETE FROM remembered_login WHERE name = ?").bind(user).execute(&self.accounts).await;
             self.evict_user(user, 4000, "Account deactivated by staff");
         }
         updated
@@ -892,8 +913,7 @@ impl SessionManager {
         // Session signed in via OIDC with the configured admin group gets owner role for the session's life
         let is_oidc_admin = {
             let live = self.live.lock().unwrap();
-            let sid =
-                caller.session_id.as_deref().or_else(|| live.by_connection.get(&caller.connection).map(String::as_str));
+            let sid = live.by_connection.get(&caller.connection).map(String::as_str).or(caller.session_id.as_deref());
             sid.and_then(|s| live.sessions.get(s)).is_some_and(|sess| sess.oidc_admin)
         };
         if is_oidc_admin {
@@ -968,7 +988,7 @@ impl SessionManager {
             "authRememberLogin" => self.rpc_auth_remember_login(caller, p).await,
             "authForgetLogin" => self.rpc_auth_forget_login(p).await,
             "authRegister" => self.rpc_auth_register(caller, p).await,
-            "authSendTokenToEmail" => self.rpc_auth_send_token_to_email(p).await,
+            "authSendTokenToEmail" => self.rpc_auth_send_token_to_email(caller, p).await,
             "authResetPassword" => self.rpc_auth_reset_password(p).await,
             "disconnectSession" | "playerLogout" => self.rpc_disconnect_session(caller, p),
             "oidcLogout" => self.rpc_oidc_logout(caller).await,
@@ -1093,7 +1113,7 @@ impl SessionManager {
     async fn rpc_connect_user(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let raw_name = p_str(params, 0).trim().to_string();
         let password = p_str(params, 1).to_string();
-        let client_sid = p_str(params, 2).trim().to_string();
+        let _client_sid = p_str(params, 2);
         let restore_id = p_str(params, 3).trim().to_string();
         let remember_token = p_str(params, 6).trim().to_string();
         let id_token_ref = p_str(params, 7).trim().to_string();
@@ -1185,9 +1205,17 @@ impl SessionManager {
             }
             canonical_name = Some(raw_name);
         }
-        let Some(canonical_name) = canonical_name else {
+        let Some(mut canonical_name) = canonical_name else {
             return Outcome::Result(Value::Bool(false));
         };
+        // Check account existence, active flag, and lock status across ALL login paths when accounts are enabled.
+        if self.config.accounts {
+            match self.check_account_login_allowed(&canonical_name, now).await {
+                Ok(db_name) => canonical_name = db_name,
+                Err(msg) if msg.is_empty() => return Outcome::Result(Value::Bool(false)),
+                Err(msg) => return Outcome::error(NOT_AUTHORIZED, msg),
+            }
+        }
         // Enforce allowlist mode for account logins (matching Java)
         if self.config.accounts
             && self.current_access_mode().await == "allowlist"
@@ -1203,8 +1231,7 @@ impl SessionManager {
             .execute(&self.accounts)
             .await;
 
-        let sid = if client_sid.is_empty() { uuid::Uuid::new_v4().to_string() } else { client_sid };
-        self.establish_session(caller, sid.clone(), canonical_name.clone(), false, self.config.accounts, now);
+        let sid = self.establish_session(caller, canonical_name.clone(), false, self.config.accounts, now);
         if !id_token_ref.is_empty() {
             self.bind_oidc_token_ref(&sid, &canonical_name, &id_token_ref, now).await;
         }
@@ -1213,7 +1240,7 @@ impl SessionManager {
 
     fn rpc_connect_admin(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let password = p_str(params, 0);
-        let client_sid = p_str(params, 1).trim().to_string();
+        let _client_sid = p_str(params, 1);
         if self.config.admin_password.is_empty() {
             return Outcome::Result(Value::Bool(false));
         }
@@ -1230,14 +1257,18 @@ impl SessionManager {
             return Outcome::Result(Value::Bool(false));
         }
         self.record_login_success(&ip_key, &ip_key);
-        let sid = if client_sid.is_empty() { uuid::Uuid::new_v4().to_string() } else { client_sid };
-        self.establish_session(caller, sid, "Admin".to_string(), true, false, now);
+        self.establish_session(caller, "Admin".to_string(), true, false, now);
         Outcome::Result(Value::Bool(true))
     }
 
-    fn establish_session(&self, caller: &Caller, sid: String, user_name: String, admin: bool, account: bool, now: i64) {
+    fn establish_session(&self, caller: &Caller, user_name: String, admin: bool, account: bool, now: i64) -> String {
         let mut live = self.live.lock().unwrap();
         let key = user_name.to_lowercase();
+        // Always generate a server-side UUID session ID so clients cannot collide with or overwrite live sessions.
+        let mut sid = uuid::Uuid::new_v4().to_string();
+        while live.sessions.contains_key(&sid) {
+            sid = uuid::Uuid::new_v4().to_string();
+        }
         // Evict any existing session for this user on another connection (CloseCode 4001)
         if let Some(old_sid) = live.by_user.remove(&key) {
             if let Some(old_sess) = live.sessions.remove(&old_sid) {
@@ -1275,8 +1306,11 @@ impl SessionManager {
         };
         live.by_user.insert(key, sid.clone());
         live.by_connection.insert(caller.connection, sid.clone());
-        live.sessions
-            .insert(sid, ActiveSession { info, restore_token, oidc_token: None, oidc_exp: 0, oidc_admin: false });
+        live.sessions.insert(
+            sid.clone(),
+            ActiveSession { info, restore_token, oidc_token: None, oidc_exp: 0, oidc_admin: false },
+        );
+        sid
     }
 
     async fn bind_oidc_token_ref(&self, sid: &str, account: &str, token_ref: &str, now: i64) {
@@ -1317,23 +1351,19 @@ impl SessionManager {
         }
     }
 
-    fn rpc_session_get_restore_token(&self, caller: &Caller, params: &[Value]) -> Outcome {
+    fn rpc_session_get_restore_token(&self, caller: &Caller, _params: &[Value]) -> Outcome {
         let live = self.live.lock().unwrap();
-        let sid = p_opt_str(params, 0)
-            .or_else(|| caller.session_id.clone())
-            .or_else(|| live.by_connection.get(&caller.connection).cloned());
-        if let Some(sess) = sid.and_then(|s| live.sessions.get(&s)) {
+        let sid = live.by_connection.get(&caller.connection);
+        if let Some(sess) = sid.and_then(|s| live.sessions.get(s)) {
             return Outcome::Result(Value::String(sess.restore_token.clone()));
         }
         Outcome::error(NOT_AUTHORIZED, "Log in before asking for a restore token")
     }
 
-    fn rpc_session_user_name(&self, caller: &Caller, params: &[Value]) -> Outcome {
+    fn rpc_session_user_name(&self, caller: &Caller, _params: &[Value]) -> Outcome {
         let live = self.live.lock().unwrap();
-        let sid = p_opt_str(params, 0)
-            .or_else(|| caller.session_id.clone())
-            .or_else(|| live.by_connection.get(&caller.connection).cloned());
-        if let Some(sess) = sid.and_then(|s| live.sessions.get(&s)) {
+        let sid = live.by_connection.get(&caller.connection);
+        if let Some(sess) = sid.and_then(|s| live.sessions.get(s)) {
             return Outcome::Result(Value::String(sess.info.user_name.clone()));
         }
         if let Some(user) = &caller.user {
@@ -1487,10 +1517,16 @@ impl SessionManager {
         Outcome::Result(Value::Bool(true))
     }
 
-    async fn rpc_auth_send_token_to_email(&self, params: &[Value]) -> Outcome {
+    async fn rpc_auth_send_token_to_email(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let email = p_str(params, 1).trim().to_string();
         if email.is_empty() {
             return Outcome::error(INVALID_PARAMS, "Email is required");
+        }
+        let now = now_ms();
+        let ip_ok = self.take_rate_slot(&format!("reset_ip:{}", caller.ip), now, RESET_EMAIL_IP_PER_HOUR);
+        let email_ok = self.take_rate_slot(&format!("reset_email:{}", email.to_lowercase()), now, RESET_EMAIL_PER_HOUR);
+        if !ip_ok || !email_ok {
+            return Outcome::error(RATE_LIMITED, "Too many reset requests. Try again later.");
         }
         if let Ok(Some(name)) = sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE email = ?")
             .bind(&email)
@@ -1568,7 +1604,8 @@ impl SessionManager {
         .bind(&account_name)
         .execute(&self.accounts)
         .await;
-        // Password change revokes remembered logins
+        // Password change revokes remembered logins and restore tokens
+        self.revoke_restore_tokens(&account_name);
         let _ = sqlx::query("DELETE FROM remembered_login WHERE name = ?")
             .bind(&account_name)
             .execute(&self.accounts)
@@ -1576,14 +1613,11 @@ impl SessionManager {
         Outcome::Result(Value::Bool(true))
     }
 
-    fn rpc_disconnect_session(&self, caller: &Caller, params: &[Value]) -> Outcome {
+    fn rpc_disconnect_session(&self, caller: &Caller, _params: &[Value]) -> Outcome {
         let mut live = self.live.lock().unwrap();
-        let sid = p_opt_str(params, 0)
-            .or_else(|| caller.session_id.clone())
-            .or_else(|| live.by_connection.get(&caller.connection).cloned());
+        let sid = live.by_connection.remove(&caller.connection);
         if let Some(sid) = sid {
             if let Some(sess) = live.sessions.remove(&sid) {
-                live.by_connection.remove(&sess.info.connection_id);
                 let key = sess.info.user_name.to_lowercase();
                 if live.by_user.get(&key).map(String::as_str) == Some(sid.as_str()) {
                     live.by_user.remove(&key);
@@ -1673,18 +1707,17 @@ impl SessionManager {
     }
 
     async fn rpc_send_feedback(&self, caller: &Caller, params: &[Value]) -> Outcome {
-        let user = self.session_user(caller).unwrap_or_else(|| p_str(params, 1).to_string());
-        if user.is_empty() {
+        let Some(user) = self.session_user(caller) else {
             return Outcome::error(NOT_AUTHORIZED, "Log in first");
-        }
+        };
         let now = now_ms();
         if !self.take_rate_slot(&format!("feedback:{}", user.to_lowercase()), now, FEEDBACK_PER_HOUR) {
             return Outcome::error(RATE_LIMITED, "Thanks! That's plenty for now. Try again in an hour.");
         }
-        let title = p_str(params, 2);
-        let kind = p_str(params, 3);
-        let message = p_str(params, 4);
-        let context = p_str(params, 5);
+        let title = truncate_utf8(p_str(params, 2), FEEDBACK_MAX_TITLE_BYTES);
+        let kind = truncate_utf8(p_str(params, 3), FEEDBACK_MAX_KIND_BYTES);
+        let message = truncate_utf8(p_str(params, 4), FEEDBACK_MAX_BODY_BYTES);
+        let context = truncate_utf8(p_str(params, 5), FEEDBACK_MAX_BODY_BYTES);
         let _ = sqlx::query(
             "INSERT INTO `admin_feedback` (`createdAt`, `userName`, `type`, `title`, `message`, `context`, `status`) \
              VALUES (?, ?, ?, ?, ?, ?, 'new')",
@@ -1980,18 +2013,26 @@ impl SessionManager {
         let Some(report) = params.first().and_then(Value::as_object) else {
             return Outcome::error(INVALID_PARAMS, "report object is required");
         };
-        let message = report.get("message").and_then(Value::as_str).unwrap_or("").trim();
+        let message =
+            truncate_utf8(report.get("message").and_then(Value::as_str).unwrap_or("").trim(), CLIENT_ERROR_MAX_BYTES);
         if message.is_empty() {
             return Outcome::Result(Value::Bool(false));
         }
-        let source = report.get("source").and_then(Value::as_str).unwrap_or("client");
-        let path = report.get("path").and_then(Value::as_str).unwrap_or("");
-        let stack = report.get("stack").and_then(Value::as_str).unwrap_or("");
-        let app_version = report.get("appVersion").and_then(Value::as_str).unwrap_or("");
-        let user_agent = report.get("userAgent").and_then(Value::as_str).unwrap_or("");
-        let context = report.get("context").and_then(Value::as_str).unwrap_or("");
-        let fp = sha256_hex(format!("{source}|{path}|{message}").as_bytes());
         let now = now_ms();
+        if !self.take_rate_slot(&format!("client_err:{}", caller.ip), now, CLIENT_ERROR_PER_HOUR) {
+            return Outcome::error(RATE_LIMITED, "Too many error reports from this address. Try again later.");
+        }
+        let source =
+            truncate_utf8(report.get("source").and_then(Value::as_str).unwrap_or("client"), CLIENT_ERROR_MAX_BYTES);
+        let path = truncate_utf8(report.get("path").and_then(Value::as_str).unwrap_or(""), CLIENT_ERROR_MAX_BYTES);
+        let stack = truncate_utf8(report.get("stack").and_then(Value::as_str).unwrap_or(""), CLIENT_ERROR_MAX_BYTES);
+        let app_version =
+            truncate_utf8(report.get("appVersion").and_then(Value::as_str).unwrap_or(""), CLIENT_ERROR_MAX_BYTES);
+        let user_agent =
+            truncate_utf8(report.get("userAgent").and_then(Value::as_str).unwrap_or(""), CLIENT_ERROR_MAX_BYTES);
+        let context =
+            truncate_utf8(report.get("context").and_then(Value::as_str).unwrap_or(""), CLIENT_ERROR_MAX_BYTES);
+        let fp = sha256_hex(format!("{source}|{path}|{message}").as_bytes());
         let last_user = self.session_user(caller);
 
         let existing: Option<(i64, bool)> =
@@ -2597,56 +2638,116 @@ impl SessionManager {
         let Some(client_secret) = &self.config.github_client_secret else {
             return Outcome::error(INVALID_PARAMS, "GitHub sign-in is not configured");
         };
-        let has_state = self
-            .live
-            .lock()
-            .unwrap()
-            .oauth_states
-            .get(state)
-            .is_some_and(|s| s.provider == "github" && now_ms() - s.created_at < CODE_TTL_MS);
-        if !has_state {
-            return Outcome::error(INVALID_PARAMS, "GitHub sign-in session expired. Try again.");
+        let now = now_ms();
+        enum GhSnap {
+            Cached { gh_id: i64, login: String, email: String, resume_secret: Option<String> },
+            Pending,
         }
-        // Exchange code with GitHub API
-        let client = reqwest::Client::new();
-        let tok_res = client
-            .post("https://github.com/login/oauth/access_token")
-            .header("Accept", "application/json")
-            .header("Content-Type", "application/x-www-form-urlencoded")
-            .body(format!(
-                "client_id={}&client_secret={}&code={}",
-                url_encode(client_id),
-                url_encode(client_secret),
-                url_encode(code)
-            ))
-            .send()
-            .await;
-        let Ok(resp) = tok_res else {
-            return Outcome::error(INTERNAL_ERROR, "Could not reach GitHub");
+        let snap = {
+            let live = self.live.lock().unwrap();
+            let Some(st) = live.oauth_states.get(state) else {
+                return Outcome::error(INVALID_PARAMS, "GitHub sign-in session expired. Try again.");
+            };
+            if st.provider != "github" || now - st.created_at >= CODE_TTL_MS {
+                return Outcome::error(INVALID_PARAMS, "GitHub sign-in session expired. Try again.");
+            }
+            if let Some(id_str) = &st.verified_id {
+                let Ok(gh_id) = id_str.parse::<i64>() else {
+                    return Outcome::error(INVALID_PARAMS, "GitHub sign-in session expired. Try again.");
+                };
+                GhSnap::Cached {
+                    gh_id,
+                    login: st.verified_login.clone().unwrap_or_default(),
+                    email: st.verified_email.clone().unwrap_or_default(),
+                    resume_secret: st.resume_secret.clone(),
+                }
+            } else {
+                GhSnap::Pending
+            }
         };
-        let tok_text = resp.text().await.unwrap_or_default();
-        let tok_json: Value = serde_json::from_str(&tok_text).unwrap_or(Value::Null);
-        let Some(access_token) = tok_json.get("access_token").and_then(Value::as_str) else {
-            return Outcome::error(INVALID_PARAMS, "GitHub authorization code rejected");
+        let (gh_id, login, email, resume_for_client) = match snap {
+            GhSnap::Cached { gh_id, login, email, resume_secret } => {
+                if let Some(expected_resume) = &resume_secret {
+                    if !ct_eq(expected_resume.as_bytes(), code.as_bytes()) {
+                        return Outcome::error(INVALID_PARAMS, "GitHub sign-in session expired. Try again.");
+                    }
+                }
+                (gh_id, login, email, resume_secret)
+            }
+            GhSnap::Pending => {
+                // Exchange code with GitHub API
+                let client = reqwest::Client::new();
+                let tok_res = client
+                    .post("https://github.com/login/oauth/access_token")
+                    .header("Accept", "application/json")
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .body(format!(
+                        "client_id={}&client_secret={}&code={}",
+                        url_encode(client_id),
+                        url_encode(client_secret),
+                        url_encode(code)
+                    ))
+                    .send()
+                    .await;
+                let Ok(resp) = tok_res else {
+                    return Outcome::error(INTERNAL_ERROR, "Could not reach GitHub");
+                };
+                let tok_text = resp.text().await.unwrap_or_default();
+                let tok_json: Value = serde_json::from_str(&tok_text).unwrap_or(Value::Null);
+                let Some(access_token) = tok_json.get("access_token").and_then(Value::as_str) else {
+                    self.live.lock().unwrap().oauth_states.remove(state);
+                    return Outcome::error(INVALID_PARAMS, "GitHub authorization code rejected");
+                };
+                let user_res = client
+                    .get("https://api.github.com/user")
+                    .header("User-Agent", "playmat-gateway")
+                    .bearer_auth(access_token)
+                    .send()
+                    .await;
+                let Ok(uresp) = user_res else {
+                    self.live.lock().unwrap().oauth_states.remove(state);
+                    return Outcome::error(INTERNAL_ERROR, "Could not fetch GitHub profile");
+                };
+                let profile_text = uresp.text().await.unwrap_or_default();
+                let profile: Value = serde_json::from_str(&profile_text).unwrap_or(Value::Null);
+                let gh_id = profile.get("id").and_then(Value::as_i64).unwrap_or(0);
+                let login = profile.get("login").and_then(Value::as_str).unwrap_or("").to_string();
+                let email = profile.get("email").and_then(Value::as_str).unwrap_or("").to_string();
+                if gh_id == 0 || login.is_empty() {
+                    self.live.lock().unwrap().oauth_states.remove(state);
+                    return Outcome::error(INVALID_PARAMS, "GitHub profile incomplete");
+                }
+                let resume = random_hex(16);
+                {
+                    let mut live = self.live.lock().unwrap();
+                    if let Some(st) = live.oauth_states.get_mut(state) {
+                        st.verified_id = Some(gh_id.to_string());
+                        st.verified_login = Some(login.clone());
+                        st.verified_email = Some(email.clone());
+                        st.resume_secret = Some(resume.clone());
+                    }
+                }
+                (gh_id, login, email, Some(resume))
+            }
         };
-        let user_res = client
-            .get("https://api.github.com/user")
-            .header("User-Agent", "playmat-gateway")
-            .bearer_auth(access_token)
-            .send()
-            .await;
-        let Ok(uresp) = user_res else {
-            return Outcome::error(INTERNAL_ERROR, "Could not fetch GitHub profile");
+        let mut outcome = self.finish_external_link("github", gh_id, &login, &email, chosen_name.as_deref()).await;
+        let consume_state = match &mut outcome {
+            Outcome::Result(Value::Object(map)) => {
+                if map.contains_key("userName") {
+                    true
+                } else {
+                    if let Some(resume) = resume_for_client {
+                        map.entry("resume").or_insert_with(|| json!(resume));
+                    }
+                    false
+                }
+            }
+            _ => true,
         };
-        let profile_text = uresp.text().await.unwrap_or_default();
-        let profile: Value = serde_json::from_str(&profile_text).unwrap_or(Value::Null);
-        let gh_id = profile.get("id").and_then(Value::as_i64).unwrap_or(0);
-        let login = profile.get("login").and_then(Value::as_str).unwrap_or("").to_string();
-        let email = profile.get("email").and_then(Value::as_str).unwrap_or("").to_string();
-        if gh_id == 0 || login.is_empty() {
-            return Outcome::error(INVALID_PARAMS, "GitHub profile incomplete");
+        if consume_state {
+            self.live.lock().unwrap().oauth_states.remove(state);
         }
-        self.finish_external_link("github", gh_id, &login, &email, chosen_name.as_deref()).await
+        outcome
     }
 
     fn oidc_discovery_url(&self) -> Option<String> {
@@ -3323,6 +3424,7 @@ impl SessionManager {
         email: &str,
         chosen_name: Option<&str>,
     ) -> Outcome {
+        let now = now_ms();
         let existing: Option<String> = if provider == "github" {
             sqlx::query_scalar("SELECT `account` FROM `github_link` WHERE `githubId` = ?")
                 .bind(gh_id)
@@ -3338,16 +3440,60 @@ impl SessionManager {
                 .ok()
                 .flatten()
         };
-        let account = if let Some(acc) = existing {
+        let existing_valid = if let Some(acc) = existing {
+            sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
+                .bind(&acc)
+                .fetch_optional(&self.accounts)
+                .await
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
+        let account = if let Some(acc) = existing_valid {
+            if let Err(msg) = self.check_account_login_allowed(&acc, now).await {
+                return Outcome::error(
+                    NOT_AUTHORIZED,
+                    if msg.is_empty() { "Account not available".into() } else { msg },
+                );
+            }
             acc
         } else if let Some(name) = chosen_name.filter(|s| !s.trim().is_empty()) {
             let name = name.trim().to_string();
+            if !self.is_valid_username(&name) {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    format!(
+                        "Name must be {} to {} letters, numbers, _ or -",
+                        self.config.min_user_name_length, self.config.max_user_name_length
+                    ),
+                );
+            }
+            if name.eq_ignore_ascii_case("Admin") {
+                return Outcome::error(INVALID_PARAMS, "That name is reserved. Choose another.");
+            }
+            let taken = sqlx::query_scalar::<_, String>("SELECT name FROM authorized_user WHERE name = ?")
+                .bind(&name)
+                .fetch_optional(&self.accounts)
+                .await
+                .ok()
+                .flatten()
+                .is_some();
+            if taken {
+                return Outcome::error(INVALID_PARAMS, "That name is taken. Choose another.");
+            }
+            let reg_open = self.setting_value("registration").await.unwrap_or_else(|| "open".into()) == "open";
+            let allowlist_mode = self.current_access_mode().await == "allowlist";
+            let is_owner = !self.config.owner.is_empty() && name.eq_ignore_ascii_case(&self.config.owner);
+            if (!reg_open || allowlist_mode) && !is_owner && !self.is_listed_name_or_email(&name, email).await {
+                return Outcome::error(NOT_AUTHORIZED, "Registration is restricted; an allowlist entry is required");
+            }
             let salt = random_bytes(16);
             let pw = random_hex(16);
             let digest = shiro_hash(&pw, &salt, SHIRO_ITERATIONS);
             let mail = if email.is_empty() { format!("{name}@oauth.local") } else { email.to_string() };
-            let _ = sqlx::query(
-                "INSERT OR IGNORE INTO authorized_user (name, password, salt, hashAlgorithm, hashIterations, email, active) \
+            if let Err(e) = sqlx::query(
+                "INSERT INTO authorized_user (name, password, salt, hashAlgorithm, hashIterations, email, active) \
                  VALUES (?, ?, ?, 'SHA-256', ?, ?, 1)",
             )
             .bind(&name)
@@ -3356,7 +3502,11 @@ impl SessionManager {
             .bind(SHIRO_ITERATIONS)
             .bind(&mail)
             .execute(&self.accounts)
-            .await;
+            .await
+            {
+                warn!("finish_external_link insert failed for {name}: {e}");
+                return Outcome::error(INVALID_PARAMS, "That user name or email is already registered");
+            }
             if provider == "github" {
                 let _ = sqlx::query(
                     "INSERT OR REPLACE INTO `github_link` (`githubId`, `login`, `account`, `linkedAt`) VALUES (?, ?, ?, ?)",
@@ -3364,7 +3514,7 @@ impl SessionManager {
                 .bind(gh_id)
                 .bind(login)
                 .bind(&name)
-                .bind(now_ms())
+                .bind(now)
                 .execute(&self.admin)
                 .await;
             } else {
@@ -3375,7 +3525,7 @@ impl SessionManager {
                 .bind(login)
                 .bind(email)
                 .bind(&name)
-                .bind(now_ms())
+                .bind(now)
                 .execute(&self.admin)
                 .await;
             }
@@ -3388,7 +3538,7 @@ impl SessionManager {
         let _ = sqlx::query("INSERT INTO remembered_login (tokenHash, name, lastUsed) VALUES (?, ?, ?)")
             .bind(&hash)
             .bind(&account)
-            .bind(now_ms())
+            .bind(now)
             .execute(&self.accounts)
             .await;
         Outcome::Result(json!({
@@ -3549,9 +3699,15 @@ impl SessionManager {
         let pattern = format!("%{search}%");
         let total: i64 = if search.is_empty() {
             sqlx::query_scalar("SELECT COUNT(*) FROM authorized_user").fetch_one(&self.accounts).await.unwrap_or(0)
-        } else {
+        } else if is_admin {
             sqlx::query_scalar("SELECT COUNT(*) FROM authorized_user WHERE LOWER(name) LIKE ? OR LOWER(email) LIKE ?")
                 .bind(&pattern)
+                .bind(&pattern)
+                .fetch_one(&self.accounts)
+                .await
+                .unwrap_or(0)
+        } else {
+            sqlx::query_scalar("SELECT COUNT(*) FROM authorized_user WHERE LOWER(name) LIKE ?")
                 .bind(&pattern)
                 .fetch_one(&self.accounts)
                 .await
@@ -3566,13 +3722,24 @@ impl SessionManager {
             .fetch_all(&self.accounts)
             .await
             .unwrap_or_default()
-        } else {
+        } else if is_admin {
             sqlx::query(
                 "SELECT name, email, active, lockedUntil, chatLockedUntil, lastConnection \
                  FROM authorized_user WHERE LOWER(name) LIKE ? OR LOWER(email) LIKE ? \
                  ORDER BY name LIMIT 50 OFFSET ?",
             )
             .bind(&pattern)
+            .bind(&pattern)
+            .bind(offset)
+            .fetch_all(&self.accounts)
+            .await
+            .unwrap_or_default()
+        } else {
+            sqlx::query(
+                "SELECT name, email, active, lockedUntil, chatLockedUntil, lastConnection \
+                 FROM authorized_user WHERE LOWER(name) LIKE ? \
+                 ORDER BY name LIMIT 50 OFFSET ?",
+            )
             .bind(&pattern)
             .bind(offset)
             .fetch_all(&self.accounts)
@@ -4150,13 +4317,46 @@ impl SessionManager {
         };
         let get =
             |k: &str| look.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
-        let sleeve = get("sleeve");
-        let cloth = get("cloth");
-        let avatar = get("avatar");
-        let frame = get("frame");
-        let title = get("title");
-        let flair = get("flair");
-        let pet = get("pet");
+        let mut owned: std::collections::HashSet<(String, String)> = std::collections::HashSet::new();
+        let perk_rows = sqlx::query("SELECT kind, item FROM perks WHERE account = ?")
+            .bind(&name)
+            .fetch_all(&self.support)
+            .await
+            .unwrap_or_default();
+        for row in perk_rows {
+            let kind: String = row.try_get(0).unwrap_or_default();
+            let item: String = row.try_get(1).unwrap_or_default();
+            if !kind.is_empty() && !item.is_empty() {
+                owned.insert((kind, item));
+            }
+        }
+        if let Some(career) = self.career_pool() {
+            let key = name.to_lowercase();
+            let unlock_rows = sqlx::query("SELECT kind, item FROM unlocks WHERE LOWER(user) = ?")
+                .bind(&key)
+                .fetch_all(&career)
+                .await
+                .unwrap_or_default();
+            for row in unlock_rows {
+                let kind: String = row.try_get(0).unwrap_or_default();
+                let item: String = row.try_get(1).unwrap_or_default();
+                if !kind.is_empty() && !item.is_empty() {
+                    owned.insert((kind, item));
+                }
+            }
+        }
+        let owned_item = |kind: &str, val: Option<String>| -> Option<String> {
+            val.filter(|s| owned.contains(&(kind.to_string(), s.clone())))
+        };
+        let sleeve = get("sleeve")
+            .filter(|s| FREE_SLEEVES.contains(&s.as_str()) || owned.contains(&("sleeve".to_string(), s.clone())));
+        let cloth = get("cloth")
+            .filter(|s| FREE_CLOTHS.contains(&s.as_str()) || owned.contains(&("playmat".to_string(), s.clone())));
+        let avatar = owned_item("avatar", get("avatar"));
+        let frame = owned_item("frame", get("frame"));
+        let title = owned_item("title", get("title"));
+        let flair = owned_item("flair", get("flair"));
+        let pet = owned_item("pet", get("pet"));
         let _ = sqlx::query(
             "INSERT OR REPLACE INTO looks (account, sleeve, cloth, avatar, frame, title, flair, pet, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -4667,6 +4867,36 @@ impl SessionManager {
         name.to_string()
     }
 
+    fn is_valid_username(&self, name: &str) -> bool {
+        name.len() >= self.config.min_user_name_length as usize
+            && name.len() <= self.config.max_user_name_length as usize
+            && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+    }
+
+    async fn check_account_login_allowed(&self, name: &str, now: i64) -> Result<String, String> {
+        let row = sqlx::query("SELECT name, active, lockedUntil FROM authorized_user WHERE name = ?")
+            .bind(name)
+            .fetch_optional(&self.accounts)
+            .await
+            .ok()
+            .flatten();
+        let Some(row) = row else {
+            return Err(String::new());
+        };
+        let canonical: String = row.try_get(0).unwrap_or_default();
+        let active: bool = row.try_get(1).unwrap_or(true);
+        let locked_str: Option<String> = row.try_get(2).ok().flatten();
+        if !active {
+            return Err("Account is deactivated".into());
+        }
+        let locked_in_mem =
+            self.live.lock().unwrap().locked_memory.get(&canonical.to_lowercase()).is_some_and(|&until| until > now);
+        if locked_in_mem || locked_str.as_deref().and_then(parse_date).is_some_and(|t| t > now) {
+            return Err("Account is temporarily locked".into());
+        }
+        Ok(canonical)
+    }
+
     async fn verify_password(&self, name: &str, password: &str, now: i64) -> Result<String, String> {
         let row = sqlx::query(
             "SELECT name, password, salt, hashAlgorithm, hashIterations, active, lockedUntil \
@@ -4690,7 +4920,9 @@ impl SessionManager {
         if !active {
             return Err("Account is deactivated".into());
         }
-        if locked_str.as_deref().and_then(parse_date).is_some_and(|t| t > now) {
+        let locked_in_mem =
+            self.live.lock().unwrap().locked_memory.get(&canonical.to_lowercase()).is_some_and(|&until| until > now);
+        if locked_in_mem || locked_str.as_deref().and_then(parse_date).is_some_and(|t| t > now) {
             return Err("Account is temporarily locked".into());
         }
         if shiro_verify(password, &stored_pw, &salt_b64, &algo, iters) {
@@ -5213,6 +5445,7 @@ impl SessionManager {
         // Cross-database cleanup across career.db, solo.db, ladder.db, user_stats.db, and web_presence.db
         self.delete_auxiliary_db_rows(&lc).await;
 
+        self.revoke_restore_tokens(name);
         self.evict_user(name, 4000, reason);
     }
 
@@ -5629,6 +5862,17 @@ pub fn hmac_sha256_hex(key: &[u8], msg: &[u8]) -> String {
     outer.update(opad);
     outer.update(inner_hash);
     hex_encode(&outer.finalize())
+}
+
+fn truncate_utf8(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
 }
 
 pub fn ct_eq(a: &[u8], b: &[u8]) -> bool {
@@ -7550,5 +7794,546 @@ mod tests {
         assert_eq!(mine["you"]["supporter"], json!(false));
         assert_eq!(mine["you"]["wall"], json!(false));
         assert_eq!(mine["you"]["notice"], json!(false));
+    }
+
+    #[tokio::test]
+    async fn github_finish_validates_name_policy_and_consumes_state() {
+        let cfg = ServerConfig {
+            accounts: true,
+            owner: "Owner".into(),
+            github_client_id: Some("gh-id".into()),
+            github_client_secret: Some("gh-secret".into()),
+            ..ServerConfig::default()
+        };
+        let mgr = SessionManager::in_memory(cfg).await.unwrap();
+        let (tx, _rx) = mpsc::unbounded_channel();
+        mgr.register_connection(1, "127.0.0.1", tx);
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req("authRegister", vec![json!(""), json!("Alice"), json!("password123"), json!("alice@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+
+        // Invalid username rejected
+        assert!(matches!(
+            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("bad name!")).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        // Admin reserved (case-insensitive) rejected
+        assert!(matches!(
+            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("admin")).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+        // Existing account rejected (case-insensitive)
+        assert!(matches!(
+            mgr.finish_external_link("github", 101, "octocat", "octo@example.com", Some("alice")).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+
+        // Closed registration rejects unallowlisted new account
+        mgr.set_setting_raw("registration", "closed", "Owner").await;
+        assert!(matches!(
+            mgr.finish_external_link("github", 102, "newbie", "newbie@example.com", Some("Newbie")).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        // Allowlisted new account succeeds
+        sqlx::query(
+            "INSERT INTO `allow_entry` (`name`, `email`, `note`, `addedBy`, `addedAt`) VALUES ('Newbie', NULL, 'ok', 'Owner', 1)",
+        )
+        .execute(&mgr.admin)
+        .await
+        .unwrap();
+        let Outcome::Result(created) =
+            mgr.finish_external_link("github", 102, "newbie", "newbie@example.com", Some("Newbie")).await
+        else {
+            panic!("expected allowlisted account creation");
+        };
+        assert_eq!(created["userName"], "Newbie");
+
+        // Consumed state is removed from oauth_states on rpc_github_finish completion
+        let state = "gh-state-consume".to_string();
+        mgr.live.lock().unwrap().oauth_states.insert(
+            state.clone(),
+            OAuthState {
+                provider: "github".into(),
+                created_at: now_ms(),
+                nonce: None,
+                resume_secret: Some("resume-ok".into()),
+                verified_id: Some("102".into()),
+                verified_login: Some("newbie".into()),
+                verified_email: Some("newbie@example.com".into()),
+                verified_email_verified: false,
+                verified_groups: Vec::new(),
+                verified_id_token: None,
+                verified_id_token_exp: 0,
+            },
+        );
+        let Outcome::Result(finished) =
+            mgr.call(&c1, &req("githubFinish", vec![json!(state), json!("resume-ok"), Value::Null])).await
+        else {
+            panic!("expected githubFinish success");
+        };
+        assert_eq!(finished["userName"], "Newbie");
+        assert!(!mgr.live.lock().unwrap().oauth_states.contains_key("gh-state-consume"));
+        // Replaying consumed state fails
+        assert!(matches!(
+            mgr.call(&c1, &req("githubFinish", vec![json!("gh-state-consume"), json!("resume-ok")])).await,
+            Outcome::Error { code: INVALID_PARAMS, .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn session_methods_bind_to_connection_and_generate_server_sid() {
+        let cfg = ServerConfig { accounts: true, admin_password: "secret".into(), ..ServerConfig::default() };
+        let mgr = SessionManager::in_memory(cfg).await.unwrap();
+        let (tx1, _rx1) = mpsc::unbounded_channel();
+        let (tx2, _rx2) = mpsc::unbounded_channel();
+        mgr.register_connection(1, "127.0.0.1", tx1);
+        mgr.register_connection(2, "127.0.0.2", tx2);
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        let c2 = Caller { ip: "127.0.0.2".into(), connection: 2, ..Caller::default() };
+
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req("authRegister", vec![json!(""), json!("Alice"), json!("password123"), json!("alice@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            mgr.call(
+                &c2,
+                &req("authRegister", vec![json!(""), json!("Bob"), json!("password123"), json!("bob@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+
+        // Client-supplied SID is ignored
+        assert_eq!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123"), json!("chosen-alice")])).await,
+            Outcome::Result(json!(true))
+        );
+        let alice_sid = mgr.live.lock().unwrap().by_connection.get(&1).cloned().unwrap();
+        assert_ne!(alice_sid, "chosen-alice");
+
+        // Second user attempting to reuse Alice's actual server SID cannot overwrite Alice's session
+        assert_eq!(
+            mgr.call(&c2, &req("connectUser", vec![json!("Bob"), json!("password123"), json!(alice_sid)])).await,
+            Outcome::Result(json!(true))
+        );
+        let bob_sid = mgr.live.lock().unwrap().by_connection.get(&2).cloned().unwrap();
+        assert_ne!(bob_sid, alice_sid);
+
+        // connectAdmin also ignores client-supplied SID
+        let (tx3, _rx3) = mpsc::unbounded_channel();
+        mgr.register_connection(3, "127.0.0.3", tx3);
+        let c3 = Caller { ip: "127.0.0.3".into(), connection: 3, ..Caller::default() };
+        assert_eq!(
+            mgr.call(&c3, &req("connectAdmin", vec![json!("secret"), json!(alice_sid)])).await,
+            Outcome::Result(json!(true))
+        );
+        let admin_sid = mgr.live.lock().unwrap().by_connection.get(&3).cloned().unwrap();
+        assert_ne!(admin_sid, alice_sid);
+
+        // sessionGetRestoreToken, sessionUserName, disconnectSession, playerLogout ignore params[0]
+        let Outcome::Result(Value::String(alice_tok)) =
+            mgr.call(&c1, &req("sessionGetRestoreToken", vec![json!(bob_sid)])).await
+        else {
+            panic!("expected alice restore token");
+        };
+        let Outcome::Result(Value::String(bob_tok)) =
+            mgr.call(&c2, &req("sessionGetRestoreToken", vec![json!(alice_sid)])).await
+        else {
+            panic!("expected bob restore token");
+        };
+        assert_ne!(alice_tok, bob_tok);
+        assert_eq!(mgr.call(&c2, &req("sessionUserName", vec![json!(alice_sid)])).await, Outcome::Result(json!("Bob")));
+        // Bob calling disconnectSession/playerLogout with Alice's SID logs out Bob only
+        assert_eq!(
+            mgr.call(&c2, &req("disconnectSession", vec![json!(alice_sid)])).await,
+            Outcome::Result(json!(true))
+        );
+        assert!(mgr.is_online("Alice"));
+        assert!(!mgr.is_online("Bob"));
+
+        assert_eq!(mgr.call(&c3, &req("playerLogout", vec![json!(alice_sid)])).await, Outcome::Result(json!(true)));
+        assert!(mgr.is_online("Alice"));
+        assert!(!mgr.live.lock().unwrap().by_connection.contains_key(&3));
+    }
+
+    #[tokio::test]
+    async fn connect_user_enforces_account_status_and_revokes_tokens() {
+        let cfg = ServerConfig { accounts: true, trusted_header: Some("X-User".into()), ..ServerConfig::default() };
+        let mgr = SessionManager::in_memory(cfg).await.unwrap();
+        let (tx1, _rx1) = mpsc::unbounded_channel();
+        mgr.register_connection(1, "127.0.0.1", tx1);
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req("authRegister", vec![json!(""), json!("Alice"), json!("password123"), json!("alice@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123")])).await,
+            Outcome::Result(json!(true))
+        );
+        let Outcome::Result(Value::String(restore)) = mgr.call(&c1, &req("sessionGetRestoreToken", vec![])).await
+        else {
+            panic!("expected restore");
+        };
+        let Outcome::Result(Value::String(remember)) = mgr.call(&c1, &req("authRememberLogin", vec![])).await else {
+            panic!("expected remember");
+        };
+
+        // Lock revokes restore token and blocks password, remember, restore, and SSO logins
+        mgr.set_locked("Alice", 30).await;
+        assert!(!mgr.live.lock().unwrap().restore_tokens.contains_key(&restore));
+        assert!(matches!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123")])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        assert!(matches!(
+            mgr.call(
+                &c1,
+                &req(
+                    "connectUser",
+                    vec![json!("Alice"), json!(""), json!(""), json!(""), json!(""), json!(""), json!(remember)]
+                ),
+            )
+            .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+        let sso =
+            Caller { ip: "127.0.0.1".into(), connection: 1, signed_on: Some("Alice".into()), ..Caller::default() };
+        assert!(matches!(
+            mgr.call(&sso, &req("connectUser", vec![json!("Alice")])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // Unlock, login again, then deactivate: revokes restore tokens and clears remembered_login
+        mgr.set_locked("Alice", 0).await;
+        assert_eq!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123")])).await,
+            Outcome::Result(json!(true))
+        );
+        let Outcome::Result(Value::String(restore2)) = mgr.call(&c1, &req("sessionGetRestoreToken", vec![])).await
+        else {
+            panic!("expected restore2");
+        };
+        mgr.set_active("Alice", false).await;
+        assert!(!mgr.live.lock().unwrap().restore_tokens.contains_key(&restore2));
+        let rem_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM remembered_login WHERE name = 'Alice'")
+            .fetch_one(&mgr.accounts)
+            .await
+            .unwrap();
+        assert_eq!(rem_count, 0);
+        assert!(matches!(
+            mgr.call(&sso, &req("connectUser", vec![json!("Alice")])).await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // Reactivate, get restore token, reset password -> revokes restore token
+        mgr.set_active("Alice", true).await;
+        assert_eq!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123")])).await,
+            Outcome::Result(json!(true))
+        );
+        let Outcome::Result(Value::String(restore3)) = mgr.call(&c1, &req("sessionGetRestoreToken", vec![])).await
+        else {
+            panic!("expected restore3");
+        };
+        assert_eq!(
+            mgr.call(&c1, &req("authSendTokenToEmail", vec![json!(""), json!("alice@example.com")])).await,
+            Outcome::Result(json!(true))
+        );
+        let code = mgr.live.lock().unwrap().reset_codes.get("alice@example.com").unwrap().code.clone();
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req(
+                    "authResetPassword",
+                    vec![json!(""), json!("alice@example.com"), json!(code), json!("newpassword123")]
+                ),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert!(!mgr.live.lock().unwrap().restore_tokens.contains_key(&restore3));
+
+        // Delete account revokes restore tokens
+        assert_eq!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("newpassword123")])).await,
+            Outcome::Result(json!(true))
+        );
+        let Outcome::Result(Value::String(restore4)) = mgr.call(&c1, &req("sessionGetRestoreToken", vec![])).await
+        else {
+            panic!("expected restore4");
+        };
+        mgr.delete_account_data("Alice", "gone").await;
+        assert!(!mgr.live.lock().unwrap().restore_tokens.contains_key(&restore4));
+    }
+
+    #[tokio::test]
+    async fn profile_set_look_validates_free_perks_and_career_unlocks() {
+        let mgr = SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
+        let career_pool = SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::query(
+            "CREATE TABLE unlocks (user TEXT NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL, at INTEGER NOT NULL)",
+        )
+        .execute(&career_pool)
+        .await
+        .unwrap();
+        sqlx::query("INSERT INTO unlocks (user, kind, item, at) VALUES ('alice', 'avatar', 'career-mage', 1)")
+            .execute(&career_pool)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO unlocks (user, kind, item, at) VALUES ('alice', 'title', 'champion', 1)")
+            .execute(&career_pool)
+            .await
+            .unwrap();
+        mgr.set_career(career_pool);
+
+        let (tx, _rx) = mpsc::unbounded_channel();
+        mgr.register_connection(1, "127.0.0.1", tx);
+        let c1 = Caller { ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        assert_eq!(
+            mgr.call(
+                &c1,
+                &req("authRegister", vec![json!(""), json!("Alice"), json!("password123"), json!("alice@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            mgr.call(&c1, &req("connectUser", vec![json!("Alice"), json!("password123")])).await,
+            Outcome::Result(json!(true))
+        );
+        sqlx::query("INSERT INTO perks (account, kind, item, granted_at, payment_id) VALUES ('Alice', 'playmat', 'patron', 1, 0)")
+            .execute(&mgr.support)
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO perks (account, kind, item, granted_at, payment_id) VALUES ('Alice', 'pet', 'party-corgi', 1, 0)")
+            .execute(&mgr.support)
+            .await
+            .unwrap();
+
+        let Outcome::Result(kept) = mgr
+            .call(
+                &c1,
+                &req(
+                    "profileSetLook",
+                    vec![json!({
+                        "sleeve": "#20302b",
+                        "cloth": "patron",
+                        "avatar": "career-mage",
+                        "frame": "unowned-frame",
+                        "title": "champion",
+                        "flair": "unowned-flair",
+                        "pet": "party-corgi"
+                    })],
+                ),
+            )
+            .await
+        else {
+            panic!("expected profileSetLook result");
+        };
+        assert_eq!(kept["sleeve"], "#20302b");
+        assert_eq!(kept["cloth"], "patron");
+        assert_eq!(kept["avatar"], "career-mage");
+        assert!(kept["frame"].is_null());
+        assert_eq!(kept["title"], "champion");
+        assert!(kept["flair"].is_null());
+        assert_eq!(kept["pet"], "party-corgi");
+
+        // Unowned sleeve/cloth are dropped; free cloth is kept
+        let Outcome::Result(kept2) = mgr
+            .call(
+                &c1,
+                &req("profileSetLook", vec![json!({"sleeve": "secret-sleeve", "cloth": "green", "pet": "stolen-pet"})]),
+            )
+            .await
+        else {
+            panic!("expected profileSetLook result");
+        };
+        assert!(kept2["sleeve"].is_null());
+        assert_eq!(kept2["cloth"], "green");
+        assert!(kept2["pet"].is_null());
+    }
+
+    #[tokio::test]
+    async fn rate_limits_auth_and_length_caps_on_email_error_and_feedback() {
+        let mgr = SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
+        let anon = Caller { ip: "10.0.0.1".into(), connection: 1, ..Caller::default() };
+
+        // sendFeedback rejects unauthenticated caller even if params[1] supplies a user name
+        assert!(matches!(
+            mgr.call(
+                &anon,
+                &req(
+                    "sendFeedback",
+                    vec![json!(""), json!("Spoofed"), json!("t"), json!("bug"), json!("m"), json!("c")]
+                )
+            )
+            .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // Authenticated sendFeedback truncates oversized fields
+        let (tx, _rx) = mpsc::unbounded_channel();
+        mgr.register_connection(2, "10.0.0.2", tx);
+        let c2 = Caller { ip: "10.0.0.2".into(), connection: 2, ..Caller::default() };
+        assert_eq!(
+            mgr.call(
+                &c2,
+                &req("authRegister", vec![json!(""), json!("Bob"), json!("password123"), json!("bob@example.com")]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        assert_eq!(
+            mgr.call(&c2, &req("connectUser", vec![json!("Bob"), json!("password123")])).await,
+            Outcome::Result(json!(true))
+        );
+        let huge = "x".repeat(8000);
+        assert_eq!(
+            mgr.call(
+                &c2,
+                &req("sendFeedback", vec![json!(""), json!("Bob"), json!(huge), json!(huge), json!(huge), json!(huge)])
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        let (t_len, k_len, m_len, ctx_len): (i64, i64, i64, i64) = sqlx::query_as(
+            "SELECT length(title), length(type), length(message), length(context) FROM admin_feedback LIMIT 1",
+        )
+        .fetch_one(&mgr.admin)
+        .await
+        .unwrap();
+        assert_eq!(t_len, FEEDBACK_MAX_TITLE_BYTES as i64);
+        assert_eq!(k_len, FEEDBACK_MAX_KIND_BYTES as i64);
+        assert_eq!(m_len, FEEDBACK_MAX_BODY_BYTES as i64);
+        assert_eq!(ctx_len, FEEDBACK_MAX_BODY_BYTES as i64);
+
+        // authSendTokenToEmail rate-limits per email and per IP
+        for _ in 0..RESET_EMAIL_PER_HOUR {
+            assert_eq!(
+                mgr.call(&anon, &req("authSendTokenToEmail", vec![json!(""), json!("bob@example.com")])).await,
+                Outcome::Result(json!(true))
+            );
+        }
+        assert!(matches!(
+            mgr.call(&anon, &req("authSendTokenToEmail", vec![json!(""), json!("bob@example.com")])).await,
+            Outcome::Error { code: RATE_LIMITED, .. }
+        ));
+        let other_ip = Caller { ip: "10.0.0.9".into(), connection: 9, ..Caller::default() };
+        assert!(matches!(
+            mgr.call(&other_ip, &req("authSendTokenToEmail", vec![json!(""), json!("bob@example.com")])).await,
+            Outcome::Error { code: RATE_LIMITED, .. }
+        ));
+        let ip_test = Caller { ip: "10.0.0.20".into(), connection: 20, ..Caller::default() };
+        for i in 0..RESET_EMAIL_IP_PER_HOUR {
+            assert_eq!(
+                mgr.call(&ip_test, &req("authSendTokenToEmail", vec![json!(""), json!(format!("u{i}@example.com"))]))
+                    .await,
+                Outcome::Result(json!(true))
+            );
+        }
+        assert!(matches!(
+            mgr.call(&ip_test, &req("authSendTokenToEmail", vec![json!(""), json!("extra@example.com")])).await,
+            Outcome::Error { code: RATE_LIMITED, .. }
+        ));
+
+        // clientReportError caps fields to 4 KB and rate-limits per IP
+        assert_eq!(
+            mgr.call(
+                &anon,
+                &req("clientReportError", vec![json!({"message": huge, "stack": huge, "context": huge, "path": huge})]),
+            )
+            .await,
+            Outcome::Result(json!(true))
+        );
+        let (msg_len, stack_len, ctx_len2): (i64, i64, i64) =
+            sqlx::query_as("SELECT length(message), length(stack), length(context) FROM admin_client_error LIMIT 1")
+                .fetch_one(&mgr.admin)
+                .await
+                .unwrap();
+        assert_eq!(msg_len, CLIENT_ERROR_MAX_BYTES as i64);
+        assert_eq!(stack_len, CLIENT_ERROR_MAX_BYTES as i64);
+        assert_eq!(ctx_len2, CLIENT_ERROR_MAX_BYTES as i64);
+        for _ in 1..CLIENT_ERROR_PER_HOUR {
+            assert_eq!(
+                mgr.call(&anon, &req("clientReportError", vec![json!({"message": "boom"})])).await,
+                Outcome::Result(json!(true))
+            );
+        }
+        assert!(matches!(
+            mgr.call(&anon, &req("clientReportError", vec![json!({"message": "boom"})])).await,
+            Outcome::Error { code: RATE_LIMITED, .. }
+        ));
+    }
+
+    #[tokio::test]
+    async fn admin_accounts_moderator_cannot_search_by_email() {
+        let mgr = SessionManager::in_memory(ServerConfig {
+            accounts: true,
+            owner: "Owner".into(),
+            ..ServerConfig::default()
+        })
+        .await
+        .unwrap();
+        let owner = Caller {
+            user: Some("Owner".into()),
+            account: true,
+            ip: "127.0.0.1".into(),
+            connection: 1,
+            ..Caller::default()
+        };
+        let mod_caller = Caller {
+            user: Some("Mod".into()),
+            account: true,
+            ip: "127.0.0.2".into(),
+            connection: 2,
+            ..Caller::default()
+        };
+        for (u, e) in [("Alice", "secret-domain@hidden.org"), ("Mod", "mod@example.com")] {
+            assert_eq!(
+                mgr.call(&owner, &req("authRegister", vec![json!(""), json!(u), json!("password123"), json!(e)])).await,
+                Outcome::Result(json!(true))
+            );
+        }
+        assert!(matches!(
+            mgr.call(&owner, &req("adminStaffGrant", vec![json!("Mod"), json!("moderator"), json!("help")])).await,
+            Outcome::Result(_)
+        ));
+        // Moderator searching by email gets 0 results; searching by name works
+        let Outcome::Result(mod_by_email) =
+            mgr.call(&mod_caller, &req("adminAccounts", vec![json!("hidden.org"), json!(0)])).await
+        else {
+            panic!("expected mod adminAccounts");
+        };
+        assert_eq!(mod_by_email["total"], 0);
+        let Outcome::Result(mod_by_name) =
+            mgr.call(&mod_caller, &req("adminAccounts", vec![json!("alice"), json!(0)])).await
+        else {
+            panic!("expected mod adminAccounts");
+        };
+        assert_eq!(mod_by_name["total"], 1);
+        // Admin searching by email finds Alice
+        let Outcome::Result(admin_by_email) =
+            mgr.call(&owner, &req("adminAccounts", vec![json!("hidden.org"), json!(0)])).await
+        else {
+            panic!("expected admin adminAccounts");
+        };
+        assert_eq!(admin_by_email["total"], 1);
     }
 }
