@@ -1,28 +1,23 @@
 name: Images
 
-# The deploy kit's two images (ops/web), built on GitHub's own amd64 and arm64 runners (no emulation) and pushed to
-# GHCR as one multi-arch image each:
-#   ghcr.io/arcanite24/playmat-server   Dockerfile.server (the XMage server, also the backup service)
-#   ghcr.io/arcanite24/playmat-web      Dockerfile.web (the web client served by Caddy)
+# The deploy kit's images (ops/web), built from cached native artifacts and packaged into slim runtime images
+# on GitHub's own arm64 runners and the multivac self-hosted amd64 runner (no emulation), pushed to GHCR as one
+# multi-arch image each:
+#   ghcr.io/arcanite24/playmat-server   Dockerfile.server.prebuilt (pure-Rust gateway + catalog.sqlite v5)
+#   ghcr.io/arcanite24/playmat-web      Dockerfile.web.prebuilt (alpine:3.21 + cached xcaddy + Vite dist + wasm-opt AI)
 #   ghcr.io/arcanite24/playmat-updater  Dockerfile.updater (the admin console's Update button, compose profile updater)
-#   ghcr.io/arcanite24/playmat          Dockerfile.allinone (single-container server + web for Unraid / Portainer / etc.)
+#   ghcr.io/arcanite24/playmat          Dockerfile.allinone (single-container pure-Rust server + web)
 # Tags: sha-<7> always; master for master's latest commit (Multivac follows it, ops/web/pull-images.ps1); for a
 # release, its tag (vX.Y.Z) and latest (not for a pre-release such as v1.2.0-rc.1).
 # deploy.yml calls this for a published release before it deploys. Each architecture is pushed by digest, then one
-# job joins them under the tags. Local builds (compose build:, ship-images.sh) don't need any of this.
+# job joins them under the tags. Unchanged images reuse their current master digest from GHCR.
 on:
   push:
     branches: [ "master" ]
     paths:
-      - "pom.xml"
-      - "Mage/**"
-      - "Mage.Common/**"
-      - "Mage.Sets/**"
-      - "Mage.Server/**"
-      - "Mage.Server.Plugins/**"
-      - "Mage.Plugins/**"
       - "Mage.Web.Client/**"
-      # the Rust gateway and AI bridge, built into the server image (exclude Mana@Home swarm/worker and RL scripts)
+      - "data/**"
+      # the Rust gateway and client WASM, built into the server/web images (exclude Mana@Home swarm/worker and RL scripts)
       - "rust/**"
       - "!rust/rl/**"
       - "!rust/tools/**"
@@ -37,7 +32,6 @@ on:
       - "ops/web/server-entrypoint.sh"
       - "ops/web/allinone-entrypoint.sh"
       - "ops/web/backup.sh"
-      - "ops/web/log4j-docker.properties"
       - "ops/web/updater/**"
       # the server image carries the compose kit the deploy runs (ops/web/deploy)
       - "ops/web/docker-compose.yml"
@@ -94,11 +88,16 @@ jobs:
       display_version: ${{ steps.meta.outputs.display_version }}
       tags: ${{ steps.meta.outputs.tags }}
       release: ${{ steps.meta.outputs.release }}
+      catalog_week: ${{ steps.meta.outputs.catalog_week }}
+      build_server: ${{ steps.changes.outputs.build_server }}
+      build_web: ${{ steps.changes.outputs.build_web }}
+      build_updater: ${{ steps.changes.outputs.build_updater }}
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ inputs.tag || github.sha }}
-          fetch-depth: 0
+          fetch-depth: 1
+          sparse-checkout: .github/workflows
       - id: meta
         name: Work out the version and tags
         env:
@@ -115,7 +114,7 @@ jobs:
             [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && tags="$tags latest"
           else
             version="sha-${sha::7}"
-            base=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
+            base=$(git ls-remote --tags --refs origin 'refs/tags/v[0-9]*.[0-9]*.[0-9]*' | awk '{print $2}' | sed 's|refs/tags/||' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)
             if [ -n "$base" ]; then
               display_version="${base}+${sha::7}"
             else
@@ -123,50 +122,295 @@ jobs:
             fi
             [ "$GITHUB_REF" = refs/heads/master ] && tags="$tags master"
           fi
+          catalog_week=$(date -u +%G-W%V)
           {
             echo "sha=$sha"
             echo "version=$version"
             echo "display_version=$display_version"
             echo "tags=$tags"
             echo "release=$([ -n "$TAG" ] && echo true || echo false)"
+            echo "catalog_week=$catalog_week"
           } >> "$GITHUB_OUTPUT"
-          echo "Building $sha as $display_version (tag $version), tagged: $tags"
+          echo "Building $sha as $display_version (tag $version), tagged: $tags (catalog week $catalog_week)"
+      - id: changes
+        name: Detect which images changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          TAG: ${{ inputs.tag }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ steps.meta.outputs.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess, sys
 
-  build:
-    name: ${{ matrix.image }} (${{ matrix.arch }})
+          def emit(s, w, u, reason):
+              print(f"build_server={s} build_web={w} build_updater={u} ({reason})")
+              with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
+                  fh.write(f"build_server={'true' if s else 'false'}\n")
+                  fh.write(f"build_web={'true' if w else 'false'}\n")
+                  fh.write(f"build_updater={'true' if u else 'false'}\n")
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          tag = os.environ.get("TAG", "")
+          before = os.environ.get("BEFORE", "")
+          sha = os.environ.get("SHA", "")
+          repo = os.environ["GITHUB_REPOSITORY"]
+
+          if tag or event_name != "push" or not before or set(before) == {"0"}:
+              emit(True, True, True, "release, dispatch, or missing before SHA")
+              sys.exit(0)
+
+          try:
+              out = subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/compare/{before}...{sha}", "--jq", ".files[].filename"],
+                  text=True,
+              )
+              files = [line.strip() for line in out.splitlines() if line.strip()]
+          except Exception as exc:
+              print(f"compare API failed ({exc}); building all images")
+              emit(True, True, True, "compare failed")
+              sys.exit(0)
+
+          if not files or len(files) >= 300:
+              emit(True, True, True, f"{len(files)} changed files")
+              sys.exit(0)
+
+          server_re = re.compile(
+              r"^(rust/(?!rl/|tools/|crates/(playmat-swarm|playmat-swarm-proto|playmat-worker|playmat-worker-wasm|playmat-browser-ai-wasm)/)"
+              r"|data/"
+              r"|ops/web/(Dockerfile\.server|server-entrypoint\.sh|backup\.sh|docker-compose|imgcache\.conf\.template)"
+              r"|\.github/workflows/images\.yml)"
+          )
+          web_re = re.compile(
+              r"^(Mage\.Web\.Client/"
+              r"|rust/(Cargo\.(toml|lock)|crates/(playmat-browser-ai-wasm|playmat-ai|playmat-engine|playmat-host|playmat-infer)/)"
+              r"|ops/web/(Dockerfile\.web|Caddyfile|sites-.*\.caddy)"
+              r"|\.github/workflows/images\.yml)"
+          )
+          updater_re = re.compile(
+              r"^(ops/web/(Dockerfile\.updater|updater/)|\.github/workflows/images\.yml)"
+          )
+
+          b_server = any(server_re.search(f) for f in files)
+          b_web = any(web_re.search(f) for f in files)
+          b_updater = any(updater_re.search(f) for f in files)
+          if not (b_server or b_web or b_updater):
+              emit(True, True, True, "no image pattern matched; building all")
+          else:
+              emit(b_server, b_web, b_updater, f"{len(files)} changed file(s)")
+          PY
+
+  catalog:
+    name: Catalog SQLite v5
     needs: meta
-    runs-on: ${{ matrix.runner }}
-    # the server image compiles every card (Mage.Sets) from a cold Maven cache
-    timeout-minutes: 150
-    strategy:
-      fail-fast: true
-      matrix:
-        image: [ server, web, updater ]
-        arch: [ amd64, arm64 ]
-        include:
-          - arch: amd64
-            runner: ubuntu-24.04
-          - arch: arm64
-            runner: ubuntu-24.04-arm
-          # the server's build stage is gigabytes of sources and class files that change with every commit: cache only
-          # the image's own layers (the JRE and its packages). The web build caches npm ci too.
-          - image: server
-            cache-mode: min
-          - image: web
-            cache-mode: min
-          - image: updater
-            cache-mode: max
+    if: needs.meta.outputs.build_server == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
-      # with .git: the server image reads the commit it reports in /healthz and the admin console from it
       - uses: actions/checkout@v5
         with:
           ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/
+            !/rust/crates/playmat-engine/shadow/
+            !/rust/crates/playmat-engine/shadow-decks/
+            !/rust/crates/playmat-engine/exported/
+            !/rust/crates/playmat-engine/probe-decks/
+            !/rust/crates/playmat-engine/views/
+            !/rust/rl/
+            !/rust/tools/
+            !/rust/upstream/
+            /data/
+      - id: catalog-cache
+        name: Restore cached catalog.sqlite v5
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/catalog
+          key: catalog-sqlite-v5-${{ needs.meta.outputs.catalog_week }}-${{ hashFiles('rust/crates/playmat-engine/cards/cards.json', 'data/**', 'rust/crates/playmat-catalog-build/**') }}
+      - name: Install Rust toolchain
+        if: steps.catalog-cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@1.94.0
+      - name: Cache Cargo artifacts
+        if: steps.catalog-cache.outputs.cache-hit != 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "rust -> target"
+          key: catalog-build-v2
+          cache-all-crates: true
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') }}
+      - name: Build playmat-catalog-build
+        if: steps.catalog-cache.outputs.cache-hit != 'true'
+        working-directory: rust
+        env:
+          CARGO_BUILD_JOBS: 4
+        run: cargo build --release --locked -p playmat-catalog-build --bin playmat-catalog-build
+      - name: Download Scryfall bulk JSON and build catalog.sqlite v5
+        if: steps.catalog-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          UA="PlaymatCatalogBuild/1.0 (+https://github.com/arcanite24/playmat)"
+          META=$(curl -fsSL -A "$UA" "https://api.scryfall.com/bulk-data/default_cards")
+          JSONL_URL=$(printf '%s' "$META" | jq -r '.jsonl_download_uri // empty')
+          JSON_URL=$(printf '%s' "$META" | jq -r '.download_uri // empty')
+          if [ -n "$JSONL_URL" ]; then
+            curl -fsSL -A "$UA" "$JSONL_URL" -o /tmp/scryfall.jsonl.gz
+            python3 -c '
+          import gzip
+          with gzip.open("/tmp/scryfall.jsonl.gz", "rb") as src, open("/tmp/scryfall.json", "wb") as dst:
+              dst.write(b"[\n")
+              first = True
+              for line in src:
+                  s = line.strip()
+                  if not s:
+                      continue
+                  if not first:
+                      dst.write(b",\n")
+                  dst.write(s)
+                  first = False
+              dst.write(b"\n]\n")
+          '
+            rm -f /tmp/scryfall.jsonl.gz
+          elif [ -n "$JSON_URL" ]; then
+            curl -fsSL -A "$UA" "$JSON_URL" -o /tmp/scryfall.json
+          else
+            echo "::error::Scryfall bulk-data response has neither jsonl_download_uri nor download_uri" >&2
+            exit 1
+          fi
+          ./rust/target/release/playmat-catalog-build \
+            --scryfall /tmp/scryfall.json \
+            --cards rust/crates/playmat-engine/cards/cards.json \
+            --data data \
+            --out /tmp/catalog.sqlite
+          rm -f /tmp/scryfall.json
+          ls -lh /tmp/catalog.sqlite
+      - name: Verify catalog.sqlite v5 counts
+        if: steps.catalog-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          for check in \
+            "printings:50000" \
+            "cards:50000" \
+            "sets:500" \
+            "booster_sets:500" \
+            "formats:1" \
+            "cubes:1" \
+            "enums:1" \
+            "results:1"
+          do
+            tbl=${check%%:*}
+            min=${check#*:}
+            cnt=$(sqlite3 /tmp/catalog.sqlite "SELECT count(*) FROM ${tbl};")
+            echo "${tbl}: ${cnt} (min ${min})"
+            [ "$cnt" -ge "$min" ] || { echo "::error::table ${tbl} count ${cnt} below ${min}"; exit 1; }
+          done
+          boosters=$(sqlite3 /tmp/catalog.sqlite "SELECT count(*) FROM booster_sets WHERE has_boosters=1;")
+          echo "booster_sets(has_boosters=1): ${boosters}"
+          [ "$boosters" -gt 100 ] || { echo "::error::has_boosters count ${boosters} too low"; exit 1; }
+          fdn=$(sqlite3 /tmp/catalog.sqlite "SELECT count(*) FROM booster_sets WHERE code='FDN';")
+          echo "FDN present: ${fdn}"
+          [ "$fdn" -eq 1 ] || { echo "::error::FDN missing from booster_sets"; exit 1; }
+          mkdir -p .ci-cache/catalog
+          gzip -6 -c /tmp/catalog.sqlite > .ci-cache/catalog/catalog.sqlite.gz
+          rm -f /tmp/catalog.sqlite
+          ls -lh .ci-cache/catalog/catalog.sqlite.gz
+
+  wasm-ai:
+    name: WASM AI (self-hosted)
+    needs: meta
+    if: needs.meta.outputs.build_web == 'true'
+    runs-on: [self-hosted, linux, x64, multivac]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/
+            !/rust/crates/playmat-engine/shadow/
+            !/rust/crates/playmat-engine/shadow-decks/
+            !/rust/crates/playmat-engine/exported/
+            !/rust/crates/playmat-engine/probe-decks/
+            !/rust/crates/playmat-engine/views/
+            !/rust/rl/
+            !/rust/tools/
+            !/rust/upstream/
+      - id: wasm-cache
+        name: Restore cached WASM AI
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/wasm
+          key: wasm-ai-v2-${{ hashFiles('rust/Cargo.toml', 'rust/Cargo.lock', 'rust/crates/playmat-browser-ai-wasm/**', 'rust/crates/playmat-ai/**', 'rust/crates/playmat-engine/**', 'rust/crates/playmat-host/**', 'rust/crates/playmat-infer/**') }}
+      - name: Install Rust toolchain (wasm32)
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        uses: dtolnay/rust-toolchain@1.94.0
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Build playmat-browser-ai-wasm
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        working-directory: rust
+        env:
+          CARGO_TARGET_DIR: /runner-toolcache/playmat-wasm-target
+          CARGO_BUILD_JOBS: 8
+          CARGO_INCREMENTAL: 1
+          RUSTFLAGS: "-C target-feature=+simd128"
+        run: cargo build --release --locked -p playmat-browser-ai-wasm --target wasm32-unknown-unknown
+      - name: Optimize and store WASM output
+        if: steps.wasm-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .ci-cache/wasm
+          raw=/runner-toolcache/playmat-wasm-target/wasm32-unknown-unknown/release/playmat_browser_ai_wasm.wasm
+          out=.ci-cache/wasm/playmat_browser_ai.wasm
+          echo "WASM raw size: $(stat -c %s "$raw") bytes"
+          if wasm-opt -O2 \
+              --enable-simd \
+              --enable-bulk-memory \
+              --enable-nontrapping-float-to-int \
+              --enable-sign-ext \
+              --enable-mutable-globals \
+              --enable-reference-types \
+              --enable-multivalue \
+              -o "$out" "$raw"; then
+            echo "WASM optimized size: $(stat -c %s "$out") bytes"
+          else
+            echo "::warning::wasm-opt failed; falling back to raw WASM output"
+            cp "$raw" "$out"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-ai
+          path: .ci-cache/wasm/playmat_browser_ai.wasm
+          if-no-files-found: error
+          retention-days: 1
+
+  web-assets:
+    name: Web static + WASM
+    needs: [ meta, wasm-ai ]
+    if: needs.meta.outputs.build_web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /Mage.Web.Client/
+            !/Mage.Web.Client/android/
+            !/Mage.Web.Client/art/
+            !/Mage.Web.Client/e2e/
+            !/Mage.Web.Client/docs/
       - name: Release notes for the web client
-        if: matrix.image == 'web' && needs.meta.outputs.release == 'true'
+        if: needs.meta.outputs.release == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.meta.outputs.version }}
-        # the client build turns this into /release-notes.json, its "What's new" dialog (Mage.Web.Client/scripts/release-notes-plugin.ts)
         run: |
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body > Mage.Web.Client/release-notes.md; then
             echo "release notes: $(wc -l < Mage.Web.Client/release-notes.md) lines"
@@ -174,55 +418,162 @@ jobs:
             echo "::warning::no GitHub release named $TAG: the web client ships without release notes"
             rm -f Mage.Web.Client/release-notes.md
           fi
-      - name: Add swap for Rust build
-        if: matrix.image == 'web' || matrix.image == 'server'
+      - uses: actions/download-artifact@v4
+        with:
+          name: wasm-ai
+          path: .ci-cache/wasm
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: Mage.Web.Client/package-lock.json
+      - name: Install npm dependencies
+        working-directory: Mage.Web.Client
+        run: npm ci
+      - name: Build web client
+        working-directory: Mage.Web.Client
+        env:
+          VITE_IMAGE_PROXY: /img
+          VITE_SAME_ORIGIN_WS: "true"
+          VITE_APP_NAME: ${{ vars.APP_NAME || 'Playmat' }}
+          VITE_APP_VERSION: ${{ needs.meta.outputs.display_version }}
+          VITE_APP_COMMIT: ${{ needs.meta.outputs.sha }}
+          RELEASE_NOTES_URL: ${{ needs.meta.outputs.release == 'true' && format('{0}/{1}/releases/tag/{2}', github.server_url, github.repository, needs.meta.outputs.version) || '' }}
+        run: npm run build
+      - name: Stage web assets
+        run: |
+          mkdir -p web-assets-out
+          cp -r Mage.Web.Client/dist web-assets-out/dist
+          cp .ci-cache/wasm/playmat_browser_ai.wasm web-assets-out/playmat_browser_ai.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-assets
+          path: web-assets-out
+          if-no-files-found: error
+          retention-days: 1
+
+  build-server:
+    name: server (${{ matrix.arch }})
+    needs: [ meta, catalog ]
+    if: needs.meta.outputs.build_server == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: [self-hosted, linux, x64, multivac]
+            is_self_hosted: true
+            jobs: 8
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            is_self_hosted: false
+            jobs: 4
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/
+            !/rust/crates/playmat-engine/shadow/
+            !/rust/crates/playmat-engine/shadow-decks/
+            !/rust/crates/playmat-engine/exported/
+            !/rust/crates/playmat-engine/probe-decks/
+            !/rust/crates/playmat-engine/views/
+            !/rust/rl/
+            !/rust/tools/
+            !/rust/upstream/
+            /data/
+            /ops/web/
+      - name: Add swap and install lld
+        if: ${{ !matrix.is_self_hosted }}
         run: |
           sudo fallocate -l 8G /swapfile-rust
           sudo chmod 600 /swapfile-rust
           sudo mkswap /swapfile-rust
           sudo swapon /swapfile-rust
+          sudo apt-get update -qq && sudo apt-get install -y -qq lld
           free -h
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@1.94.0
+      - name: Setup sccache
+        if: ${{ !matrix.is_self_hosted }}
+        uses: mozilla-actions/sccache-action@v0.0.11
+      - name: Cache Cargo artifacts
+        if: ${{ !matrix.is_self_hosted }}
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "rust -> target"
+          key: server-cargo-${{ matrix.arch }}
+          cache-targets: false
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/master' || startsWith(github.ref, 'refs/tags/') }}
+      - name: Build playmat-gateway
+        working-directory: rust
+        env:
+          CARGO_BUILD_JOBS: ${{ matrix.jobs }}
+          RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
+          CARGO_TARGET_DIR: ${{ matrix.is_self_hosted && '/runner-toolcache/playmat-server-target' || 'target' }}
+          USE_SCCACHE: ${{ !matrix.is_self_hosted && '1' || '0' }}
+          CARGO_INCREMENTAL: ${{ matrix.is_self_hosted && '1' || '0' }}
+        run: |
+          if [ "$USE_SCCACHE" = "1" ]; then
+            export RUSTC_WRAPPER=sccache
+            export SCCACHE_GHA_ENABLED=true
+          fi
+          cargo build --release --locked -p playmat-gateway --bin playmat-gateway
+      - name: Show sccache stats
+        if: ${{ !matrix.is_self_hosted }}
+        run: sccache --show-stats
+      - name: Restore catalog.sqlite v5
+        uses: actions/cache/restore@v4
+        with:
+          path: .ci-cache/catalog
+          key: catalog-sqlite-v5-${{ needs.meta.outputs.catalog_week }}-${{ hashFiles('rust/crates/playmat-engine/cards/cards.json', 'data/**', 'rust/crates/playmat-catalog-build/**') }}
+          fail-on-cache-miss: true
+      - name: Stage build context
+        env:
+          SHA: ${{ needs.meta.outputs.sha }}
+          BIN_PATH: ${{ matrix.is_self_hosted && '/runner-toolcache/playmat-server-target/release/playmat-gateway' || 'rust/target/release/playmat-gateway' }}
+        run: |
+          set -euo pipefail
+          rm -rf build-ctx
+          mkdir -p build-ctx/cards-prebuilt build-ctx/data build-ctx/ops/web
+          cp "$BIN_PATH" build-ctx/playmat-gateway
+          gunzip -c .ci-cache/catalog/catalog.sqlite.gz > build-ctx/cards-prebuilt/catalog.sqlite
+          date -u +%Y%m%dT%H%M%S%N > build-ctx/.build-id
+          printf '%s\n' "$SHA" > build-ctx/.commit
+          cp -r data/career data/formats data/boosters data/cubes data/ladder data/league build-ctx/data/
+          cp ops/web/server-entrypoint.sh ops/web/backup.sh \
+            ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml \
+            ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template \
+            build-ctx/ops/web/
+          sed -i 's/\r$//' build-ctx/ops/web/server-entrypoint.sh build-ctx/ops/web/backup.sh
+          chmod 755 build-ctx/playmat-gateway build-ctx/ops/web/server-entrypoint.sh build-ctx/ops/web/backup.sh
       - id: args
         name: Build arguments
         env:
-          IMAGE: ${{ matrix.image }}
-          SHA: ${{ needs.meta.outputs.sha }}
           VERSION: ${{ needs.meta.outputs.version }}
-          DISPLAY_VERSION: ${{ needs.meta.outputs.display_version }}
           RELEASE: ${{ needs.meta.outputs.release }}
-          APP_NAME: ${{ vars.APP_NAME || 'Playmat' }}
         run: |
           {
             echo "args<<EOF"
-            # Dockerfile.web: the version and commit the app shows (About, Settings, footer), the product name, and the
-            # release page its "What's new" dialog links
-            if [ "$IMAGE" = web ]; then
-              echo "VITE_APP_VERSION=$DISPLAY_VERSION"
-              echo "VITE_APP_COMMIT=$SHA"
-              echo "VITE_APP_NAME=$APP_NAME"
-              if [ "$RELEASE" = true ]; then echo "RELEASE_NOTES_URL=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION"; fi
-            fi
-            # Dockerfile.server: what this image is and what it follows, for the admin console's update check
-            if [ "$IMAGE" = server ]; then
-              echo "PLAYMAT_VERSION=$VERSION"
-              if [ "$RELEASE" = true ]; then echo "PLAYMAT_CHANNEL=release"
-              elif [ "$GITHUB_REF" = refs/heads/master ]; then echo "PLAYMAT_CHANNEL=master"; fi
-              echo "PLAYMAT_IMAGES=$REGISTRY/playmat"
-              echo "PLAYMAT_REPO=$GITHUB_REPOSITORY"
-            fi
-            # Dockerfile.updater: its tag, and the only images it pulls
-            if [ "$IMAGE" = updater ]; then
-              echo "PLAYMAT_VERSION=$VERSION"
-              echo "PLAYMAT_IMAGES=$REGISTRY/playmat"
-            fi
+            echo "PLAYMAT_VERSION=$VERSION"
+            if [ "$RELEASE" = true ]; then echo "PLAYMAT_CHANNEL=release"
+            elif [ "$GITHUB_REF" = refs/heads/master ]; then echo "PLAYMAT_CHANNEL=master"; fi
+            echo "PLAYMAT_IMAGES=$REGISTRY/playmat"
+            echo "PLAYMAT_REPO=$GITHUB_REPOSITORY"
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - id: labels
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/playmat-${{ matrix.image }}
+          images: ${{ env.REGISTRY }}/playmat-server
           labels: |
-            org.opencontainers.image.title=playmat-${{ matrix.image }}
+            org.opencontainers.image.title=playmat-server
             org.opencontainers.image.version=${{ needs.meta.outputs.display_version }}
             org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
@@ -237,17 +588,100 @@ jobs:
         name: Build and push by digest
         uses: docker/build-push-action@v6
         with:
-          context: .
-          file: ops/web/Dockerfile.${{ matrix.image }}
+          context: build-ctx
+          file: ops/web/Dockerfile.server.prebuilt
           platforms: linux/${{ matrix.arch }}
           build-args: ${{ steps.args.outputs.args }}
           labels: ${{ steps.labels.outputs.labels }}
-          # one plain image per architecture; the merge job lists them under the tags
           provenance: false
           sbom: false
-          outputs: type=image,name=${{ env.REGISTRY }}/playmat-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
-          cache-to: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }},mode=${{ matrix.cache-mode }}
+          outputs: type=image,name=${{ env.REGISTRY }}/playmat-server,push-by-digest=true,name-canonical=true,push=true
+          cache-from: ${{ !matrix.is_self_hosted && format('type=gha,scope=server-rt-v2-{0}', matrix.arch) || '' }}
+          cache-to: ${{ !matrix.is_self_hosted && format('type=gha,scope=server-rt-v2-{0},mode=max', matrix.arch) || '' }}
+      - name: Keep the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          rm -rf digests
+          mkdir -p digests
+          touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-server-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  build-web:
+    name: web (${{ matrix.arch }})
+    needs: [ meta, web-assets ]
+    if: needs.meta.outputs.build_web == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout: ops/web
+      - id: caddy-cache
+        name: Restore cached xcaddy binary
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/caddy
+          key: xcaddy-2.11.7-5625512f-${{ matrix.arch }}
+      - name: Build xcaddy binary
+        if: steps.caddy-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p .ci-cache/caddy
+          docker run --rm -e CGO_ENABLED=0 -v "$PWD/.ci-cache/caddy:/out" caddy:2.11.7-builder-alpine \
+            sh -c "xcaddy build --with github.com/mholt/caddy-ratelimit@5625512f24f6f59d6f64fb3aafe5eecff0b286db --output /out/caddy"
+      - uses: actions/download-artifact@v5
+        with:
+          name: web-assets
+          path: build-ctx
+      - name: Stage Caddy configs
+        run: |
+          cp .ci-cache/caddy/caddy build-ctx/caddy
+          chmod 755 build-ctx/caddy
+          cp ops/web/Caddyfile ops/web/sites-https.caddy ops/web/sites-external.caddy ops/web/sites-external-host.caddy build-ctx/
+      - id: labels
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/playmat-web
+          labels: |
+            org.opencontainers.image.title=playmat-web
+            org.opencontainers.image.version=${{ needs.meta.outputs.display_version }}
+            org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        name: Build and push by digest
+        uses: docker/build-push-action@v6
+        with:
+          context: build-ctx
+          file: ops/web/Dockerfile.web.prebuilt
+          platforms: linux/${{ matrix.arch }}
+          labels: ${{ steps.labels.outputs.labels }}
+          provenance: false
+          sbom: false
+          outputs: type=image,name=${{ env.REGISTRY }}/playmat-web,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=web-rt-v2-${{ matrix.arch }}
+          cache-to: type=gha,scope=web-rt-v2-${{ matrix.arch }},mode=max
       - name: Keep the digest
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
@@ -256,14 +690,93 @@ jobs:
           touch "digests/${DIGEST#sha256:}"
       - uses: actions/upload-artifact@v4
         with:
-          name: digests-${{ matrix.image }}-${{ matrix.arch }}
+          name: digests-web-${{ matrix.arch }}
+          path: digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  build-updater:
+    name: updater (${{ matrix.arch }})
+    needs: meta
+    if: needs.meta.outputs.build_updater == 'true'
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout: ops/web
+      - name: Stage build context
+        run: |
+          mkdir -p build-ctx/ops/web/updater
+          cp ops/web/updater/playmat-updater build-ctx/ops/web/updater/playmat-updater
+      - id: args
+        name: Build arguments
+        env:
+          VERSION: ${{ needs.meta.outputs.version }}
+        run: |
+          {
+            echo "args<<EOF"
+            echo "PLAYMAT_VERSION=$VERSION"
+            echo "PLAYMAT_IMAGES=$REGISTRY/playmat"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+      - id: labels
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/playmat-updater
+          labels: |
+            org.opencontainers.image.title=playmat-updater
+            org.opencontainers.image.version=${{ needs.meta.outputs.display_version }}
+            org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.licenses=MIT
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - id: build
+        name: Build and push by digest
+        uses: docker/build-push-action@v6
+        with:
+          context: build-ctx
+          file: ops/web/Dockerfile.updater
+          platforms: linux/${{ matrix.arch }}
+          build-args: ${{ steps.args.outputs.args }}
+          labels: ${{ steps.labels.outputs.labels }}
+          provenance: false
+          sbom: false
+          outputs: type=image,name=${{ env.REGISTRY }}/playmat-updater,push-by-digest=true,name-canonical=true,push=true
+          cache-from: type=gha,scope=updater-${{ matrix.arch }}
+          cache-to: type=gha,scope=updater-${{ matrix.arch }},mode=max
+      - name: Keep the digest
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p digests
+          touch "digests/${DIGEST#sha256:}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digests-updater-${{ matrix.arch }}
           path: digests/*
           if-no-files-found: error
           retention-days: 1
 
   merge:
     name: Tag the multi-arch images
-    needs: [ meta, build ]
+    needs: [ meta, build-server, build-web, build-updater ]
+    if: always() && needs.meta.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ needs.meta.outputs.version }}
@@ -272,6 +785,8 @@ jobs:
       updater-image: ${{ steps.merge.outputs.updater }}
     steps:
       - uses: actions/download-artifact@v5
+        if: needs.meta.outputs.build_server == 'true' || needs.meta.outputs.build_web == 'true' || needs.meta.outputs.build_updater == 'true'
+        continue-on-error: true
         with:
           path: digests
           pattern: digests-*
@@ -293,37 +808,50 @@ jobs:
           {
             echo "### Images $DISPLAY_VERSION"
             echo
-            echo "| Image | Tags | Digest |"
-            echo "|---|---|---|"
+            echo "| Image | Tags | Digest | Mode |"
+            echo "|---|---|---|---|"
           } >> "$GITHUB_STEP_SUMMARY"
           for image in server web updater; do
             repo=$REGISTRY/playmat-$image
             args=()
             for tag in $TAGS; do args+=(-t "$repo:$tag"); done
-            # one per architecture, as the build jobs pushed them
             sources=()
-            for file in digests/digests-"$image"-*/*; do sources+=("$repo@sha256:$(basename "$file")"); done
-            # GHCR links the package to the repository through the index's source annotation
-            docker buildx imagetools create "${args[@]}" \
-              --annotation "index:org.opencontainers.image.source=$SOURCE" \
-              --annotation "index:org.opencontainers.image.revision=$SHA" \
-              --annotation "index:org.opencontainers.image.version=$DISPLAY_VERSION" \
-              --annotation "index:org.opencontainers.image.licenses=MIT" \
-              "${sources[@]}"
+            for file in digests/digests-"$image"-*/*; do
+              [ -e "$file" ] && sources+=("$repo@sha256:$(basename "$file")")
+            done
+            if [ "${#sources[@]}" -gt 0 ]; then
+              docker buildx imagetools create "${args[@]}" \
+                --annotation "index:org.opencontainers.image.source=$SOURCE" \
+                --annotation "index:org.opencontainers.image.revision=$SHA" \
+                --annotation "index:org.opencontainers.image.version=$DISPLAY_VERSION" \
+                --annotation "index:org.opencontainers.image.licenses=MIT" \
+                "${sources[@]}"
+              mode="rebuilt"
+            else
+              docker buildx imagetools create "${args[@]}" "$repo:master"
+              mode="reused master"
+            fi
             digest=$(docker buildx imagetools inspect "$repo:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
             docker buildx imagetools inspect "$repo:$VERSION"
             echo "$image=$repo:$VERSION@$digest" >> "$GITHUB_OUTPUT"
-            echo "| \`$repo\` | ${TAGS// /, } | \`$digest\` |" >> "$GITHUB_STEP_SUMMARY"
+            echo "| \`$repo\` | ${TAGS// /, } | \`$digest\` | $mode |" >> "$GITHUB_STEP_SUMMARY"
           done
 
   allinone:
     name: All-in-one image (amd64 + arm64)
     needs: [ meta, merge ]
+    if: always() && needs.merge.result == 'success' && (needs.meta.outputs.build_server == 'true' || needs.meta.outputs.build_web == 'true')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
           ref: ${{ needs.meta.outputs.sha }}
+          fetch-depth: 1
+          sparse-checkout: ops/web
+      - name: Stage build context
+        run: |
+          mkdir -p build-ctx/ops/web
+          cp ops/web/Caddyfile.allinone ops/web/allinone-entrypoint.sh build-ctx/ops/web/
       - id: tags
         name: Resolve image tags
         env:
@@ -347,7 +875,7 @@ jobs:
         name: Build and push ghcr.io/arcanite24/playmat
         uses: docker/build-push-action@v6
         with:
-          context: .
+          context: build-ctx
           file: ops/web/Dockerfile.allinone
           platforms: linux/amd64,linux/arm64
           push: true

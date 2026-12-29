@@ -271,8 +271,98 @@ pub struct TableRules {
     pub global_emblems: Vec<String>,
 }
 
-/// A side's edge: its life set, then a life bonus, extra cards, permanents and an emblem (`CareerSetup.edge`), and
-/// the timed twists it holds (`CareerTimedTwists`)
+/// A token spawned by a Career raid boss phase twist (`twists.phases[].tokens[]`)
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct TokenSetup {
+    pub name: String,
+    pub power: i32,
+    pub toughness: i32,
+    pub colors: String,
+    pub count: usize,
+    pub abilities: Vec<String>,
+}
+
+impl TokenSetup {
+    fn of(v: &Value) -> Option<TokenSetup> {
+        let name = v["name"].as_str()?.trim().to_string();
+        if name.is_empty() {
+            return None;
+        }
+        Some(TokenSetup {
+            name,
+            power: v["power"].as_i64().unwrap_or(1) as i32,
+            toughness: v["toughness"].as_i64().unwrap_or(1) as i32,
+            colors: v["colors"].as_str().unwrap_or("").to_string(),
+            count: v["count"].as_u64().unwrap_or(1).max(1) as usize,
+            abilities: v["abilities"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+                .unwrap_or_default(),
+        })
+    }
+
+    fn json(&self) -> Value {
+        json!({
+            "name": self.name,
+            "power": self.power,
+            "toughness": self.toughness,
+            "colors": self.colors,
+            "count": self.count,
+            "abilities": self.abilities,
+        })
+    }
+
+    fn engine(&self) -> (playmat_engine::card::TokenDef, usize) {
+        use playmat_engine::card::{AbilityDef, Color, TokenDef};
+        let mut colors = Vec::new();
+        for ch in self.colors.chars() {
+            let c = match ch.to_ascii_uppercase() {
+                'W' => Some(Color::W),
+                'U' => Some(Color::U),
+                'B' => Some(Color::B),
+                'R' => Some(Color::R),
+                'G' => Some(Color::G),
+                _ => None,
+            };
+            if let Some(c) = c {
+                if !colors.contains(&c) {
+                    colors.push(c);
+                }
+            }
+        }
+        let mut abilities = Vec::new();
+        for kw in &self.abilities {
+            match kw.trim().to_ascii_lowercase().as_str() {
+                "flying" => abilities.push(AbilityDef::FlyingAbility),
+                "haste" => abilities.push(AbilityDef::HasteAbility),
+                "deathtouch" => abilities.push(AbilityDef::DeathtouchAbility),
+                "trample" => abilities.push(AbilityDef::TrampleAbility),
+                "lifelink" => abilities.push(AbilityDef::LifelinkAbility),
+                "vigilance" => abilities.push(AbilityDef::VigilanceAbility),
+                "menace" => abilities.push(AbilityDef::MenaceAbility),
+                "reach" => abilities.push(AbilityDef::ReachAbility),
+                "first strike" | "firststrike" => abilities.push(AbilityDef::FirstStrikeAbility),
+                "double strike" | "doublestrike" => abilities.push(AbilityDef::DoubleStrikeAbility),
+                "unblockable" | "cant be blocked" => abilities.push(AbilityDef::CantBeBlockedSourceAbility),
+                _ => {}
+            }
+        }
+        let tok = TokenDef {
+            name: self.name.clone(),
+            types: vec![CardType::Creature],
+            colors,
+            subtypes: vec![self.name.clone()],
+            power: self.power,
+            toughness: self.toughness,
+            abilities,
+            ..Default::default()
+        };
+        (tok, self.count)
+    }
+}
+
+/// A side's edge: its life set, then a life bonus, extra cards, permanents, tokens and an emblem (`CareerSetup.edge`),
+/// and the timed twists it holds (`CareerTimedTwists`)
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Edge {
     pub life: Option<i32>,
@@ -280,6 +370,8 @@ pub struct Edge {
     pub cards: u32,
     /// each permanent's card name, and whether it enters tapped
     pub permanents: Vec<(String, bool)>,
+    /// tokens created when this edge applies (e.g. Raid Boss phase reinforcements)
+    pub tokens: Vec<TokenSetup>,
     /// the card whose abilities the side gets as an emblem (`EmblemOfCard`)
     pub emblem: Option<String>,
     /// the log line after the player's name (" starts with an edge: 25 life.")
@@ -755,14 +847,42 @@ impl Edge {
                     .collect()
             })
             .unwrap_or_default();
+        let tokens = v["tokens"].as_array().map(|a| a.iter().filter_map(TokenSetup::of).collect()).unwrap_or_default();
+        let mut timed: Vec<Timed> =
+            v["timed"].as_array().map(|a| a.iter().filter_map(Timed::of).collect()).unwrap_or_default();
+        if let Some(phases) = v["phases"].as_array() {
+            for ph in phases {
+                let Some(at_life) = ph["atLife"].as_i64().map(|n| n as i32) else { continue };
+                let ph_tokens: Vec<TokenSetup> =
+                    ph["tokens"].as_array().map(|a| a.iter().filter_map(TokenSetup::of).collect()).unwrap_or_default();
+                let draw = ph["draw"].as_u64().unwrap_or(0) as u32;
+                let gain_life = ph["gainLife"].as_i64().unwrap_or(0) as i32;
+                let message = ph["say"].as_str().map(String::from);
+                let rule = message.clone().unwrap_or_else(|| format!("At {at_life} life or less, phase triggers."));
+                let then = (!ph_tokens.is_empty() || draw > 0)
+                    .then(|| Box::new(Edge { cards: draw, tokens: ph_tokens, ..Default::default() }));
+                timed.push(Timed {
+                    when: "life".to_string(),
+                    turn: None,
+                    life: Some(at_life),
+                    card: None,
+                    who: "opponent".to_string(),
+                    rule,
+                    message,
+                    gain_life,
+                    then,
+                });
+            }
+        }
         Some(Edge {
             life: v["life"].as_i64().map(|n| n as i32),
             life_bonus: v["lifeBonus"].as_i64().unwrap_or(0) as i32,
             cards: v["cards"].as_u64().unwrap_or(0) as u32,
             permanents,
+            tokens,
             emblem: v["emblem"].as_str().map(String::from),
             log: v["log"].as_str().map(String::from),
-            timed: v["timed"].as_array().map(|a| a.iter().filter_map(Timed::of).collect()).unwrap_or_default(),
+            timed,
         })
     }
 
@@ -771,6 +891,9 @@ impl Edge {
         let mut v = json!({"lifeBonus": self.life_bonus, "cards": self.cards, "permanents": permanents});
         if let Some(life) = self.life {
             v["life"] = json!(life);
+        }
+        if !self.tokens.is_empty() {
+            v["tokens"] = Value::Array(self.tokens.iter().map(TokenSetup::json).collect());
         }
         if let Some(emblem) = &self.emblem {
             v["emblem"] = json!(emblem);
@@ -792,6 +915,7 @@ impl Edge {
             life_bonus: self.life_bonus,
             cards: self.cards,
             permanents: self.permanents.iter().filter_map(|(n, t)| Some((db.get(n)?, *t))).collect(),
+            tokens: self.tokens.iter().map(TokenSetup::engine).collect(),
             emblem: self.emblem.as_ref().and_then(|n| db.get(n)),
             log: self.log.clone(),
         }
@@ -1006,6 +1130,8 @@ pub struct Start {
     /// the game's lines (`HOST_TURN`): at each turn's start, what a save of it needs (Java asks for them at solo
     /// tables)
     pub lines: bool,
+    /// allow cards present in `cards.json` that are not yet listed in `verified.txt` (used in standalone zero-Java mode)
+    pub allow_unverified: bool,
 }
 
 impl Start {
@@ -1025,6 +1151,8 @@ impl Start {
 pub struct Prelude {
     pub start: Box<Start>,
     pub calls: Vec<(Seat, Call)>,
+    /// recorded AI decisions so replaying a prelude skips re-running AI searches
+    pub ai_answers: Vec<Answer>,
     /// the turn it carries on from: once the calls are played, the game goes live at that turn's first priority
     pub turn: u32,
 }
@@ -1124,16 +1252,34 @@ impl HostedGame {
         if !start.seats.iter().any(|s| s.human) {
             return Err("nobody to play the game for".into());
         }
+        let mut missing = Vec::new();
+        let mut seen_missing = std::collections::HashSet::new();
         for s in start.seats.iter().chain(start.prelude.iter().flat_map(|p| p.start.seats.iter())) {
             for c in s.deck.iter().chain(s.commanders.iter()).chain(s.sideboard.iter()) {
                 if db.get(c).is_none() {
-                    return Err(format!("card not in the engine: {c}"));
+                    if seen_missing.insert(c.as_str()) {
+                        missing.push(c.clone());
+                    }
+                    continue;
                 }
                 // a card the engine has but that isn't checked against Java yet keeps the game on Java
-                if !playmat_engine::is_verified(c) {
+                // unless standalone mode explicitly allows unverified translated cards
+                if !playmat_engine::is_verified(c) && !start.allow_unverified {
                     return Err(format!("card not verified: {c}"));
                 }
             }
+        }
+        if !missing.is_empty() {
+            if missing.len() == 1 {
+                return Err(format!("card not yet implemented in Playmat: {}", missing[0]));
+            }
+            const MAX_LISTED: usize = 12;
+            let summary = if missing.len() > MAX_LISTED {
+                format!("{}, and {} more", missing[..MAX_LISTED].join(", "), missing.len() - MAX_LISTED)
+            } else {
+                missing.join(", ")
+            };
+            return Err(format!("cards not yet implemented in Playmat: {summary}"));
         }
         if let Some(p) = &start.prelude {
             let same = p.start.seats.len() == start.seats.len()
@@ -1246,6 +1392,8 @@ struct Player {
     /// trigger orders the player set (`TRIGGER_AUTO_ORDER_*`): triggers by rule text (with their source's name)
     order_first: Vec<String>,
     order_last: Vec<String>,
+    /// last-seen trigger rule text by ephemeral trigger UUID, so replayed `TRIGGER_AUTO_ORDER_ABILITY_*` works outside a prompt
+    trigger_rule_by_uuid: HashMap<String, String>,
     /// the game before the mana the player made at priority since they last did anything else, for "Undo tap"
     /// (`PlayerImpl.storedBookmark`)
     undo_point: Option<Game>,
@@ -1260,9 +1408,44 @@ struct Player {
     user_data: Value,
 }
 
+/// Per-decision wall-clock budget (ms) for live interactive games (`drop_stale == true`).
+/// Override with `PLAYMAT_LIVE_AI_TIME_MS` (`0` disables).
+fn live_ai_time_ms(n_seats: usize, skill: Option<u32>) -> u32 {
+    if let Ok(raw) = std::env::var("PLAYMAT_LIVE_AI_TIME_MS") {
+        if let Ok(val) = raw.trim().parse::<u32>() {
+            return val;
+        }
+    }
+    let base = if n_seats > 2 { 900 } else { 1500 };
+    match skill.unwrap_or(6) {
+        0..=1 => 0,
+        2..=3 => base * 50 / 100,
+        4..=5 => base * 75 / 100,
+        _ => base,
+    }
+}
+
+/// Hard wall-clock cap (ms) for AI thinking across a consecutive stretch without a human prompt (matches Java's 60s
+/// cap). Override with `PLAYMAT_AI_MAX_THINK_MS` (always clamped to 60_000 ms).
+fn live_ai_max_stretch_ms() -> u64 {
+    std::env::var("PLAYMAT_AI_MAX_THINK_MS")
+        .ok()
+        .and_then(|v| v.trim().parse::<u64>().ok())
+        .filter(|&v| v > 0)
+        .unwrap_or(55_000)
+        .min(60_000)
+}
+
+/// Per-turn wall-clock cap (ms) for an AI turn in live interactive games.
+fn live_ai_max_turn_ms(n_seats: usize) -> u64 {
+    let default_ms = if n_seats > 2 { 15_000 } else { 45_000 };
+    default_ms.min(live_ai_max_stretch_ms())
+}
+
 /// A prelude being played: its calls left, and the turn the game goes live at
 struct Replaying {
     calls: std::collections::VecDeque<(Seat, Call)>,
+    ai_answers: std::collections::VecDeque<Answer>,
     turn: u32,
     /// the live game's start: its timer, settings and drop of late answers, taken on when it goes live
     live: Box<Start>,
@@ -1326,6 +1509,13 @@ struct Host {
     hints_given: u32,
     /// the Career table's setup, played after the mulligans
     setup: Option<CareerSetup>,
+    /// whether setup life overrides / bonuses have already been applied before starting-player choice
+    setup_life_applied: bool,
+    /// live AI thinking caps: when the current AI-only stretch started, when the current turn's AI thinking started,
+    /// and when the last periodic progress view update was emitted
+    ai_stretch_started: Option<Instant>,
+    ai_turn_started: Option<(u32, Instant)>,
+    ai_last_update: Option<Instant>,
     /// the AI's personality: the seed of its dice (the first game's, so a carried-on game rolls them again the same),
     /// the turn it last leaned on, and the answers it gives in the AI's place
     lean_seed: i64,
@@ -1343,6 +1533,7 @@ struct Host {
     /// the line so far, for `HOST_TURN`: its first start, and every call since by seat (the first start's ids)
     line_start: Option<Value>,
     line_calls: Vec<(Seat, Call)>,
+    line_ai_answers: Vec<Answer>,
     /// this game's player ids, and the line's first game's, to write calls in the line's ids
     players: Vec<String>,
     line_players: Vec<String>,
@@ -1443,6 +1634,7 @@ impl Host {
                     auto_answers: Vec::new(),
                     order_first: Vec::new(),
                     order_last: Vec::new(),
+                    trigger_rule_by_uuid: HashMap::new(),
                     undo_point: None,
                     just_played: None,
                     permission_requests_allowed: true,
@@ -1508,7 +1700,19 @@ impl Host {
                     continue;
                 }
             }
-            ai_seats[seat_idx] = first.rules.ai_config();
+            let mut seat_cfg = first.rules.ai_config();
+            if start.drop_stale {
+                if let Some(cfg) = seat_cfg.as_mut() {
+                    if cfg.time_ms == 0 {
+                        cfg.time_ms = live_ai_time_ms(n_seats, first.rules.ai_skill);
+                    }
+                    if n_seats > 2 {
+                        cfg.extra_turns = 0;
+                        cfg.budget = cfg.budget.min(1200);
+                    }
+                }
+            }
+            ai_seats[seat_idx] = seat_cfg;
         }
         let record = start.record.as_ref().and_then(|path| match crate::record::Recorder::create(path, &start) {
             Ok(r) => Some(r),
@@ -1530,8 +1734,9 @@ impl Host {
                 // the calls as this game's players: the line's player ids are this game's seats'
                 let calls: std::collections::VecDeque<(Seat, Call)> =
                     p.calls.iter().map(|(s, c)| (*s, rename(c, &line_players, &players))).collect();
+                let ai_answers: std::collections::VecDeque<Answer> = p.ai_answers.iter().cloned().collect();
                 let live = Box::new(Start { prelude: None, ..start.clone() });
-                (Some(Replaying { calls, turn: p.turn, live }), p.calls.clone())
+                (Some(Replaying { calls, ai_answers, turn: p.turn, live }), p.calls.clone())
             }
             None => (None, Vec::new()),
         };
@@ -1577,6 +1782,10 @@ impl Host {
             hints_left: start.rules.hints_left,
             hints_given: 0,
             setup: first.rules.setup.clone(),
+            setup_life_applied: false,
+            ai_stretch_started: None,
+            ai_turn_started: None,
+            ai_last_update: None,
             lean_seed: first.seed,
             leaned_turn: 0,
             lean_queue: std::collections::VecDeque::new(),
@@ -1589,6 +1798,7 @@ impl Host {
             replaying,
             line_start,
             line_calls,
+            line_ai_answers: Vec::new(),
             players,
             line_players,
             turn_seen: 0,
@@ -2451,12 +2661,19 @@ impl Host {
         }
         let Some(data) = data.and_then(Value::as_str) else { return };
         let rule = if action.starts_with("TRIGGER_AUTO_ORDER_ABILITY_") {
-            match self.seats[seat].ids.answer(&self.game, data) {
-                Some(Answer::Trigger(i)) => match self.open_triggers.get(i) {
-                    Some(r) => r.clone(),
+            let resolved = match self.seats[seat].ids.answer(&self.game, data) {
+                Some(Answer::Trigger(i)) => self.open_triggers.get(i).cloned(),
+                _ => None,
+            };
+            match resolved {
+                Some(r) => {
+                    self.seats[seat].trigger_rule_by_uuid.insert(data.to_string(), r.clone());
+                    r
+                }
+                None => match self.seats[seat].trigger_rule_by_uuid.get(data).cloned() {
+                    Some(r) => r,
                     None => return,
                 },
-                _ => return,
             }
         } else {
             data.to_string()
@@ -2531,7 +2748,10 @@ impl Host {
         }
         let calls: Vec<Value> =
             self.line_calls.iter().map(|(s, c)| json!({"seat": s, "call": crate::record::call_json(c)})).collect();
-        let line = json!({"start": start, "calls": calls, "turn": self.game.turn});
+        let mut line = json!({"start": start, "calls": calls, "turn": self.game.turn});
+        if !self.line_ai_answers.is_empty() {
+            line["aiAnswers"] = Value::Array(self.line_ai_answers.iter().map(crate::record::answer_json).collect());
+        }
         let data = json!({"turn": self.game.turn, "activePlayerId": active.and_then(|s| self.players.get(s)),
             "line": line});
         self.send(None, "HOST_TURN", &self.game_id.clone(), data);
@@ -2754,6 +2974,7 @@ impl Host {
             return self.finish();
         }
         let n = self.seats.len();
+        self.apply_setup_life();
         let is_puzzle = self.setup.as_ref().and_then(|s| s.puzzle.as_ref()).is_some();
         let first = if let Some(pz) = self.setup.as_ref().and_then(|s| s.puzzle.as_ref()) {
             let human = self.humans().first().copied().unwrap_or(0);
@@ -2866,6 +3087,31 @@ impl Host {
     }
 
     /// A Career table's edges, puzzle/trial position, Horde, Archenemy, or Two-Headed Giant setup (`CareerSetup.apply`)
+    /// Applies Career setup starting life overrides/bonuses before starting-player selection and mulligans so
+    /// Raid Boss life totals (e.g. 120 life) display correctly immediately on game start.
+    fn apply_setup_life(&mut self) {
+        if self.setup_life_applied {
+            return;
+        }
+        let Some(setup) = self.setup.as_ref() else { return };
+        if setup.puzzle.is_some() {
+            return;
+        }
+        let human = self.humans().first().copied().unwrap_or(0);
+        for seat in 0..self.seats.len() {
+            let edge = if seat == human { &setup.you } else { &setup.opponent };
+            let Some(edge) = edge else { continue };
+            if let Some(life) = edge.life {
+                self.game.player_mut(seat).life = life;
+            }
+            if edge.life_bonus != 0 {
+                let p = self.game.player_mut(seat);
+                p.life = (p.life + edge.life_bonus).max(1);
+            }
+        }
+        self.setup_life_applied = true;
+    }
+
     fn apply_setup(&mut self, db: &CardDb) {
         let Some(setup) = self.setup.clone() else { return };
         let human = self.humans().first().copied().unwrap_or(0);
@@ -2883,8 +3129,14 @@ impl Host {
             for seat in 0..self.seats.len() {
                 let edge = if seat == human { &setup.you } else { &setup.opponent };
                 let Some(edge) = edge else { continue };
+                let life_applied = self.setup_life_applied;
                 let mut d = HostDecider { host: self };
-                playmat_engine::career::edge(&mut game, &mut d, seat, &edge.engine(db));
+                let mut eng = edge.engine(db);
+                if life_applied {
+                    eng.life = None;
+                    eng.life_bonus = 0;
+                }
+                playmat_engine::career::edge(&mut game, &mut d, seat, &eng);
                 let twists: Vec<_> = edge.timed.iter().filter_map(|t| t.engine(db, Some(human), seat)).collect();
                 playmat_engine::career::twists_emblem(&mut game, seat, &twists);
             }
@@ -2907,6 +3159,35 @@ impl Host {
         }
         self.game = game;
         self.log();
+    }
+
+    /// Answers an AI query while enforcing the live thinking wall-clock caps (per turn and per consecutive stretch).
+    fn ai_answer(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+        if !self.drop_stale {
+            self.table.turn_deadline = None;
+            return self.table.answer(game, seat, q);
+        }
+        let now = Instant::now();
+        let stretch_start = *self.ai_stretch_started.get_or_insert(now);
+        let turn_start = match self.ai_turn_started {
+            Some((t, started)) if t == game.turn => started,
+            _ => {
+                self.ai_turn_started = Some((game.turn, now));
+                now
+            }
+        };
+        let stretch_dl = stretch_start + Duration::from_millis(live_ai_max_stretch_ms());
+        let turn_dl = turn_start + Duration::from_millis(live_ai_max_turn_ms(self.seats.len()));
+        let deadline = stretch_dl.min(turn_dl);
+        self.table.turn_deadline = Some(deadline);
+        let ans =
+            if now >= deadline { self.table.answer_quick(game, seat, q) } else { self.table.answer(game, seat, q) };
+        if self.ai_last_update.is_none_or(|t| t.elapsed() >= Duration::from_secs(2)) {
+            self.ai_last_update = Some(Instant::now());
+            self.game = game.clone();
+            self.update();
+        }
+        ans
     }
 
     /// The game's end: who won, `GAME_OVER`
@@ -3394,15 +3675,42 @@ impl Decider for HostDecider<'_> {
         // who answers: the player whose turn another controls (Emrakul, the Promised End; Mindslaver) is answered by
         // that one, as Java's `GameController.perform` sends the controlled player's questions to the controller
         let me = game.turn_controller(seat);
+        let replay_ai = |h: &mut Host| -> Option<Answer> {
+            let r = h.replaying.as_mut()?;
+            let a = r.ai_answers.pop_front()?;
+            if q.accepts(&a) {
+                h.table.record(game, q, &a);
+                if h.line_start.is_some() {
+                    h.line_ai_answers.push(a.clone());
+                }
+                Some(a)
+            } else {
+                r.ai_answers.clear();
+                None
+            }
+        };
+        let record_ai = |h: &mut Host, a: &Answer| {
+            if h.line_start.is_some() {
+                h.line_ai_answers.push(a.clone());
+            }
+        };
         if me != seat && !h.seats[me].human {
             // the AI controlling a person's turn has them do nothing they needn't; what they must answer, the quick
             // policy answers
             if let Query::Priority { .. } = q {
                 return Answer::Bool(false);
             }
-            return h.table.answer(game, seat, q);
+            if let Some(a) = replay_ai(h) {
+                return a;
+            }
+            let a = h.ai_answer(game, seat, q);
+            record_ai(h, &a);
+            return a;
         }
         if me == seat && !h.seats[seat].human {
+            if let Some(a) = replay_ai(h) {
+                return a;
+            }
             // a Career opponent's personality: after the AI's own attackers, the ones its leanings add or hold back
             if let Query::Attackers { creatures } = q {
                 // what's left of another turn's (the engine stopped asking) isn't this one's
@@ -3411,9 +3719,10 @@ impl Decider for HostDecider<'_> {
                 }
                 if let Some(next) = h.lean_queue.pop_front() {
                     h.table.record(game, q, &next);
+                    record_ai(h, &next);
                     return next;
                 }
-                let a = h.table.answer(game, seat, q);
+                let a = h.ai_answer(game, seat, q);
                 let personality = h.setup.as_ref().and_then(|s| s.personality);
                 if let (Some(p), true) =
                     (personality, !matches!(a, Answer::Obj(_) | Answer::Stop) && h.leaned_turn != game.turn)
@@ -3428,23 +3737,28 @@ impl Decider for HostDecider<'_> {
                         h.lean_queue.push_back(a);
                         let next = h.lean_queue.pop_front().unwrap();
                         h.table.record(game, q, &next);
+                        record_ai(h, &next);
                         return next;
                     }
                 }
+                record_ai(h, &a);
                 return a;
             }
             // the AI's clock runs while it thinks at priority (`ComputerPlayer7.priority`)
             if !matches!(q, Query::Priority { .. }) || !h.clock.on() {
-                return h.table.answer(game, seat, q);
+                let a = h.ai_answer(game, seat, q);
+                record_ai(h, &a);
+                return a;
             }
             h.clock.resume(seat, Instant::now());
-            let a = h.table.answer(game, seat, q);
+            let a = h.ai_answer(game, seat, q);
             let now = Instant::now();
             h.clock.pause(now);
             if h.clock.expired(seat, now) {
                 h.time_out(seat);
                 return Answer::Stop;
             }
+            record_ai(h, &a);
             return a;
         }
         // a question with nothing to choose (`settle_owed`: which of several replacement effects applies first, when
@@ -3461,6 +3775,9 @@ impl Decider for HostDecider<'_> {
             h.table.record(game, q, &a);
             return a;
         }
+        // a human is now being asked: reset the consecutive AI thinking stretch timer
+        h.ai_stretch_started = None;
+        h.ai_last_update = None;
         // the host's game is the engine's game while it asks
         h.game = game.clone();
         if let Query::Priority { .. } = q {
@@ -3679,6 +3996,51 @@ mod tests {
     }
 
     #[test]
+    fn trigger_auto_order_name_and_uuid_replay_outside_prompt() {
+        use super::{Host, SeatStart, Start};
+        use std::sync::mpsc::channel;
+        let seat = |name: &str, human: bool| SeatStart {
+            player_id: format!("00000000-0000-0000-0000-00000000000{}", u8::from(!human)),
+            name: name.into(),
+            human,
+            deck: vec!["Forest".to_string(); 20],
+            printings: Vec::new(),
+            user_data: None,
+            ..SeatStart::default()
+        };
+        let start = Start {
+            game_id: "7r1663r0-0000-0000-0000-000000000000".into(),
+            seed: 5,
+            seats: vec![seat("Me", true), seat("Computer", false)],
+            rules: TableRules::default(),
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: false,
+        };
+        let db = playmat_engine::cards();
+        let (_calls_tx, calls_in) = channel();
+        let (events_out, _events_rx) = channel();
+        let mut host = Host::new(start, &db, "chat".into(), calls_in, events_out, Default::default());
+        let uuid = host.seats[0].ids.of_ref(&host.game, "T0.0").expect("T0.0 uuid");
+        host.seats[0].trigger_rule_by_uuid.insert(uuid.clone(), "Rule A".into());
+        // Replaying UUID outside an open prompt still resolves via trigger_rule_by_uuid.
+        host.trigger_order(0, "TRIGGER_AUTO_ORDER_ABILITY_FIRST", Some(&json!(uuid)));
+        assert_eq!(host.seats[0].order_first, vec!["Rule A"]);
+        // Name-based rule works at any time without open_triggers.
+        host.trigger_order(0, "TRIGGER_AUTO_ORDER_NAME_LAST", Some(&json!("Rule B")));
+        assert_eq!(host.seats[0].order_last, vec!["Rule B"]);
+        host.trigger_order(0, "TRIGGER_AUTO_ORDER_RESET_ALL", None);
+        assert!(host.seats[0].order_first.is_empty());
+        assert!(host.seats[0].order_last.is_empty());
+    }
+
+    #[test]
     fn owed_replacement_choice_is_not_shown() {
         let owed = Query::Choice { message: "Choose a replacement effect to apply first".into(), choices: Vec::new() };
         assert!(is_owed_choice(&owed));
@@ -3742,6 +4104,7 @@ mod tests {
             drop_stale: false,
             prelude: None,
             lines: false,
+            allow_unverified: false,
         };
         let db = playmat_engine::cards();
         let (calls, calls_in) = channel();
@@ -3890,6 +4253,7 @@ mod tests {
             drop_stale: false,
             prelude: None,
             lines: false,
+            allow_unverified: false,
         };
         let db = playmat_engine::cards();
         let (calls, calls_in) = channel();
@@ -3986,5 +4350,140 @@ mod tests {
 
         calls.send((0, Call::Quit)).unwrap();
         let _ = thread.join().unwrap();
+    }
+
+    #[test]
+    fn start_with_lists_all_missing_cards() {
+        let db = std::sync::Arc::new(playmat_engine::cards());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let start = super::Start {
+            game_id: "g-missing".into(),
+            seed: 1,
+            seats: vec![
+                super::SeatStart {
+                    player_id: "p0".into(),
+                    name: "Alice".into(),
+                    human: true,
+                    deck: vec!["Fake Card Alpha".into(), "Fake Card Beta".into(), "Fake Card Alpha".into()],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+                super::SeatStart {
+                    player_id: "p1".into(),
+                    name: "Bob".into(),
+                    human: false,
+                    deck: vec!["Mountain".into()],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+            ],
+            rules: super::TableRules::default(),
+            timer: super::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let err = match super::HostedGame::start_with(start, db, (tx, rx)) {
+            Ok(_) => panic!("expected missing card error"),
+            Err(e) => e,
+        };
+        assert_eq!(err, "cards not yet implemented in Playmat: Fake Card Alpha, Fake Card Beta");
+    }
+
+    #[test]
+    fn raid_boss_life_applies_once_before_start_and_parses_phases() {
+        let setup_json = json!({
+            "opponent": {
+                "lifeBonus": 80,
+                "phases": [
+                    {
+                        "atLife": 80,
+                        "say": "The Ur-Dragon roars!",
+                        "tokens": [
+                            { "name": "Dragon", "power": 4, "toughness": 4, "colors": "R", "count": 2, "abilities": ["flying"] }
+                        ]
+                    },
+                    {
+                        "atLife": 40,
+                        "say": "Ancient dragonfire!",
+                        "draw": 3,
+                        "tokens": [
+                            { "name": "Dragon", "power": 5, "toughness": 5, "colors": "R", "count": 2, "abilities": ["flying", "haste"] }
+                        ]
+                    }
+                ]
+            }
+        });
+        let setup = super::CareerSetup::of(&setup_json).expect("career setup parses");
+        let opp = setup.opponent.as_ref().expect("opponent edge");
+        assert_eq!(opp.life_bonus, 80);
+        assert_eq!(opp.timed.len(), 2, "both raid phases must convert to timed life triggers");
+        assert_eq!(opp.timed[0].when, "life");
+        assert_eq!(opp.timed[0].life, Some(80));
+        assert_eq!(opp.timed[0].then.as_ref().unwrap().tokens.len(), 1);
+        assert_eq!(opp.timed[1].then.as_ref().unwrap().cards, 3);
+
+        let db = playmat_engine::cards();
+        let (tx, _rx) = std::sync::mpsc::channel();
+        let (_calls_tx, calls_rx) = std::sync::mpsc::channel();
+        let start = super::Start {
+            game_id: "raid-test".into(),
+            seed: 42,
+            seats: vec![
+                super::SeatStart {
+                    player_id: "p0".into(),
+                    name: "Hero".into(),
+                    human: true,
+                    deck: vec!["Mountain".into(); 10],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+                super::SeatStart {
+                    player_id: "p1".into(),
+                    name: "Raid Boss".into(),
+                    human: false,
+                    deck: vec!["Mountain".into(); 10],
+                    printings: Vec::new(),
+                    commanders: Vec::new(),
+                    commander_printings: Vec::new(),
+                    sideboard: Vec::new(),
+                    sideboard_printings: Vec::new(),
+                    user_data: None,
+                },
+            ],
+            rules: super::TableRules { starting_life: 40, setup: Some(setup), ..super::TableRules::default() },
+            timer: super::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let mut host = super::Host::new(start, &db, "chat".into(), calls_rx, tx, Default::default());
+        host.apply_setup_life();
+        assert_eq!(host.game.player(0).life, 40);
+        assert_eq!(host.game.player(1).life, 120, "raid boss must start at 120 life immediately");
+        host.apply_setup(&db);
+        assert_eq!(host.game.player(1).life, 120, "lifeBonus must not be applied twice after mulligans");
     }
 }

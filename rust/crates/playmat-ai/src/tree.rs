@@ -46,6 +46,19 @@ impl SearchTimer {
             0
         }
     }
+
+    #[inline]
+    fn deadline(&self, time_ms: u32) -> Option<std::time::Instant> {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            (time_ms > 0).then(|| self.start + std::time::Duration::from_millis(time_ms as u64))
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            let _ = time_ms;
+            None
+        }
+    }
 }
 
 /// Sharded thread-safe 2-generation memoization cache for pure neural network evaluations (`Obs -> (priors, leaf_v)`).
@@ -1635,7 +1648,8 @@ impl DecisionPolicy for Ismcts {
                                     )
                                     .with_opts(cfg);
                                     walk.fixed_world = true;
-                                    let (res, mut walk) = root.play_tree(world.clone(), walk, per, stop);
+                                    let dl = started.as_ref().and_then(|t0| t0.deadline(cfg.time_ms));
+                                    let (res, mut walk) = root.play_tree_until(world.clone(), walk, per, stop, dl);
                                     match res {
                                         Ok(o) => {
                                             nodes += o.nodes.max(1);

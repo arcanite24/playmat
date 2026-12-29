@@ -82,5 +82,7 @@ describe('canCommand', () => {
     expect(canCommand({ cardTypes: ['CREATURE'] }, 'Variant Magic - Freeform Unlimited Commander')).toBe(true);
     expect(canCommand({ superTypes: ['LEGENDARY'], cardTypes: ['ARTIFACT'] }, 'Variant Magic - Freeform Commander')).toBe(true);
     expect(canCommand({ cardTypes: ['SORCERY'] }, 'Variant Magic - Freeform Commander')).toBe(false);
+    expect(isCommanderFormat('Constructed - Commander')).toBe(true);
+    expect(isCommanderFormat('Constructed - Brawl')).toBe(true);
   });
 });

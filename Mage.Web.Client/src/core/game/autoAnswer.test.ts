@@ -94,5 +94,11 @@ describe('rules', () => {
       { type: 'action', action: 'REQUEST_AUTO_ANSWER_RESET_ALL' },
       { type: 'action', action: 'REQUEST_AUTO_ANSWER_TEXT_NO', data: 'Draw a card?' },
     ]);
+    const t1: AutoRule = { gameId: 'g', kind: 'trigger', key: 'Rule A', label: 'A: Rule A', choice: 'first' };
+    const t2: AutoRule = { gameId: 'g', kind: 'trigger', key: 'Rule B', label: 'B: Rule B', choice: 'last' };
+    expect(removeRuleCommands(removeRule([t1, t2], 'g', 'trigger', 'A: Rule A'), 'trigger')).toEqual([
+      { type: 'action', action: 'TRIGGER_AUTO_ORDER_RESET_ALL' },
+      { type: 'action', action: 'TRIGGER_AUTO_ORDER_NAME_LAST', data: 'Rule B' },
+    ]);
   });
 });

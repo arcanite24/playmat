@@ -2181,6 +2181,11 @@ pub enum Trigger {
     PiratesDealDamageToOpponents,
     /// `RikuOfManyPathsTriggeredAbility`: whenever you cast a modal spell (`item.x = modes_chosen`)
     CastModalSpell,
+    /// `FacedDilemmaTriggeredAbility`: whenever you face a dilemma (CR 700.17: choose one or more modes)
+    FacedDilemma {
+        #[serde(default)]
+        graveyard: bool,
+    },
     /// `ZinniaOffspringTriggeredAbility`: whenever a creature enters under your control whose offspring cost was paid
     OffspringCreatureEnters,
     /// `CaptainMarvelApexAvengerTriggeredAbility`: whenever you put one or more counters on another non-Kree creature
@@ -2616,11 +2621,13 @@ pub enum Condition {
     AfterCombat,
     /// `CastFromEverywhereSourceCondition`: this permanent was cast
     CastFromEverywhere,
-    /// `LifeCompareCondition`: your life (or an opponent's) compared with `n`
+    /// `LifeCompareCondition`: your life (or an opponent's) compared with `n` (or `starting_life + n` when `from_starting`)
     LifeCompare {
         who: String,
         cmp: Cmp,
         n: i32,
+        #[serde(default)]
+        from_starting: bool,
     },
     /// `PermanentsOnTheBattlefieldCondition` / `YouControlPermanentCondition`: the number of permanents of the filter
     /// (you control, unless `all`) compared with `n`
@@ -2820,7 +2827,9 @@ pub enum Condition {
     SoulbondOtherCanPair,
     /// `FlippedCondition`: whether the source permanent is flipped
     Flipped,
-    /// `ControlACommanderCondition`, `TwoOrMoreOpponentsCondition`: always false in non-commander 1v1 duels
+    /// `TwoOrMoreOpponentsCondition`: you have two or more opponents still in the game
+    TwoOrMoreOpponents,
+    /// `ControlACommanderCondition` / legacy always-false placeholder
     Never,
     /// `OpponentControlsMoreCondition`: an opponent controls more permanents of the filter than you
     OpponentControlsMore {
@@ -2897,6 +2906,8 @@ pub enum Condition {
     TargetWasAttacking,
     /// `OnceUponATimeCondition`: you have cast no spells this game yet
     FirstSpellCastGame,
+    /// `FacedDilemmaCondition`: you have faced a dilemma this turn (CR 700.17)
+    FacedDilemma,
     /// `OpponentSearchesLibCondition`: an opponent searched their own library this turn
     OpponentSearchedLibraryThisTurn,
     /// `CobraTrapCondition`: a noncreature permanent you controlled was destroyed this turn by an opponent's spell or ability
@@ -3728,6 +3739,8 @@ pub enum Value {
     },
     /// `EnergySpentOrLostThisTurnCount`: total energy you paid or lost this turn (`Blaster Hulk`)
     EnergySpentOrLostThisTurn,
+    /// `FacedDilemmaCount`: number of times you faced a dilemma this turn (CR 700.17)
+    FacedDilemma,
     /// `TargetPermanentToughnessMinus1Value`: first target creature's toughness minus 1 (`Blood Lust`)
     TargetToughnessMinusOne,
     /// `TargetPermanentToughnessCount`: first target creature's toughness (`World War Hulk`)
@@ -11226,6 +11239,255 @@ pub enum ManaMake {
 pub type Activated<'a> = (&'a str, &'a [EffectDef], &'a [TargetDef], &'a [CostDef], bool);
 
 impl AbilityDef {
+    /// This ability's printed rules text, when it stores one (for CR 903.4 color identity scanning).
+    pub fn rule_text(&self) -> Option<&str> {
+        match self {
+            AbilityDef::MiracleAbility { rule, .. }
+            | AbilityDef::MadnessAbility { rule, .. }
+            | AbilityDef::DisturbAbility { rule, .. }
+            | AbilityDef::DisturbExileAbility { rule, .. }
+            | AbilityDef::PutIntoGraveShuffleIntoLibraryAbility { rule, .. }
+            | AbilityDef::PutIntoGraveToTopLibraryAbility { rule, .. }
+            | AbilityDef::ControllerAssignCombatDamageToBlockersAbility { rule, .. }
+            | AbilityDef::ControllerDivideCombatDamageAbility { rule, .. }
+            | AbilityDef::RepairAbility { rule, .. }
+            | AbilityDef::BellBorcaNoteExileAbility { rule, .. }
+            | AbilityDef::WhileSearchingPlayFromLibraryAbility { rule, .. }
+            | AbilityDef::SneakAbility { rule, .. }
+            | AbilityDef::WebSlingingAbility { rule, .. }
+            | AbilityDef::AwakenAbility { rule, .. }
+            | AbilityDef::StriveAbility { rule, .. }
+            | AbilityDef::EscalateAbility { rule, .. }
+            | AbilityDef::BestowAbility { rule, .. }
+            | AbilityDef::MutateAbility { rule, .. }
+            | AbilityDef::PrototypeAbility { rule, .. }
+            | AbilityDef::MorphAbility { rule, .. }
+            | AbilityDef::FaceDownAbility { rule, .. }
+            | AbilityDef::RoomAbility { rule, .. }
+            | AbilityDef::SimpleStaticAbility { rule, .. }
+            | AbilityDef::TriggeredAbility { rule, .. }
+            | AbilityDef::EntersBattlefieldTappedAbility { rule, .. }
+            | AbilityDef::SagaAbility { rule, .. }
+            | AbilityDef::AsEntersBattlefieldAbility { rule, .. }
+            | AbilityDef::AsBecomesAttachedToCreatureSourceAbility { rule, .. }
+            | AbilityDef::HarmonizeAbility { rule, .. }
+            | AbilityDef::EscapeAbility { rule, .. }
+            | AbilityDef::MayhemAbility { rule, .. }
+            | AbilityDef::EscapesWithAbility { rule, .. }
+            | AbilityDef::CleaveAbility { rule, .. }
+            | AbilityDef::OverloadAbility { rule, .. }
+            | AbilityDef::GiftAbility { rule, .. }
+            | AbilityDef::SpreeAbility { rule, .. }
+            | AbilityDef::TieredAbility { rule, .. }
+            | AbilityDef::OffspringAbility { rule, .. }
+            | AbilityDef::BlitzAbility { rule, .. }
+            | AbilityDef::TapForManaAllTriggeredManaAbility { rule, .. }
+            | AbilityDef::EnchantedTappedTriggeredManaAbility { rule, .. }
+            | AbilityDef::BlitzEntersAbility { rule, .. }
+            | AbilityDef::PayMoreToCastAsThoughtItHadFlashAbility { rule, .. }
+            | AbilityDef::SpectacleAbility { rule, .. }
+            | AbilityDef::SurgeAbility { rule, .. }
+            | AbilityDef::WarpAbility { rule, .. }
+            | AbilityDef::AlternativeCostSourceAbility { rule, .. }
+            | AbilityDef::AlternativeCostFlashAbility { rule, .. }
+            | AbilityDef::EvokeAbility { rule, .. }
+            | AbilityDef::RetraceAbility { rule, .. }
+            | AbilityDef::AssistAbility { rule, .. }
+            | AbilityDef::SquadAbility { rule, .. }
+            | AbilityDef::MoreThanMeetsTheEyeAbility { rule, .. }
+            | AbilityDef::DredgeAbility { rule, .. }
+            | AbilityDef::AmplifyAbility { rule, .. }
+            | AbilityDef::DevourAbility { rule, .. }
+            | AbilityDef::ReplicateAbility { rule, .. }
+            | AbilityDef::ConspireAbility { rule, .. }
+            | AbilityDef::KickerAbility { rule, .. }
+            | AbilityDef::EntwineAbility { rule, .. }
+            | AbilityDef::BuybackAbility { rule, .. }
+            | AbilityDef::BeholdAbility { rule, .. }
+            | AbilityDef::BlightAbility { rule, .. }
+            | AbilityDef::EntersBattlefieldAbility { rule, .. }
+            | AbilityDef::BargainAbility { rule, .. }
+            | AbilityDef::CasualtyAbility { rule, .. }
+            | AbilityDef::TeamworkAbility { rule, .. }
+            | AbilityDef::WaterbendAbility { rule, .. }
+            | AbilityDef::CollectEvidenceAbility { rule, .. }
+            | AbilityDef::DiscardXCardsCostAdjusterAbility { rule, .. }
+            | AbilityDef::ExileCardsFromHandAdjusterAbility { rule, .. }
+            | AbilityDef::ForetellAbility { rule, .. }
+            | AbilityDef::PlotAbility { rule, .. }
+            | AbilityDef::SuspendAbility { rule, .. }
+            | AbilityDef::SkipExtraTurnsAbility { rule, .. }
+            | AbilityDef::ChancellorRevealAbility { rule, .. }
+            | AbilityDef::ClassLevelAbility { rule, .. }
+            | AbilityDef::ActivateAsSorceryActivatedAbility { rule, .. }
+            | AbilityDef::ModalSorceryActivatedAbility { rule, .. }
+            | AbilityDef::ModalLimitedActivatedAbility { rule, .. }
+            | AbilityDef::LoyaltyAbility { rule, .. }
+            | AbilityDef::LimitedTimesPerTurnActivatedAbility { rule, .. }
+            | AbilityDef::GiveManaAbilityAndCastSourceAbility { rule, .. }
+            | AbilityDef::CyclingAbility { rule, .. }
+            | AbilityDef::NinjutsuAbility { rule, .. }
+            | AbilityDef::ChannelAbility { rule, .. }
+            | AbilityDef::SimpleActivatedAbility { rule, .. }
+            | AbilityDef::CommandZoneActivatedAbility { rule, .. }
+            | AbilityDef::GraveyardActivatedAbility { rule, .. }
+            | AbilityDef::PowerUpAbility { rule, .. }
+            | AbilityDef::ExhaustAbility { rule, .. }
+            | AbilityDef::PartnerAbility { rule, .. }
+            | AbilityDef::RulebreakerAbility { rule, .. }
+            | AbilityDef::CommanderChooseColorAbility { rule, .. }
+            | AbilityDef::LicidEndAbility { rule, .. }
+            | AbilityDef::AttachableToRestrictedAbility { rule, .. }
+            | AbilityDef::BandsWithOtherAbility { rule, .. }
+            | AbilityDef::CastOnlyDuringPhaseStepSourceAbility { rule, .. }
+            | AbilityDef::WardAbility { rule, .. }
+            | AbilityDef::CascadeAbility { rule, .. }
+            | AbilityDef::RippleAbility { rule, .. }
+            | AbilityDef::HauntAbility { rule, .. }
+            | AbilityDef::EmergeAbility { rule, .. }
+            | AbilityDef::OfferingAbility { rule, .. }
+            | AbilityDef::LandwalkAbility { rule, .. }
+            | AbilityDef::ForecastAbility { rule, .. }
+            | AbilityDef::EntersPreparedAbility { rule, .. }
+            | AbilityDef::SpliceAbility { rule, .. }
+            | AbilityDef::ToxicAbility { rule, .. }
+            | AbilityDef::HexproofFromAbility { rule, .. }
+            | AbilityDef::ColoredManaAbility { rule, .. }
+            | AbilityDef::HandManaAbility { rule, .. }
+            | AbilityDef::GraveyardAnyColorManaAbility { rule, .. }
+            | AbilityDef::ExhaustManaAbility { rule, .. }
+            | AbilityDef::ManaAbilityWithRider { rule, .. }
+            | AbilityDef::CantHaveMoreThanCountersSourceAbility { rule, .. }
+            | AbilityDef::EscapesWithTriggerAbility { rule, .. }
+            | AbilityDef::EscapesWithAbilityGranted { rule, .. }
+            | AbilityDef::ProtectionFromControlledColorsAbility { rule, .. }
+            | AbilityDef::ConditionalColorlessManaAbility { rule, .. }
+            | AbilityDef::AddEachControlledColorManaAbility { rule, .. }
+            | AbilityDef::AnyColorManaAbility { rule, .. }
+            | AbilityDef::ActivateIfConditionManaAbility { rule, .. }
+            | AbilityDef::ActivateIfConditionAnyColorManaAbility { rule, .. }
+            | AbilityDef::AnyColorGraveyardCardsManaAbility { rule, .. }
+            | AbilityDef::ManaAbility { rule, .. }
+            | AbilityDef::CommanderColorIdentityManaAbility { rule, .. }
+            | AbilityDef::AnyColorPermanentTypesManaAbility { rule, .. }
+            | AbilityDef::AnyColorLandsProduceManaAbility { rule, .. }
+            | AbilityDef::NykthosShrineToNyxManaAbility { rule, .. }
+            | AbilityDef::CardManaAbility { rule, .. }
+            | AbilityDef::ChosenColorManaAbility { rule, .. }
+            | AbilityDef::FilterLimitActivatedAbility { rule, .. }
+            | AbilityDef::ProtectionFromChosenPlayerAbility { rule, .. } => Some(rule.as_str()),
+            _ => None,
+        }
+    }
+
+    /// This ability's effect list, when it stores one.
+    pub fn all_effects(&self) -> &[EffectDef] {
+        match self {
+            AbilityDef::SimpleStaticAbility { effects, .. }
+            | AbilityDef::TriggeredAbility { effects, .. }
+            | AbilityDef::EntersBattlefieldTappedAbility { effects, .. }
+            | AbilityDef::AsEntersBattlefieldAbility { effects, .. }
+            | AbilityDef::AsBecomesAttachedToCreatureSourceAbility { effects, .. }
+            | AbilityDef::MayhemAbility { effects, .. }
+            | AbilityDef::CleaveAbility { effects, .. }
+            | AbilityDef::OverloadAbility { effects, .. }
+            | AbilityDef::EquipAbility { effects, .. }
+            | AbilityDef::AlternativeCostFlashAbility { effects, .. }
+            | AbilityDef::EntersBattlefieldAbility { effects, .. }
+            | AbilityDef::ClassLevelAbility { effects, .. }
+            | AbilityDef::ActivateAsSorceryActivatedAbility { effects, .. }
+            | AbilityDef::ModalSorceryActivatedAbility { effects, .. }
+            | AbilityDef::ModalLimitedActivatedAbility { effects, .. }
+            | AbilityDef::LoyaltyAbility { effects, .. }
+            | AbilityDef::LimitedTimesPerTurnActivatedAbility { effects, .. }
+            | AbilityDef::GiveManaAbilityAndCastSourceAbility { effects, .. }
+            | AbilityDef::CyclingAbility { effects, .. }
+            | AbilityDef::NinjutsuAbility { effects, .. }
+            | AbilityDef::ChannelAbility { effects, .. }
+            | AbilityDef::SimpleActivatedAbility { effects, .. }
+            | AbilityDef::CommandZoneActivatedAbility { effects, .. }
+            | AbilityDef::GraveyardActivatedAbility { effects, .. }
+            | AbilityDef::PowerUpAbility { effects, .. }
+            | AbilityDef::ExhaustAbility { effects, .. }
+            | AbilityDef::WardAbility { effects, .. }
+            | AbilityDef::HauntAbility { effects, .. }
+            | AbilityDef::ForecastAbility { effects, .. }
+            | AbilityDef::WhiteManaAbility { effects, .. }
+            | AbilityDef::BlueManaAbility { effects, .. }
+            | AbilityDef::BlackManaAbility { effects, .. }
+            | AbilityDef::RedManaAbility { effects, .. }
+            | AbilityDef::GreenManaAbility { effects, .. }
+            | AbilityDef::ColorlessManaAbility { effects, .. }
+            | AbilityDef::ColoredManaAbility { effects, .. }
+            | AbilityDef::ManaAbilityWithRider { effects, .. }
+            | AbilityDef::EscapesWithTriggerAbility { effects, .. }
+            | AbilityDef::AnyColorManaAbility { effects, .. }
+            | AbilityDef::ManaAbility { effects, .. }
+            | AbilityDef::CommanderColorIdentityManaAbility { effects, .. }
+            | AbilityDef::CardManaAbility { effects, .. }
+            | AbilityDef::FilterLimitActivatedAbility { effects, .. } => effects.as_slice(),
+            _ => &[],
+        }
+    }
+
+    /// This ability's cost list, when it stores one (besides `mana_costs()`).
+    pub fn all_costs(&self) -> &[CostDef] {
+        match self {
+            AbilityDef::EscalateAbility { cost, .. }
+            | AbilityDef::BlitzAbility { cost, .. }
+            | AbilityDef::EquipAbility { cost, .. }
+            | AbilityDef::ClassLevelAbility { cost, .. }
+            | AbilityDef::ActivateAsSorceryActivatedAbility { cost, .. }
+            | AbilityDef::ModalSorceryActivatedAbility { cost, .. }
+            | AbilityDef::ModalLimitedActivatedAbility { cost, .. }
+            | AbilityDef::LoyaltyAbility { cost, .. }
+            | AbilityDef::LimitedTimesPerTurnActivatedAbility { cost, .. }
+            | AbilityDef::GiveManaAbilityAndCastSourceAbility { cost, .. }
+            | AbilityDef::CyclingAbility { cost, .. }
+            | AbilityDef::NinjutsuAbility { cost, .. }
+            | AbilityDef::ChannelAbility { cost, .. }
+            | AbilityDef::SimpleActivatedAbility { cost, .. }
+            | AbilityDef::CommandZoneActivatedAbility { cost, .. }
+            | AbilityDef::GraveyardActivatedAbility { cost, .. }
+            | AbilityDef::PowerUpAbility { cost, .. }
+            | AbilityDef::ExhaustAbility { cost, .. }
+            | AbilityDef::ForecastAbility { cost, .. }
+            | AbilityDef::BlueManaAbility { cost, .. }
+            | AbilityDef::BlackManaAbility { cost, .. }
+            | AbilityDef::RedManaAbility { cost, .. }
+            | AbilityDef::GreenManaAbility { cost, .. }
+            | AbilityDef::ColorlessManaAbility { cost, .. }
+            | AbilityDef::ColoredManaAbility { cost, .. }
+            | AbilityDef::HandManaAbility { cost, .. }
+            | AbilityDef::GraveyardAnyColorManaAbility { cost, .. }
+            | AbilityDef::ExhaustManaAbility { cost, .. }
+            | AbilityDef::ManaAbilityWithRider { cost, .. }
+            | AbilityDef::AnyColorManaAbility { cost, .. }
+            | AbilityDef::ActivateIfConditionAnyColorManaAbility { cost, .. }
+            | AbilityDef::ConditionalManaAbility { cost, .. }
+            | AbilityDef::ManaAbility { cost, .. }
+            | AbilityDef::CommanderColorIdentityManaAbility { cost, .. }
+            | AbilityDef::AnyColorLandsProduceManaAbility { cost, .. }
+            | AbilityDef::NykthosShrineToNyxManaAbility { cost, .. }
+            | AbilityDef::CardManaAbility { cost, .. }
+            | AbilityDef::FilterLimitActivatedAbility { cost, .. } => cost.as_slice(),
+            AbilityDef::BestowAbility { costs, .. }
+            | AbilityDef::MorphAbility { costs, .. }
+            | AbilityDef::TurnFaceUpAbility { costs, .. }
+            | AbilityDef::FlashbackAbility { costs, .. }
+            | AbilityDef::WarpAbility { costs, .. }
+            | AbilityDef::AlternativeCostSourceAbility { costs, .. }
+            | AbilityDef::AlternativeCostFlashAbility { costs, .. }
+            | AbilityDef::EvokeAbility { costs, .. }
+            | AbilityDef::SquadAbility { costs, .. }
+            | AbilityDef::ReplicateAbility { costs, .. }
+            | AbilityDef::KickerAbility { costs, .. }
+            | AbilityDef::EntwineAbility { costs, .. }
+            | AbilityDef::BuybackAbility { costs, .. } => costs.as_slice(),
+            _ => &[],
+        }
+    }
+
     /// a triggered ability's rule text, effects, targets and whether it's a "may" ability
     pub fn triggered(&self) -> Option<(&str, &[EffectDef], &[TargetDef], bool)> {
         match self {
@@ -11379,6 +11641,33 @@ impl AbilityDef {
                 self.trigger(),
                 Some(Trigger::TurnedFaceUp | Trigger::EntersOrTurnedFaceUp | Trigger::TurnedFaceUpAll { .. })
             )
+    }
+
+    /// Rule text carried directly by a triggered or simple static ability (empty for other variants).
+    pub fn ability_rule(&self) -> &str {
+        match self {
+            AbilityDef::TriggeredAbility { rule, .. } | AbilityDef::SimpleStaticAbility { rule, .. } => rule.as_str(),
+            _ => "",
+        }
+    }
+
+    /// Whether a commander's triggered ability still triggers from `Zone::Command` (Eminence, Oloro, etc.).
+    pub fn trigger_works_in_command_zone(&self) -> bool {
+        if matches!(self.intervening_if(), Some(Condition::SourceOnBattlefieldOrCommandZone))
+            || matches!(self.trigger_condition(), Some(Condition::SourceOnBattlefieldOrCommandZone))
+            || self.trigger().is_some_and(Trigger::works_in_command_zone)
+        {
+            return true;
+        }
+        let rule = self.ability_rule();
+        rule.contains("Eminence") || rule.to_ascii_lowercase().contains("in the command zone")
+    }
+
+    /// Whether a commander's static ability still applies from `Zone::Command` (e.g. Eminence cost reductions).
+    /// Requiring the rule text also skips empty-rule duplicates generated for Eminence commanders such as The Ur-Dragon.
+    pub fn static_works_in_command_zone(&self) -> bool {
+        let rule = self.ability_rule();
+        rule.contains("Eminence") || rule.to_ascii_lowercase().contains("in the command zone")
     }
 
     /// what a stack object of this ability resolves: rule text, effects, targets, whether it asks first
@@ -12854,6 +13143,22 @@ pub struct CardDb {
     cards: HashMap<String, Arc<CardDef>>,
 }
 
+impl Trigger {
+    /// Whether this trigger fires while its source sits in `Zone::Command`.
+    pub fn works_in_command_zone(&self) -> bool {
+        match self {
+            Trigger::StepBegins { command: true, .. }
+            | Trigger::AttacksWith { command_zone: true, .. }
+            | Trigger::AbilityActivated { command: true, .. }
+            | Trigger::CommanderPutIntoCommandZone
+            | Trigger::CreatureWithP1P1CountersDiesOrCommandZone => true,
+            Trigger::StepBeginsZone { zones, .. } => zones.iter().any(|z| z == "COMMAND" || z == "ALL"),
+            Trigger::Or { ts } => ts.iter().any(Trigger::works_in_command_zone),
+            _ => false,
+        }
+    }
+}
+
 impl CardDb {
     /// Loads every card in a JSON array; a card that doesn't parse is left out and its error returned.
     pub fn load_json(text: &str) -> Result<(CardDb, Vec<String>), String> {
@@ -12876,8 +13181,12 @@ impl CardDb {
         self.cards.values()
     }
 
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        self.cards.keys().map(String::as_str)
+    }
+
     pub fn get(&self, name: &str) -> Option<Arc<CardDef>> {
-        self.cards.get(name).cloned()
+        self.cards.get(name).or_else(|| name.split_once(" // ").and_then(|(front, _)| self.cards.get(front))).cloned()
     }
 
     pub fn len(&self) -> usize {
@@ -12932,5 +13241,12 @@ mod tests {
         assert!(db.get("Shock").is_some());
         assert!(db.get("Odd").is_none());
         assert_eq!(errors.len(), 1);
+    }
+
+    #[test]
+    fn split_and_prepare_names_fall_back_to_front_face() {
+        let db = crate::cards();
+        let def = db.get("Grave Researcher // Reanimate").expect("front-face fallback should find Grave Researcher");
+        assert_eq!(def.name, "Grave Researcher");
     }
 }

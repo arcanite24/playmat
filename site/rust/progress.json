@@ -277,12 +277,12 @@
   "source": "docs/rust/Engine.md"
  },
  "counted": {
-  "engine_cards": 32755,
-  "verified_cards": 32436,
+  "engine_cards": 32777,
+  "verified_cards": 32454,
   "pioneer": {
    "cards": 15259,
-   "in_engine": 15248,
-   "verified": 15190
+   "in_engine": 15250,
+   "verified": 15191
   },
   "java_card_files": 32897,
   "school": {
@@ -1042,7 +1042,7 @@
    "checked_in": 1918
   },
   "rust": {
-   "lines": 464925,
+   "lines": 465389,
    "crates": [
     {
      "crate": "playmat-ai",
@@ -1062,15 +1062,15 @@
     },
     {
      "crate": "playmat-engine",
-     "lines": 370721
+     "lines": 371102
     },
     {
      "crate": "playmat-gateway",
-     "lines": 5143
+     "lines": 5159
     },
     {
      "crate": "playmat-host",
-     "lines": 9006
+     "lines": 9018
     },
     {
      "crate": "playmat-infer",
@@ -1078,7 +1078,7 @@
     },
     {
      "crate": "playmat-platform",
-     "lines": 35919
+     "lines": 35974
     },
     {
      "crate": "playmat-protocol",
@@ -1107,6 +1107,6 @@
    ]
   }
  },
- "commit": "5de13575a30a690250741157faffa784a3eb4be6",
+ "commit": "e9e6711de23682acab535f1b2b77d692d1f2f4dc",
  "generated": "2026-12-26"
 }

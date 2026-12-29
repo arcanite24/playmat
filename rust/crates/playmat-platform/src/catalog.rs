@@ -5,8 +5,37 @@ use flate2::{Decompress, FlushDecompress, Status};
 use serde_json::Value;
 use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::{Arc, OnceLock, RwLock};
+
+const COMMANDER_SHOP_SETS: &[&str] = &["CMR", "BBD"];
+const MASTERS_SHOP_SETS: &[&str] = &["MH3", "MH2", "2X2", "DMR", "RVR", "LTR"];
+const BASIC_LAND_NAMES: &[&str] = &[
+    "Plains",
+    "Island",
+    "Swamp",
+    "Mountain",
+    "Forest",
+    "Wastes",
+    "Snow-Covered Plains",
+    "Snow-Covered Island",
+    "Snow-Covered Swamp",
+    "Snow-Covered Mountain",
+    "Snow-Covered Forest",
+    "Snow-Covered Wastes",
+];
+
+/// Cached Career shop set entry (`CareerService.shop()`).
+#[derive(Clone, Debug)]
+pub struct ShopSetInfo {
+    pub set_code: String,
+    pub name: String,
+    pub release_date_str: String,
+    pub release_date_ms: i64,
+    pub category: &'static str,
+    pub cover: Option<Value>,
+}
 
 /// the export format this reads (`CatalogExport.VERSION`)
 pub const VERSION: &str = "5";
@@ -33,6 +62,9 @@ pub struct Catalog {
     formats: crate::validate::Formats,
     /// whether `printings` has the v4 `identity` and `commander_flags` columns
     has_commander_cols: bool,
+    /// Optional set of card names implemented in `playmat-engine` (wired by `playmat-gateway`).
+    engine_cards: RwLock<Option<Arc<HashSet<String>>>>,
+    shop_sets_cache: OnceLock<Vec<ShopSetInfo>>,
     pub stamp: String,
     pub printings: u64,
 }
@@ -114,9 +146,15 @@ impl Catalog {
             cards,
             formats,
             has_commander_cols,
+            engine_cards: RwLock::new(None),
+            shop_sets_cache: OnceLock::new(),
             stamp,
             printings: printings as u64,
         })
+    }
+
+    pub fn set_engine_cards(&self, names: Option<Arc<HashSet<String>>>) {
+        *self.engine_cards.write().unwrap() = names;
     }
 
     pub fn expansion_sets(&self) -> Value {
@@ -125,6 +163,225 @@ impl Catalog {
 
     pub fn basic_land_sets(&self) -> Value {
         self.basic_land_sets.clone()
+    }
+
+    pub fn format_set_codes(&self, deck_type: &str) -> &[String] {
+        self.formats.set_codes(deck_type)
+    }
+
+    /// Returns Career shop booster sets released on or before `now_ms`, newest first,
+    /// matching `CareerService.shop()` (EXPANSION/CORE + curated Commander/Masters sets with boosters).
+    pub async fn shop_sets(&self, now_ms: i64) -> Vec<ShopSetInfo> {
+        if let Some(cached) = self.shop_sets_cache.get() {
+            return cached.iter().filter(|s| s.release_date_ms <= now_ms).cloned().collect();
+        }
+        let mut eligible: Vec<ShopSetInfo> = Vec::new();
+        let mut codes_lower: HashSet<String> = HashSet::new();
+        if let Value::Array(arr) = &self.expansion_sets {
+            for entry in arr {
+                if !entry.get("hasBoosters").and_then(Value::as_bool).unwrap_or(false) {
+                    continue;
+                }
+                let Some(code) = entry.get("setCode").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+                    continue;
+                };
+                let set_type = entry.get("type").and_then(Value::as_str).unwrap_or("");
+                let is_commander = COMMANDER_SHOP_SETS.contains(&code);
+                let is_masters = MASTERS_SHOP_SETS.contains(&code);
+                if set_type != "EXPANSION" && set_type != "CORE" && !is_commander && !is_masters {
+                    continue;
+                }
+                let Some(release_ms) = entry.get("releaseDate").and_then(Value::as_i64) else {
+                    continue;
+                };
+                let name = entry.get("name").and_then(Value::as_str).unwrap_or(code).to_string();
+                let category = if is_commander {
+                    "commander"
+                } else if is_masters {
+                    "masters"
+                } else {
+                    "standard"
+                };
+                let (release_date_str, _) = crate::career::utc_day_and_week(release_ms);
+                codes_lower.insert(lower(code));
+                eligible.push(ShopSetInfo {
+                    set_code: code.to_string(),
+                    name,
+                    release_date_str,
+                    release_date_ms: release_ms,
+                    category,
+                    cover: None,
+                });
+            }
+        }
+        // Sort newest first
+        eligible.sort_by(|a, b| b.release_date_ms.cmp(&a.release_date_ms).then_with(|| a.set_code.cmp(&b.set_code)));
+
+        // Single query to pick pack cover art per set (`CareerService.pickPackArt`)
+        if !eligible.is_empty() {
+            let mut best_by_set: HashMap<String, ([i64; 4], Value)> = HashMap::new();
+            if let Ok(rows) = sqlx::query(
+                "SELECT set_code, name, card_number, card_number_int, rarity, COALESCE(types, ''), COALESCE(supertypes, '') \
+                 FROM cards WHERE upper(rarity) IN ('MYTHIC', 'RARE')",
+            )
+            .fetch_all(&self.pool)
+            .await
+            {
+                for r in rows {
+                    let sc: String = r.get(0);
+                    let sc_low = lower(&sc);
+                    if !codes_lower.contains(&sc_low) {
+                        continue;
+                    }
+                    let cn: String = r.get(2);
+                    if cn.is_empty() || !cn.bytes().all(|b| b.is_ascii_digit()) {
+                        continue;
+                    }
+                    let types: String = r.get(5);
+                    if types.to_ascii_lowercase().contains("land") {
+                        continue;
+                    }
+                    let supertypes: String = r.get(6);
+                    let rarity: String = r.get(4);
+                    let cn_int: i64 = r.get(3);
+                    let types_low = types.to_ascii_lowercase();
+                    let legend = supertypes.to_ascii_lowercase().contains("legendary");
+                    let walker = types_low.contains("planeswalker");
+                    let creature = types_low.contains("creature");
+                    let score = [
+                        i64::from(legend && (creature || walker)),
+                        i64::from(rarity.eq_ignore_ascii_case("MYTHIC")),
+                        i64::from(creature || walker),
+                        -cn_int,
+                    ];
+                    let replace = match best_by_set.get(&sc_low) {
+                        None => true,
+                        Some((prev, _)) => score > *prev,
+                    };
+                    if replace {
+                        let name: String = r.get(1);
+                        best_by_set.insert(
+                            sc_low,
+                            (
+                                score,
+                                serde_json::json!({
+                                    "name": name,
+                                    "setCode": sc,
+                                    "cardNumber": cn,
+                                }),
+                            ),
+                        );
+                    }
+                }
+            }
+            for item in &mut eligible {
+                if let Some((_, cover)) = best_by_set.remove(&lower(&item.set_code)) {
+                    item.cover = Some(cover);
+                }
+            }
+        }
+        let all = self.shop_sets_cache.get_or_init(|| eligible);
+        all.iter().filter(|s| s.release_date_ms <= now_ms).cloned().collect()
+    }
+
+    /// Returns `(set_name, distinct non-basic card names)` for `careerSetProgress`.
+    pub async fn set_nonbasic_names(&self, set_code: &str) -> Option<(String, Vec<String>)> {
+        let mut found: Option<(String, String)> = None;
+        if let Value::Array(arr) = &self.expansion_sets {
+            for entry in arr {
+                if let Some(code) = entry.get("setCode").and_then(Value::as_str) {
+                    if code.eq_ignore_ascii_case(set_code) {
+                        let name = entry.get("name").and_then(Value::as_str).unwrap_or(code).to_string();
+                        found = Some((code.to_string(), name));
+                        break;
+                    }
+                }
+            }
+        }
+        let (canonical_code, set_name) = found?;
+        let rows = sqlx::query(
+            "SELECT DISTINCT name FROM cards WHERE lower(set_code) = lower(?) AND COALESCE(supertypes, '') NOT LIKE '%Basic%'",
+        )
+        .bind(&canonical_code)
+        .fetch_all(&self.pool)
+        .await
+        .ok()?;
+        let names: Vec<String> = rows
+            .into_iter()
+            .map(|r| r.get::<String, _>(0))
+            .filter(|n| !BASIC_LAND_NAMES.contains(&n.as_str()))
+            .collect();
+        if names.is_empty() {
+            return None;
+        }
+        Some((set_name, names))
+    }
+
+    /// Looks up a single printing `{ name, setCode, cardNumber }` by card name (for Gauntlet commanders/upgrades).
+    pub async fn lookup_card_cover(&self, name: &str) -> Option<Value> {
+        let row = sqlx::query(
+            "SELECT name, set_code, card_number FROM cards WHERE lower(name) = lower(?) ORDER BY name_rank ASC LIMIT 1",
+        )
+        .bind(name)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()??;
+        Some(serde_json::json!({
+            "name": row.get::<String, _>(0),
+            "setCode": row.get::<String, _>(1),
+            "cardNumber": row.get::<String, _>(2),
+        }))
+    }
+
+    /// Loads mono-colored non-land spells matching a color bit (`W=1, U=2, B=4, R=8, G=16`) for Gauntlet packs.
+    pub async fn mono_color_spells(
+        &self,
+        set_codes: &[&str],
+        common_only: bool,
+        rares_only: bool,
+        color: char,
+    ) -> Vec<crate::limited::LimitedCard> {
+        let bit: i64 = match color {
+            'W' => 1,
+            'U' => 2,
+            'B' => 4,
+            'R' => 8,
+            'G' => 16,
+            _ => return Vec::new(),
+        };
+        let mut by_name: HashMap<String, crate::limited::LimitedCard> = HashMap::new();
+        for sc in set_codes {
+            let mut q = String::from(
+                "SELECT name, set_code, card_number, rarity, mana_value, colors, COALESCE(types, '') \
+                 FROM cards WHERE lower(set_code) = lower(?) AND colors = ? AND COALESCE(types, '') NOT LIKE '%Land%'",
+            );
+            if common_only {
+                q.push_str(" AND upper(rarity) = 'COMMON'");
+            } else if rares_only {
+                q.push_str(" AND upper(rarity) IN ('RARE', 'MYTHIC')");
+            }
+            if let Ok(rows) = sqlx::query(&q).bind(sc).bind(bit).fetch_all(&self.pool).await {
+                for r in rows {
+                    let name: String = r.get(0);
+                    let types: String = r.get(6);
+                    let types_low = types.to_ascii_lowercase();
+                    by_name.entry(name.clone()).or_insert_with(|| crate::limited::LimitedCard {
+                        id: String::new(),
+                        name,
+                        set_code: r.get(1),
+                        card_number: r.get(2),
+                        rarity: r.get(3),
+                        mana_value: r.get::<i64, _>(4) as i32,
+                        colors: r.get::<i64, _>(5) as u8,
+                        is_land: types_low.contains("land"),
+                        is_creature: types_low.contains("creature"),
+                    });
+                }
+            }
+        }
+        let mut out: Vec<_> = by_name.into_values().collect();
+        out.sort_by(|a, b| a.name.cmp(&b.name));
+        out
     }
 
     /// Reads an optional precomputed static RPC response from the catalog `results` table (e.g. `getDeckTypes`, `getDraftCubes`).
@@ -358,6 +615,11 @@ impl Catalog {
     /// returning explicit domain error messages for unknown formats or unknown cards instead of declining.
     pub async fn validate(&self, deck_type: &str, deck: &Value) -> anyhow::Result<Result<Value, String>> {
         use crate::validate::{deck_lists, Card};
+        let deck_type = match deck_type {
+            "Constructed - Commander" => "Variant Magic - Commander",
+            "Constructed - Brawl" => "Variant Magic - Brawl",
+            other => other,
+        };
         let Some(format) = self.formats.get(deck_type) else {
             return Ok(Err(format!("Unknown deck type: {deck_type}")));
         };
@@ -366,7 +628,7 @@ impl Catalog {
         };
         // `Deck.load`: each copy, the printing a set and number name, else the one preferred for the name
         let mut total = 0usize;
-        let mut wanted: Vec<(bool, i64, String)> = Vec::new();
+        let mut wanted: Vec<(bool, i64, Option<usize>, String)> = Vec::new();
         let mut keys: Vec<(String, String)> = Vec::new();
         let mut names: Vec<String> = Vec::new();
         for (sideboard, list) in [(false, &main), (true, &side)] {
@@ -378,6 +640,10 @@ impl Catalog {
                     let set = entry.set_code.as_deref().unwrap_or("");
                     let number = entry.number.as_deref().unwrap_or("");
                     if !set.is_empty() && !number.is_empty() {
+                        let fallback_idx = entry.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(|n| {
+                            names.push(lower(n));
+                            names.len() - 1
+                        });
                         let label = entry
                             .name
                             .as_deref()
@@ -385,13 +651,13 @@ impl Catalog {
                             .map(|n| format!("{n} [{set}:{number}]"))
                             .unwrap_or_else(|| format!("[{set}:{number}]"));
                         keys.push((lower(set), lower(number)));
-                        wanted.push((sideboard, -(keys.len() as i64), label));
+                        wanted.push((sideboard, -(keys.len() as i64), fallback_idx, label));
                     } else {
                         let Some(name) = entry.name.as_deref().filter(|n| !n.trim().is_empty()) else {
                             return Ok(Err("Deck contains a card without a name".into()));
                         };
                         names.push(lower(name));
-                        wanted.push((sideboard, names.len() as i64, name.to_string()));
+                        wanted.push((sideboard, names.len() as i64, None, name.to_string()));
                     }
                     total += 1;
                 }
@@ -406,9 +672,12 @@ impl Catalog {
         unique_names.dedup();
         let preferred = self.names(&unique_names, 2).await?;
         let mut ids = Vec::with_capacity(wanted.len());
-        for (sideboard, at, label) in &wanted {
+        for (sideboard, at, fallback_idx, label) in &wanted {
             let id = if *at < 0 {
-                exact.get(&keys[(-at - 1) as usize]).copied()
+                exact.get(&keys[(-at - 1) as usize]).copied().or_else(|| {
+                    fallback_idx
+                        .and_then(|fi| preferred.get(&names[fi]).and_then(|found| found.first()).map(|(id, _)| *id))
+                })
             } else {
                 preferred.get(&names[(*at - 1) as usize]).and_then(|found| found.first()).map(|(id, _)| *id)
             };
@@ -531,10 +800,44 @@ impl Catalog {
                 }
             }
         }
-        match self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of) {
-            Some(v) => Ok(Ok(v)),
-            None => Ok(Err(format!("Unsupported deck format: {deck_type}"))),
+        let mut result = match self.formats.validate(deck_type, format, &cards, &sideboard, &printings_of) {
+            Some(v) => v,
+            None => return Ok(Err(format!("Unsupported deck format: {deck_type}"))),
+        };
+        if let Some(engine) = self.engine_cards.read().unwrap().clone() {
+            let engine_lower: HashSet<String> = engine.iter().map(|n| n.to_lowercase()).collect();
+            let mut missing = Vec::new();
+            let mut seen = HashSet::new();
+            for card in cards.iter().chain(&sideboard) {
+                let in_engine = engine.contains(&card.name)
+                    || engine_lower.contains(&card.name.to_lowercase())
+                    || card.name.split_once(" // ").is_some_and(|(front, _)| {
+                        engine.contains(front) || engine_lower.contains(&front.to_lowercase())
+                    });
+                if !in_engine && seen.insert(card.name.clone()) {
+                    missing.push(card.name.clone());
+                }
+            }
+            if !missing.is_empty() {
+                missing.sort_by(|a, b| crate::validate::java_cmp(a, b));
+                if let Some(obj) = result.as_object_mut() {
+                    obj.insert("valid".into(), Value::Bool(false));
+                    obj.insert("partlyValid".into(), Value::Bool(false));
+                    let errs = obj.entry("errors").or_insert_with(|| Value::Array(Vec::new()));
+                    if let Some(arr) = errs.as_array_mut() {
+                        for name in missing {
+                            arr.push(serde_json::json!({
+                                "type": "OTHER",
+                                "group": name,
+                                "message": "Not yet implemented in Playmat",
+                                "cardName": name,
+                            }));
+                        }
+                    }
+                }
+            }
         }
+        Ok(Ok(result))
     }
 
     /// `CardRepository.findCard(set, number)` for the Career: the printing's name, set, number, rarity (the

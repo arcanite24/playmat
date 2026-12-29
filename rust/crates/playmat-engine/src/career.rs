@@ -12,7 +12,7 @@ use crate::rules;
 use crate::state::{Delayed, Game, ObjId, Seat, StackItem, Target, Zone};
 use std::sync::Arc;
 
-/// A side's edge: its life set, then a life bonus, extra cards, permanents and an emblem, and its log line
+/// A side's edge: its life set, then a life bonus, extra cards, permanents, tokens, and an emblem, and its log line
 /// (`CareerSetup.edge`)
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Edge {
@@ -21,6 +21,8 @@ pub struct Edge {
     pub cards: u32,
     /// each permanent's card, and whether it enters tapped
     pub permanents: Vec<(Arc<CardDef>, bool)>,
+    /// tokens created for this side (token definition, count)
+    pub tokens: Vec<(TokenDef, usize)>,
     /// the card whose abilities the side gets as an emblem
     pub emblem: Option<Arc<CardDef>>,
     /// the log line after the player's name (" gets an edge: 2 extra cards.")
@@ -62,6 +64,13 @@ pub fn edge(game: &mut Game, d: &mut dyn Decider, seat: Seat, edge: &Edge) {
         rules::put_onto_battlefield(game, d, id, seat);
         if *tapped && game.battlefield.contains(&id) {
             game.obj_mut(id).tapped = true;
+        }
+    }
+    for (tok, count) in &edge.tokens {
+        for _ in 0..*count {
+            let id = game.create_obj(Arc::new(tok.card()), seat, Zone::Exile);
+            game.obj_mut(id).token = true;
+            rules::put_onto_battlefield(game, d, id, seat);
         }
     }
     if let Some(card) = &edge.emblem {

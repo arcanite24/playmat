@@ -1,0 +1,42 @@
+# Pure-Rust Playmat server runtime image built from CI-staged prebuilt artifacts.
+# Zero JRE, zero Maven, zero H2: packages playmat-gateway and catalog.sqlite v5 from a tiny build-ctx/.
+FROM ubuntu:24.04
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates sqlite3 zstd \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --user-group --home /opt/xmage xmage \
+ && mkdir -p /opt/xmage/db /opt/xmage/cards-db /opt/xmage/logs /opt/xmage/saved /opt/xmage/updates /opt/xmage/selfplay /backups \
+ && chown -R xmage:xmage /opt/xmage /backups
+
+WORKDIR /opt/xmage
+COPY --chown=xmage:xmage playmat-gateway /usr/local/bin/playmat-gateway
+COPY --chown=xmage:xmage ops/web/server-entrypoint.sh /usr/local/bin/xmage-server
+COPY --chown=xmage:xmage ops/web/backup.sh /usr/local/bin/xmage-backup
+COPY --chown=xmage:xmage cards-prebuilt /opt/xmage/cards-prebuilt
+COPY --chown=xmage:xmage .build-id /opt/xmage/.build-id
+COPY --chown=xmage:xmage .commit /opt/xmage/.commit
+COPY --chown=xmage:xmage data/career /opt/xmage/career-content
+COPY --chown=xmage:xmage data/formats /opt/xmage/data/formats
+COPY --chown=xmage:xmage data/boosters /opt/xmage/data/boosters
+COPY --chown=xmage:xmage data/cubes /opt/xmage/data/cubes
+COPY --chown=xmage:xmage data/ladder /opt/xmage/data/ladder
+COPY --chown=xmage:xmage data/league /opt/xmage/data/league
+COPY --chown=xmage:xmage ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template /opt/xmage/deploy-kit/
+
+ARG PLAYMAT_VERSION=
+ARG PLAYMAT_CHANNEL=
+ARG PLAYMAT_IMAGES=
+ARG PLAYMAT_REPO=
+ENV XMAGE_IMAGE_VERSION=${PLAYMAT_VERSION} \
+    XMAGE_IMAGE_CHANNEL=${PLAYMAT_CHANNEL} \
+    XMAGE_IMAGE_NAMES=${PLAYMAT_IMAGES} \
+    XMAGE_SOURCE_REPO=${PLAYMAT_REPO}
+
+USER xmage
+EXPOSE 17180
+VOLUME ["/opt/xmage/db", "/opt/xmage/cards-db", "/opt/xmage/logs", "/opt/xmage/saved"]
+
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 --start-period=30s \
+  CMD ["playmat-gateway", "health"]
+
+ENTRYPOINT ["xmage-server"]

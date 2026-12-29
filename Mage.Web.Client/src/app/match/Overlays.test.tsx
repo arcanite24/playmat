@@ -451,6 +451,25 @@ describe('GameOverOverlay', () => {
     expect(screen.getByText('You lost the game.')).toBeTruthy();
   });
 
+  test('renders start errors instead of Draw when a game cannot start', () => {
+    render(
+      <GameOverOverlay
+        message="The game couldn't start on the Rust host: card not yet implemented in Playmat: Seven of Nine, Tertiary Adjunct"
+        endInfo={{
+          won: false,
+          gameInfo: 'The game could not start: card not yet implemented in Playmat: Seven of Nine, Tertiary Adjunct',
+          matchInfo: 'Match aborted.',
+          additionalInfo: 'The game could not start: card not yet implemented in Playmat: Seven of Nine, Tertiary Adjunct',
+        }}
+        myName="me"
+        onLeave={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Game could not start' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Draw' })).toBeNull();
+    expect(screen.getAllByText(/Seven of Nine, Tertiary Adjunct/)).toHaveLength(1);
+  });
+
   test('View board collapses the dimming overlay into a compact return bar and restores it (#427)', () => {
     const onLeave = vi.fn();
     render(<GameOverOverlay message="You lost the game" endInfo={null} myName="me" onLeave={onLeave} />);

@@ -19,7 +19,9 @@ pub mod decks;
 pub mod dice;
 pub mod event;
 pub mod game_api;
+pub mod gauntlet;
 pub mod ladder;
+pub mod ladder_roster;
 pub mod limited;
 pub mod lobby;
 pub mod payouts;
@@ -62,6 +64,8 @@ pub struct Platform {
     /// None until the file exists (the server writes it after its first start): the methods stay with Java
     catalog: RwLock<Option<Arc<Catalog>>>,
     catalog_modified: Mutex<Option<SystemTime>>,
+    /// Card names implemented in `playmat-engine`, propagated into `Catalog` on load (wired by `playmat-gateway`).
+    engine_cards: RwLock<Option<Arc<std::collections::HashSet<String>>>>,
     /// db/web_decks.db (`XMAGE_PLATFORM_DECKS`); None leaves deck sync to Java
     decks: Option<DeckStore>,
     imports: DeckImports,
@@ -139,6 +143,10 @@ impl Platform {
         if let (Some(lad), Some(cm)) = (&ladder, &career_modes) {
             lad.set_career(cm.pool().clone());
         }
+        if let (Some(lad), Some(sess)) = (&ladder, &sessions) {
+            let roster = lad.roster();
+            sess.set_bot_persona_lookup(Arc::new(move |name| roster.persona_look_by_name(name)));
+        }
         if let Some(s) = &solo {
             let packs_dir = s.packs_dir().to_path_buf();
             if let Some(cm) = &career_modes {
@@ -161,6 +169,7 @@ impl Platform {
             catalog_path: catalog,
             catalog: RwLock::new(None),
             catalog_modified: Mutex::new(None),
+            engine_cards: RwLock::new(None),
             decks,
             imports: DeckImports::new(),
             admin,
@@ -325,21 +334,109 @@ impl Platform {
         outcome: &lobby::MatchEndOutcome,
         reason: &str,
         turns: u32,
+        summary: &Value,
     ) -> bool {
-        let career_meta = outcome.options.get("career").filter(|v| v.is_object());
-        let explicit_payout = outcome.options.get("careerPayout").and_then(Value::as_bool) == Some(true)
-            || outcome.options.get("payout").is_some_and(|v| v.is_object());
-        if career_meta.is_none() && !explicit_payout {
+        if self.sessions.as_ref().is_some_and(|s| s.config.career_env_off) {
             return false;
         }
+        let all_humans: Vec<&lobby::SeatScore> = outcome.seats.iter().filter(|s| s.human).collect();
+        if all_humans.is_empty() {
+            return false;
+        }
+        let career_meta = outcome.options.get("career").filter(|v| v.is_object());
 
         let now = session::now_ms();
         let (day, _) = career::utc_day_and_week(now);
-        let all_humans: Vec<&lobby::SeatScore> = outcome.seats.iter().filter(|s| s.human).collect();
-        let kind_str = career_meta
-            .and_then(|c| c.get("kind"))
-            .and_then(Value::as_str)
-            .unwrap_or(if all_humans.len() > 1 { "person" } else { "ai" });
+        let default_kind = if outcome.seats.len() > 2 {
+            "pod"
+        } else if all_humans.len() > 1 {
+            "person"
+        } else {
+            "ai"
+        };
+        let kind_str = career_meta.and_then(|c| c.get("kind")).and_then(Value::as_str).unwrap_or(default_kind);
+
+        let extract_tally =
+            |report: Option<&Value>, won: bool| -> (std::collections::BTreeMap<String, i64>, Vec<payouts::Moment>) {
+                let mut counters = std::collections::BTreeMap::new();
+                let mut moments = Vec::new();
+                if let Some(rep) = report {
+                    if let Some(map) = rep.get("counters").and_then(Value::as_object) {
+                        for (k, v) in map {
+                            if let Some(n) = v.as_i64() {
+                                counters.insert(k.clone(), n);
+                            }
+                        }
+                    }
+                    if let Some(arr) = rep.get("moments").and_then(Value::as_array) {
+                        for m in arr {
+                            if let Some(id) = m.get("id").and_then(Value::as_str) {
+                                moments.push(payouts::Moment {
+                                    id: id.to_string(),
+                                    value: m.get("value").and_then(Value::as_i64).unwrap_or(0),
+                                    turn: m.get("turn").and_then(Value::as_i64).unwrap_or(0),
+                                });
+                            }
+                        }
+                    }
+                    let life = rep.get("life").and_then(Value::as_i64).unwrap_or(0);
+                    let starting_life = rep.get("startingLife").and_then(Value::as_i64).unwrap_or(20);
+                    let lowest = rep.get("lowestLife").and_then(Value::as_i64).unwrap_or(life).min(life);
+                    counters.insert("turns".into(), i64::from(turns));
+                    counters.insert("life_at_end".into(), life);
+                    if won {
+                        if counters.get("max_attacker_power").copied().unwrap_or(0) >= 5 {
+                            *counters.entry("wins_power5".into()).or_insert(0) += 1;
+                        }
+                        if lowest >= 10 {
+                            *counters.entry("wins_healthy".into()).or_insert(0) += 1;
+                        }
+                        if life == 1 {
+                            counters.insert("won_at_one_life".into(), 1);
+                        }
+                        if lowest <= 5 {
+                            counters.insert("won_from_five_life".into(), 1);
+                        }
+                        if counters.get("damage_taken").copied().unwrap_or(0) == 0 {
+                            counters.insert("won_flawless".into(), 1);
+                        }
+                        if life > starting_life {
+                            counters.insert("won_above_starting_life".into(), 1);
+                        }
+                        if counters.get("creature_spells").copied().unwrap_or(0) == 0 {
+                            counters.insert("won_without_creatures".into(), 1);
+                        }
+                        if counters.get("my_turns").copied().unwrap_or(0) <= 4 {
+                            counters.insert("won_by_turn_four".into(), 1);
+                        }
+                        if let Some(opps) = rep.get("opponents").and_then(Value::as_array) {
+                            for opp in opps {
+                                let olife = opp.get("life").and_then(Value::as_i64).unwrap_or(0);
+                                let opoison = opp.get("poison").and_then(Value::as_i64).unwrap_or(0);
+                                let olib = opp.get("library").and_then(Value::as_i64).unwrap_or(1);
+                                if opoison >= 10 {
+                                    counters.insert("won_by_poison".into(), 1);
+                                } else if olib == 0 && olife > 0 {
+                                    counters.insert("won_by_mill".into(), 1);
+                                }
+                                if olife <= -10 {
+                                    counters.insert("won_overkill".into(), 1);
+                                }
+                            }
+                        }
+                    }
+                }
+                (counters, moments)
+            };
+
+        let seat_report = |user: &str| -> Option<&Value> {
+            let lower = user.to_lowercase();
+            summary
+                .get("talliesByName")
+                .and_then(|m| m.get(&lower))
+                .or_else(|| (all_humans.len() == 1).then(|| summary.get("tally")).flatten())
+                .filter(|v| v.is_object())
+        };
 
         if let Some(admin) = &self.admin {
             let event = if let Some(raw_payout) = outcome.options.get("payout").filter(|v| v.is_object()) {
@@ -352,9 +449,12 @@ impl Platform {
                     .or_else(|| all_humans.first().map(|s| s.player_name.clone()))
                     .unwrap_or_default();
                 let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&user));
+                let (counters, moments) = extract_tally(seat_report(&user), won);
+                let match_key =
+                    if outcome.table_id.is_empty() { game_id.to_string() } else { outcome.table_id.clone() };
                 Some(payouts::Event {
                     event: "matchEnded".into(),
-                    key: game_id.to_string(),
+                    key: match_key,
                     at: now,
                     day: day.clone(),
                     xp_percent: 100,
@@ -369,8 +469,8 @@ impl Platform {
                     finished: None,
                     won,
                     turns: i64::from(turns),
-                    counters: Default::default(),
-                    moments: Vec::new(),
+                    counters,
+                    moments,
                 })
             } else {
                 let seats: Vec<payouts::Seat> = all_humans
@@ -378,13 +478,14 @@ impl Platform {
                     .map(|s| {
                         let won =
                             outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&s.player_name));
+                        let (counters, moments) = extract_tally(seat_report(&s.player_name), won);
                         payouts::Seat {
                             user: s.player_name.clone(),
                             won,
                             match_won: won,
                             counted: true,
-                            counters: Default::default(),
-                            moments: Vec::new(),
+                            counters,
+                            moments,
                         }
                     })
                     .collect();
@@ -412,6 +513,18 @@ impl Platform {
             };
             if let Some(ev) = event {
                 if let Some(paid) = admin.record_and_pay_standalone_event(&ev).await {
+                    if paid {
+                        if let (Some(cm_mgr), Some(cm)) = (&self.career_modes, career_meta) {
+                            let user = cm
+                                .get("user")
+                                .and_then(Value::as_str)
+                                .or_else(|| all_humans.first().map(|s| s.player_name.as_str()))
+                                .unwrap_or_default();
+                            let opp = cm.get("opponent").and_then(Value::as_str);
+                            let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(user));
+                            cm_mgr.record_mode_outcome(user, kind_str, opp, won, turns, now).await;
+                        }
+                    }
                     return paid;
                 }
             }
@@ -424,11 +537,22 @@ impl Platform {
                 let game_key = format!("{game_id}/{}", seat.player_name.to_lowercase());
                 if cm_mgr.record_match_payout(&seat.player_name, &game_key, kind_str, won, turns, reason).await {
                     any_paid = true;
+                    if let Some(cm) = career_meta {
+                        let opp = cm.get("opponent").and_then(Value::as_str);
+                        cm_mgr.record_mode_outcome(&seat.player_name, kind_str, opp, won, turns, now).await;
+                    }
                 }
             }
             return any_paid;
         }
         false
+    }
+
+    pub fn set_engine_cards(&self, names: Arc<std::collections::HashSet<String>>) {
+        *self.engine_cards.write().unwrap() = Some(names.clone());
+        if let Some(catalog) = self.catalog.read().unwrap().as_ref() {
+            catalog.set_engine_cards(Some(names));
+        }
     }
 
     /// Loads the catalog from `catalog_path` if the file exists and has changed since the last load.
@@ -448,6 +572,7 @@ impl Platform {
                     catalog.card_rows(),
                     catalog.stamp
                 );
+                catalog.set_engine_cards(self.engine_cards.read().unwrap().clone());
                 let catalog = Arc::new(catalog);
                 if let Some(admin) = &self.admin {
                     admin.set_catalog(catalog.clone());
@@ -1371,5 +1496,135 @@ mod coverage_tests {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
         assert_eq!(sim.calls.load(Ordering::Relaxed), 2);
+    }
+
+    #[tokio::test]
+    async fn standalone_career_payout_records_table_key_and_tallies_for_career_and_casual() {
+        use serde_json::json;
+        let dir = std::env::temp_dir().join(format!("playmat-payout-test-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let career_db = dir.join("career.db");
+        let views_path = dir.join("views.json");
+        std::fs::write(&views_path, r#"{"quests":[],"achievements":[],"opponents":[],"cosmetics":[]}"#).unwrap();
+
+        let opts = sqlx::sqlite::SqliteConnectOptions::new().filename(&career_db).create_if_missing(true);
+        let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect_with(opts).await.unwrap();
+        for stmt in [
+            "CREATE TABLE IF NOT EXISTS profile (user TEXT PRIMARY KEY, created INTEGER NOT NULL, starter TEXT NOT NULL DEFAULT '', coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, losses INTEGER NOT NULL DEFAULT 0, wc_common INTEGER NOT NULL DEFAULT 0, wc_uncommon INTEGER NOT NULL DEFAULT 0, wc_rare INTEGER NOT NULL DEFAULT 0, wc_mythic INTEGER NOT NULL DEFAULT 0, pack_tokens INTEGER NOT NULL DEFAULT 0, level_paid INTEGER NOT NULL DEFAULT 1, quest_day TEXT, reroll_day TEXT, count_ai_games INTEGER NOT NULL DEFAULT 0, show_progress INTEGER NOT NULL DEFAULT 1, quest_week TEXT, capsule_tokens INTEGER NOT NULL DEFAULT 0, quest_pref TEXT NOT NULL DEFAULT 'any')",
+            "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS cards (user TEXT NOT NULL, set_code TEXT NOT NULL, card_number TEXT NOT NULL, name TEXT NOT NULL, rarity TEXT NOT NULL, count INTEGER NOT NULL, PRIMARY KEY (user, set_code, card_number))",
+            "CREATE TABLE IF NOT EXISTS stats (user TEXT NOT NULL, counter TEXT NOT NULL, value INTEGER NOT NULL, PRIMARY KEY (user, counter))",
+            "CREATE TABLE IF NOT EXISTS quests (user TEXT NOT NULL, slot INTEGER NOT NULL, quest TEXT NOT NULL, progress INTEGER NOT NULL DEFAULT 0, assigned TEXT NOT NULL, PRIMARY KEY (user, slot))",
+            "CREATE TABLE IF NOT EXISTS achievements (user TEXT NOT NULL, id TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, id))",
+            "CREATE TABLE IF NOT EXISTS unlocks (user TEXT NOT NULL, kind TEXT NOT NULL, item TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (user, kind, item))",
+            "CREATE TABLE IF NOT EXISTS weekly (user TEXT NOT NULL, week TEXT NOT NULL, wins INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, week))",
+            "CREATE TABLE IF NOT EXISTS daily (user TEXT NOT NULL, day TEXT NOT NULL, wins INTEGER NOT NULL DEFAULT 0, games INTEGER NOT NULL DEFAULT 0, person_games INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, day))",
+            "CREATE TABLE IF NOT EXISTS payouts (match_key TEXT PRIMARY KEY, user TEXT NOT NULL, at INTEGER NOT NULL, opponent TEXT NOT NULL, won INTEGER NOT NULL, coins INTEGER NOT NULL, xp INTEGER NOT NULL, note TEXT)",
+            "CREATE TABLE IF NOT EXISTS pair_games (day TEXT NOT NULL, pair TEXT NOT NULL, games INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, pair))",
+            "CREATE TABLE IF NOT EXISTS token_log (user TEXT NOT NULL, at INTEGER NOT NULL, amount INTEGER NOT NULL, reason TEXT NOT NULL)",
+            "CREATE TABLE IF NOT EXISTS progress_games (game_key TEXT PRIMARY KEY, user TEXT NOT NULL, at INTEGER NOT NULL, details TEXT, kind TEXT, won INTEGER, coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, reason TEXT, revoked INTEGER NOT NULL DEFAULT 0)",
+            "INSERT OR IGNORE INTO meta (key, value) VALUES ('secret', 'test-secret')",
+            "INSERT OR IGNORE INTO profile (user, created) VALUES ('alice', 1000)",
+        ] {
+            sqlx::query(stmt).execute(&pool).await.unwrap();
+        }
+        drop(pool);
+
+        let admin_db = dir.join("web_admin.db");
+        {
+            let apool = sqlx::sqlite::SqlitePoolOptions::new()
+                .max_connections(1)
+                .connect_with(sqlx::sqlite::SqliteConnectOptions::new().filename(&admin_db).create_if_missing(true))
+                .await
+                .unwrap();
+            sqlx::query(
+                "CREATE TABLE IF NOT EXISTS `admin_setting` (`name` VARCHAR PRIMARY KEY, `value` VARCHAR, `changedBy` VARCHAR, `changedAt` BIGINT)",
+            )
+            .execute(&apool)
+            .await
+            .unwrap();
+        }
+        let mut stores = admin::AdminStores::open(&admin_db, None, "").await.unwrap();
+        stores.add_career_views(&views_path);
+        let content_dir =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../Mage.Server/src/main/resources/career");
+        stores.add_career(&career_db, Some(&content_dir)).await.unwrap();
+
+        let sessions = session::SessionManager::in_memory(session::ServerConfig::default()).await.unwrap();
+        let platform = Platform::with_sessions(None, None, Some(stores), Some(sessions));
+
+        let alice = Caller { user: Some("Alice".into()), account: true, ..Caller::default() };
+        let outcome = lobby::MatchEndOutcome {
+            table_id: "table-123".into(),
+            match_id: None,
+            table_name: "Career".into(),
+            game_type: "Commander".into(),
+            deck_type: "Commander".into(),
+            options: json!({"career": {"user": "Alice", "kind": "ladder", "opponent": "bot-ember-commander", "tier": 2}}),
+            seats: vec![
+                lobby::SeatScore { player_name: "Alice".into(), human: true, wins: 1 },
+                lobby::SeatScore { player_name: "Bot".into(), human: false, wins: 0 },
+            ],
+            wins_needed: 1,
+            match_over: true,
+            match_winner: Some("Alice".into()),
+            finished: None,
+        };
+        let summary = json!({
+            "tally": {
+                "counters": {"tokens_created": 4, "my_turns": 6, "spells": 9},
+                "moments": [{"id": "big_hit", "value": 12, "turn": 5}],
+                "life": 35,
+                "startingLife": 40,
+                "lowestLife": 28,
+                "opponents": [{"life": 0, "poison": 0, "library": 40}]
+            },
+            "talliesByName": {
+                "alice": {
+                    "counters": {"tokens_created": 4, "my_turns": 6, "spells": 9},
+                    "moments": [{"id": "big_hit", "value": 12, "turn": 5}],
+                    "life": 35,
+                    "startingLife": 40,
+                    "lowestLife": 28,
+                    "opponents": [{"life": 0, "poison": 0, "library": 40}]
+                }
+            }
+        });
+        assert!(platform.record_standalone_career_payout("game-123", &outcome, "over", 12, &summary).await);
+        let res = platform
+            .admin
+            .as_ref()
+            .unwrap()
+            .call(
+                &alice,
+                &Request { id: Some(json!(1)), method: "careerGameResult".into(), params: vec![json!("table-123")] },
+                true,
+            )
+            .await;
+        assert!(
+            matches!(res, Outcome::Result(ref v) if v.is_object()),
+            "expected careerGameResult(table-123), got {res:?}"
+        );
+
+        // Non-Career game (no career meta) also pays out XP/coins and records stats.
+        let casual = lobby::MatchEndOutcome {
+            table_id: "table-casual".into(),
+            match_id: None,
+            table_name: "Casual".into(),
+            game_type: "Commander".into(),
+            deck_type: "Commander".into(),
+            options: json!({}),
+            seats: vec![
+                lobby::SeatScore { player_name: "Alice".into(), human: true, wins: 1 },
+                lobby::SeatScore { player_name: "Bot1".into(), human: false, wins: 0 },
+                lobby::SeatScore { player_name: "Bot2".into(), human: false, wins: 0 },
+            ],
+            wins_needed: 1,
+            match_over: true,
+            match_winner: Some("Alice".into()),
+            finished: None,
+        };
+        assert!(platform.record_standalone_career_payout("game-casual", &casual, "over", 10, &summary).await);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

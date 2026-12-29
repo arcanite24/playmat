@@ -2,7 +2,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { ChevronDown, X } from 'lucide-react';
 import {
   alwaysAnswerCommands, answerLabel, autoAnswerKey, isTriggerOrderPrompt, removeRule, removeRuleCommands,
-  resetCommand, triggerLabel, triggerOrderCommands, type AutoChoice, type AutoRule, type AutoRuleKind,
+  resetCommand, triggerLabel, triggerOrderCommands, triggerRuleText, type AutoChoice, type AutoRule, type AutoRuleKind,
 } from '../../core/game/autoAnswer';
 import type { Command } from '../../core/game/interaction';
 import type { Prompt } from '../../core/game/prompt';
@@ -13,8 +13,8 @@ import styles from './AutoAnswer.module.css';
 const CHOICE_TEXT: Record<AutoChoice, string> = {
   yes: 'Always yes',
   no: 'Always no',
-  first: 'Always first',
-  last: 'Always last',
+  first: 'Stack first (resolves last)',
+  last: 'Stack last (resolves first)',
 };
 
 function send(onCommand: (command: Command) => void, commands: Command[]) {
@@ -53,8 +53,8 @@ export function TriggerOrderOptions({ gameId, prompt, onCommand }: { gameId: str
   const setAutoOrdering = useAutoAnswers((state) => state.setAutoOrdering);
   if (!isTriggerOrderPrompt(prompt)) return null;
   const triggers = Object.values(prompt.cards ?? {}).filter((card) => card.id && prompt.targets.includes(card.id));
-  const place = (id: string, label: string, where: 'first' | 'last') => {
-    remember({ gameId, kind: 'trigger', key: id, label, choice: where });
+  const place = (id: string, key: string, label: string, where: 'first' | 'last') => {
+    remember({ gameId, kind: 'trigger', key, label, choice: where });
     send(onCommand, triggerOrderCommands(id, where));
   };
   return (
@@ -68,12 +68,13 @@ export function TriggerOrderOptions({ gameId, prompt, onCommand }: { gameId: str
             <DropdownMenu.Label className={styles.menuLabel}>For the rest of this game</DropdownMenu.Label>
             {triggers.map((card, index) => {
               const label = triggerLabel(card);
+              const key = triggerRuleText(card) || card.id!;
               return (
                 <DropdownMenu.Group key={card.id}>
                   {index > 0 && <DropdownMenu.Separator className={styles.menuRule} />}
                   <DropdownMenu.Label className={styles.menuTrigger}>{label}</DropdownMenu.Label>
-                  <DropdownMenu.Item className={styles.menuItem} onSelect={() => place(card.id!, label, 'first')}>Always put it first</DropdownMenu.Item>
-                  <DropdownMenu.Item className={styles.menuItem} onSelect={() => place(card.id!, label, 'last')}>Always put it last</DropdownMenu.Item>
+                  <DropdownMenu.Item className={styles.menuItem} onSelect={() => place(card.id!, key, label, 'first')}>Always put on stack first (resolves last)</DropdownMenu.Item>
+                  <DropdownMenu.Item className={styles.menuItem} onSelect={() => place(card.id!, key, label, 'last')}>Always put on stack last (resolves first)</DropdownMenu.Item>
                 </DropdownMenu.Group>
               );
             })}

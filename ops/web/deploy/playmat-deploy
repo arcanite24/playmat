@@ -86,6 +86,9 @@ fi
 [[ -r $CONF ]] || { echo "playmat-deploy: $CONF is missing or unreadable (run setup-deploy-user.sh)" >&2; exit 1; }
 # shellcheck source=/dev/null
 . "$CONF"
+if [[ -z ${SSH_ORIGINAL_COMMAND+set} && -n ${PLAYMAT_DRAIN_MINUTES:-} ]]; then
+  DRAIN_MINUTES=$PLAYMAT_DRAIN_MINUTES
+fi
 
 ENV_FILE=$COMPOSE_DIR/.env
 STATE=$STATE_DIR/state
@@ -250,30 +253,44 @@ room_for_snapshot() {
 # snapshot LABEL IMAGE: the user databases, as a consistent online dump from the backup service, or (no backup
 # service running) a copy of the db volume
 snapshot() {
-  local label=$1 image=$2 file id name volume=${COMPOSE_PROJECT}_xmage-db
-  file=$SNAPSHOT_DIR/pre-$label-$(date -u +%Y%m%dT%H%M%SZ).tar.gz
+  local label=$1 image=$2 file id name volume=${COMPOSE_PROJECT}_xmage-db use_zstd=0
+  if command -v zstd > /dev/null 2>&1; then
+    use_zstd=1
+    file=$SNAPSHOT_DIR/pre-$label-$(date -u +%Y%m%dT%H%M%SZ).tar.zst
+  else
+    file=$SNAPSHOT_DIR/pre-$label-$(date -u +%Y%m%dT%H%M%SZ).tar.gz
+  fi
   mkdir -p "$SNAPSHOT_DIR"
   room_for_snapshot "$image" || return 1
   id=$(container backup)
   if [[ -n $id ]]; then
-    docker exec "$id" xmage-backup once > /dev/null || return 1
+    docker exec -e BACKUP_COMPACT=false "$id" xmage-backup once > /dev/null || return 1
     name=$(docker exec "$id" xmage-backup list | tail -n 1)
     [[ -n $name ]] || return 1
-    docker exec "$id" tar czf - -C /backups "$name" > "$file" || { rm -f "$file"; return 1; }
+    if (( use_zstd )); then
+      docker exec "$id" tar cf - -C /backups "$name" | zstd -T0 -3 -q -o "$file" || { rm -f "$file"; return 1; }
+    else
+      docker exec "$id" tar czf - -C /backups "$name" > "$file" || { rm -f "$file"; return 1; }
+    fi
     # one copy is enough: the packed one here. Left in the backups volume, every deploy's dump would also push a
     # nightly backup out of the BACKUP_KEEP newest.
     docker exec "$id" rm -rf "/backups/$name" || log "snapshot: couldn't remove the dump $name from the backups volume"
     log "snapshot: online dump $name -> $file"
   elif docker volume inspect "$volume" > /dev/null 2>&1; then
-    docker run --rm --network none -v "$volume:/opt/xmage/db:ro" --entrypoint tar "$image" czf - -C /opt/xmage db > "$file" \
-      || { rm -f "$file"; return 1; }
+    if (( use_zstd )); then
+      docker run --rm --network none -v "$volume:/opt/xmage/db:ro" --entrypoint tar "$image" cf - -C /opt/xmage db \
+        | zstd -T0 -3 -q -o "$file" || { rm -f "$file"; return 1; }
+    else
+      docker run --rm --network none -v "$volume:/opt/xmage/db:ro" --entrypoint tar "$image" czf - -C /opt/xmage db > "$file" \
+        || { rm -f "$file"; return 1; }
+    fi
     log "snapshot: copy of the $volume volume -> $file"
   else
     log "snapshot: no database yet (no $volume volume); nothing to keep"
     return 0
   fi
   # the newest SNAPSHOT_KEEP
-  find "$SNAPSHOT_DIR" -maxdepth 1 -name 'pre-*.tar.gz' -printf '%T@ %p\n' | sort -rn | tail -n "+$((SNAPSHOT_KEEP + 1))" \
+  find "$SNAPSHOT_DIR" -maxdepth 1 \( -name 'pre-*.tar.gz' -o -name 'pre-*.tar.zst' \) -printf '%T@ %p\n' | sort -rn | tail -n "+$((SNAPSHOT_KEEP + 1))" \
     | cut -d' ' -f2- | while read -r old; do rm -f "$old" && log "snapshot: removed $old"; done
 }
 

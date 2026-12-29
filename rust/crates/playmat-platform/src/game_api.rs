@@ -130,7 +130,10 @@ impl GameManager {
                 Outcome::Result(Value::Bool(true))
             }
             "hostGameAssisted" => Outcome::Result(Value::Bool(true)),
-            "gameWatchers" => Outcome::Result(json!([])),
+            "gameWatchers" => {
+                let gid = p.first().and_then(Value::as_str).unwrap_or("");
+                Outcome::Result(json!(self.lobby.watchers_for_game(gid)))
+            }
             "gameResync" | "gameStateResync" => Outcome::Result(Value::Bool(false)),
             "gameJoin" | "matchQuit" | "gameWatchStart" | "gameWatchStop" | "sendPlayerUUID" | "sendPlayerString"
             | "sendPlayerBoolean" | "sendPlayerInteger" | "sendPlayerManaType" | "sendPlayerAction" | "cheatShow"

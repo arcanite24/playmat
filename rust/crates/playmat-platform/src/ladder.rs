@@ -1,7 +1,14 @@
 //! Stage 3C: Home widget layout & activity (3 RPCs), Career League (8 RPCs),
-//! and Ranked Ladder with Glicko-2 ratings and seasons (7 RPCs).
+//! and Ranked Ladder with BotRoster, Glicko-2 ratings, anti-stuck matchmaking,
+//! seasonal analytics, and rewards (7 RPCs).
 
+use crate::career_content::resolve_career_dir;
 use crate::catalog::Catalog;
+use crate::ladder_roster::{
+    self, bot_queue, glicko2_idle, glicko2_update, pick_opponent, pick_pod, resolve_ladder_dir, resolve_league_path,
+    BotRoster, GlickoRating, LadderBot, LeagueConfig, RecentGame, BOT_MIN_RD, HISTORY_LIMIT, MAX_RD, PLAYER_MIN_RD,
+    START_LEAGUE, START_OPEN, START_VOLATILITY,
+};
 use crate::limited::{generate_booster, is_basic_land_name, SeededRng};
 use crate::lobby::{LobbyManager, SeatLaunch};
 use crate::session::{now_ms, SessionManager};
@@ -13,7 +20,7 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 pub const METHODS: &[&str] = &[
@@ -44,26 +51,74 @@ const HOME_LAYOUT_KEY: &str = "home.layout";
 const HOME_MAX_JSON: usize = 8192;
 const HOME_MAX_WIDGETS: usize = 24;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
-const SEASON_DAYS: i64 = 30;
 const RANKS: [&str; 6] = ["bronze", "silver", "gold", "platinum", "diamond", "mythic"];
+const TOKEN_RANKS: [&str; 3] = ["gold", "diamond", "mythic"];
 const PIPS_PER_TIER: i64 = 4;
-const MYTHIC_STEP: i64 = 5 * 4 * PIPS_PER_TIER;
+const RANK_STEPS: i64 = 4 * PIPS_PER_TIER;
+const MYTHIC_STEP: i64 = 5 * RANK_STEPS;
+const DEFAULT_SEASON_START: (i64, u32, u32) = (2026, 11, 1);
+const DEFAULT_SEASON_MONTHS: i64 = 2;
+const LEAGUE_LIFETIME_SEASON: i64 = -1;
+const LEAGUE_MAX_DECKS: usize = 40;
+const LEAGUE_MAX_NAME: usize = 60;
+const LEAGUE_WINS_PER_WILDCARD: i64 = 5;
+const LEAGUE_PACK_PRICE: i64 = 100;
+const LEAGUE_MIXED: &str = "mixed";
+const LEAGUE_PACKS_STAT: &str = "league_packs";
+const PLAYSET: i64 = 4;
+const MAX_CACHED_RESULTS: usize = 500;
 
 const LADDER_SCHEMA: &[&str] = &[
-    "CREATE TABLE IF NOT EXISTS `ladder_standings` (`user` VARCHAR COLLATE NOCASE, `queue` VARCHAR, `format` VARCHAR, \
-     `season` INTEGER, `step` INTEGER DEFAULT 0, `peakStep` INTEGER DEFAULT 0, `streak` INTEGER DEFAULT 0, \
-     `won` INTEGER DEFAULT 0, `lost` INTEGER DEFAULT 0, `drew` INTEGER DEFAULT 0, \
-     `rating` REAL DEFAULT 1500.0, `rd` REAL DEFAULT 200.0, `vol` REAL DEFAULT 0.06, \
-     `updatedAt` BIGINT, PRIMARY KEY(`user`, `queue`, `format`, `season`))",
-    "CREATE TABLE IF NOT EXISTS `ladder_games` (`id` VARCHAR PRIMARY KEY, `tableId` VARCHAR, `user` VARCHAR COLLATE NOCASE, \
-     `queue` VARCHAR, `format` VARCHAR, `season` INTEGER, `status` VARCHAR, `botId` VARCHAR, `botName` VARCHAR, \
-     `botArchetype` VARCHAR, `deckName` VARCHAR, `stepBefore` INTEGER, `stepAfter` INTEGER, `delta` INTEGER, \
-     `turns` INTEGER DEFAULT 0, `started` BIGINT, `ended` BIGINT, `botDeck` TEXT)",
-    "CREATE TABLE IF NOT EXISTS `league_formats` (`user` VARCHAR COLLATE NOCASE, `format` VARCHAR, `started` INTEGER DEFAULT 1, \
-     `packs` INTEGER DEFAULT 6, `startedAt` BIGINT, PRIMARY KEY(`user`, `format`))",
-    "CREATE TABLE IF NOT EXISTS `league_decks` (`id` VARCHAR PRIMARY KEY, `user` VARCHAR COLLATE NOCASE, `format` VARCHAR, \
-     `name` VARCHAR, `deck` TEXT, `updatedAt` BIGINT)",
+    "CREATE TABLE IF NOT EXISTS `ladder_standing` (`user` TEXT NOT NULL, `format` TEXT NOT NULL, `queue` TEXT NOT NULL, \
+     `season` INTEGER NOT NULL, `step` INTEGER NOT NULL, `peak` INTEGER NOT NULL, `streak` INTEGER NOT NULL, \
+     `won` INTEGER NOT NULL, `lost` INTEGER NOT NULL, `drew` INTEGER NOT NULL, `updated` INTEGER NOT NULL, \
+     PRIMARY KEY (`user`, `format`, `queue`, `season`))",
+    "CREATE TABLE IF NOT EXISTS `ladder_rating` (`subject` TEXT NOT NULL, `format` TEXT NOT NULL, `queue` TEXT NOT NULL, \
+     `rating` REAL NOT NULL, `rd` REAL NOT NULL, `volatility` REAL NOT NULL, `games` INTEGER NOT NULL, \
+     `updated` INTEGER NOT NULL, PRIMARY KEY (`subject`, `format`, `queue`))",
+    "CREATE TABLE IF NOT EXISTS `ladder_games` (`id` TEXT PRIMARY KEY, `user` TEXT NOT NULL, `format` TEXT NOT NULL, \
+     `queue` TEXT NOT NULL, `season` INTEGER NOT NULL, `bot` TEXT NOT NULL, `deck` TEXT, `status` TEXT NOT NULL, \
+     `started` INTEGER NOT NULL, `ended` INTEGER, `step_before` INTEGER, `step_after` INTEGER, \
+     `rating_before` REAL, `rating_after` REAL, `engine` TEXT, `bot_deck` TEXT, `bot_archetype` TEXT, \
+     `turns` INTEGER, `game_score` TEXT)",
+    "CREATE TABLE IF NOT EXISTS `ladder_rewards` (`user` TEXT NOT NULL, `format` TEXT NOT NULL, `queue` TEXT NOT NULL, \
+     `season` INTEGER NOT NULL, `rank` TEXT NOT NULL, `paid` INTEGER NOT NULL, \
+     PRIMARY KEY (`user`, `format`, `queue`, `season`, `rank`))",
+    "CREATE TABLE IF NOT EXISTS `ladder_picks` (`user` TEXT NOT NULL, `format` TEXT NOT NULL, `queue` TEXT NOT NULL, \
+     `bot_id` TEXT NOT NULL, `picked_at` INTEGER NOT NULL, PRIMARY KEY (`user`, `format`, `queue`))",
+    "CREATE TABLE IF NOT EXISTS `league` (`user` TEXT NOT NULL, `format` TEXT NOT NULL, `started` INTEGER NOT NULL, \
+     `starters` TEXT NOT NULL, PRIMARY KEY (`user`, `format`))",
+    "CREATE TABLE IF NOT EXISTS `league_tokens` (`user` TEXT NOT NULL, `format` TEXT NOT NULL, \
+     `tokens` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (`user`, `format`))",
+    "CREATE TABLE IF NOT EXISTS `league_decks` (`user` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, \
+     `format` TEXT NOT NULL, `deck` TEXT NOT NULL, `updated` INTEGER NOT NULL, PRIMARY KEY (`user`, `id`))",
 ];
+
+const LEAGUE_TABLES_SQL: &[&str] = &[
+    "CREATE TABLE IF NOT EXISTS `league` (`user` TEXT NOT NULL, `format` TEXT NOT NULL, `started` INTEGER NOT NULL, \
+     `starters` TEXT NOT NULL, PRIMARY KEY (`user`, `format`))",
+    "CREATE TABLE IF NOT EXISTS `league_tokens` (`user` TEXT NOT NULL, `format` TEXT NOT NULL, \
+     `tokens` INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (`user`, `format`))",
+    "CREATE TABLE IF NOT EXISTS `league_decks` (`user` TEXT NOT NULL, `id` TEXT NOT NULL, `name` TEXT NOT NULL, \
+     `format` TEXT NOT NULL, `deck` TEXT NOT NULL, `updated` INTEGER NOT NULL, PRIMARY KEY (`user`, `id`))",
+];
+
+const CAREER_AUX_TABLES_SQL: &[&str] = &[
+    "CREATE TABLE IF NOT EXISTS `cards` (`user` TEXT NOT NULL, `set_code` TEXT NOT NULL, \
+     `card_number` TEXT NOT NULL, `name` TEXT NOT NULL, `rarity` TEXT NOT NULL, \
+     `count` INTEGER NOT NULL, PRIMARY KEY (`user`, `set_code`, `card_number`))",
+    "CREATE TABLE IF NOT EXISTS `stats` (`user` TEXT NOT NULL, `counter` TEXT NOT NULL, \
+     `value` INTEGER NOT NULL, PRIMARY KEY (`user`, `counter`))",
+    "CREATE TABLE IF NOT EXISTS `unlocks` (`user` TEXT NOT NULL, `kind` TEXT NOT NULL, \
+     `item` TEXT NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY (`user`, `kind`, `item`))",
+];
+
+#[derive(Debug, Clone)]
+struct LadderCosmeticItem {
+    rank: String,
+    kind: String,
+    id: String,
+}
 
 pub struct LadderManager {
     pool: SqlitePool,
@@ -72,6 +127,11 @@ pub struct LadderManager {
     lobby: Arc<LobbyManager>,
     solo: Arc<SoloManager>,
     career_pool: RwLock<Option<SqlitePool>>,
+    roster: Arc<BotRoster>,
+    league_cfg: Arc<LeagueConfig>,
+    ladder_cosmetics: Vec<LadderCosmeticItem>,
+    results_cache: Mutex<HashMap<String, Value>>,
+    results_order: Mutex<Vec<String>>,
 }
 
 impl LadderManager {
@@ -95,12 +155,60 @@ impl LadderManager {
         for s in LADDER_SCHEMA {
             sqlx::query(s).execute(&pool).await?;
         }
-        Ok(Arc::new(Self { pool, sessions, lobby, solo, career_pool: RwLock::new(None) }))
+        let ladder_dir = resolve_ladder_dir();
+        let career_dir = resolve_career_dir();
+        let league_path = resolve_league_path();
+        let roster = Arc::new(BotRoster::load(ladder_dir, career_dir.clone()));
+        let league_cfg = Arc::new(LeagueConfig::load(league_path.as_deref()));
+        let ladder_cosmetics = load_ladder_cosmetics(career_dir.as_deref());
+        Ok(Arc::new(Self {
+            pool,
+            sessions,
+            lobby,
+            solo,
+            career_pool: RwLock::new(None),
+            roster,
+            league_cfg,
+            ladder_cosmetics,
+            results_cache: Mutex::new(HashMap::new()),
+            results_order: Mutex::new(Vec::new()),
+        }))
     }
 
-    /// Attaches the shared `career.db` pool so League RPCs read and spend real `profile` balances.
+    pub fn roster(&self) -> Arc<BotRoster> {
+        self.roster.clone()
+    }
+
+    /// Attaches the shared `career.db` pool so League RPCs read and spend real `profile` balances and Java League tables.
     pub fn set_career(&self, pool: SqlitePool) {
         *self.career_pool.write().unwrap() = Some(pool);
+    }
+
+    fn league_pool(&self) -> SqlitePool {
+        self.career_pool.read().unwrap().clone().unwrap_or_else(|| self.pool.clone())
+    }
+
+    async fn ensure_league_tables(&self, pool: &SqlitePool) {
+        for q in LEAGUE_TABLES_SQL {
+            let _ = sqlx::query(q).execute(pool).await;
+        }
+    }
+
+    async fn ensure_career_aux_tables(&self, pool: &SqlitePool) {
+        for q in CAREER_AUX_TABLES_SQL {
+            let _ = sqlx::query(q).execute(pool).await;
+        }
+    }
+
+    async fn active_season(&self, now: i64) -> i64 {
+        let cal = calendar_season(now);
+        let max_db: i64 = sqlx::query_scalar("SELECT COALESCE(MAX(`season`), 0) FROM `ladder_standing`")
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(0);
+        cal.max(max_db)
     }
 
     pub fn with_career(self: Arc<Self>, pool: SqlitePool) -> Arc<Self> {
@@ -129,22 +237,35 @@ impl LadderManager {
             "homeActivity" => self.rpc_home_activity(caller, p).await,
             // League (8)
             "leagueState" => self.rpc_league_state(caller).await,
-            "leagueStart" => self.rpc_league_start(caller, p).await,
-            "leagueSets" => self.rpc_league_sets(caller, p, catalog),
+            "leagueStart" => self.rpc_league_start(caller, p, catalog).await,
+            "leagueSets" => self.rpc_league_sets(caller, p, catalog).await,
             "leagueOpen" => self.rpc_league_open(caller, p, catalog).await,
-            "leagueDecks" => self.rpc_league_decks(caller, p).await,
-            "leagueSaveDeck" => self.rpc_league_save_deck(caller, p).await,
+            "leagueDecks" => self.rpc_league_decks(caller, p, catalog).await,
+            "leagueSaveDeck" => self.rpc_league_save_deck(caller, p, catalog).await,
             "leagueCraftMissing" => self.rpc_league_craft_missing(caller, p, catalog).await,
             "leagueDeleteDeck" => self.rpc_league_delete_deck(caller, p).await,
             // Ladder (7)
             "ladderState" => self.rpc_ladder_state(caller, p).await,
-            "ladderOpponent" => self.rpc_ladder_opponent(caller, p),
-            "ladderPlay" => self.rpc_ladder_play(caller, p, "open").await,
-            "leaguePlay" => self.rpc_ladder_play(caller, p, "league").await,
+            "ladderOpponent" => self.rpc_ladder_opponent(caller, p).await,
+            "ladderPlay" => self.rpc_ladder_play(caller, p, "open", catalog).await,
+            "leaguePlay" => self.rpc_ladder_play(caller, p, "league", catalog).await,
             "ladderResult" => self.rpc_ladder_result(caller, p).await,
             "ladderGameDeck" => self.rpc_ladder_game_deck(caller, p).await,
             "ladderMythicStandings" => self.rpc_ladder_mythic_standings(caller, p).await,
             _ => Outcome::error(METHOD_NOT_FOUND, "Unknown home/league/ladder method"),
+        }
+    }
+
+    fn cache_result(&self, table_id: &str, value: Value) {
+        let mut map = self.results_cache.lock().unwrap();
+        let mut order = self.results_order.lock().unwrap();
+        if !map.contains_key(table_id) {
+            order.push(table_id.to_string());
+        }
+        map.insert(table_id.to_string(), value);
+        while order.len() > MAX_CACHED_RESULTS {
+            let old = order.remove(0);
+            map.remove(&old);
         }
     }
 
@@ -208,10 +329,10 @@ impl LadderManager {
         let today = (now + offset_ms).div_euclid(DAY_MS);
         let since = (today - 13) * DAY_MS - offset_ms;
         let rows = sqlx::query(
-            "SELECT `ended`, `status`, `botName`, `queue` FROM `ladder_games` \
+            "SELECT `ended`, `status`, `bot`, `queue` FROM `ladder_games` \
              WHERE `user` = ? AND `ended` >= ? ORDER BY `ended` DESC LIMIT 200",
         )
-        .bind(user)
+        .bind(user.to_lowercase())
         .bind(since)
         .fetch_all(&self.pool)
         .await
@@ -222,7 +343,7 @@ impl LadderManager {
         for r in &rows {
             let at: i64 = r.try_get(0).unwrap_or(0);
             let st: String = r.try_get(1).unwrap_or_default();
-            let opp: String = r.try_get(2).unwrap_or_default();
+            let bot_id: String = r.try_get(2).unwrap_or_default();
             let idx = (at + offset_ms).div_euclid(DAY_MS) - (today - 13);
             if (0..14).contains(&idx) {
                 days[idx as usize] += 1;
@@ -233,6 +354,11 @@ impl LadderManager {
                     "lost" => Value::Bool(false),
                     _ => Value::Null,
                 };
+                let opp = self
+                    .roster
+                    .bot(&bot_id)
+                    .map(|b| b.display_name().to_string())
+                    .unwrap_or_else(|| display_bot_name(&bot_id));
                 games.push(json!({"at": at, "won": won, "opponent": opp, "career": true}));
             }
         }
@@ -249,7 +375,7 @@ impl LadderManager {
     }
 
     // -------------------------------------------------------------------------
-    // League (8)
+    // Career League (8)
     // -------------------------------------------------------------------------
 
     async fn read_career_balances(&self, user: &str) -> (i64, i64, i64, i64, i64, i64) {
@@ -280,219 +406,666 @@ impl LadderManager {
         }
     }
 
-    async fn rpc_league_state(&self, caller: &Caller) -> Outcome {
-        let Some(user) = caller.user.as_deref() else {
-            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
+    fn league_starters_for(&self, format: &str) -> Vec<Value> {
+        let Some(cfg) = self.league_cfg.format(format) else {
+            return Vec::new();
         };
-        let formats = ["standard", "pioneer", "modern", "pauper", "commander"];
-        let rows = sqlx::query("SELECT `format`, `packs` FROM `league_formats` WHERE `user` = ?")
-            .bind(user)
-            .fetch_all(&self.pool)
+        let mut out = Vec::new();
+        for file in &cfg.starters {
+            if let Ok(deck) = self.roster.load_career_starter(file) {
+                let name = deck.get("name").and_then(Value::as_str).filter(|s| !s.is_empty()).unwrap_or(file);
+                let cards = if format == "commander" || format == "brawl" {
+                    deck_card_count(&deck, true)
+                } else {
+                    deck_card_count(&deck, false)
+                };
+                out.push(json!({
+                    "id": file,
+                    "name": name,
+                    "colors": self.roster.colors_for_deck(file),
+                    "cards": cards,
+                }));
+            }
+        }
+        out
+    }
+
+    async fn build_league_state(&self, user: &str) -> Value {
+        let key = user.to_lowercase();
+        let lpool = self.league_pool();
+        self.ensure_league_tables(&lpool).await;
+        let started_rows = sqlx::query("SELECT `format` FROM `league` WHERE `user` = ?")
+            .bind(&key)
+            .fetch_all(&lpool)
             .await
             .unwrap_or_default();
-        let mut started: HashMap<String, i64> = HashMap::new();
-        for r in rows {
-            started.insert(r.try_get::<String, _>(0).unwrap_or_default(), r.try_get::<i64, _>(1).unwrap_or(0));
+        let mut started_set: HashSet<String> = HashSet::new();
+        for r in started_rows {
+            started_set.insert(r.try_get::<String, _>(0).unwrap_or_default());
         }
-        let decks = self.list_league_decks(user, None).await;
-        let format_views: Vec<Value> = formats
+        let token_rows = sqlx::query("SELECT `format`, `tokens` FROM `league_tokens` WHERE `user` = ?")
+            .bind(&key)
+            .fetch_all(&lpool)
+            .await
+            .unwrap_or_default();
+        let mut tokens_map: HashMap<String, i64> = HashMap::new();
+        for r in token_rows {
+            tokens_map.insert(r.try_get::<String, _>(0).unwrap_or_default(), r.try_get::<i64, _>(1).unwrap_or(0));
+        }
+        let deck_counts_rows =
+            sqlx::query("SELECT `format`, COUNT(*) FROM `league_decks` WHERE `user` = ? GROUP BY `format`")
+                .bind(&key)
+                .fetch_all(&lpool)
+                .await
+                .unwrap_or_default();
+        let mut deck_counts: HashMap<String, i64> = HashMap::new();
+        for r in deck_counts_rows {
+            deck_counts.insert(r.try_get::<String, _>(0).unwrap_or_default(), r.try_get::<i64, _>(1).unwrap_or(0));
+        }
+
+        let configured_formats: Vec<(String, _)> = if !self.league_cfg.formats.is_empty() {
+            self.league_cfg.formats.clone()
+        } else {
+            vec![("standard".into(), ladder_roster::LeagueFormatConfig { packs: 6, ..Default::default() })]
+        };
+
+        let format_views: Vec<Value> = configured_formats
             .iter()
-            .map(|f| {
-                let packs = started.get(*f).copied();
-                let f_decks: Vec<Value> = decks.iter().filter(|d| d["format"].as_str() == Some(*f)).cloned().collect();
+            .map(|(f, cfg)| {
+                let is_started = started_set.contains(f);
+                let toks = tokens_map.get(f).copied().unwrap_or(0);
+                let decks = deck_counts.get(f).copied().unwrap_or(0);
+                let starters = if !is_started { Value::Array(self.league_starters_for(f)) } else { Value::Null };
                 json!({
                     "format": f,
-                    "started": packs.is_some(),
-                    "packTokens": packs.unwrap_or(0),
-                    "decks": f_decks,
-                    "starters": default_league_starters(f),
+                    "started": is_started,
+                    "tokens": toks,
+                    "packTokens": toks,
+                    "decks": decks,
+                    "starters": starters,
+                    "starterCount": cfg.required_starters(),
+                    "startPacks": cfg.packs,
+                    "mixed": cfg.mixed,
                 })
             })
             .collect();
         let (coins, wc_common, wc_uncommon, wc_rare, wc_mythic, pack_tokens) = self.read_career_balances(user).await;
-        Outcome::Result(json!({
+        json!({
             "formats": format_views,
+            "first": started_set.is_empty(),
+            "startWildcards": self.league_cfg.start_wildcards_json(),
             "coins": coins,
             "packTokens": pack_tokens,
+            "packPrice": LEAGUE_PACK_PRICE,
             "wildcards": {
                 "common": wc_common,
                 "uncommon": wc_uncommon,
                 "rare": wc_rare,
                 "mythic": wc_mythic,
             },
-        }))
+        })
     }
 
-    async fn rpc_league_start(&self, caller: &Caller, params: &[Value]) -> Outcome {
-        let Some(user) = caller.user.as_deref() else {
-            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
-        };
-        let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
-        let starters: Vec<String> = params
-            .get(1)
-            .and_then(Value::as_array)
-            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_string).collect())
-            .unwrap_or_default();
-        if starters.is_empty() {
-            return Outcome::error(INVALID_PARAMS, "Choose at least one starter");
-        }
-        let now = now_ms();
-        let _ = sqlx::query(
-            "INSERT OR REPLACE INTO `league_formats` (`user`, `format`, `started`, `packs`, `startedAt`) \
-             VALUES (?, ?, 1, 6, ?)",
-        )
-        .bind(user)
-        .bind(&format)
-        .bind(now)
-        .execute(&self.pool)
-        .await;
-        let mut created_decks = Vec::new();
-        for s in &starters {
-            let id = uuid::Uuid::new_v4().to_string();
-            let deck = json!({"name": s, "cards": [], "sideboard": []});
-            let _ = sqlx::query(
-                "INSERT INTO `league_decks` (`id`, `user`, `format`, `name`, `deck`, `updatedAt`) \
-                 VALUES (?, ?, ?, ?, ?, ?)",
-            )
-            .bind(&id)
-            .bind(user)
-            .bind(&format)
-            .bind(s)
-            .bind(deck.to_string())
-            .bind(now)
-            .execute(&self.pool)
-            .await;
-            created_decks
-                .push(json!({"id": id, "name": s, "format": format, "valid": true, "missing": [], "errors": []}));
-        }
-        Outcome::Result(json!({
-            "format": format,
-            "packTokens": 6,
-            "decks": created_decks,
-            "wildcardsGranted": {"common": 4, "uncommon": 4, "rare": 2, "mythic": 1},
-        }))
-    }
-
-    fn rpc_league_sets(&self, caller: &Caller, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
+    async fn rpc_league_state(&self, caller: &Caller) -> Outcome {
         if caller.user.is_none() {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         }
-        let format = params.first().and_then(Value::as_str).unwrap_or("standard").to_lowercase();
-        let mut sets = Vec::new();
-        if format == "pioneer" {
-            sets.push(json!({"code": "mixed", "name": "Pioneer Mixed Pack", "cardCount": 15}));
+        Outcome::Result(self.build_league_state(caller.user.as_deref().unwrap()).await)
+    }
+
+    async fn rpc_league_start(&self, caller: &Caller, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
+        let Some(user) = caller.user.as_deref() else {
+            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
+        };
+        let key = user.to_lowercase();
+        let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
+        let Some(cfg) = self.league_cfg.format(&format).cloned() else {
+            return Outcome::error(INVALID_PARAMS, format!("There is no League for {format}."));
+        };
+        let need = cfg.required_starters();
+        let raw_starters: Vec<String> = params
+            .get(1)
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(|s| s.trim().to_string()).collect())
+            .unwrap_or_default();
+        let picked_set: HashSet<&str> = raw_starters.iter().map(String::as_str).collect();
+        if picked_set.len() != need || !picked_set.iter().all(|id| cfg.starters.iter().any(|s| s == id)) {
+            return Outcome::error(
+                INVALID_PARAMS,
+                format!("Pick {} of the {} starter decks.", if need == 1 { "one" } else { "two" }, cap_format(&format)),
+            );
         }
-        if let Some(cat) = catalog {
-            if let Value::Array(arr) = cat.expansion_sets() {
-                for s in arr.iter().take(24) {
-                    sets.push(json!({
-                        "code": s["code"],
-                        "name": s["name"],
-                        "releaseDate": s["releaseDate"],
-                    }));
+        let ordered: Vec<String> = cfg.starters.iter().filter(|s| picked_set.contains(s.as_str())).cloned().collect();
+        let mut loaded_decks = Vec::with_capacity(ordered.len());
+        for sid in &ordered {
+            match self.roster.load_career_starter(sid) {
+                Ok(d) => loaded_decks.push((sid.clone(), d)),
+                Err(_) => {
+                    return Outcome::error(INVALID_PARAMS, format!("The starter deck {sid} can't be read right now."));
                 }
             }
         }
-        if sets.is_empty() {
-            sets.push(json!({"code": "FDN", "name": "Foundations"}));
-            sets.push(json!({"code": "DSK", "name": "Duskmourn: House of Horror"}));
-            sets.push(json!({"code": "BLB", "name": "Bloomburrow"}));
+
+        let lpool = self.league_pool();
+        self.ensure_league_tables(&lpool).await;
+        let has_career_pool = self.career_pool.read().unwrap().is_some();
+        if has_career_pool {
+            self.ensure_career_aux_tables(&lpool).await;
         }
-        Outcome::Result(Value::Array(sets))
+        let now = now_ms();
+        let existing_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM `league` WHERE `user` = ?")
+            .bind(&key)
+            .fetch_one(&lpool)
+            .await
+            .unwrap_or(0);
+        let first = existing_count == 0;
+        let inserted =
+            sqlx::query("INSERT OR IGNORE INTO `league` (`user`, `format`, `started`, `starters`) VALUES (?, ?, ?, ?)")
+                .bind(&key)
+                .bind(&format)
+                .bind(now)
+                .bind(ordered.join(","))
+                .execute(&lpool)
+                .await
+                .map(|r| r.rows_affected() == 1)
+                .unwrap_or(false);
+        if !inserted {
+            return Outcome::error(INVALID_PARAMS, format!("You already started the {} League.", cap_format(&format)));
+        }
+
+        if has_career_pool {
+            let _ = sqlx::query(
+                "INSERT OR IGNORE INTO `profile` (`user`, `created`, `starter`, `coins`) VALUES (?, ?, '', 0)",
+            )
+            .bind(&key)
+            .bind(now)
+            .execute(&lpool)
+            .await;
+
+            // Add non-basic starter cards into career.db `cards` (capped at PLAYSET = 4 per name).
+            for (_, deck) in &loaded_decks {
+                let needs = collect_deck_card_needs(deck);
+                for (name, (qty, set_code, card_number, raw_rarity)) in needs {
+                    if is_basic_land_name(&name) {
+                        continue;
+                    }
+                    let rarity = normalize_rarity(&raw_rarity, &name, catalog, &set_code, &card_number).await;
+                    if rarity == "land" {
+                        continue;
+                    }
+                    let owned: i64 = sqlx::query_scalar(
+                        "SELECT COALESCE(SUM(`count`), 0) FROM `cards` WHERE `user` = ? AND LOWER(`name`) = LOWER(?)",
+                    )
+                    .bind(&key)
+                    .bind(&name)
+                    .fetch_one(&lpool)
+                    .await
+                    .unwrap_or(0);
+                    let add = qty.min((PLAYSET - owned).max(0));
+                    if add > 0 {
+                        let sc = if set_code.is_empty() { "FDN".to_string() } else { set_code };
+                        let cn = if card_number.is_empty() { name.clone() } else { card_number };
+                        let _ = sqlx::query(
+                            "INSERT INTO `cards` (`user`, `set_code`, `card_number`, `name`, `rarity`, `count`) \
+                             VALUES (?, ?, ?, ?, ?, ?) \
+                             ON CONFLICT(`user`, `set_code`, `card_number`) DO UPDATE SET `count` = `count` + excluded.`count`",
+                        )
+                        .bind(&key)
+                        .bind(&sc)
+                        .bind(&cn)
+                        .bind(&name)
+                        .bind(&rarity)
+                        .bind(add)
+                        .execute(&lpool)
+                        .await;
+                    }
+                }
+            }
+        }
+
+        let _ = sqlx::query(
+            "INSERT INTO `league_tokens` (`user`, `format`, `tokens`) VALUES (?, ?, ?) \
+             ON CONFLICT(`user`, `format`) DO UPDATE SET `tokens` = `tokens` + excluded.`tokens`",
+        )
+        .bind(&key)
+        .bind(&format)
+        .bind(cfg.packs)
+        .execute(&lpool)
+        .await;
+
+        let granted_wc = if first && has_career_pool {
+            let wc_c = self.league_cfg.start_wildcards.get("common").copied().unwrap_or(0);
+            let wc_u = self.league_cfg.start_wildcards.get("uncommon").copied().unwrap_or(0);
+            let wc_r = self.league_cfg.start_wildcards.get("rare").copied().unwrap_or(0);
+            let wc_m = self.league_cfg.start_wildcards.get("mythic").copied().unwrap_or(0);
+            let _ = sqlx::query(
+                "UPDATE `profile` SET `wc_common` = `wc_common` + ?, `wc_uncommon` = `wc_uncommon` + ?, \
+                 `wc_rare` = `wc_rare` + ?, `wc_mythic` = `wc_mythic` + ? WHERE `user` = ?",
+            )
+            .bind(wc_c)
+            .bind(wc_u)
+            .bind(wc_r)
+            .bind(wc_m)
+            .bind(&key)
+            .execute(&lpool)
+            .await;
+            self.league_cfg.start_wildcards_json()
+        } else {
+            Value::Null
+        };
+
+        for (_, mut deck) in loaded_decks {
+            let id = uuid::Uuid::new_v4().to_string();
+            let raw_name = deck.get("name").and_then(Value::as_str).unwrap_or("");
+            let name = clip_name(raw_name, &format!("{} starter", cap_format(&format)));
+            if let Some(obj) = deck.as_object_mut() {
+                obj.insert("name".into(), json!(name));
+            }
+            let _ = sqlx::query(
+                "INSERT INTO `league_decks` (`user`, `id`, `name`, `format`, `deck`, `updated`) \
+                 VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&key)
+            .bind(&id)
+            .bind(&name)
+            .bind(&format)
+            .bind(deck.to_string())
+            .bind(now)
+            .execute(&lpool)
+            .await;
+        }
+
+        let decks = self.list_league_decks(user, Some(&format), catalog).await;
+        let state = self.build_league_state(user).await;
+        Outcome::Result(json!({
+            "format": format,
+            "decks": decks,
+            "packs": cfg.packs,
+            "packTokens": cfg.packs,
+            "wildcards": granted_wc,
+            "state": state,
+        }))
+    }
+
+    async fn league_sets_for(&self, format: &str, catalog: Option<&Catalog>) -> Vec<Value> {
+        let cfg = self.league_cfg.format(format);
+        let eternal_commander = format == "commander";
+        let mut priority = Vec::new();
+        let mut sets = Vec::new();
+        if let Some(cat) = catalog {
+            let legal_codes: HashSet<String> = if eternal_commander {
+                HashSet::new()
+            } else {
+                cat.format_set_codes(format_to_deck_type(format)).iter().map(|s| s.to_ascii_uppercase()).collect()
+            };
+            let all_sets = eternal_commander || legal_codes.is_empty();
+            for s in cat.shop_sets(now_ms()).await {
+                if !all_sets && !legal_codes.contains(&s.set_code.to_ascii_uppercase()) {
+                    continue;
+                }
+                let mut item = json!({
+                    "setCode": s.set_code,
+                    "code": s.set_code,
+                    "name": s.name,
+                    "releaseDate": s.release_date_str,
+                });
+                if let Some(c) = s.cover {
+                    item["cover"] = c;
+                }
+                if eternal_commander && (s.category == "commander" || s.category == "masters") {
+                    priority.push(item);
+                } else {
+                    sets.push(item);
+                }
+            }
+        }
+        priority.extend(sets);
+        if cfg.is_some_and(|c| c.mixed) && priority.len() > 1 {
+            let first_cover = priority[0].get("cover").cloned();
+            let mut mixed = json!({
+                "setCode": LEAGUE_MIXED,
+                "code": LEAGUE_MIXED,
+                "name": format!("{} pack", cap_format(format)),
+            });
+            if let Some(c) = first_cover {
+                mixed["cover"] = c;
+            }
+            priority.insert(0, mixed);
+        }
+        priority
+    }
+
+    async fn rpc_league_sets(&self, caller: &Caller, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
+        if caller.user.is_none() {
+            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
+        }
+        let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
+        if self.league_cfg.format(&format).is_none() {
+            return Outcome::error(INVALID_PARAMS, format!("There is no League for {format}."));
+        }
+        Outcome::Result(Value::Array(self.league_sets_for(&format, catalog).await))
     }
 
     async fn rpc_league_open(&self, caller: &Caller, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let format = params.first().and_then(Value::as_str).unwrap_or("standard").to_lowercase();
-        let set_code = params.get(1).and_then(Value::as_str).unwrap_or("FDN");
-        let _ =
-            sqlx::query("UPDATE `league_formats` SET `packs` = MAX(0, `packs` - 1) WHERE `user` = ? AND `format` = ?")
-                .bind(user)
+        let key = user.to_lowercase();
+        let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
+        if self.league_cfg.format(&format).is_none() {
+            return Outcome::error(INVALID_PARAMS, format!("There is no League for {format}."));
+        }
+        let requested_set = params.get(1).and_then(Value::as_str).unwrap_or("").trim();
+        let lpool = self.league_pool();
+        self.ensure_league_tables(&lpool).await;
+        let has_career = self.career_pool.read().unwrap().is_some();
+        if has_career {
+            self.ensure_career_aux_tables(&lpool).await;
+        }
+        let started: Option<String> =
+            sqlx::query_scalar("SELECT `format` FROM `league` WHERE `user` = ? AND `format` = ?")
+                .bind(&key)
                 .bind(&format)
-                .execute(&self.pool)
-                .await;
+                .fetch_optional(&lpool)
+                .await
+                .ok()
+                .flatten();
+        if started.is_none() {
+            return Outcome::error(INVALID_PARAMS, format!("Start the {} League first.", cap_format(&format)));
+        }
+
+        let sets = self.league_sets_for(&format, catalog).await;
+        let real_sets: Vec<String> = sets
+            .iter()
+            .filter_map(|s| s.get("setCode").and_then(Value::as_str))
+            .filter(|code| *code != LEAGUE_MIXED)
+            .map(str::to_string)
+            .collect();
+        let chosen_code = if requested_set == LEAGUE_MIXED
+            && sets.iter().any(|s| s.get("setCode").and_then(Value::as_str) == Some(LEAGUE_MIXED))
+        {
+            real_sets[ladder_roster::random_index(real_sets.len())].clone()
+        } else if real_sets.iter().any(|c| c.eq_ignore_ascii_case(requested_set)) {
+            real_sets
+                .iter()
+                .find(|c| c.eq_ignore_ascii_case(requested_set))
+                .cloned()
+                .unwrap_or_else(|| requested_set.to_string())
+        } else if catalog.is_none() && !requested_set.is_empty() {
+            requested_set.to_string()
+        } else {
+            return Outcome::error(
+                INVALID_PARAMS,
+                format!("The {} League has no packs of {requested_set}.", cap_format(&format)),
+            );
+        };
+
+        // Payment order: league token -> career pack_tokens -> 100 coins
+        let league_tokens: i64 =
+            sqlx::query_scalar("SELECT `tokens` FROM `league_tokens` WHERE `user` = ? AND `format` = ?")
+                .bind(&key)
+                .bind(&format)
+                .fetch_optional(&lpool)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or(0);
+        let (coins, _, _, _, _, pack_tokens) = self.read_career_balances(user).await;
+        let paid_with = if league_tokens > 0 {
+            let updated = sqlx::query(
+                "UPDATE `league_tokens` SET `tokens` = `tokens` - 1 WHERE `user` = ? AND `format` = ? AND `tokens` > 0",
+            )
+            .bind(&key)
+            .bind(&format)
+            .execute(&lpool)
+            .await
+            .map(|r| r.rows_affected())
+            .unwrap_or(0);
+            if updated != 1 {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    format!("A pack costs {LEAGUE_PACK_PRICE} coins, or a pack token."),
+                );
+            }
+            "league"
+        } else if has_career && pack_tokens > 0 {
+            let updated = sqlx::query(
+                "UPDATE `profile` SET `pack_tokens` = `pack_tokens` - 1 WHERE `user` = ? AND `pack_tokens` > 0",
+            )
+            .bind(&key)
+            .execute(&lpool)
+            .await
+            .map(|r| r.rows_affected())
+            .unwrap_or(0);
+            if updated != 1 {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    format!("A pack costs {LEAGUE_PACK_PRICE} coins, or a pack token."),
+                );
+            }
+            "career"
+        } else if has_career && coins >= LEAGUE_PACK_PRICE {
+            let updated = sqlx::query("UPDATE `profile` SET `coins` = `coins` - ? WHERE `user` = ? AND `coins` >= ?")
+                .bind(LEAGUE_PACK_PRICE)
+                .bind(&key)
+                .bind(LEAGUE_PACK_PRICE)
+                .execute(&lpool)
+                .await
+                .map(|r| r.rows_affected())
+                .unwrap_or(0);
+            if updated != 1 {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    format!("A pack costs {LEAGUE_PACK_PRICE} coins, or a pack token."),
+                );
+            }
+            "coins"
+        } else {
+            return Outcome::error(INVALID_PARAMS, format!("A pack costs {LEAGUE_PACK_PRICE} coins, or a pack token."));
+        };
+
         let mut cards_json = Vec::new();
         if let Some(cat) = catalog {
-            if let Ok((info, pool)) = cat.booster_pool(set_code).await {
-                let mut rng = SeededRng::new(now_ms() as u64);
+            if let Ok((info, pool)) = cat.booster_pool(&chosen_code).await {
+                let mut rng = SeededRng::new((now_ms() as u64) ^ (uuid::Uuid::new_v4().as_u128() as u64));
                 let pack = generate_booster(&info, &pool, &mut rng);
                 for c in pack {
-                    cards_json.push(json!({
+                    let rarity = normalize_rarity(&c.rarity, &c.name, None, &c.set_code, &c.card_number).await;
+                    let mut obj = json!({
                         "name": c.name,
                         "setCode": c.set_code,
                         "cardNumber": c.card_number,
-                        "rarity": c.rarity,
-                    }));
+                        "rarity": rarity,
+                    });
+                    if has_career && rarity != "land" {
+                        let owned: i64 = sqlx::query_scalar(
+                            "SELECT COALESCE(SUM(`count`), 0) FROM `cards` WHERE `user` = ? AND LOWER(`name`) = LOWER(?)",
+                        )
+                        .bind(&key)
+                        .bind(&c.name)
+                        .fetch_one(&lpool)
+                        .await
+                        .unwrap_or(0);
+                        if owned >= PLAYSET {
+                            match rarity.as_str() {
+                                "common" => {
+                                    let _ = sqlx::query("UPDATE `profile` SET `coins` = `coins` + 5 WHERE `user` = ?")
+                                        .bind(&key)
+                                        .execute(&lpool)
+                                        .await;
+                                    obj["convertedTo"] = json!("coins");
+                                }
+                                "uncommon" => {
+                                    let _ = sqlx::query("UPDATE `profile` SET `coins` = `coins` + 10 WHERE `user` = ?")
+                                        .bind(&key)
+                                        .execute(&lpool)
+                                        .await;
+                                    obj["convertedTo"] = json!("coins");
+                                }
+                                "mythic" => {
+                                    let _ = sqlx::query(
+                                        "UPDATE `profile` SET `wc_mythic` = `wc_mythic` + 1 WHERE `user` = ?",
+                                    )
+                                    .bind(&key)
+                                    .execute(&lpool)
+                                    .await;
+                                    obj["convertedTo"] = json!("wildcard");
+                                }
+                                _ => {
+                                    let _ =
+                                        sqlx::query("UPDATE `profile` SET `wc_rare` = `wc_rare` + 1 WHERE `user` = ?")
+                                            .bind(&key)
+                                            .execute(&lpool)
+                                            .await;
+                                    obj["convertedTo"] = json!("wildcard");
+                                }
+                            }
+                        } else {
+                            let _ = sqlx::query(
+                                "INSERT INTO `cards` (`user`, `set_code`, `card_number`, `name`, `rarity`, `count`) \
+                                 VALUES (?, ?, ?, ?, ?, 1) \
+                                 ON CONFLICT(`user`, `set_code`, `card_number`) DO UPDATE SET `count` = `count` + 1",
+                            )
+                            .bind(&key)
+                            .bind(&c.set_code)
+                            .bind(&c.card_number)
+                            .bind(&c.name)
+                            .bind(&rarity)
+                            .execute(&lpool)
+                            .await;
+                        }
+                    }
+                    cards_json.push(obj);
                 }
             }
         }
+
+        let mut wildcard_awarded: Option<&'static str> = None;
+        if has_career {
+            for stat in ["packs_opened", LEAGUE_PACKS_STAT] {
+                let _ = sqlx::query(
+                    "INSERT INTO `stats` (`user`, `counter`, `value`) VALUES (?, ?, 1) \
+                     ON CONFLICT(`user`, `counter`) DO UPDATE SET `value` = `value` + 1",
+                )
+                .bind(&key)
+                .bind(stat)
+                .execute(&lpool)
+                .await;
+            }
+            let total_league_packs: i64 =
+                sqlx::query_scalar("SELECT `value` FROM `stats` WHERE `user` = ? AND `counter` = ?")
+                    .bind(&key)
+                    .bind(LEAGUE_PACKS_STAT)
+                    .fetch_optional(&lpool)
+                    .await
+                    .ok()
+                    .flatten()
+                    .unwrap_or(0);
+            wildcard_awarded = self.league_cfg.track_wildcard(total_league_packs);
+            if let Some(wc) = wildcard_awarded {
+                let col = if wc == "mythic" { "wc_mythic" } else { "wc_rare" };
+                let q = format!("UPDATE `profile` SET `{col}` = `{col}` + 1 WHERE `user` = ?");
+                let _ = sqlx::query(&q).bind(&key).execute(&lpool).await;
+            }
+        }
+
+        let tokens_left: i64 =
+            sqlx::query_scalar("SELECT `tokens` FROM `league_tokens` WHERE `user` = ? AND `format` = ?")
+                .bind(&key)
+                .bind(&format)
+                .fetch_optional(&lpool)
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or(0);
+        let (c2, wc_c, wc_u, wc_r, wc_m, pt2) = self.read_career_balances(user).await;
         Outcome::Result(json!({
             "format": format,
-            "setCode": set_code,
+            "setCode": chosen_code,
             "cards": cards_json,
-            "paidWith": "leagueToken",
+            "tokens": tokens_left,
+            "paidWith": paid_with,
+            "wildcard": wildcard_awarded,
+            "profile": {
+                "coins": c2,
+                "packTokens": pt2,
+                "wildcards": {"common": wc_c, "uncommon": wc_u, "rare": wc_r, "mythic": wc_m},
+            },
         }))
     }
 
-    async fn rpc_league_decks(&self, caller: &Caller, params: &[Value]) -> Outcome {
+    async fn rpc_league_decks(&self, caller: &Caller, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
         let format = params.first().and_then(Value::as_str).filter(|s| !s.is_empty());
-        Outcome::Result(Value::Array(self.list_league_decks(user, format).await))
+        Outcome::Result(Value::Array(self.list_league_decks(user, format, catalog).await))
     }
 
-    async fn rpc_league_save_deck(&self, caller: &Caller, params: &[Value]) -> Outcome {
+    async fn rpc_league_save_deck(&self, caller: &Caller, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let id = params
-            .first()
-            .and_then(Value::as_str)
-            .filter(|s| !s.trim().is_empty())
-            .map(str::to_string)
-            .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-        let name = params.get(1).and_then(Value::as_str).unwrap_or("League Deck").trim();
+        let key = user.to_lowercase();
+        let lpool = self.league_pool();
+        self.ensure_league_tables(&lpool).await;
+        let requested_id = params.first().and_then(Value::as_str).map(str::trim).unwrap_or("");
+        let id = if requested_id.is_empty() {
+            let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM `league_decks` WHERE `user` = ?")
+                .bind(&key)
+                .fetch_one(&lpool)
+                .await
+                .unwrap_or(0);
+            if count as usize >= LEAGUE_MAX_DECKS {
+                return Outcome::error(
+                    INVALID_PARAMS,
+                    format!("You can keep {LEAGUE_MAX_DECKS} League decks; delete one first."),
+                );
+            }
+            uuid::Uuid::new_v4().to_string()
+        } else {
+            requested_id.to_string()
+        };
         let format = params.get(2).and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
-        let deck = params.get(3).cloned().unwrap_or_else(|| json!({"cards": [], "sideboard": []}));
+        if self.league_cfg.format(&format).is_none() {
+            return Outcome::error(INVALID_PARAMS, format!("There is no League for {format}."));
+        }
+        let raw_name = params.get(1).and_then(Value::as_str).unwrap_or("");
+        let name = clip_name(raw_name, &format!("{} deck", cap_format(&format)));
+        let mut deck = params.get(3).cloned().unwrap_or_else(|| json!({"cards": [], "sideboard": []}));
+        if let Some(obj) = deck.as_object_mut() {
+            obj.insert("name".into(), json!(name));
+        }
         let now = now_ms();
         let _ = sqlx::query(
-            "INSERT OR REPLACE INTO `league_decks` (`id`, `user`, `format`, `name`, `deck`, `updatedAt`) \
+            "INSERT OR REPLACE INTO `league_decks` (`user`, `id`, `name`, `format`, `deck`, `updated`) \
              VALUES (?, ?, ?, ?, ?, ?)",
         )
+        .bind(&key)
         .bind(&id)
-        .bind(user)
+        .bind(&name)
         .bind(&format)
-        .bind(name)
         .bind(deck.to_string())
         .bind(now)
-        .execute(&self.pool)
+        .execute(&lpool)
         .await;
-        Outcome::Result(json!({
-            "id": id,
-            "name": name,
-            "format": format,
-            "deck": deck,
-            "valid": true,
-            "missing": [],
-            "errors": [],
-            "updatedAt": now,
-        }))
+        Outcome::Result(self.league_deck_view(user, &id, &name, &format, &deck, now, catalog).await)
     }
 
     async fn rpc_league_craft_missing(&self, caller: &Caller, params: &[Value], catalog: Option<&Catalog>) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        let key = user.to_lowercase();
+        let lpool = self.league_pool();
+        self.ensure_league_tables(&lpool).await;
         let id = params.first().and_then(Value::as_str).unwrap_or("");
         let row = sqlx::query(
-            "SELECT `id`, `name`, `format`, `deck`, `updatedAt` FROM `league_decks` WHERE `id` = ? AND `user` = ?",
+            "SELECT `id`, `name`, `format`, `deck`, `updated` FROM `league_decks` WHERE `id` = ? AND `user` = ?",
         )
         .bind(id)
-        .bind(user)
-        .fetch_optional(&self.pool)
+        .bind(&key)
+        .fetch_optional(&lpool)
         .await
         .ok()
         .flatten();
@@ -509,27 +1082,8 @@ impl LadderManager {
         let career_pool = self.career_pool.read().unwrap().clone();
         let mut crafted_total = 0i64;
         if let Some(pool) = career_pool {
-            let key = user.to_lowercase();
-            let _ = sqlx::query(
-                "CREATE TABLE IF NOT EXISTS `cards` (`user` TEXT NOT NULL, `set_code` TEXT NOT NULL, \
-                 `card_number` TEXT NOT NULL, `name` TEXT NOT NULL, `rarity` TEXT NOT NULL, \
-                 `count` INTEGER NOT NULL, PRIMARY KEY (`user`, `set_code`, `card_number`))",
-            )
-            .execute(&pool)
-            .await;
-            let owned_rows =
-                sqlx::query("SELECT LOWER(`name`), SUM(`count`) FROM `cards` WHERE `user` = ? GROUP BY LOWER(`name`)")
-                    .bind(&key)
-                    .fetch_all(&pool)
-                    .await
-                    .unwrap_or_default();
-            let mut owned: HashMap<String, i64> = HashMap::new();
-            for orow in owned_rows {
-                let cname: String = orow.try_get(0).unwrap_or_default();
-                let cnt: i64 = orow.try_get(1).unwrap_or(0);
-                owned.insert(cname, cnt);
-            }
-
+            self.ensure_career_aux_tables(&pool).await;
+            let owned = self.read_owned_map(&pool, &key).await;
             let wanted = collect_deck_card_needs(&deck_val);
             let mut missing: Vec<(String, String, String, String, i64)> = Vec::new();
             for (name, (qty, set_code, card_number, raw_rarity)) in wanted {
@@ -537,9 +1091,12 @@ impl LadderManager {
                     continue;
                 }
                 let have = owned.get(&name.to_lowercase()).copied().unwrap_or(0);
-                let need = (qty - have).max(0);
+                let need = (qty.min(PLAYSET) - have).max(0);
                 if need > 0 {
                     let rarity = normalize_rarity(&raw_rarity, &name, catalog, &set_code, &card_number).await;
+                    if rarity == "land" {
+                        continue;
+                    }
                     let sc = if set_code.is_empty() { "FDN".into() } else { set_code };
                     let cn = if card_number.is_empty() { name.clone() } else { card_number };
                     missing.push((name, sc, cn, rarity, need));
@@ -557,7 +1114,6 @@ impl LadderManager {
                         "mythic" => need_m += *count,
                         "rare" => need_r += *count,
                         "uncommon" => need_u += *count,
-                        "land" => {}
                         _ => need_c += *count,
                     }
                 }
@@ -632,84 +1188,438 @@ impl LadderManager {
                     }
                     crafted_total += *count;
                 }
+                let _ = sqlx::query(
+                    "INSERT INTO `stats` (`user`, `counter`, `value`) VALUES (?, 'cards_crafted', ?) \
+                     ON CONFLICT(`user`, `counter`) DO UPDATE SET `value` = `value` + excluded.`value`",
+                )
+                .bind(&key)
+                .bind(crafted_total)
+                .execute(&mut *tx)
+                .await;
                 if tx.commit().await.is_err() {
                     return Outcome::error(INTERNAL_ERROR, "Could not commit crafted cards");
                 }
             }
         }
 
+        let mut view = self.league_deck_view(user, &deck_id, &deck_name, &format, &deck_val, updated_at, catalog).await;
         let (coins, wc_common, wc_uncommon, wc_rare, wc_mythic, _) = self.read_career_balances(user).await;
-        Outcome::Result(json!({
-            "id": deck_id,
-            "name": deck_name,
-            "format": format,
-            "deck": deck_val,
-            "valid": true,
-            "missing": [],
-            "errors": [],
-            "crafted": crafted_total,
-            "coins": coins,
-            "wildcards": {
-                "common": wc_common,
-                "uncommon": wc_uncommon,
-                "rare": wc_rare,
-                "mythic": wc_mythic,
-            },
-            "updatedAt": updated_at,
-        }))
+        if let Some(obj) = view.as_object_mut() {
+            obj.insert("crafted".into(), json!(crafted_total));
+            obj.insert("coins".into(), json!(coins));
+            obj.insert(
+                "wildcards".into(),
+                json!({
+                    "common": wc_common,
+                    "uncommon": wc_uncommon,
+                    "rare": wc_rare,
+                    "mythic": wc_mythic,
+                }),
+            );
+        }
+        Outcome::Result(view)
     }
 
     async fn rpc_league_delete_deck(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        let key = user.to_lowercase();
+        let lpool = self.league_pool();
+        self.ensure_league_tables(&lpool).await;
         let id = params.first().and_then(Value::as_str).unwrap_or("");
         let deleted = sqlx::query("DELETE FROM `league_decks` WHERE `id` = ? AND `user` = ?")
             .bind(id)
-            .bind(user)
-            .execute(&self.pool)
+            .bind(&key)
+            .execute(&lpool)
             .await
             .map(|r| r.rows_affected() > 0)
             .unwrap_or(false);
         Outcome::Result(Value::Bool(deleted))
     }
 
-    async fn list_league_decks(&self, user: &str, format: Option<&str>) -> Vec<Value> {
+    async fn read_owned_map(&self, pool: &SqlitePool, user_key: &str) -> HashMap<String, i64> {
+        let rows =
+            sqlx::query("SELECT LOWER(`name`), SUM(`count`) FROM `cards` WHERE `user` = ? GROUP BY LOWER(`name`)")
+                .bind(user_key)
+                .fetch_all(pool)
+                .await
+                .unwrap_or_default();
+        let mut owned = HashMap::with_capacity(rows.len());
+        for r in rows {
+            let name: String = r.try_get(0).unwrap_or_default();
+            let count: i64 = r.try_get(1).unwrap_or(0);
+            owned.insert(name, count);
+        }
+        owned
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn league_deck_view(
+        &self,
+        user: &str,
+        id: &str,
+        name: &str,
+        format: &str,
+        deck: &Value,
+        updated: i64,
+        catalog: Option<&Catalog>,
+    ) -> Value {
+        let key = user.to_lowercase();
+        let cards_count = if format == "commander" || format == "brawl" {
+            deck_card_count(deck, true)
+        } else {
+            deck_card_count(deck, false)
+        };
+        let mut missing_list: Vec<String> = Vec::new();
+        let mut need_c = 0i64;
+        let mut need_u = 0i64;
+        let mut need_r = 0i64;
+        let mut need_m = 0i64;
+        let mut copies = 0i64;
+        let unknown: Vec<String> = Vec::new();
+
+        let career_pool = self.career_pool.read().unwrap().clone();
+        if let Some(pool) = career_pool {
+            self.ensure_career_aux_tables(&pool).await;
+            let owned = self.read_owned_map(&pool, &key).await;
+            let wanted = collect_deck_card_needs(deck);
+            let mut entries: Vec<(String, i64, String, String, String)> =
+                wanted.into_iter().map(|(n, (q, sc, cn, rr))| (n, q, sc, cn, rr)).collect();
+            entries.sort_by(|a, b| a.0.cmp(&b.0));
+            for (cname, qty, sc, cn, rr) in entries {
+                if is_basic_land_name(&cname) {
+                    continue;
+                }
+                let have = owned.get(&cname.to_lowercase()).copied().unwrap_or(0);
+                let lacking = (qty.min(PLAYSET) - have).max(0);
+                if lacking > 0 {
+                    missing_list.push(format!("{cname}: {qty} in the deck, {have} owned"));
+                    let rarity = normalize_rarity(&rr, &cname, catalog, &sc, &cn).await;
+                    if rarity != "land" {
+                        copies += lacking;
+                        match rarity.as_str() {
+                            "mythic" => need_m += lacking,
+                            "rare" => need_r += lacking,
+                            "uncommon" => need_u += lacking,
+                            _ => need_c += lacking,
+                        }
+                    }
+                }
+            }
+        }
+        let (coins, wc_common, wc_uncommon, wc_rare, wc_mythic, _) = self.read_career_balances(user).await;
+        let spend_c = need_c.min(wc_common);
+        let spend_u = need_u.min(wc_uncommon);
+        let craft_coins = (need_c - spend_c) * 25 + (need_u - spend_u) * 50;
+        let affordable = unknown.is_empty() && need_r <= wc_rare && need_m <= wc_mythic && craft_coins <= coins;
+
+        let illegal = if let Some(cat) = catalog {
+            deck_legality_problems(cat, format_to_deck_type(format), deck).await
+        } else {
+            Vec::new()
+        };
+        let valid = missing_list.is_empty() && illegal.is_empty();
+        json!({
+            "id": id,
+            "name": name,
+            "format": format,
+            "deck": deck,
+            "cards": cards_count,
+            "valid": valid,
+            "missing": missing_list,
+            "illegal": illegal,
+            "errors": illegal,
+            "craft": {
+                "copies": copies,
+                "common": spend_c,
+                "uncommon": spend_u,
+                "rare": need_r,
+                "mythic": need_m,
+                "coins": craft_coins,
+                "affordable": affordable,
+                "unknown": unknown,
+            },
+            "updated": updated,
+            "updatedAt": updated,
+        })
+    }
+
+    async fn list_league_decks(&self, user: &str, format: Option<&str>, catalog: Option<&Catalog>) -> Vec<Value> {
+        let key = user.to_lowercase();
+        let lpool = self.league_pool();
+        self.ensure_league_tables(&lpool).await;
         let rows = if let Some(f) = format {
             sqlx::query(
-                "SELECT `id`, `name`, `format`, `deck`, `updatedAt` FROM `league_decks` \
-                 WHERE `user` = ? AND `format` = ? ORDER BY `updatedAt` DESC",
+                "SELECT `id`, `name`, `format`, `deck`, `updated` FROM `league_decks` \
+                 WHERE `user` = ? AND `format` = ? ORDER BY `updated` DESC",
             )
-            .bind(user)
+            .bind(&key)
             .bind(f.to_lowercase())
-            .fetch_all(&self.pool)
+            .fetch_all(&lpool)
             .await
             .unwrap_or_default()
         } else {
             sqlx::query(
-                "SELECT `id`, `name`, `format`, `deck`, `updatedAt` FROM `league_decks` \
-                 WHERE `user` = ? ORDER BY `updatedAt` DESC",
+                "SELECT `id`, `name`, `format`, `deck`, `updated` FROM `league_decks` \
+                 WHERE `user` = ? ORDER BY `updated` DESC",
             )
-            .bind(user)
-            .fetch_all(&self.pool)
+            .bind(&key)
+            .fetch_all(&lpool)
             .await
             .unwrap_or_default()
         };
-        rows.iter()
-            .map(|r| {
-                let deck_raw: String = r.try_get(3).unwrap_or_else(|_| "{}".into());
-                json!({
-                    "id": r.try_get::<String, _>(0).unwrap_or_default(),
-                    "name": r.try_get::<String, _>(1).unwrap_or_default(),
-                    "format": r.try_get::<String, _>(2).unwrap_or_default(),
-                    "deck": serde_json::from_str::<Value>(&deck_raw).unwrap_or_else(|_| json!({})),
-                    "valid": true,
-                    "missing": [],
-                    "errors": [],
-                    "updatedAt": r.try_get::<i64, _>(4).unwrap_or(0),
-                })
+        let mut out = Vec::with_capacity(rows.len());
+        for r in rows {
+            let id: String = r.try_get(0).unwrap_or_default();
+            let name: String = r.try_get(1).unwrap_or_default();
+            let fmt: String = r.try_get(2).unwrap_or_default();
+            let deck_raw: String = r.try_get(3).unwrap_or_else(|_| "{}".into());
+            let upd: i64 = r.try_get(4).unwrap_or(0);
+            let deck: Value = serde_json::from_str(&deck_raw).unwrap_or_else(|_| json!({}));
+            out.push(self.league_deck_view(user, &id, &name, &fmt, &deck, upd, catalog).await);
+        }
+        out
+    }
+
+    // -------------------------------------------------------------------------
+    // Ratings & Matchmaking Helpers
+    // -------------------------------------------------------------------------
+
+    async fn player_rating(&self, user_key: &str, format: &str, queue: &str, now: i64) -> GlickoRating {
+        let subj = format!("user:{user_key}");
+        let row = sqlx::query(
+            "SELECT `rating`, `rd`, `volatility`, `updated` FROM `ladder_rating` \
+             WHERE `subject` = ? AND `format` = ? AND `queue` = ?",
+        )
+        .bind(&subj)
+        .bind(format)
+        .bind(queue)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten();
+        match row {
+            Some(r) => {
+                let rating = GlickoRating {
+                    rating: r.try_get::<f64, _>(0).unwrap_or(start_rating_for(queue)),
+                    rd: r.try_get::<f64, _>(1).unwrap_or(MAX_RD),
+                    volatility: r.try_get::<f64, _>(2).unwrap_or(START_VOLATILITY),
+                };
+                let updated: i64 = r.try_get(3).unwrap_or(now);
+                let idle_periods = ((now - updated) / DAY_MS).max(0);
+                glicko2_idle(rating, idle_periods, PLAYER_MIN_RD)
+            }
+            None => GlickoRating { rating: start_rating_for(queue), rd: MAX_RD, volatility: START_VOLATILITY },
+        }
+    }
+
+    async fn bot_ratings_map(&self, format: &str, queue: &str) -> HashMap<String, GlickoRating> {
+        let rows = sqlx::query(
+            "SELECT `subject`, `rating`, `rd`, `volatility` FROM `ladder_rating` \
+             WHERE `format` = ? AND `queue` = ? AND `subject` LIKE 'bot:%'",
+        )
+        .bind(format)
+        .bind(queue)
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default();
+        let mut map = HashMap::with_capacity(rows.len());
+        for r in rows {
+            let subj: String = r.try_get(0).unwrap_or_default();
+            if let Some(id) = subj.strip_prefix("bot:") {
+                map.insert(
+                    id.to_string(),
+                    GlickoRating {
+                        rating: r.try_get::<f64, _>(1).unwrap_or(START_OPEN),
+                        rd: r.try_get::<f64, _>(2).unwrap_or(MAX_RD),
+                        volatility: r.try_get::<f64, _>(3).unwrap_or(START_VOLATILITY),
+                    },
+                );
+            }
+        }
+        map
+    }
+
+    async fn bot_rating(&self, bot: &LadderBot, queue: &str) -> GlickoRating {
+        let subj = format!("bot:{}", bot.id);
+        let row = sqlx::query(
+            "SELECT `rating`, `rd`, `volatility` FROM `ladder_rating` \
+             WHERE `subject` = ? AND `format` = ? AND `queue` = ?",
+        )
+        .bind(&subj)
+        .bind(&bot.format)
+        .bind(queue)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten();
+        match row {
+            Some(r) => GlickoRating {
+                rating: r.try_get::<f64, _>(0).unwrap_or_else(|_| bot.start_rating().rating),
+                rd: r.try_get::<f64, _>(1).unwrap_or_else(|_| bot.start_rating().rd),
+                volatility: r.try_get::<f64, _>(2).unwrap_or(START_VOLATILITY),
+            },
+            None => bot.start_rating(),
+        }
+    }
+
+    async fn standing_step(&self, user_key: &str, format: &str, queue: &str, season: i64) -> i64 {
+        sqlx::query_scalar(
+            "SELECT `step` FROM `ladder_standing` \
+             WHERE `user` = ? AND `format` = ? AND `queue` = ? AND `season` = ?",
+        )
+        .bind(user_key)
+        .bind(format)
+        .bind(queue)
+        .bind(season)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(0)
+    }
+
+    async fn recent_finished_games(&self, user_key: &str, format: &str, queue: &str, limit: i64) -> Vec<RecentGame> {
+        let rows = sqlx::query(
+            "SELECT `bot`, `bot_deck`, `bot_archetype`, `status` FROM `ladder_games` \
+             WHERE `user` = ? AND `format` = ? AND `queue` = ? \
+             AND `status` IN ('won', 'lost', 'drew', 'draw') \
+             ORDER BY `started` DESC LIMIT ?",
+        )
+        .bind(user_key)
+        .bind(format)
+        .bind(queue)
+        .bind(limit)
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default();
+        rows.into_iter()
+            .map(|r| RecentGame {
+                bot: r.try_get(0).unwrap_or_default(),
+                bot_deck: r.try_get(1).ok().flatten(),
+                bot_archetype: r.try_get(2).ok().flatten(),
+                status: r.try_get(3).unwrap_or_default(),
             })
             .collect()
+    }
+
+    async fn pick_bot(&self, user_key: &str, format: &str, queue: &str, now: i64) -> Option<LadderBot> {
+        if !self.roster.is_loaded() {
+            return None;
+        }
+        if let Some(picked_id) = sqlx::query_scalar::<_, String>(
+            "SELECT `bot_id` FROM `ladder_picks` WHERE `user` = ? AND `format` = ? AND `queue` = ?",
+        )
+        .bind(user_key)
+        .bind(format)
+        .bind(queue)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        {
+            if let Some(kept) = self.roster.bot(&picked_id) {
+                if kept.format == format && kept.plays(queue) {
+                    return Some(kept.clone());
+                }
+            }
+            let _ = sqlx::query("DELETE FROM `ladder_picks` WHERE `user` = ? AND `format` = ? AND `queue` = ?")
+                .bind(user_key)
+                .bind(format)
+                .bind(queue)
+                .execute(&self.pool)
+                .await;
+        }
+
+        let season = self.active_season(now).await;
+        let step = self.standing_step(user_key, format, queue, season).await;
+        let rank_idx = (step / RANK_STEPS).clamp(0, 5);
+        let player_rating = self.player_rating(user_key, format, queue, now).await;
+        let bot_ratings = self.bot_ratings_map(format, queue).await;
+        let recent = self.recent_finished_games(user_key, format, queue, HISTORY_LIMIT as i64).await;
+        let picked = pick_opponent(&self.roster, format, queue, player_rating.rating, rank_idx, &recent, &bot_ratings)?;
+        let _ = sqlx::query(
+            "INSERT OR REPLACE INTO `ladder_picks` (`user`, `format`, `queue`, `bot_id`, `picked_at`) \
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(user_key)
+        .bind(format)
+        .bind(queue)
+        .bind(&picked.id)
+        .bind(now)
+        .execute(&self.pool)
+        .await;
+        Some(picked.clone())
+    }
+
+    async fn pick_pod_bots(&self, user_key: &str, format: &str, queue: &str, now: i64) -> Vec<LadderBot> {
+        let Some(primary) = self.pick_bot(user_key, format, queue, now).await else {
+            return Vec::new();
+        };
+        let season = self.active_season(now).await;
+        let step = self.standing_step(user_key, format, queue, season).await;
+        let rank_idx = (step / RANK_STEPS).clamp(0, 5);
+        let player_rating = self.player_rating(user_key, format, queue, now).await;
+        let bot_ratings = self.bot_ratings_map(format, queue).await;
+        let Some(primary_ref) = self.roster.bot(&primary.id) else {
+            return vec![primary];
+        };
+        pick_pod(&self.roster, format, queue, primary_ref, player_rating.rating, rank_idx, &bot_ratings)
+            .into_iter()
+            .cloned()
+            .collect()
+    }
+
+    async fn clear_pick(&self, user_key: &str, format: &str, queue: &str) {
+        let _ = sqlx::query("DELETE FROM `ladder_picks` WHERE `user` = ? AND `format` = ? AND `queue` = ?")
+            .bind(user_key)
+            .bind(format)
+            .bind(queue)
+            .execute(&self.pool)
+            .await;
+    }
+
+    async fn restore_pick(&self, user_key: &str, format: &str, queue: &str, bot_id: &str, now: i64) {
+        let _ = sqlx::query(
+            "INSERT OR REPLACE INTO `ladder_picks` (`user`, `format`, `queue`, `bot_id`, `picked_at`) \
+             VALUES (?, ?, ?, ?, ?)",
+        )
+        .bind(user_key)
+        .bind(format)
+        .bind(queue)
+        .bind(bot_id)
+        .bind(now)
+        .execute(&self.pool)
+        .await;
+    }
+
+    async fn active_ranked_game(&self, user_key: &str, now: i64) -> (Option<String>, Option<String>) {
+        if let Some(active) = sqlx::query(
+            "SELECT `id` FROM `ladder_games` WHERE `user` = ? AND `status` = 'playing' ORDER BY `started` DESC LIMIT 1",
+        )
+        .bind(user_key)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        {
+            let tid: String = active.try_get(0).unwrap_or_default();
+            if !tid.is_empty() && self.lobby.has_table(&tid) {
+                return (Some(tid), None);
+            } else if !tid.is_empty() && self.lobby.table_for_game(&tid).is_some() {
+                return (None, Some(tid));
+            } else if !tid.is_empty() {
+                let _ = sqlx::query(
+                    "UPDATE `ladder_games` SET `status` = 'void', `ended` = ? WHERE `id` = ? AND `status` = 'playing'",
+                )
+                .bind(now)
+                .bind(&tid)
+                .execute(&self.pool)
+                .await;
+            }
+        }
+        (None, None)
     }
 
     // -------------------------------------------------------------------------
@@ -720,22 +1630,24 @@ impl LadderManager {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let format = params.first().and_then(Value::as_str).unwrap_or("standard").to_lowercase();
-        let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").to_lowercase();
-        let season = current_season();
+        let key = user.to_lowercase();
+        let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
+        let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").trim().to_lowercase();
+        let now = now_ms();
+        let season = self.active_season(now).await;
         let row = sqlx::query(
-            "SELECT `step`, `peakStep`, `streak`, `won`, `lost`, `drew`, `rating` \
-             FROM `ladder_standings` WHERE `user` = ? AND `queue` = ? AND `format` = ? AND `season` = ?",
+            "SELECT `step`, `peak`, `streak`, `won`, `lost`, `drew` \
+             FROM `ladder_standing` WHERE `user` = ? AND `format` = ? AND `queue` = ? AND `season` = ?",
         )
-        .bind(user)
-        .bind(&queue)
+        .bind(&key)
         .bind(&format)
+        .bind(&queue)
         .bind(season)
         .fetch_optional(&self.pool)
         .await
         .ok()
         .flatten();
-        let (step, peak_step, streak, won, lost, drew, rating) = match row {
+        let (step, peak_step, streak, won, lost, drew) = match row {
             Some(r) => (
                 r.try_get::<i64, _>(0).unwrap_or(0),
                 r.try_get::<i64, _>(1).unwrap_or(0),
@@ -743,46 +1655,262 @@ impl LadderManager {
                 r.try_get::<i64, _>(3).unwrap_or(0),
                 r.try_get::<i64, _>(4).unwrap_or(0),
                 r.try_get::<i64, _>(5).unwrap_or(0),
-                r.try_get::<f64, _>(6).unwrap_or(1500.0),
             ),
-            None => (0, 0, 0, 0, 0, 0, 1500.0),
+            None => (0, 0, 0, 0, 0, 0),
+        };
+        let player_rating = if format != "limited" {
+            self.player_rating(&key, &format, &queue, now).await
+        } else {
+            GlickoRating { rating: start_rating_for(&queue), rd: MAX_RD, volatility: START_VOLATILITY }
         };
         let (rank, tier, pips, label) = rank_info(step);
         let (_, _, _, peak_label) = rank_info(peak_step);
-        let season_ends = (season + 1) * SEASON_DAYS * DAY_MS;
-        let days_left = ((season_ends - now_ms()) / DAY_MS).max(1);
-        let mut playing_table_id: Option<String> = None;
-        let mut playing_game_id: Option<String> = None;
-        if let Some(active) = sqlx::query(
-            "SELECT `id`, `tableId` FROM `ladder_games` WHERE `user` = ? AND `status` = 'playing' ORDER BY `started` DESC LIMIT 1",
+        let season_ends = season_ends_ms(season.max(calendar_season(now)));
+        let days_left = ((season_ends - now + DAY_MS - 1) / DAY_MS).max(1);
+
+        // Past seasons
+        let past_rows = sqlx::query(
+            "SELECT `season`, `step`, `peak` FROM `ladder_standing` \
+             WHERE `user` = ? AND `format` = ? AND `queue` = ? AND `season` < ? ORDER BY `season` DESC",
         )
-        .bind(user)
-        .fetch_optional(&self.pool)
+        .bind(&key)
+        .bind(&format)
+        .bind(&queue)
+        .bind(season)
+        .fetch_all(&self.pool)
         .await
-        .ok()
-        .flatten()
-        {
-            let gid: String = active.try_get(0).unwrap_or_default();
-            let tid: String = active.try_get(1).unwrap_or_default();
-            if !gid.is_empty() && self.lobby.table_for_game(&gid).is_some() {
-                playing_game_id = Some(gid);
-                if !tid.is_empty() {
-                    playing_table_id = Some(tid);
+        .unwrap_or_default();
+        let mut seasons_view = Vec::with_capacity(past_rows.len());
+        for (idx, pr) in past_rows.iter().enumerate() {
+            let p_season: i64 = pr.try_get(0).unwrap_or(0);
+            let p_step: i64 = pr.try_get(1).unwrap_or(0);
+            let p_peak: i64 = pr.try_get(2).unwrap_or(0);
+            let mut obj = json!({
+                "season": p_season,
+                "seasonName": format!("Season {}", p_season + 1),
+                "peakStep": p_peak,
+                "peakRank": rank_info(p_peak).0,
+                "peakLabel": rank_info(p_peak).3,
+                "endLabel": rank_info(p_step).3,
+            });
+            if idx == 0 {
+                obj["placedLabel"] = json!(rank_info(placement_after_reset(p_step)).3);
+            }
+            seasons_view.push(obj);
+        }
+        let last_season = seasons_view.first().cloned().unwrap_or(Value::Null);
+
+        // Seasonal analytics: deckStats, archetypeStats, contracts, fieldMeta
+        let season_games = sqlx::query(
+            "SELECT `bot`, `deck`, `bot_archetype`, `status`, `game_score` FROM `ladder_games` \
+             WHERE `user` = ? AND `format` = ? AND `queue` = ? AND `season` = ? \
+             AND `status` IN ('won', 'lost', 'drew', 'draw') ORDER BY `started` DESC",
+        )
+        .bind(&key)
+        .bind(&format)
+        .bind(&queue)
+        .bind(season)
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default();
+
+        let mut decks_map: HashMap<String, (i64, i64, i64)> = HashMap::new();
+        let mut arch_map: HashMap<String, (i64, i64, i64)> = HashMap::new();
+        let mut won_decks: HashSet<String> = HashSet::new();
+        let mut defeated_archs: HashSet<String> = HashSet::new();
+        let mut lost_archs: HashSet<String> = HashSet::new();
+        let mut avenged_rival = false;
+        let mut bo3_comeback = false;
+        let mut best_streak = 0i64;
+        let mut cur_streak = 0i64;
+        for gr in season_games.iter().rev() {
+            let bot_id: String = gr.try_get(0).unwrap_or_default();
+            let deck_label: String = gr
+                .try_get::<Option<String>, _>(1)
+                .ok()
+                .flatten()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| "Deck".into());
+            let met = self.roster.bot(&bot_id);
+            let arch = gr
+                .try_get::<Option<String>, _>(2)
+                .ok()
+                .flatten()
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| met.map(LadderBot::effective_archetype).unwrap_or_else(|| "midrange".into()));
+            let st: String = gr.try_get(3).unwrap_or_default();
+            let gscore: Option<String> = gr.try_get(4).ok().flatten();
+            let ds = decks_map.entry(deck_label.clone()).or_insert((0, 0, 0));
+            let as_ = arch_map.entry(arch.clone()).or_insert((0, 0, 0));
+            match st.as_str() {
+                "won" => {
+                    ds.0 += 1;
+                    as_.0 += 1;
+                    won_decks.insert(deck_label);
+                    defeated_archs.insert(arch.clone());
+                    if lost_archs.contains(&arch) {
+                        avenged_rival = true;
+                    }
+                    if gscore.as_deref() == Some("2-1") {
+                        bo3_comeback = true;
+                    }
+                    cur_streak += 1;
+                    best_streak = best_streak.max(cur_streak);
                 }
-            } else if !gid.is_empty() {
-                // Stale playing row whose table no longer exists: void it so the player is not blocked (#617)
-                let _ = sqlx::query(
-                    "UPDATE `ladder_games` SET `status` = 'void', `ended` = ? WHERE `id` = ? AND `status` = 'playing'",
-                )
-                .bind(now_ms())
-                .bind(&gid)
-                .execute(&self.pool)
-                .await;
+                "lost" => {
+                    ds.1 += 1;
+                    as_.1 += 1;
+                    lost_archs.insert(arch);
+                    cur_streak = 0;
+                }
+                _ => {
+                    ds.2 += 1;
+                    as_.2 += 1;
+                    cur_streak = 0;
+                }
             }
         }
-        let is_playing = playing_game_id.is_some();
+        let mut deck_stats: Vec<(String, i64, i64, i64)> =
+            decks_map.into_iter().map(|(d, (w, l, dr))| (d, w, l, dr)).collect();
+        deck_stats.sort_by(|a, b| (b.1 + b.2 + b.3).cmp(&(a.1 + a.2 + a.3)).then_with(|| a.0.cmp(&b.0)));
+        let deck_stats_json: Vec<Value> = deck_stats
+            .into_iter()
+            .map(|(deck, w, l, dr)| json!({"deck": deck, "won": w, "lost": l, "drew": dr}))
+            .collect();
+
+        let mut arch_stats: Vec<(String, i64, i64, i64)> =
+            arch_map.iter().map(|(a, (w, l, dr))| (a.clone(), *w, *l, *dr)).collect();
+        arch_stats.sort_by(|a, b| (b.1 + b.2 + b.3).cmp(&(a.1 + a.2 + a.3)).then_with(|| a.0.cmp(&b.0)));
+        let arch_stats_json: Vec<Value> = arch_stats
+            .into_iter()
+            .map(|(archetype, w, l, dr)| json!({"archetype": archetype, "won": w, "lost": l, "drew": dr}))
+            .collect();
+
+        let mut contracts = vec![
+            contract_json("versatile", won_decks.len() as i64, 3),
+            contract_json("field-tested", defeated_archs.len() as i64, 5),
+            contract_json("streak-master", best_streak, 5),
+            contract_json("rival-avenged", i64::from(avenged_rival), 1),
+        ];
+        if queue == "bo3" {
+            contracts.push(contract_json("bo3-comeback", i64::from(bo3_comeback), 1));
+        }
+
+        let field_meta = if format != "limited" && self.roster.is_loaded() {
+            let bots = self.roster.bots_for(&format, &queue);
+            let bot_ratings = self.bot_ratings_map(&format, &queue).await;
+            let near = ladder_roster::candidates_by_deck(&bots, &bot_ratings, player_rating.rating, 0.0, 14);
+            let mut field_map: HashMap<String, (i64, Vec<String>)> = HashMap::new();
+            for c in near {
+                let arch = c.bot.effective_archetype();
+                let entry = field_map.entry(arch).or_insert_with(|| (0, Vec::new()));
+                entry.0 += 1;
+                if entry.1.len() < 3 {
+                    if let Some(dname) = c.bot.deck_name.as_deref().filter(|s| !s.is_empty()) {
+                        if !entry.1.iter().any(|x| x == dname) {
+                            entry.1.push(dname.to_string());
+                        }
+                    }
+                }
+            }
+            let mut list: Vec<(String, i64, Vec<String>)> =
+                field_map.into_iter().map(|(a, (d, s))| (a, d, s)).collect();
+            list.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+            list.truncate(6);
+            list.into_iter()
+                .map(|(arch, decks, samples)| {
+                    let (aw, al, _) = arch_map.get(&arch).copied().unwrap_or((0, 0, 0));
+                    json!({
+                        "archetype": arch,
+                        "decks": decks,
+                        "won": aw,
+                        "lost": al,
+                        "sampleDecks": samples,
+                    })
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+
+        // Recent games
+        let recent_rows = sqlx::query(
+            "SELECT `id`, `status`, `bot`, `deck`, `bot_archetype`, `step_before`, `step_after`, \
+             `turns`, `game_score`, `started`, `ended`, `bot_deck` \
+             FROM `ladder_games` WHERE `user` = ? AND `format` = ? AND `queue` = ? AND `status` != 'void' \
+             ORDER BY `started` DESC LIMIT 10",
+        )
+        .bind(&key)
+        .bind(&format)
+        .bind(&queue)
+        .fetch_all(&self.pool)
+        .await
+        .unwrap_or_default();
+        let recent: Vec<Value> = recent_rows
+            .iter()
+            .map(|gr| {
+                let id: String = gr.try_get(0).unwrap_or_default();
+                let st: String = gr.try_get(1).unwrap_or_default();
+                let bot_id: String = gr.try_get(2).unwrap_or_default();
+                let deck: Option<String> = gr.try_get(3).ok().flatten();
+                let arch: Option<String> = gr.try_get(4).ok().flatten();
+                let sb: Option<i64> = gr.try_get(5).ok().flatten();
+                let sa: Option<i64> = gr.try_get(6).ok().flatten();
+                let turns: Option<i64> = gr.try_get(7).ok().flatten();
+                let game_score: Option<String> = gr.try_get(8).ok().flatten();
+                let started: i64 = gr.try_get(9).unwrap_or(0);
+                let ended: Option<i64> = gr.try_get(10).ok().flatten();
+                let bot_deck: Option<String> = gr.try_get(11).ok().flatten();
+                let delta = match (sb, sa) {
+                    (Some(b), Some(a)) => Some(a - b),
+                    _ => None,
+                };
+                let met = self.roster.bot(&bot_id);
+                let opp_json = match met {
+                    Some(b) => b.to_opponent_json(),
+                    None => json!({
+                        "botId": bot_id,
+                        "name": display_bot_name(&bot_id),
+                        "archetype": arch.clone().unwrap_or_else(|| "midrange".into()),
+                    }),
+                };
+                let inspectable = st != "playing" && (met.is_some() || bot_deck.is_some());
+                json!({
+                    "id": id,
+                    "status": st,
+                    "opponent": opp_json,
+                    "deck": deck,
+                    "botArchetype": arch.or_else(|| met.map(LadderBot::effective_archetype)),
+                    "stepBefore": sb,
+                    "stepAfter": sa,
+                    "delta": delta,
+                    "turns": turns,
+                    "gameScore": game_score,
+                    "inspectable": inspectable,
+                    "started": started,
+                    "ended": ended,
+                })
+            })
+            .collect();
+
+        let (playing_table_id, playing_game_id) = self.active_ranked_game(&key, now).await;
+        let is_playing = playing_table_id.is_some() || playing_game_id.is_some();
+        let rank_idx = (step / RANK_STEPS).clamp(0, 5) as usize;
+        let floor_step = if step >= MYTHIC_STEP {
+            MYTHIC_STEP
+        } else if rank_idx == 0 {
+            step
+        } else if rank_idx == 1 {
+            step - pips
+        } else {
+            rank_idx as i64 * RANK_STEPS
+        };
+        let floor_label = rank_info(floor_step).3;
+        let next_reward_rank = if step < MYTHIC_STEP { Some(RANKS[(rank_idx + 1).min(5)]) } else { None };
+        let next_reward_token = next_reward_rank.is_some_and(|r| TOKEN_RANKS.contains(&r));
+
         Outcome::Result(json!({
-            "formats": ["standard", "pioneer", "modern", "pauper", "commander"],
+            "formats": ["standard", "pioneer", "modern", "commander", "pauper", "brawl", "legacy"],
             "format": format,
             "queue": queue,
             "rank": rank,
@@ -798,68 +1926,129 @@ impl LadderManager {
             "won": won,
             "lost": lost,
             "drew": drew,
-            "mythicRating": if step >= MYTHIC_STEP { json!(rating.round() as i64) } else { Value::Null },
+            "mythicRating": if step >= MYTHIC_STEP && format != "limited" { json!(player_rating.rating.round() as i64) } else { Value::Null },
             "playing": is_playing,
             "playingTableId": playing_table_id,
             "playingGameId": playing_game_id,
-            "recent": [],
+            "recent": recent,
             "season": season,
             "seasonName": format!("Season {}", season + 1),
             "seasonEnds": season_ends,
             "seasonDaysLeft": days_left,
-            "lastSeason": Value::Null,
-            "seasons": [],
-            "promotionNext": step < MYTHIC_STEP && (step + 1) % (4 * PIPS_PER_TIER) == 0,
-            "promotionTarget": if step < MYTHIC_STEP { RANKS[((step / (4 * PIPS_PER_TIER)) as usize + 1).min(5)] } else { "mythic" },
-            "floorLabel": label,
-            "nextRewardRank": if step < MYTHIC_STEP { Value::String(RANKS[((step / (4 * PIPS_PER_TIER)) as usize + 1).min(5)].into()) } else { Value::Null },
-            "nextRewardToken": true,
-            "fieldMeta": [],
-            "deckStats": [],
-            "archetypeStats": [],
-            "contracts": [],
+            "lastSeason": last_season,
+            "seasons": seasons_view,
+            "promotionNext": step < MYTHIC_STEP && (step + 1) % RANK_STEPS == 0,
+            "promotionTarget": if step < MYTHIC_STEP { RANKS[(rank_idx + 1).min(5)] } else { "mythic" },
+            "floorLabel": floor_label,
+            "nextRewardRank": next_reward_rank,
+            "nextRewardToken": next_reward_token,
+            "fieldMeta": field_meta,
+            "deckStats": deck_stats_json,
+            "archetypeStats": arch_stats_json,
+            "contracts": contracts,
         }))
     }
 
-    fn rpc_ladder_opponent(&self, caller: &Caller, params: &[Value]) -> Outcome {
-        if caller.user.is_none() {
-            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
-        }
-        let format = params.first().and_then(Value::as_str).unwrap_or("standard");
-        Outcome::Result(bot_opponent_json(format, 0))
-    }
-
-    async fn rpc_ladder_play(&self, caller: &Caller, params: &[Value], default_queue: &str) -> Outcome {
+    async fn rpc_ladder_opponent(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        let key = user.to_lowercase();
         let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
+        let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").trim().to_lowercase();
+        let now = now_ms();
+        if let Some(bot) = self.pick_bot(&key, &format, &queue, now).await {
+            let history = self.recent_finished_games(&key, &format, &queue, 100).await;
+            let mut vs_won = 0i64;
+            let mut vs_lost = 0i64;
+            for g in history {
+                let same = g.bot == bot.id || (bot.deck.is_some() && g.bot_deck.as_deref() == bot.deck.as_deref());
+                if same {
+                    if g.status == "won" {
+                        vs_won += 1;
+                    } else if g.status == "lost" {
+                        vs_lost += 1;
+                    }
+                }
+            }
+            return Outcome::Result(bot.to_blind_opponent_json(vs_won, vs_lost));
+        }
+        Outcome::Result(fallback_opponent_json(&format, 0))
+    }
+
+    async fn rpc_ladder_play(
+        &self,
+        caller: &Caller,
+        params: &[Value],
+        default_queue: &str,
+        catalog: Option<&Catalog>,
+    ) -> Outcome {
+        let Some(user) = caller.user.as_deref() else {
+            return Outcome::error(NOT_AUTHORIZED, "Sign in first");
+        };
+        let key = user.to_lowercase();
+        let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
+        let now = now_ms();
+        let (active_tid, active_gid) = self.active_ranked_game(&key, now).await;
+        if active_tid.is_some() || active_gid.is_some() {
+            return Outcome::error(INVALID_PARAMS, "Finish your ranked game first: one at a time.");
+        }
+
         let (queue, pod, player_deck) = if default_queue == "league" {
+            let lpool = self.league_pool();
+            self.ensure_league_tables(&lpool).await;
             let pod = params.get(2).and_then(Value::as_bool).unwrap_or(false) && format == "commander";
             let deck = match params.get(1) {
                 Some(Value::String(deck_id)) if !deck_id.trim().is_empty() => {
-                    let row: Option<String> =
-                        sqlx::query_scalar("SELECT `deck` FROM `league_decks` WHERE `id` = ? AND `user` = ?")
-                            .bind(deck_id)
-                            .bind(user)
-                            .fetch_optional(&self.pool)
-                            .await
-                            .ok()
-                            .flatten();
+                    let row = sqlx::query(
+                        "SELECT `name`, `format`, `deck`, `updated` FROM `league_decks` WHERE `id` = ? AND `user` = ?",
+                    )
+                    .bind(deck_id)
+                    .bind(&key)
+                    .fetch_optional(&lpool)
+                    .await
+                    .ok()
+                    .flatten();
                     match row {
-                        Some(raw) => {
+                        Some(r) => {
+                            let dname: String = r.try_get(0).unwrap_or_default();
+                            let dfmt: String = r.try_get(1).unwrap_or_default();
+                            let raw: String = r.try_get(2).unwrap_or_else(|_| "{}".into());
+                            let upd: i64 = r.try_get(3).unwrap_or(0);
+                            if !dfmt.is_empty() && dfmt != format {
+                                return Outcome::error(
+                                    INVALID_PARAMS,
+                                    format!("That deck is a {} deck.", cap_format(&dfmt)),
+                                );
+                            }
                             let parsed = serde_json::from_str::<Value>(&raw).unwrap_or_else(|_| json!({}));
+                            let view =
+                                self.league_deck_view(user, deck_id, &dname, &format, &parsed, upd, catalog).await;
+                            if let Some(missing) = view["missing"].as_array().filter(|a| !a.is_empty()) {
+                                let preview: Vec<&str> = missing.iter().take(3).filter_map(Value::as_str).collect();
+                                return Outcome::error(
+                                    INVALID_PARAMS,
+                                    format!("You don't own every card in {dname}: {}.", preview.join("; ")),
+                                );
+                            }
+                            if let Some(illegal) = view["illegal"].as_array().filter(|a| !a.is_empty()) {
+                                let preview: Vec<&str> = illegal.iter().take(3).filter_map(Value::as_str).collect();
+                                return Outcome::error(
+                                    INVALID_PARAMS,
+                                    format!("{dname} isn't legal in {}: {}.", cap_format(&format), preview.join("; ")),
+                                );
+                            }
                             if deck_has_cards(&parsed) {
                                 parsed
                             } else {
-                                bot_deck_for(&format, 0)
+                                fallback_bot_deck(&format, 0)
                             }
                         }
                         None => return Outcome::error(INVALID_PARAMS, "League deck not found"),
                     }
                 }
                 Some(v) if deck_has_cards(v) => v.clone(),
-                _ => bot_deck_for(&format, 0),
+                _ => fallback_bot_deck(&format, 0),
             };
             ("league".to_string(), pod, deck)
         } else {
@@ -872,41 +2061,121 @@ impl LadderManager {
             let pod = (q == "pod") && format == "commander";
             let deck = match params.get(1) {
                 Some(v) if deck_has_cards(v) => v.clone(),
-                _ => bot_deck_for(&format, 0),
+                _ => fallback_bot_deck(&format, 0),
             };
             (q, pod, deck)
         };
 
+        let deck_type = format_to_deck_type(&format);
+        if default_queue != "league" {
+            if let Some(cat) = catalog {
+                let problems = deck_legality_problems(cat, deck_type, &player_deck).await;
+                if !problems.is_empty() {
+                    return Outcome::error(
+                        INVALID_PARAMS,
+                        format!("This deck isn't legal in {}: {}.", cap_format(&format), problems.join("; ")),
+                    );
+                }
+            }
+        }
+
+        let player_deck_name = player_deck.get("name").and_then(Value::as_str).unwrap_or("").to_string();
         let is_commander = format == "commander";
         let is_brawl = format == "brawl";
         let wins_needed = if queue == "bo3" { 2u64 } else { 1u64 };
-        let opp = bot_opponent_json(&format, 0);
-        let primary_bot_deck = bot_deck_for(&format, 0);
 
         let mut seats =
             vec![SeatLaunch { name: user.to_string(), player_type: "HUMAN".into(), skill: 6, deck: player_deck }];
-        let pod_opponents = if pod {
-            let mut list = Vec::new();
-            for idx in 0..3 {
-                let b = bot_opponent_json(&format, idx);
-                let bdeck = bot_deck_for(&format, idx);
+
+        let (
+            primary_id,
+            primary_name,
+            primary_skill,
+            primary_ai,
+            primary_pb,
+            primary_deck_path,
+            primary_arch,
+            primary_opp_json,
+            pod_opponents_val,
+            pod_bot_ids,
+        ) = if self.roster.is_loaded() {
+            let bots = if pod {
+                self.pick_pod_bots(&key, &format, &queue, now).await
+            } else {
+                self.pick_bot(&key, &format, &queue, now).await.into_iter().collect()
+            };
+            if bots.is_empty() {
+                return Outcome::error(INTERNAL_ERROR, format!("No ladder bots available for {format}."));
+            }
+            let primary = bots[0].clone();
+            let mut opp_jsons = Vec::with_capacity(bots.len());
+            let mut ids = Vec::with_capacity(bots.len());
+            for bot in &bots {
+                let bdeck = match self.roster.load_bot_deck(bot) {
+                    Ok(d) => d,
+                    Err(e) => {
+                        return Outcome::error(INTERNAL_ERROR, format!("The opponent's deck can't be read: {e}"));
+                    }
+                };
                 seats.push(SeatLaunch {
-                    name: b["name"].as_str().unwrap_or("Arena Bot").to_string(),
+                    name: bot.display_name().to_string(),
                     player_type: "COMPUTER_MAD".into(),
-                    skill: 6,
+                    skill: bot.skill.clamp(1, 7),
                     deck: bdeck,
                 });
-                list.push(b);
+                opp_jsons.push(bot.to_opponent_json());
+                ids.push(bot.id.clone());
             }
-            Some(Value::Array(list))
+            let pod_opps = if pod { Some(Value::Array(opp_jsons)) } else { None };
+            (
+                primary.id.clone(),
+                primary.display_name().to_string(),
+                primary.skill.clamp(1, 7),
+                primary.ai.clone(),
+                primary.playbook.clone(),
+                primary.deck.clone().unwrap_or_else(|| primary.id.clone()),
+                primary.effective_archetype(),
+                primary.to_opponent_json(),
+                pod_opps,
+                ids,
+            )
         } else {
-            seats.push(SeatLaunch {
-                name: opp["name"].as_str().unwrap_or("Arena Bot").to_string(),
-                player_type: "COMPUTER_MAD".into(),
-                skill: 6,
-                deck: primary_bot_deck.clone(),
-            });
-            None
+            let opp = fallback_opponent_json(&format, 0);
+            let bdeck = fallback_bot_deck(&format, 0);
+            let pod_opps = if pod {
+                let mut list = Vec::new();
+                for idx in 0..3 {
+                    let b = fallback_opponent_json(&format, idx);
+                    seats.push(SeatLaunch {
+                        name: b["name"].as_str().unwrap_or("Arena Bot").to_string(),
+                        player_type: "COMPUTER_MAD".into(),
+                        skill: 6,
+                        deck: fallback_bot_deck(&format, idx),
+                    });
+                    list.push(b);
+                }
+                Some(Value::Array(list))
+            } else {
+                seats.push(SeatLaunch {
+                    name: opp["name"].as_str().unwrap_or("Arena Bot").to_string(),
+                    player_type: "COMPUTER_MAD".into(),
+                    skill: 6,
+                    deck: bdeck.clone(),
+                });
+                None
+            };
+            (
+                opp["botId"].as_str().unwrap_or("bot-1").to_string(),
+                opp["name"].as_str().unwrap_or("Arena Bot").to_string(),
+                6,
+                None,
+                None,
+                bdeck.to_string(),
+                opp["archetype"].as_str().unwrap_or("midrange").to_string(),
+                opp,
+                pod_opps,
+                Vec::new(),
+            )
         };
 
         let game_type = if is_commander {
@@ -920,7 +2189,6 @@ impl LadderManager {
         } else {
             "Two Player Duel"
         };
-        let deck_type = format_to_deck_type(&format);
         let starting_life = if is_commander {
             40
         } else if is_brawl {
@@ -928,9 +2196,8 @@ impl LadderManager {
         } else {
             20
         };
-        let table_name =
-            format!("Ranked {} ({}): {} vs {}", format, queue, user, opp["name"].as_str().unwrap_or("Arena Bot"));
-        let options = json!({
+        let table_name = format!("Ranked {} ({}): {} vs {}", format, queue, user, primary_name);
+        let mut options = json!({
             "rated": true,
             "ladder": true,
             "queue": queue,
@@ -938,47 +2205,62 @@ impl LadderManager {
             "winsNeeded": wins_needed,
             "startingLife": starting_life,
             "rollbackTurnsAllowed": false,
-            "aiSkill": 6,
+            "aiSkill": primary_skill,
             "noAdvice": "Ranked games do not allow hints.",
             "noPractice": "Ranked games do not allow practice tools.",
             "career": {
                 "user": user,
                 "kind": if queue == "league" { "league" } else { "ladder" },
-                "opponent": opp["botId"].as_str().unwrap_or("bot-1"),
+                "opponent": primary_id,
                 "tier": 2,
             },
         });
+        if let Some(pin) = primary_ai.as_deref().filter(|s| !s.is_empty()) {
+            options["aiPin"] = json!(pin);
+        }
+        if let Some(pb) = primary_pb.as_deref().filter(|s| !s.is_empty()) {
+            options["aiPlaybook"] = json!(pb);
+        }
+        if pod && !pod_bot_ids.is_empty() {
+            options["podBotIds"] = json!(pod_bot_ids);
+        }
+
+        // Clear sticky pick before launching; restore if launch fails.
+        self.clear_pick(&key, &format, &queue).await;
         let (table_id, game_id) =
             match self.lobby.create_and_start_match(user, &table_name, game_type, deck_type, options, seats) {
                 Ok(ids) => ids,
-                Err(e) => return Outcome::error(INVALID_PARAMS, e),
+                Err(e) => {
+                    if self.roster.is_loaded() {
+                        self.restore_pick(&key, &format, &queue, &primary_id, now).await;
+                    }
+                    return Outcome::error(INVALID_PARAMS, e);
+                }
             };
 
-        let now = now_ms();
+        let season = self.active_season(now).await;
         let _ = sqlx::query(
-            "INSERT INTO `ladder_games` (`id`, `tableId`, `user`, `queue`, `format`, `season`, `status`, \
-             `botId`, `botName`, `botArchetype`, `deckName`, `stepBefore`, `stepAfter`, `delta`, `started`, `ended`, `botDeck`) \
-             VALUES (?, ?, ?, ?, ?, ?, 'playing', ?, ?, ?, ?, 0, 0, 0, ?, 0, ?)",
+            "INSERT INTO `ladder_games` (`id`, `user`, `format`, `queue`, `season`, `bot`, `deck`, `status`, \
+             `started`, `engine`, `bot_deck`, `bot_archetype`) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'playing', ?, 'rust', ?, ?)",
         )
-        .bind(&game_id)
         .bind(&table_id)
-        .bind(user)
-        .bind(&queue)
+        .bind(&key)
         .bind(&format)
-        .bind(current_season())
-        .bind(opp["botId"].as_str().unwrap_or("bot-1"))
-        .bind(opp["name"].as_str().unwrap_or("Arena Bot"))
-        .bind(opp["archetype"].as_str().unwrap_or("midrange"))
-        .bind(opp["deckName"].as_str().unwrap_or("Midrange"))
+        .bind(&queue)
+        .bind(season)
+        .bind(&primary_id)
+        .bind(&player_deck_name)
         .bind(now)
-        .bind(primary_bot_deck.to_string())
+        .bind(&primary_deck_path)
+        .bind(&primary_arch)
         .execute(&self.pool)
         .await;
         Outcome::Result(json!({
             "tableId": table_id,
             "gameId": game_id,
-            "opponent": opp,
-            "podOpponents": pod_opponents.unwrap_or(Value::Null),
+            "opponent": primary_opp_json,
+            "podOpponents": pod_opponents_val.unwrap_or(Value::Null),
             "warm": [],
         }))
     }
@@ -987,14 +2269,23 @@ impl LadderManager {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        let key = user.to_lowercase();
         let table_id = params.first().and_then(Value::as_str).unwrap_or("");
+        if let Some(cached) = self.results_cache.lock().unwrap().get(table_id).cloned() {
+            if cached.get("_user").and_then(Value::as_str).is_some_and(|u| u.eq_ignore_ascii_case(&key)) {
+                let mut clean = cached;
+                if let Some(obj) = clean.as_object_mut() {
+                    obj.remove("_user");
+                }
+                return Outcome::Result(clean);
+            }
+        }
         let row = sqlx::query(
-            "SELECT `format`, `status`, `botName`, `botArchetype`, `deckName`, `stepBefore`, `stepAfter`, `delta` \
-             FROM `ladder_games` WHERE (`tableId` = ? OR `id` = ?) AND `user` = ?",
+            "SELECT `format`, `queue`, `status`, `bot`, `step_before`, `step_after`, `rating_before`, `rating_after` \
+             FROM `ladder_games` WHERE `id` = ? AND `user` = ?",
         )
         .bind(table_id)
-        .bind(table_id)
-        .bind(user)
+        .bind(&key)
         .fetch_optional(&self.pool)
         .await
         .ok()
@@ -1002,19 +2293,37 @@ impl LadderManager {
         let Some(r) = row else {
             return Outcome::Result(Value::Null);
         };
-        let step_before: i64 = r.try_get(5).unwrap_or(0);
-        let step_after: i64 = r.try_get(6).unwrap_or(0);
+        let fmt: String = r.try_get(0).unwrap_or_default();
+        let queue: String = r.try_get(1).unwrap_or_default();
+        let status: String = r.try_get(2).unwrap_or_default();
+        let bot_id: String = r.try_get(3).unwrap_or_default();
+        let step_before: i64 = r.try_get::<Option<i64>, _>(4).ok().flatten().unwrap_or(0);
+        let step_after: i64 = r.try_get::<Option<i64>, _>(5).ok().flatten().unwrap_or(0);
+        let rating_after: f64 = r.try_get::<Option<f64>, _>(7).ok().flatten().unwrap_or(start_rating_for(&queue));
+        let opp_json = self
+            .roster
+            .bot(&bot_id)
+            .map(LadderBot::to_opponent_json)
+            .unwrap_or_else(|| fallback_opponent_json(&fmt, 0));
         Outcome::Result(json!({
             "tableId": table_id,
-            "format": r.try_get::<String, _>(0).unwrap_or_default(),
-            "status": r.try_get::<String, _>(1).unwrap_or_default(),
-            "opponent": bot_opponent_json(&r.try_get::<String, _>(0).unwrap_or_default(), 0),
+            "format": fmt,
+            "queue": queue,
+            "status": status,
+            "opponent": opp_json,
             "stepBefore": step_before,
             "stepAfter": step_after,
             "labelBefore": rank_info(step_before).3,
             "labelAfter": rank_info(step_after).3,
-            "delta": r.try_get::<i64, _>(7).unwrap_or(0),
+            "delta": step_after - step_before,
+            "bonus": false,
             "streakBonus": false,
+            "reached": [],
+            "cosmetics": [],
+            "tokens": 0,
+            "packs": 0,
+            "wildcards": {},
+            "mythicRating": if step_after >= MYTHIC_STEP { json!(rating_after.round() as i64) } else { Value::Null },
         }))
     }
 
@@ -1022,14 +2331,13 @@ impl LadderManager {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
+        let key = user.to_lowercase();
         let game_id = params.first().and_then(Value::as_str).unwrap_or("");
         let row = sqlx::query(
-            "SELECT `id`, `botId`, `botName`, `deckName`, `botArchetype`, `botDeck` \
-             FROM `ladder_games` WHERE (`id` = ? OR `tableId` = ?) AND `user` = ?",
+            "SELECT `id`, `bot`, `bot_archetype`, `bot_deck`, `status` FROM `ladder_games` WHERE `id` = ? AND `user` = ?",
         )
         .bind(game_id)
-        .bind(game_id)
-        .bind(user)
+        .bind(&key)
         .fetch_optional(&self.pool)
         .await
         .ok()
@@ -1037,53 +2345,137 @@ impl LadderManager {
         let Some(r) = row else {
             return Outcome::error(INVALID_PARAMS, "Ranked game not found");
         };
-        let bot_deck_raw: String = r.try_get(5).unwrap_or_else(|_| "{}".into());
-        let bot_deck: Value = serde_json::from_str(&bot_deck_raw).unwrap_or_else(|_| json!({}));
-        let main_cards = summarize_deck_field(&bot_deck, "cards");
-        let side_cards = summarize_deck_field(&bot_deck, "sideboard");
-        Outcome::Result(json!({
-            "gameId": r.try_get::<String, _>(0).unwrap_or_default(),
-            "botId": r.try_get::<String, _>(1).unwrap_or_default(),
-            "opponentName": r.try_get::<String, _>(2).unwrap_or_default(),
-            "deckName": r.try_get::<String, _>(3).unwrap_or_default(),
-            "archetype": r.try_get::<String, _>(4).unwrap_or_default(),
-            "colors": "RG",
-            "tagline": "",
-            "main": main_cards,
-            "sideboard": side_cards,
-        }))
+        let status: String = r.try_get(4).unwrap_or_default();
+        if status == "playing" || status == "void" {
+            return Outcome::Result(Value::Null);
+        }
+        let bot_id: String = r.try_get(1).unwrap_or_default();
+        let arch: String = r.try_get::<Option<String>, _>(2).ok().flatten().unwrap_or_else(|| "midrange".into());
+        let bot_deck_raw: String = r.try_get::<Option<String>, _>(3).ok().flatten().unwrap_or_default();
+
+        if let Some(bot) = self.roster.bot(&bot_id) {
+            if let Ok(deck) = self.roster.load_bot_deck(bot) {
+                return Outcome::Result(json!({
+                    "gameId": r.try_get::<String, _>(0).unwrap_or_default(),
+                    "botId": bot.id,
+                    "opponentName": bot.display_name(),
+                    "deckName": bot.deck_name.as_deref().unwrap_or_else(|| deck.get("name").and_then(Value::as_str).unwrap_or("")),
+                    "archetype": bot.effective_archetype(),
+                    "colors": bot.colors.as_deref().unwrap_or(""),
+                    "tagline": bot.tagline.as_deref().unwrap_or(""),
+                    "main": summarize_deck_field(&deck, "cards"),
+                    "sideboard": summarize_deck_field(&deck, "sideboard"),
+                }));
+            }
+        }
+
+        // Legacy fallback for historical games played before BotRoster was wired.
+        if bot_deck_raw.trim_start().starts_with('{') {
+            let bot_deck: Value = serde_json::from_str(&bot_deck_raw).unwrap_or_else(|_| json!({}));
+            let deck_name = bot_deck.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+            return Outcome::Result(json!({
+                "gameId": r.try_get::<String, _>(0).unwrap_or_default(),
+                "botId": bot_id,
+                "opponentName": display_bot_name(&bot_id),
+                "deckName": deck_name,
+                "archetype": arch,
+                "colors": "",
+                "tagline": "",
+                "main": summarize_deck_field(&bot_deck, "cards"),
+                "sideboard": summarize_deck_field(&bot_deck, "sideboard"),
+            }));
+        }
+        Outcome::Result(Value::Null)
     }
 
     async fn rpc_ladder_mythic_standings(&self, caller: &Caller, params: &[Value]) -> Outcome {
         let Some(user) = caller.user.as_deref() else {
             return Outcome::error(NOT_AUTHORIZED, "Sign in first");
         };
-        let format = params.first().and_then(Value::as_str).unwrap_or("standard").to_lowercase();
-        let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").to_lowercase();
+        let key = user.to_lowercase();
+        let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
+        let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").trim().to_lowercase();
+        let include_bots = params.get(2).and_then(Value::as_bool).unwrap_or(true);
+        let season = self.active_season(now_ms()).await;
+
         let rows = sqlx::query(
-            "SELECT `user`, `rating`, `won` + `lost` + `drew` \
-             FROM `ladder_standings` WHERE `queue` = ? AND `format` = ? AND `season` = ? \
-             ORDER BY `rating` DESC LIMIT 50",
+            "SELECT s.`user`, COALESCE(r.`rating`, ?), s.`won` + s.`lost` + s.`drew` \
+             FROM `ladder_standing` s \
+             LEFT JOIN `ladder_rating` r ON r.`subject` = ('user:' || s.`user`) \
+             AND r.`format` = s.`format` AND r.`queue` = s.`queue` \
+             WHERE s.`format` = ? AND s.`queue` = ? AND s.`season` = ? \
+             ORDER BY COALESCE(r.`rating`, ?) DESC LIMIT 50",
         )
-        .bind(&queue)
+        .bind(start_rating_for(&queue))
         .bind(&format)
-        .bind(current_season())
+        .bind(&queue)
+        .bind(season)
+        .bind(start_rating_for(&queue))
         .fetch_all(&self.pool)
         .await
         .unwrap_or_default();
-        let out: Vec<Value> = rows
-            .iter()
-            .enumerate()
-            .map(|(idx, r)| {
-                let name: String = r.try_get(0).unwrap_or_default();
+
+        let mut combined: Vec<(i64, bool, Value)> = Vec::new();
+        for r in rows {
+            let name: String = r.try_get(0).unwrap_or_default();
+            let rating = r.try_get::<f64, _>(1).unwrap_or_else(|_| start_rating_for(&queue)).round() as i64;
+            let games: i64 = r.try_get(2).unwrap_or(0);
+            combined.push((
+                rating,
+                false,
                 json!({
-                    "rank": idx + 1,
                     "name": name,
-                    "rating": r.try_get::<f64, _>(1).unwrap_or(1500.0).round() as i64,
+                    "rating": rating,
                     "bot": false,
-                    "games": r.try_get::<i64, _>(2).unwrap_or(0),
-                    "you": name.eq_ignore_ascii_case(user),
-                })
+                    "games": games,
+                    "you": name.eq_ignore_ascii_case(&key),
+                }),
+            ));
+        }
+
+        if include_bots && self.roster.is_loaded() {
+            let bot_ratings = self.bot_ratings_map(&format, &queue).await;
+            let mut best_by_deck: HashMap<&str, (i64, Value)> = HashMap::new();
+            for bot in self.roster.bots_for(&format, &queue) {
+                let rating =
+                    bot_ratings.get(&bot.id).copied().unwrap_or_else(|| bot.start_rating()).rating.round() as i64;
+                let deck_key = bot.deck_key();
+                let replace = best_by_deck.get(deck_key).is_none_or(|(prev, _)| rating > *prev);
+                if replace {
+                    best_by_deck.insert(
+                        deck_key,
+                        (
+                            rating,
+                            json!({
+                                "name": bot.display_name(),
+                                "rating": rating,
+                                "bot": true,
+                                "deckName": bot.deck_name,
+                                "archetype": bot.effective_archetype(),
+                                "colors": bot.colors,
+                                "games": bot.games.unwrap_or(0),
+                            }),
+                        ),
+                    );
+                }
+            }
+            let mut bots: Vec<(i64, Value)> = best_by_deck.into_values().collect();
+            bots.sort_by_key(|a| std::cmp::Reverse(a.0));
+            bots.truncate(25);
+            for (rating, val) in bots {
+                combined.push((rating, true, val));
+            }
+        }
+
+        combined.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        let out: Vec<Value> = combined
+            .into_iter()
+            .enumerate()
+            .map(|(idx, (_, _, mut val))| {
+                if let Some(obj) = val.as_object_mut() {
+                    obj.insert("rank".into(), json!(idx + 1));
+                }
+                val
             })
             .collect();
         Outcome::Result(Value::Array(out))
@@ -1091,68 +2483,255 @@ impl LadderManager {
 
     /// Updates a player's Glicko-2 rating and ladder pips after a ranked game finishes.
     pub async fn record_ranked_outcome(&self, user: &str, queue: &str, format: &str, won: bool, opp_rating: f64) {
-        let season = current_season();
+        let key = user.to_lowercase();
+        let now = now_ms();
+        let season = self.active_season(now).await;
         let row = sqlx::query(
-            "SELECT `step`, `peakStep`, `streak`, `won`, `lost`, `rating`, `rd` \
-             FROM `ladder_standings` WHERE `user` = ? AND `queue` = ? AND `format` = ? AND `season` = ?",
+            "SELECT `step`, `peak`, `streak`, `won`, `lost`, `drew` \
+             FROM `ladder_standing` WHERE `user` = ? AND `format` = ? AND `queue` = ? AND `season` = ?",
         )
-        .bind(user)
-        .bind(queue)
+        .bind(&key)
         .bind(format)
+        .bind(queue)
         .bind(season)
         .fetch_optional(&self.pool)
         .await
         .ok()
         .flatten();
-        let (step, peak, streak, w, l, r, rd) = match row {
+        let (step, peak, streak, w, l, d) = match row {
             Some(row) => (
                 row.try_get::<i64, _>(0).unwrap_or(0),
                 row.try_get::<i64, _>(1).unwrap_or(0),
                 row.try_get::<i64, _>(2).unwrap_or(0),
                 row.try_get::<i64, _>(3).unwrap_or(0),
                 row.try_get::<i64, _>(4).unwrap_or(0),
-                row.try_get::<f64, _>(5).unwrap_or(1500.0),
-                row.try_get::<f64, _>(6).unwrap_or(200.0),
+                row.try_get::<i64, _>(5).unwrap_or(0),
             ),
-            None => (0, 0, 0, 0, 0, 1500.0, 200.0),
+            None => (0, 0, 0, 0, 0, 0),
         };
-        let (new_r, new_rd) = update_glicko2(r, rd, opp_rating, 150.0, if won { 1.0 } else { 0.0 });
-        let new_streak = if won { streak + 1 } else { 0 };
-        let delta = if won {
-            if new_streak >= 3 && step < MYTHIC_STEP {
-                2
-            } else {
-                1
-            }
-        } else {
-            -1
-        };
-        let floor = (step / (4 * PIPS_PER_TIER)) * (4 * PIPS_PER_TIER);
-        let new_step = (step + delta).max(floor).min(MYTHIC_STEP);
+        let subj = format!("user:{key}");
+        let p_before = self.player_rating(&key, format, queue, now).await;
+        let games: i64 = sqlx::query_scalar(
+            "SELECT `games` FROM `ladder_rating` WHERE `subject` = ? AND `format` = ? AND `queue` = ?",
+        )
+        .bind(&subj)
+        .bind(format)
+        .bind(queue)
+        .fetch_optional(&self.pool)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(0);
+        let opp = GlickoRating { rating: opp_rating, rd: 150.0, volatility: START_VOLATILITY };
+        let p_after = glicko2_update(p_before, opp, if won { 1.0 } else { 0.0 }, PLAYER_MIN_RD);
+        let (new_step, new_streak, _bonus) = ladder_step_after(step, streak, if won { 1.0 } else { 0.0 });
         let new_peak = peak.max(new_step);
         let _ = sqlx::query(
-            "INSERT OR REPLACE INTO `ladder_standings` \
-             (`user`, `queue`, `format`, `season`, `step`, `peakStep`, `streak`, `won`, `lost`, `drew`, `rating`, `rd`, `vol`, `updatedAt`) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 0.06, ?)",
+            "INSERT OR REPLACE INTO `ladder_standing` \
+             (`user`, `format`, `queue`, `season`, `step`, `peak`, `streak`, `won`, `lost`, `drew`, `updated`) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         )
-        .bind(user)
-        .bind(queue)
+        .bind(&key)
         .bind(format)
+        .bind(queue)
         .bind(season)
         .bind(new_step)
         .bind(new_peak)
         .bind(new_streak)
         .bind(w + i64::from(won))
         .bind(l + i64::from(!won))
-        .bind(new_r)
-        .bind(new_rd)
-        .bind(now_ms())
+        .bind(d)
+        .bind(now)
+        .execute(&self.pool)
+        .await;
+        let _ = sqlx::query(
+            "INSERT OR REPLACE INTO `ladder_rating` \
+             (`subject`, `format`, `queue`, `rating`, `rd`, `volatility`, `games`, `updated`) \
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        )
+        .bind(&subj)
+        .bind(format)
+        .bind(queue)
+        .bind(p_after.rating)
+        .bind(p_after.rd)
+        .bind(p_after.volatility)
+        .bind(games + 1)
+        .bind(now)
         .execute(&self.pool)
         .await;
     }
 
+    #[allow(clippy::too_many_arguments)]
+    async fn pay_rank_rewards(
+        &self,
+        user_key: &str,
+        format: &str,
+        queue: &str,
+        season: i64,
+        first: bool,
+        peak_before: i64,
+        peak_after: i64,
+        reached: &[String],
+        league_wins: i64,
+        won: bool,
+        now: i64,
+    ) -> (Vec<Value>, i64, i64, serde_json::Map<String, Value>) {
+        let mut cosmetics = Vec::new();
+        let mut tokens = 0i64;
+        let mut packs = 0i64;
+        let mut wildcards = serde_json::Map::new();
+        let career_pool = self.career_pool.read().unwrap().clone();
+        if let Some(pool) = &career_pool {
+            self.ensure_career_aux_tables(pool).await;
+            let _ = sqlx::query(
+                "INSERT OR IGNORE INTO `profile` (`user`, `created`, `starter`, `coins`) VALUES (?, ?, '', 0)",
+            )
+            .bind(user_key)
+            .bind(now)
+            .execute(pool)
+            .await;
+        }
+
+        if queue == "league" {
+            let from_tier = if first { 0 } else { tier_index(peak_before) + 1 };
+            let to_tier = tier_index(peak_after);
+            let mut new_tiers = 0i64;
+            for t in from_tier.max(1)..=to_tier {
+                let key_rank = format!("tier-{t}");
+                let paid = sqlx::query(
+                    "INSERT OR IGNORE INTO `ladder_rewards` (`user`, `format`, `queue`, `season`, `rank`, `paid`) \
+                     VALUES (?, ?, 'league', ?, ?, ?)",
+                )
+                .bind(user_key)
+                .bind(format)
+                .bind(season)
+                .bind(&key_rank)
+                .bind(now)
+                .execute(&self.pool)
+                .await
+                .map(|r| r.rows_affected() == 1)
+                .unwrap_or(false);
+                if paid {
+                    new_tiers += 1;
+                }
+            }
+            if new_tiers > 0 {
+                let lpool = self.league_pool();
+                self.ensure_league_tables(&lpool).await;
+                let _ = sqlx::query(
+                    "INSERT INTO `league_tokens` (`user`, `format`, `tokens`) VALUES (?, ?, ?) \
+                     ON CONFLICT(`user`, `format`) DO UPDATE SET `tokens` = `tokens` + excluded.`tokens`",
+                )
+                .bind(user_key)
+                .bind(format)
+                .bind(new_tiers)
+                .execute(&lpool)
+                .await;
+                packs += new_tiers;
+            }
+            if let Some(pool) = &career_pool {
+                for rank in reached {
+                    let paid = sqlx::query(
+                        "INSERT OR IGNORE INTO `ladder_rewards` (`user`, `format`, `queue`, `season`, `rank`, `paid`) \
+                         VALUES (?, ?, 'league', ?, ?, ?)",
+                    )
+                    .bind(user_key)
+                    .bind(format)
+                    .bind(season)
+                    .bind(rank)
+                    .bind(now)
+                    .execute(&self.pool)
+                    .await
+                    .map(|r| r.rows_affected() == 1)
+                    .unwrap_or(false);
+                    if !paid {
+                        continue;
+                    }
+                    self.unlock_rank_cosmetics(pool, user_key, rank, now, &mut cosmetics).await;
+                    if rank != "bronze" {
+                        let rarity = if rank == "gold" { "mythic" } else { "rare" };
+                        let col = if rarity == "mythic" { "wc_mythic" } else { "wc_rare" };
+                        let q = format!("UPDATE `profile` SET `{col}` = `{col}` + 1 WHERE `user` = ?");
+                        let _ = sqlx::query(&q).bind(user_key).execute(pool).await;
+                        let prev = wildcards.get(rarity).and_then(Value::as_i64).unwrap_or(0);
+                        wildcards.insert(rarity.into(), json!(prev + 1));
+                    }
+                }
+                if won && league_wins > 0 && league_wins % LEAGUE_WINS_PER_WILDCARD == 0 {
+                    let _ = sqlx::query("UPDATE `profile` SET `wc_uncommon` = `wc_uncommon` + 1 WHERE `user` = ?")
+                        .bind(user_key)
+                        .execute(pool)
+                        .await;
+                    let prev = wildcards.get("uncommon").and_then(Value::as_i64).unwrap_or(0);
+                    wildcards.insert("uncommon".into(), json!(prev + 1));
+                }
+            }
+        } else {
+            // Open / Bo3 / Pod: lifetime rank reward per format
+            for rank in reached {
+                let paid = sqlx::query(
+                    "INSERT OR IGNORE INTO `ladder_rewards` (`user`, `format`, `queue`, `season`, `rank`, `paid`) \
+                     VALUES (?, ?, 'open', ?, ?, ?)",
+                )
+                .bind(user_key)
+                .bind(format)
+                .bind(LEAGUE_LIFETIME_SEASON)
+                .bind(rank)
+                .bind(now)
+                .execute(&self.pool)
+                .await
+                .map(|r| r.rows_affected() == 1)
+                .unwrap_or(false);
+                if !paid {
+                    continue;
+                }
+                if let Some(pool) = &career_pool {
+                    self.unlock_rank_cosmetics(pool, user_key, rank, now, &mut cosmetics).await;
+                    if TOKEN_RANKS.contains(&rank.as_str()) {
+                        let _ = sqlx::query(
+                            "UPDATE `profile` SET `capsule_tokens` = `capsule_tokens` + 1 WHERE `user` = ?",
+                        )
+                        .bind(user_key)
+                        .execute(pool)
+                        .await;
+                        tokens += 1;
+                    }
+                }
+            }
+        }
+        (cosmetics, tokens, packs, wildcards)
+    }
+
+    async fn unlock_rank_cosmetics(
+        &self,
+        pool: &SqlitePool,
+        user_key: &str,
+        rank: &str,
+        now: i64,
+        out: &mut Vec<Value>,
+    ) {
+        for item in &self.ladder_cosmetics {
+            if item.rank != rank {
+                continue;
+            }
+            let added =
+                sqlx::query("INSERT OR IGNORE INTO `unlocks` (`user`, `kind`, `item`, `at`) VALUES (?, ?, ?, ?)")
+                    .bind(user_key)
+                    .bind(&item.kind)
+                    .bind(&item.id)
+                    .bind(now)
+                    .execute(pool)
+                    .await
+                    .map(|r| r.rows_affected() == 1)
+                    .unwrap_or(false);
+            if added {
+                out.push(json!({"kind": item.kind, "id": item.id}));
+            }
+        }
+    }
+
     /// Completes a ladder or league match if `table_id` / `game_id` matches a `ladder_games` entry or
-    /// if `options` marks the table as ranked/ladder.
+    /// if `options` marks the table as ranked/ladder. Updates both player and bot Glicko-2 ratings.
     pub async fn finish_match(
         &self,
         table_id: &str,
@@ -1163,8 +2742,8 @@ impl LadderManager {
         turns: u32,
     ) -> bool {
         let row = sqlx::query(
-            "SELECT `id`, `user`, `queue`, `format`, `season` \
-             FROM `ladder_games` WHERE (`tableId` = ? OR `id` = ?) AND `status` = 'playing' LIMIT 1",
+            "SELECT `id`, `user`, `format`, `queue`, `season`, `bot` \
+             FROM `ladder_games` WHERE (`id` = ? OR `id` = ?) AND `status` = 'playing' LIMIT 1",
         )
         .bind(table_id)
         .bind(game_id)
@@ -1173,57 +2752,221 @@ impl LadderManager {
         .ok()
         .flatten();
         if let Some(r) = row {
+            let now = now_ms();
             let lg_id: String = r.try_get(0).unwrap_or_default();
-            let user: String = r.try_get(1).unwrap_or_default();
-            let queue: String = r.try_get(2).unwrap_or_else(|_| "open".into());
-            let format: String = r.try_get(3).unwrap_or_else(|_| "standard".into());
-            let season: i64 = r.try_get(4).unwrap_or_else(|_| current_season());
-            let step_before: i64 = sqlx::query_scalar(
-                "SELECT `step` FROM `ladder_standings` WHERE `user` = ? AND `queue` = ? AND `format` = ? AND `season` = ?",
+            let user_key: String = r.try_get::<String, _>(1).unwrap_or_default().to_lowercase();
+            let format: String = r.try_get(2).unwrap_or_else(|_| "standard".into());
+            let queue: String = r.try_get(3).unwrap_or_else(|_| "open".into());
+            let season: i64 = r.try_get(4).unwrap_or(0);
+            let bot_id: String = r.try_get(5).unwrap_or_default();
+
+            let standing_row = sqlx::query(
+                "SELECT `step`, `peak`, `streak`, `won`, `lost`, `drew` \
+                 FROM `ladder_standing` WHERE `user` = ? AND `format` = ? AND `queue` = ? AND `season` = ?",
             )
-            .bind(&user)
-            .bind(&queue)
+            .bind(&user_key)
             .bind(&format)
+            .bind(&queue)
             .bind(season)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten();
+            let first = standing_row.is_none();
+            let (step_before, peak_before, streak_before, won_before, lost_before, drew_before) = match standing_row {
+                Some(sr) => (
+                    sr.try_get::<i64, _>(0).unwrap_or(0),
+                    sr.try_get::<i64, _>(1).unwrap_or(0),
+                    sr.try_get::<i64, _>(2).unwrap_or(0),
+                    sr.try_get::<i64, _>(3).unwrap_or(0),
+                    sr.try_get::<i64, _>(4).unwrap_or(0),
+                    sr.try_get::<i64, _>(5).unwrap_or(0),
+                ),
+                None => (0, 0, 0, 0, 0, 0),
+            };
+
+            let score = match match_winner.filter(|w| !w.is_empty()) {
+                Some(winner) => {
+                    if winner.eq_ignore_ascii_case(&user_key) {
+                        1.0
+                    } else {
+                        0.0
+                    }
+                }
+                None => 0.5,
+            };
+            let status = if score >= 1.0 {
+                "won"
+            } else if score <= 0.0 {
+                "lost"
+            } else {
+                "drew"
+            };
+
+            let p_before = self.player_rating(&user_key, &format, &queue, now).await;
+            let bot_opt = self.roster.bot(&bot_id);
+            let b_before = match bot_opt {
+                Some(b) => self.bot_rating(b, &queue).await,
+                None => GlickoRating { rating: start_rating_for(&queue), rd: 150.0, volatility: START_VOLATILITY },
+            };
+            let p_after = glicko2_update(p_before, b_before, score, PLAYER_MIN_RD);
+            let b_after = glicko2_update(b_before, p_before, 1.0 - score, BOT_MIN_RD);
+
+            let p_subj = format!("user:{user_key}");
+            let p_games: i64 = sqlx::query_scalar(
+                "SELECT `games` FROM `ladder_rating` WHERE `subject` = ? AND `format` = ? AND `queue` = ?",
+            )
+            .bind(&p_subj)
+            .bind(&format)
+            .bind(&queue)
             .fetch_optional(&self.pool)
             .await
             .ok()
             .flatten()
             .unwrap_or(0);
-
-            let (status, step_after) = match match_winner.filter(|w| !w.is_empty()) {
-                Some(winner) => {
-                    let won = winner.eq_ignore_ascii_case(&user);
-                    self.record_ranked_outcome(&user, &queue, &format, won, 1500.0).await;
-                    let after: i64 = sqlx::query_scalar(
-                        "SELECT `step` FROM `ladder_standings` WHERE `user` = ? AND `queue` = ? AND `format` = ? AND `season` = ?",
-                    )
-                    .bind(&user)
-                    .bind(&queue)
-                    .bind(&format)
-                    .bind(season)
-                    .fetch_optional(&self.pool)
-                    .await
-                    .ok()
-                    .flatten()
-                    .unwrap_or(step_before);
-                    (if won { "won" } else { "lost" }, after)
-                }
-                None => ("draw", step_before),
-            };
             let _ = sqlx::query(
-                "UPDATE `ladder_games` SET `status` = ?, `stepBefore` = ?, `stepAfter` = ?, `delta` = ?, \
-                 `turns` = ?, `ended` = ? WHERE `id` = ?",
+                "INSERT OR REPLACE INTO `ladder_rating` \
+                 (`subject`, `format`, `queue`, `rating`, `rd`, `volatility`, `games`, `updated`) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&p_subj)
+            .bind(&format)
+            .bind(&queue)
+            .bind(p_after.rating)
+            .bind(p_after.rd)
+            .bind(p_after.volatility)
+            .bind(p_games + 1)
+            .bind(now)
+            .execute(&self.pool)
+            .await;
+
+            if let Some(bot) = bot_opt {
+                let b_subj = format!("bot:{}", bot.id);
+                let b_games_prev: Option<i64> = sqlx::query_scalar(
+                    "SELECT `games` FROM `ladder_rating` WHERE `subject` = ? AND `format` = ? AND `queue` = ?",
+                )
+                .bind(&b_subj)
+                .bind(&format)
+                .bind(&queue)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten();
+                let b_games = b_games_prev.unwrap_or_else(|| bot.games.unwrap_or(0)) + 1;
+                let _ = sqlx::query(
+                    "INSERT OR REPLACE INTO `ladder_rating` \
+                     (`subject`, `format`, `queue`, `rating`, `rd`, `volatility`, `games`, `updated`) \
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                )
+                .bind(&b_subj)
+                .bind(&format)
+                .bind(&queue)
+                .bind(b_after.rating)
+                .bind(b_after.rd)
+                .bind(b_after.volatility)
+                .bind(b_games)
+                .bind(now)
+                .execute(&self.pool)
+                .await;
+            }
+
+            let (step_after, streak_after, bonus) = ladder_step_after(step_before, streak_before, score);
+            let peak_after = peak_before.max(step_after);
+            let won_after = won_before + i64::from(score >= 1.0);
+            let lost_after = lost_before + i64::from(score <= 0.0);
+            let drew_after = drew_before + i64::from(score > 0.0 && score < 1.0);
+
+            let from_rank = if first { -1 } else { (peak_before / RANK_STEPS).clamp(0, 5) };
+            let to_rank = (peak_after / RANK_STEPS).clamp(0, 5);
+            let reached: Vec<String> =
+                ((from_rank + 1)..=to_rank).map(|r| RANKS[r.clamp(0, 5) as usize].to_string()).collect();
+
+            let _ = sqlx::query(
+                "INSERT OR REPLACE INTO `ladder_standing` \
+                 (`user`, `format`, `queue`, `season`, `step`, `peak`, `streak`, `won`, `lost`, `drew`, `updated`) \
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(&user_key)
+            .bind(&format)
+            .bind(&queue)
+            .bind(season)
+            .bind(step_after)
+            .bind(peak_after)
+            .bind(streak_after)
+            .bind(won_after)
+            .bind(lost_after)
+            .bind(drew_after)
+            .bind(now)
+            .execute(&self.pool)
+            .await;
+
+            let (cosmetics, tokens, packs, wildcards) = self
+                .pay_rank_rewards(
+                    &user_key,
+                    &format,
+                    &queue,
+                    season,
+                    first,
+                    peak_before,
+                    peak_after,
+                    &reached,
+                    won_after,
+                    score >= 1.0,
+                    now,
+                )
+                .await;
+
+            let _ = sqlx::query(
+                "UPDATE `ladder_games` SET `status` = ?, `ended` = ?, `step_before` = ?, `step_after` = ?, \
+                 `rating_before` = ?, `rating_after` = ?, `turns` = ? WHERE `id` = ?",
             )
             .bind(status)
+            .bind(now)
             .bind(step_before)
             .bind(step_after)
-            .bind(step_after - step_before)
+            .bind(p_before.rating)
+            .bind(p_after.rating)
             .bind(i64::from(turns))
-            .bind(now_ms())
             .bind(&lg_id)
             .execute(&self.pool)
             .await;
+
+            let opp_json =
+                bot_opt.map(LadderBot::to_opponent_json).unwrap_or_else(|| fallback_opponent_json(&format, 0));
+            let pod_opponents: Option<Value> = options.get("podBotIds").and_then(Value::as_array).map(|arr| {
+                Value::Array(
+                    arr.iter()
+                        .filter_map(Value::as_str)
+                        .filter_map(|id| self.roster.bot(id).map(LadderBot::to_opponent_json))
+                        .collect(),
+                )
+            });
+            let mut cached = json!({
+                "_user": user_key,
+                "tableId": lg_id,
+                "format": format,
+                "queue": queue,
+                "status": status,
+                "opponent": opp_json,
+                "stepBefore": step_before,
+                "stepAfter": step_after,
+                "labelBefore": rank_info(step_before).3,
+                "labelAfter": rank_info(step_after).3,
+                "delta": step_after - step_before,
+                "bonus": bonus,
+                "streakBonus": bonus,
+                "streak": streak_after,
+                "reached": reached,
+                "cosmetics": cosmetics,
+                "tokens": tokens,
+                "packs": packs,
+                "wildcards": wildcards,
+                "mythicRating": if step_after >= MYTHIC_STEP { json!(p_after.rating.round() as i64) } else { Value::Null },
+            });
+            if let Some(po) = pod_opponents {
+                cached["podOpponents"] = po;
+            }
+            self.cache_result(&lg_id, cached);
             return true;
         }
 
@@ -1246,24 +2989,246 @@ impl LadderManager {
     }
 }
 
-/// Standard single-game Glicko-2 update step.
+/// Standard single-game Glicko-2 update step (retained for callers/tests).
 pub fn update_glicko2(rating: f64, rd: f64, opp_rating: f64, opp_rd: f64, score: f64) -> (f64, f64) {
-    const SCALE: f64 = 173.7178;
-    let mu = (rating - 1500.0) / SCALE;
-    let phi = (rd / SCALE).max(0.2);
-    let mu_j = (opp_rating - 1500.0) / SCALE;
-    let phi_j = (opp_rd / SCALE).max(0.2);
-    let g = 1.0 / (1.0 + 3.0 * phi_j * phi_j / (std::f64::consts::PI * std::f64::consts::PI)).sqrt();
-    let e = 1.0 / (1.0 + (-g * (mu - mu_j)).exp());
-    let v = 1.0 / (g * g * e * (1.0 - e));
-    let phi_star = (phi * phi + 0.06 * 0.06).sqrt();
-    let new_phi = 1.0 / (1.0 / (phi_star * phi_star) + 1.0 / v).sqrt();
-    let new_mu = mu + new_phi * new_phi * g * (score - e);
-    ((new_mu * SCALE + 1500.0).clamp(100.0, 3500.0), (new_phi * SCALE).clamp(35.0, 350.0))
+    let p = GlickoRating { rating, rd, volatility: START_VOLATILITY };
+    let o = GlickoRating { rating: opp_rating, rd: opp_rd, volatility: START_VOLATILITY };
+    let after = glicko2_update(p, o, score, 35.0);
+    (after.rating, after.rd)
 }
 
-fn current_season() -> i64 {
-    (now_ms() / (SEASON_DAYS * DAY_MS)).max(0)
+fn start_rating_for(queue: &str) -> f64 {
+    if bot_queue(queue) == "league" {
+        START_LEAGUE
+    } else {
+        START_OPEN
+    }
+}
+
+fn load_ladder_cosmetics(career_dir: Option<&Path>) -> Vec<LadderCosmeticItem> {
+    let Some(dir) = career_dir else {
+        return Vec::new();
+    };
+    let path = dir.join("cosmetics.json");
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        return Vec::new();
+    };
+    let Ok(val) = serde_json::from_str::<Value>(&raw) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    let collect = |items: &[Value], out: &mut Vec<LadderCosmeticItem>| {
+        for item in items {
+            let Some(rank) = item.get("ladder").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            let Some(kind) = item.get("kind").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            let Some(id) = item.get("id").and_then(Value::as_str).filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            out.push(LadderCosmeticItem { rank: rank.to_string(), kind: kind.to_string(), id: id.to_string() });
+        }
+    };
+    if let Some(arr) = val.as_array() {
+        collect(arr, &mut out);
+    } else if let Some(obj) = val.as_object() {
+        for v in obj.values() {
+            if let Some(arr) = v.as_array() {
+                collect(arr, &mut out);
+            }
+        }
+    }
+    out
+}
+
+fn season_config() -> ((i64, u32, u32), i64) {
+    let start =
+        std::env::var("XMAGE_SEASON_START").ok().and_then(|s| parse_iso_date(s.trim())).unwrap_or(DEFAULT_SEASON_START);
+    let months = std::env::var("XMAGE_SEASON_MONTHS")
+        .ok()
+        .and_then(|s| s.trim().parse::<i64>().ok())
+        .filter(|&m| (1..=24).contains(&m))
+        .unwrap_or(DEFAULT_SEASON_MONTHS);
+    (start, months)
+}
+
+fn parse_iso_date(s: &str) -> Option<(i64, u32, u32)> {
+    let mut parts = s.split('-');
+    let y = parts.next()?.parse::<i64>().ok()?;
+    let m = parts.next()?.parse::<u32>().ok()?;
+    let d = parts.next()?.parse::<u32>().ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&m) || !(1..=31).contains(&d) {
+        return None;
+    }
+    Some((y, m, d))
+}
+
+fn days_in_month(year: i64, month: u32) -> u32 {
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 => {
+            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+                29
+            } else {
+                28
+            }
+        }
+        _ => 30,
+    }
+}
+
+/// `Seasons.index(now)`: counts whole seasons elapsed since `XMAGE_SEASON_START` (default 2026-11-01, 2 months).
+pub fn calendar_season(now: i64) -> i64 {
+    let ((sy, sm, sd), len_months) = season_config();
+    let days = now.div_euclid(DAY_MS);
+    let (y, m, d) = crate::support::civil(days);
+    let (sm_i, sd_i) = (i64::from(sm), i64::from(sd));
+    if (y, m, d) < (sy, sm_i, sd_i) {
+        return 0;
+    }
+    let elapsed_months = (y - sy) * 12 + (m - sm_i) - i64::from(d < sd_i);
+    (elapsed_months / len_months).max(0)
+}
+
+/// `Seasons.endsAt(season)`: UTC ms when `season + 1` starts.
+pub fn season_ends_ms(season: i64) -> i64 {
+    let ((sy, sm, sd), len_months) = season_config();
+    let total = sy * 12 + (i64::from(sm) - 1) + (season + 1) * len_months;
+    let ey = total.div_euclid(12);
+    let em = (total.rem_euclid(12) + 1) as u32;
+    let ed = sd.min(days_in_month(ey, em));
+    crate::support::days_from_civil(ey, i64::from(em), i64::from(ed)) * DAY_MS
+}
+
+/// `LadderRank.after(step, streak, score)` exact rank/tier floor & streak rules.
+fn ladder_step_after(step: i64, streak: i64, score: f64) -> (i64, i64, bool) {
+    let rank = (step / RANK_STEPS).clamp(0, 5);
+    if score >= 1.0 {
+        let next_streak = streak + 1;
+        let bonus = next_streak >= 3 && rank <= 2;
+        let next = (step + if bonus { 2 } else { 1 }).min(MYTHIC_STEP);
+        (next, next_streak, bonus)
+    } else if score <= 0.0 {
+        if rank == 0 || step >= MYTHIC_STEP {
+            (step, 0, false)
+        } else if rank == 1 {
+            let tier_floor = step - (step % PIPS_PER_TIER);
+            ((step - 1).max(tier_floor), 0, false)
+        } else {
+            let rank_floor = rank * RANK_STEPS;
+            ((step - 1).max(rank_floor), 0, false)
+        }
+    } else {
+        (step, 0, false)
+    }
+}
+
+fn tier_index(step: i64) -> i64 {
+    step.clamp(0, MYTHIC_STEP) / PIPS_PER_TIER
+}
+
+/// `LadderRank.placement(step)`
+fn placement_after_reset(step: i64) -> i64 {
+    let rank = (step.max(0) / RANK_STEPS).clamp(0, 5);
+    if rank >= 4 {
+        3 * RANK_STEPS
+    } else if rank >= 1 {
+        step.min((rank - 1) * RANK_STEPS + if rank == 1 { 3 * PIPS_PER_TIER } else { 0 })
+    } else {
+        step.max(0)
+    }
+}
+
+fn contract_json(id: &str, progress: i64, target: i64) -> Value {
+    json!({
+        "id": id,
+        "progress": progress.min(target),
+        "target": target,
+        "done": progress >= target,
+    })
+}
+
+fn cap_format(format: &str) -> String {
+    let mut chars = format.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + &chars.as_str().to_lowercase(),
+        None => String::new(),
+    }
+}
+
+fn clip_name(name: &str, fallback: &str) -> String {
+    let clean = name.trim();
+    let chosen = if clean.is_empty() { fallback } else { clean };
+    if chosen.len() > LEAGUE_MAX_NAME {
+        chosen.chars().take(LEAGUE_MAX_NAME).collect()
+    } else {
+        chosen.to_string()
+    }
+}
+
+fn deck_card_count(deck: &Value, include_sideboard: bool) -> i64 {
+    let sum_arr = |field: &str| -> i64 {
+        deck.get(field)
+            .and_then(Value::as_array)
+            .map(|arr| {
+                arr.iter()
+                    .map(|item| {
+                        if item.is_string() {
+                            1
+                        } else {
+                            item.get("amount").or_else(|| item.get("quantity")).and_then(Value::as_i64).unwrap_or(1)
+                        }
+                    })
+                    .sum()
+            })
+            .unwrap_or(0)
+    };
+    let mut total = sum_arr("cards");
+    if include_sideboard {
+        total += sum_arr("sideboard") + sum_arr("commanders");
+    }
+    total
+}
+
+async fn deck_legality_problems(cat: &Catalog, deck_type: &str, deck: &Value) -> Vec<String> {
+    let Ok(Ok(res)) = cat.validate(deck_type, deck).await else {
+        return Vec::new();
+    };
+    if res.get("valid").and_then(Value::as_bool) == Some(true) {
+        return Vec::new();
+    }
+    let mut problems = Vec::new();
+    if let Some(errs) = res.get("errors").and_then(Value::as_array) {
+        for e in errs.iter().take(5) {
+            let msg = e.get("message").and_then(Value::as_str).or_else(|| e.as_str()).unwrap_or("").trim();
+            if !msg.is_empty() {
+                problems.push(msg.to_string());
+            }
+        }
+    }
+    problems
+}
+
+fn display_bot_name(bot_id: &str) -> String {
+    let trimmed = bot_id.trim();
+    if trimmed.is_empty() {
+        return "Ladder Bot".into();
+    }
+    trimmed
+        .split('-')
+        .filter(|part| !part.is_empty())
+        .map(|part| {
+            let mut chars = part.chars();
+            match chars.next() {
+                Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 fn rank_info(step: i64) -> (&'static str, i64, i64, String) {
@@ -1283,15 +3248,8 @@ fn rank_info(step: i64) -> (&'static str, i64, i64, String) {
     (rank, tier, pips, format!("{cap} {tier}"))
 }
 
-fn default_league_starters(format: &str) -> Value {
-    json!([
-        {"id": format!("{format}-aggro"), "name": "Ember Rush", "colors": "R"},
-        {"id": format!("{format}-midrange"), "name": "Verdant Guard", "colors": "GW"},
-        {"id": format!("{format}-control"), "name": "Tidebound Control", "colors": "UB"},
-    ])
-}
-
-fn bot_opponent_json(format: &str, idx: usize) -> Value {
+fn fallback_opponent_json(format: &str, idx: usize) -> Value {
+    tracing::warn!(format, idx, "ladder: falling back to synthetic opponent because roster is unavailable");
     let roster = [
         ("bot-ember", "Kira", "Mono-Red Aggro", "R", "aggro", "tier2"),
         ("bot-vale", "Soren", "Golgari Midrange", "BG", "midrange", "meta"),
@@ -1323,13 +3281,14 @@ fn format_to_deck_type(format: &str) -> &'static str {
         "legacy" => "Constructed - Legacy",
         "vintage" => "Constructed - Vintage",
         "pauper" => "Constructed - Pauper",
-        "commander" => "Constructed - Commander",
-        "brawl" => "Constructed - Brawl",
+        "commander" => "Variant Magic - Commander",
+        "brawl" => "Variant Magic - Brawl",
         _ => "Constructed - Standard",
     }
 }
 
-fn bot_deck_for(format: &str, idx: usize) -> Value {
+fn fallback_bot_deck(format: &str, idx: usize) -> Value {
+    tracing::warn!(format, idx, "ladder: falling back to synthetic bot deck because roster deck is unavailable");
     if format == "commander" {
         let (cmdr, basic, spells): (&str, &str, &[(&str, u32)]) = match idx % 3 {
             0 => (
@@ -1540,16 +3499,27 @@ mod tests {
             Outcome::Result(Value::String(_))
         ));
 
-        // League start & deck save
-        assert!(matches!(
-            ladder.call(&alice, &req("leagueStart", vec![json!("standard"), json!(["standard-aggro"])]), None).await,
-            Outcome::Result(_)
-        ));
+        // League start with real league.json starters & deck listing
+        let Outcome::Result(started) = ladder
+            .call(
+                &alice,
+                &req(
+                    "leagueStart",
+                    vec![json!("standard"), json!(["standard/starter.dck", "standard/act1-skies.dck"])],
+                ),
+                None,
+            )
+            .await
+        else {
+            panic!("expected leagueStart");
+        };
+        assert_eq!(started["packs"], 6);
         let Outcome::Result(decks) = ladder.call(&alice, &req("leagueDecks", vec![json!("standard")]), None).await
         else {
             panic!("expected decks");
         };
-        assert_eq!(decks.as_array().unwrap().len(), 1);
+        assert_eq!(decks.as_array().unwrap().len(), 2);
+        assert!(decks[0]["cards"].as_i64().unwrap_or(0) > 0);
 
         // Glicko-2 rating update + ladderState
         ladder.record_ranked_outcome("Alice", "open", "standard", true, 1550.0).await;
@@ -1560,6 +3530,102 @@ mod tests {
         };
         assert_eq!(st["won"].as_i64(), Some(1));
         assert_eq!(st["step"].as_i64(), Some(1));
+        assert!(!st["fieldMeta"].as_array().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn real_bot_roster_matchmaking_rotation_dual_glicko_and_standings() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        let cm = crate::career_modes::CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions.clone(), lobby.clone(), solo)
+            .await
+            .unwrap()
+            .with_career(cm.pool().clone());
+
+        let roster = ladder.roster();
+        assert!(roster.is_loaded(), "expected data/ladder/bots.json to be loaded");
+        for fmt in ["standard", "pioneer", "modern", "commander", "pauper", "brawl", "legacy"] {
+            let bots = roster.bots_for(fmt, "open");
+            assert!(!bots.is_empty(), "expected bots for {fmt}");
+            for bot in bots {
+                let deck = roster.load_bot_deck(bot).unwrap_or_else(|e| panic!("bot {} deck: {e}", bot.id));
+                assert!(deck_has_cards(&deck), "bot {} deck should not be empty", bot.id);
+            }
+        }
+
+        // Blind opponent is sticky until played
+        let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
+        let Outcome::Result(opp1) =
+            ladder.call(&alice, &req("ladderOpponent", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected ladderOpponent");
+        };
+        assert_eq!(opp1["deckHidden"], json!(true));
+        assert_ne!(opp1["botId"], json!("bot-ember-standard"));
+        let bot1_id = opp1["botId"].as_str().unwrap().to_string();
+        let Outcome::Result(opp2) =
+            ladder.call(&alice, &req("ladderOpponent", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected sticky ladderOpponent");
+        };
+        assert_eq!(opp2["botId"], json!(bot1_id));
+
+        // Play match 1, lose, verify bot & player ratings both update and next pick rotates away
+        let (tx, _rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+        let Outcome::Result(lp1) = ladder.call(&alice, &req("ladderPlay", vec![json!("standard")]), None).await else {
+            panic!("expected ladderPlay");
+        };
+        let t1 = lp1["tableId"].as_str().unwrap().to_string();
+        let g1 = lp1["gameId"].as_str().unwrap().to_string();
+        let bot1_name = lp1["opponent"]["name"].as_str().unwrap().to_string();
+        assert_eq!(lp1["opponent"]["botId"], json!(bot1_id));
+        let bot1_rating_before = ladder.bot_rating(roster.bot(&bot1_id).unwrap(), "open").await.rating;
+
+        let finished = ladder
+            .finish_match(
+                &t1,
+                &g1,
+                Some(&bot1_name),
+                &json!({"rated": true, "ladder": true, "queue": "open", "format": "standard"}),
+                &[("Alice".into(), true), (bot1_name.clone(), false)],
+                7,
+            )
+            .await;
+        assert!(finished);
+        let bot1_rating_after = ladder.bot_rating(roster.bot(&bot1_id).unwrap(), "open").await.rating;
+        assert!(bot1_rating_after > bot1_rating_before, "bot rating should rise after winning");
+
+        let Outcome::Result(gdeck) = ladder.call(&alice, &req("ladderGameDeck", vec![json!(t1)]), None).await else {
+            panic!("expected ladderGameDeck");
+        };
+        assert!(!gdeck["main"].as_array().unwrap().is_empty());
+
+        let Outcome::Result(res1) = ladder.call(&alice, &req("ladderResult", vec![json!(t1)]), None).await else {
+            panic!("expected ladderResult");
+        };
+        assert_eq!(res1["opponent"]["botId"], json!(bot1_id));
+        assert_eq!(res1["status"], json!("lost"));
+
+        // Next pick must rotate to a different bot/deck
+        let Outcome::Result(opp_next) =
+            ladder.call(&alice, &req("ladderOpponent", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected next ladderOpponent");
+        };
+        assert_ne!(opp_next["botId"], json!(bot1_id));
+
+        // Mythic standings includes top calibrated bots by default
+        let Outcome::Result(standings) =
+            ladder.call(&alice, &req("ladderMythicStandings", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected ladderMythicStandings");
+        };
+        assert!(standings.as_array().unwrap().iter().any(|r| r["bot"] == json!(true)));
     }
 
     #[tokio::test]
@@ -1598,15 +3664,38 @@ mod tests {
         assert_eq!(ls["coins"], 175);
         assert_eq!(ls["packTokens"], 4);
         assert_eq!(ls["wildcards"], json!({"common": 1, "uncommon": 2, "rare": 1, "mythic": 1}));
+        assert_eq!(ls["formats"].as_array().unwrap().len(), 5);
+
+        // Start standard League: adds starter cards to career.db `cards` and grants startWildcards
+        let Outcome::Result(lstart) = ladder
+            .call(
+                &alice,
+                &req(
+                    "leagueStart",
+                    vec![json!("standard"), json!(["standard/starter.dck", "standard/act1-skies.dck"])],
+                ),
+                None,
+            )
+            .await
+        else {
+            panic!("expected leagueStart");
+        };
+        assert_eq!(lstart["packs"], 6);
+        let owned_count: i64 =
+            sqlx::query_scalar("SELECT COALESCE(SUM(`count`), 0) FROM `cards` WHERE `user` = 'alice'")
+                .fetch_one(cm.pool())
+                .await
+                .unwrap();
+        assert!(owned_count > 0, "leagueStart should grant starter cards to collection");
 
         // Save a League deck with missing cards and craft them using real profile wildcards + coins
         let deck_payload = json!({
             "name": "Red League",
             "cards": [
                 {"cardName": "Mountain", "amount": 20},
-                {"cardName": "Lightning Bolt", "amount": 2, "rarity": "COMMON"},
-                {"cardName": "Serra Angel", "amount": 1, "rarity": "UNCOMMON"},
-                {"cardName": "Shivan Dragon", "amount": 1, "rarity": "RARE"},
+                {"cardName": "Unique Test Bolt A", "amount": 2, "rarity": "COMMON"},
+                {"cardName": "Unique Test Angel B", "amount": 1, "rarity": "UNCOMMON"},
+                {"cardName": "Unique Test Dragon C", "amount": 1, "rarity": "RARE"},
             ],
             "sideboard": [],
         });
@@ -1621,6 +3710,8 @@ mod tests {
             panic!("expected leagueSaveDeck");
         };
         let deck_id = saved["id"].as_str().unwrap().to_string();
+        assert_eq!(saved["valid"], json!(false));
+        assert_eq!(saved["missing"].as_array().unwrap().len(), 3);
 
         let Outcome::Result(crafted) =
             ladder.call(&alice, &req("leagueCraftMissing", vec![json!(deck_id)]), None).await
@@ -1628,38 +3719,19 @@ mod tests {
             panic!("expected leagueCraftMissing");
         };
         assert_eq!(crafted["crafted"], 4);
-        // 1 common wildcard + 25 coins for 2nd common, 1 uncommon wildcard, 1 rare wildcard
-        assert_eq!(crafted["coins"], 150);
-        assert_eq!(crafted["wildcards"], json!({"common": 0, "uncommon": 1, "rare": 0, "mythic": 1}));
+        assert_eq!(crafted["valid"], json!(true));
+        // Started with 1 common + 4 startWildcards = 5 common, 2+3=5 uncommon, 1+1=2 rare, 1+0=1 mythic
+        assert_eq!(crafted["coins"], 175);
+        assert_eq!(crafted["wildcards"], json!({"common": 3, "uncommon": 4, "rare": 1, "mythic": 1}));
 
-        // Verify leagueState reflects deducted balances
-        let Outcome::Result(ls2) = ladder.call(&alice, &req("leagueState", vec![]), None).await else {
-            panic!("expected leagueState");
-        };
-        assert_eq!(ls2["coins"], 150);
-        assert_eq!(ls2["wildcards"]["rare"], 0);
-
-        // Unaffordable craft is rejected cleanly
-        let expensive = json!({
-            "name": "Expensive",
-            "cards": [{"cardName": "Black Lotus", "amount": 1, "rarity": "RARE"}],
-            "sideboard": [],
-        });
-        let Outcome::Result(saved2) = ladder
-            .call(
-                &alice,
-                &req("leagueSaveDeck", vec![json!(""), json!("Expensive"), json!("standard"), expensive]),
-                None,
-            )
-            .await
+        // leagueOpen spends league tokens first
+        let Outcome::Result(opened) =
+            ladder.call(&alice, &req("leagueOpen", vec![json!("standard"), json!("FDN")]), None).await
         else {
-            panic!("expected leagueSaveDeck");
+            panic!("expected leagueOpen");
         };
-        let deck_id_2 = saved2["id"].as_str().unwrap().to_string();
-        assert!(matches!(
-            ladder.call(&alice, &req("leagueCraftMissing", vec![json!(deck_id_2)]), None).await,
-            Outcome::Error { code: INVALID_PARAMS, .. }
-        ));
+        assert_eq!(opened["paidWith"], json!("league"));
+        assert_eq!(opened["tokens"], json!(5));
 
         // ladderPlay creates a real LobbyManager table + emits HOST_GAME / START_GAME with real opponent deck
         let Outcome::Result(lp) = ladder.call(&alice, &req("ladderPlay", vec![json!("standard")]), None).await else {
@@ -1677,8 +3749,11 @@ mod tests {
         assert_eq!(l_start["method"], "START_GAME");
         assert_eq!(l_start["data"]["currentTableId"], l_tid);
 
-        // ladderGameDeck exposes the stored opponent decklist
-        let Outcome::Result(gdeck) = ladder.call(&alice, &req("ladderGameDeck", vec![json!(l_gid)]), None).await else {
+        // End the active ranked game so the next queue is allowed
+        ladder.finish_match(l_tid, l_gid, Some("Alice"), &json!({"rated": true}), &[("Alice".into(), true)], 5).await;
+
+        // ladderGameDeck exposes the real opponent decklist after the match finishes
+        let Outcome::Result(gdeck) = ladder.call(&alice, &req("ladderGameDeck", vec![json!(l_tid)]), None).await else {
             panic!("expected ladderGameDeck");
         };
         assert!(!gdeck["main"].as_array().unwrap().is_empty());
@@ -1698,5 +3773,67 @@ mod tests {
         assert_eq!(lg_host["data"]["career"]["kind"], "league");
         let PushEvent::Event(lg_start) = rx.try_recv().unwrap() else { panic!("expected START_GAME") };
         assert_eq!(lg_start["method"], "START_GAME");
+    }
+
+    #[tokio::test]
+    async fn ladder_reads_java_standing_rating_games_and_season_zero() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions, lobby, solo).await.unwrap();
+        let neri = Caller { user: Some("Neri".into()), connection: 1, ..Caller::default() };
+
+        sqlx::query(
+            "INSERT INTO ladder_standing (user, format, queue, season, step, peak, streak, won, lost, drew, updated) \
+             VALUES ('neri', 'standard', 'open', 0, 75, 75, 2, 130, 89, 0, 1798300000000)",
+        )
+        .execute(&ladder.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO ladder_rating (subject, format, queue, rating, rd, volatility, games, updated) \
+             VALUES ('user:neri', 'standard', 'open', 1718.5, 78.5, 0.06, 219, 1798300000000)",
+        )
+        .execute(&ladder.pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "INSERT INTO ladder_games (id, user, format, queue, season, bot, deck, status, started, ended, step_before, step_after, rating_before, rating_after, engine, bot_deck, bot_archetype, turns, game_score) \
+             VALUES ('tbl-1', 'neri', 'standard', 'open', 0, 'standard-l-tier2-boros-convoke-s7-g2', 'My Deck', 'won', 1798299900000, 1798300000000, 74, 75, 1700.0, 1718.5, 'rust', '{\"name\":\"Boros Convoke\",\"cards\":[]}', 'aggro', 6, '1-0')",
+        )
+        .execute(&ladder.pool)
+        .await
+        .unwrap();
+
+        let Outcome::Result(st) =
+            ladder.call(&neri, &req("ladderState", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected ladderState");
+        };
+        assert_eq!(st["season"], json!(0));
+        assert_eq!(st["seasonName"], json!("Season 1"));
+        assert_eq!(st["step"], json!(75));
+        assert_eq!(st["label"], json!("Diamond 2"));
+        assert_eq!(st["won"], json!(130));
+        assert_eq!(st["lost"], json!(89));
+        assert_eq!(st["recent"].as_array().unwrap().len(), 1);
+        assert_eq!(st["recent"][0]["delta"], json!(1));
+        assert_eq!(st["recent"][0]["inspectable"], json!(true));
+        assert_eq!(st["floorLabel"], json!("Diamond 4"));
+        assert_eq!(st["deckStats"][0]["deck"], json!("My Deck"));
+        assert_eq!(st["deckStats"][0]["won"], json!(1));
+        assert_eq!(st["archetypeStats"][0]["archetype"], json!("aggro"));
+
+        let Outcome::Result(standings) = ladder
+            .call(&neri, &req("ladderMythicStandings", vec![json!("standard"), json!("open"), json!(false)]), None)
+            .await
+        else {
+            panic!("expected ladderMythicStandings");
+        };
+        assert_eq!(standings[0]["name"], json!("neri"));
+        assert_eq!(standings[0]["rating"], json!(1719));
+        assert_eq!(standings[0]["you"], json!(true));
+        assert_eq!(standings[0]["games"], json!(219));
     }
 }

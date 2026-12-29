@@ -787,24 +787,44 @@ impl Hosts {
         let data = &event["data"];
         let token = data["token"].as_str().unwrap_or("").to_string();
         let seed = data["seed"].as_i64().unwrap_or(0);
-        let strs = |v: &Value| -> Vec<String> {
-            v.as_array().map(|d| d.iter().filter_map(|c| c.as_str().map(str::to_string)).collect()).unwrap_or_default()
+        let pairs = |names_v: &Value, prints_v: &Value| -> (Vec<String>, Vec<String>) {
+            let names_raw: Vec<&str> =
+                names_v.as_array().map(|d| d.iter().filter_map(|c| c.as_str()).collect()).unwrap_or_default();
+            let prints_raw: Vec<&str> =
+                prints_v.as_array().map(|d| d.iter().filter_map(|c| c.as_str()).collect()).unwrap_or_default();
+            let mut names = Vec::with_capacity(names_raw.len());
+            let mut prints = Vec::with_capacity(names_raw.len());
+            for (idx, raw) in names_raw.into_iter().enumerate() {
+                let trimmed = raw.trim();
+                if !trimmed.is_empty() {
+                    names.push(trimmed.to_string());
+                    if let Some(p) = prints_raw.get(idx) {
+                        prints.push((*p).to_string());
+                    }
+                }
+            }
+            (names, prints)
         };
         let seats: Vec<SeatStart> = data["seats"]
             .as_array()
             .map(|a| {
                 a.iter()
-                    .map(|s| SeatStart {
-                        player_id: s["playerId"].as_str().unwrap_or("").to_string(),
-                        name: s["name"].as_str().unwrap_or("").to_string(),
-                        human: s["human"].as_bool().unwrap_or(false),
-                        deck: strs(&s["deck"]),
-                        printings: strs(&s["printings"]),
-                        commanders: strs(&s["commanders"]),
-                        commander_printings: strs(&s["commanderPrintings"]),
-                        sideboard: strs(&s["sideboard"]),
-                        sideboard_printings: strs(&s["sideboardPrintings"]),
-                        user_data: s.get("userData").cloned(),
+                    .map(|s| {
+                        let (deck, printings) = pairs(&s["deck"], &s["printings"]);
+                        let (commanders, commander_printings) = pairs(&s["commanders"], &s["commanderPrintings"]);
+                        let (sideboard, sideboard_printings) = pairs(&s["sideboard"], &s["sideboardPrintings"]);
+                        SeatStart {
+                            player_id: s["playerId"].as_str().unwrap_or("").to_string(),
+                            name: s["name"].as_str().unwrap_or("").to_string(),
+                            human: s["human"].as_bool().unwrap_or(false),
+                            deck,
+                            printings,
+                            commanders,
+                            commander_printings,
+                            sideboard,
+                            sideboard_printings,
+                            user_data: s.get("userData").cloned(),
+                        }
                     })
                     .collect()
             })
@@ -858,6 +878,11 @@ impl Hosts {
             tournament_id: data["tournamentId"].as_str().filter(|s| !s.is_empty()).map(str::to_string),
             career: data.get("career").filter(|v| v.is_object()).cloned(),
         };
+        let allow_unverified = match std::env::var("XMAGE_RUST_HOST_ALLOW_UNVERIFIED") {
+            Ok(v) if matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "on" | "yes") => true,
+            Ok(v) if matches!(v.trim().to_ascii_lowercase().as_str(), "false" | "0" | "off" | "no") => false,
+            _ => java_url.is_none(),
+        };
         let start = Start {
             game_id: game_id.clone(),
             seed,
@@ -871,6 +896,7 @@ impl Hosts {
             drop_stale: true,
             prelude,
             lines: data["lines"].as_bool().unwrap_or(false),
+            allow_unverified,
         };
         // known before the game starts, so its calls (the client joins at once) wait for it
         let chat_id = playmat_host::ids::Ids::chat_of(&game_id);
@@ -903,6 +929,16 @@ impl Hosts {
         std::thread::Builder::new()
             .name(format!("host events {game_id}"))
             .spawn(move || {
+                if start.allow_unverified {
+                    let mut warned = std::collections::HashSet::new();
+                    for s in start.seats.iter().chain(start.prelude.iter().flat_map(|p| p.start.seats.iter())) {
+                        for c in s.deck.iter().chain(s.commanders.iter()).chain(s.sideboard.iter()) {
+                            if db().get(c).is_some() && !playmat_engine::is_verified(c) && warned.insert(c.as_str()) {
+                                warn!("Rust host: allowing unverified translated card in standalone mode: {c}");
+                            }
+                        }
+                    }
+                }
                 let game = match HostedGame::start_with(start, db(), (calls, calls_in)) {
                     Ok(g) => g,
                     Err(why) => {
@@ -965,8 +1001,21 @@ impl Hosts {
                 info!("Rust host: game {game_id} ended after {} turns: {}", ended.turns, ended.reason);
                 hosts.ended(&ended.reason);
                 let time_left = time_left(&players, &ended.time_left);
-                let end =
-                    Report { winner, turns: ended.turns, reason: ended.reason, time_left, summary: ended.summary };
+                let mut summary = ended.summary;
+                if let Some(tallies_obj) = summary.get("tallies").and_then(Value::as_object).cloned() {
+                    let mut by_name = serde_json::Map::new();
+                    for (pid, name) in players.iter().zip(seat_names.iter()) {
+                        if let Some(rep) = tallies_obj.get(pid) {
+                            by_name.insert(name.to_lowercase(), rep.clone());
+                        }
+                    }
+                    if !by_name.is_empty() {
+                        if let Some(obj) = summary.as_object_mut() {
+                            obj.insert("talliesByName".into(), Value::Object(by_name));
+                        }
+                    }
+                }
+                let end = Report { winner, turns: ended.turns, reason: ended.reason, time_left, summary };
                 handle.spawn(report(
                     java_url,
                     hosts.lobby.clone(),
@@ -1167,7 +1216,7 @@ async fn report(
                         &seat_wins,
                     );
                     platform.flush_event_callbacks();
-                    platform.record_standalone_career_payout(&game_id, eff, &end.reason, end.turns).await;
+                    platform.record_standalone_career_payout(&game_id, eff, &end.reason, end.turns, &end.summary).await;
                 }
             }
         }

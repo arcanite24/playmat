@@ -8,7 +8,59 @@ use playmat_engine::replay::reference;
 use playmat_engine::state::{Game, ObjId, Seat, Zone};
 use playmat_engine::view::cards_view;
 use serde_json::{json, Map, Value};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+fn all_creature_types() -> &'static [String] {
+    static TYPES: OnceLock<Vec<String>> = OnceLock::new();
+    TYPES.get_or_init(|| {
+        let mut set = std::collections::BTreeSet::new();
+        for card in playmat_engine::cards().iter() {
+            for sub in &card.subtypes {
+                if !playmat_engine::card::NON_CREATURE_TYPES.contains(&sub.as_str()) {
+                    set.insert(sub.clone());
+                }
+            }
+        }
+        set.into_iter().collect()
+    })
+}
+
+fn all_card_names() -> &'static [String] {
+    static NAMES: OnceLock<Vec<String>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let mut set = std::collections::BTreeSet::new();
+        for card in playmat_engine::cards().iter() {
+            set.insert(card.name.clone());
+        }
+        set.into_iter().collect()
+    })
+}
+
+fn all_land_card_names() -> &'static [String] {
+    static NAMES: OnceLock<Vec<String>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let mut set = std::collections::BTreeSet::new();
+        for card in playmat_engine::cards().iter() {
+            if card.is(playmat_engine::card::CardType::Land) {
+                set.insert(card.name.clone());
+            }
+        }
+        set.into_iter().collect()
+    })
+}
+
+fn all_nonland_card_names() -> &'static [String] {
+    static NAMES: OnceLock<Vec<String>> = OnceLock::new();
+    NAMES.get_or_init(|| {
+        let mut set = std::collections::BTreeSet::new();
+        for card in playmat_engine::cards().iter() {
+            if !card.is(playmat_engine::card::CardType::Land) {
+                set.insert(card.name.clone());
+            }
+        }
+        set.into_iter().collect()
+    })
+}
 
 fn message(method: &str, text: String, options: Value) -> Value {
     json!({"method": method, "data": {"message": text, "flag": false, "min": 0, "max": 0, "options": options}})
@@ -326,7 +378,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             }
             let targets: Vec<String> = cards.keys().cloned().collect();
             json!({"method": "GAME_TARGET", "data": {
-                "message": "Pick triggered ability (goes to the stack first)", "flag": true,
+                "message": "Pick triggered ability (goes on the stack first, resolves last)", "flag": true,
                 "cardsView1": cards, "targets": targets, "min": 0, "max": 0,
                 "options": {"queryType": "PICK_ABILITY"}}})
         }
@@ -406,8 +458,25 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
         Query::Choice { message: m, choices } => {
             // a color for mana being made (`ChoiceColor`): the client's auto-pay answers it with the color it tapped for
             let mana_color = m.starts_with("Select a color of mana");
+            let resolved: Vec<String> = if choices.is_empty() {
+                if m.starts_with("Choose a creature type") {
+                    let skip_wall = m.contains("other than Wall");
+                    all_creature_types().iter().filter(|t| !skip_wall || t.as_str() != "Wall").cloned().collect()
+                } else if m == "Card name" {
+                    all_card_names().to_vec()
+                } else if m == "Land card name" {
+                    all_land_card_names().to_vec()
+                } else if m == "Nonland card name" {
+                    all_nonland_card_names().to_vec()
+                } else {
+                    Vec::new()
+                }
+            } else {
+                choices.clone()
+            };
+            let search = resolved.len() > 12;
             json!({"method": "GAME_CHOOSE_CHOICE", "data": {
-                "choice": {"message": m, "choices": choices, "required": true, "searchEnabled": false,
+                "choice": {"message": m, "choices": resolved, "required": true, "searchEnabled": search,
                            "manaColorChoice": mana_color},
                 "message": m, "options": {"queryType": "CHOOSE_CHOICE"}}})
         }
@@ -762,5 +831,34 @@ mod tests {
         let t = prompt(&game, 0, &Query::Target { players: Vec::new(), objs: vec![elf], required: false });
         assert_eq!(t["data"]["options"]["UI.right.btn.text"], "Done");
         assert_eq!(t["data"]["options"]["chosenTargets"].as_array().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn choice_prompt_populates_creature_types_and_card_names() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+
+        let ct = prompt(&game, 0, &Query::Choice { message: "Choose a creature type".into(), choices: Vec::new() });
+        let ct_choices = ct["data"]["choice"]["choices"].as_array().unwrap();
+        assert!(ct_choices.iter().any(|v| v == "Wall"));
+        assert!(ct_choices.iter().any(|v| v == "Elf"));
+        assert_eq!(ct["data"]["choice"]["searchEnabled"], true);
+
+        let no_wall = prompt(
+            &game,
+            0,
+            &Query::Choice { message: "Choose a creature type other than Wall".into(), choices: Vec::new() },
+        );
+        let nw_choices = no_wall["data"]["choice"]["choices"].as_array().unwrap();
+        assert!(!nw_choices.iter().any(|v| v == "Wall"));
+        assert!(nw_choices.iter().any(|v| v == "Elf"));
+        assert_eq!(no_wall["data"]["choice"]["searchEnabled"], true);
+
+        let names = prompt(&game, 0, &Query::Choice { message: "Card name".into(), choices: Vec::new() });
+        let name_choices = names["data"]["choice"]["choices"].as_array().unwrap();
+        assert!(name_choices.len() > 1000);
+        assert!(name_choices.iter().any(|v| v == "Lightning Bolt"));
+        assert_eq!(names["data"]["choice"]["searchEnabled"], true);
     }
 }

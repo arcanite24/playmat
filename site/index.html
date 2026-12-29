@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Playmat · a fan-made web client for XMage</title>
-  <meta name="description" content="Playmat is a fan-made, open-source web client for XMage, the Magic: The Gathering rules engine. Play in your browser at playmat.deimos.studio, on your own computer, or on a server you run yourself.">
+  <meta name="description" content="Playmat is a fan-made, open-source web client for XMage, the Magic: The Gathering rules engine. Play in your browser at playmat.deimos.studio, or on a server you run yourself.">
   <meta name="theme-color" content="#0b120f">
   <link rel="icon" href="assets/brand/playmat-mark.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
@@ -31,7 +31,6 @@
           <li><a href="https://playmat.deimos.studio">Play online</a></li>
           <li><a href="#play">Playing</a></li>
           <li><a href="#career">Career</a></li>
-          <li><a href="#download">Download</a></li>
           <li><a href="#host">Run a server</a></li>
           <li><a href="updates/">Updates</a></li>
           <li><a href="docs/">Docs</a></li>
@@ -49,18 +48,16 @@
         <h1>A fan-made web client for&nbsp;XMage.</h1>
         <p class="lede">Playmat is a hobby project: a browser client for <a href="https://github.com/magefree/mage">XMage</a>,
           the open-source Magic: The Gathering rules engine, styled after MTG Arena. Play it in your browser at
-          <a href="https://playmat.deimos.studio">playmat.deimos.studio</a>, install it on your computer to play XMage's AI,
-          Career or friends on your Wi-Fi, or run a server for your group. It's free, MIT licensed, and not
-          affiliated with Wizards of the Coast.</p>
+          <a href="https://playmat.deimos.studio">playmat.deimos.studio</a>, or run a server for your group. It's free,
+          MIT licensed, and not affiliated with Wizards of the Coast.</p>
         <p class="status">It's a work in progress with rough edges. Bug reports and pull requests are welcome on
           <a href="https://github.com/arcanite24/playmat">GitHub</a>.</p>
         <div class="cta">
           <div class="cta-buttons">
             <a class="btn btn-big" href="https://playmat.deimos.studio">Play in your browser</a>
-            <a class="btn btn-big btn-quiet" id="get" href="#download">Download Playmat</a>
+            <a class="btn btn-big btn-quiet" href="#host">Run a server</a>
             <a class="btn btn-big btn-discord" href="https://discord.gg/SFQKFrTvww" target="_blank" rel="noreferrer"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>Join Discord</a>
           </div>
-          <p class="cta-note small" id="get-note">Free for Windows, macOS and Linux. <a href="#download">All downloads</a></p>
         </div>
       </div>
       <div class="wrap">
@@ -209,71 +206,6 @@
       </div>
     </section>
 
-    <section id="download" class="download">
-      <div class="wrap">
-        <div class="download-head">
-          <h2>Play on your computer</h2>
-          <p>One download with everything inside, Java included. Nothing else to install and nothing to set up: open
-            Playmat and the game opens in your browser. Play the AI and Career on your own, or have friends on the
-            same Wi-Fi join you.</p>
-        </div>
-
-        <div class="how">
-          <ol class="steps">
-            <li><strong>Install</strong><span>Run the installer, or drag Playmat to Applications on a Mac.</span></li>
-            <li><strong>Open Playmat</strong><span>The first start prepares the card database. That takes a few
-              minutes, once.</span></li>
-            <li><strong>Play</strong><span>The game opens in your browser. Friends on your network join at the
-              address Playmat shows.</span></li>
-          </ol>
-          <figure class="launcher">
-            <img src="assets/screens/launcher.webp" width="575" height="268" loading="lazy"
-                 alt="The Playmat window: Ready to play, a Play button, the address friends on the network can join at, and a Player accounts checkbox.">
-          </figure>
-        </div>
-
-        <ul class="downloads">
-          <li class="zone" id="dl-windows">
-            <h3>Windows</h3>
-            <a class="btn" href="https://github.com/arcanite24/playmat/releases/latest/download/Playmat-Setup-Windows-x64.exe">Download for Windows</a>
-            <p class="small">Windows 10 or 11. Run the installer and press Install. If Windows says it protected your PC,
-              choose <em>More info</em> and then <em>Run anyway</em>: Playmat is a free fan project without a paid
-              signing certificate. Or skip that screen by installing from PowerShell:</p>
-            <code class="oneliner">irm https://github.com/arcanite24/playmat/releases/latest/download/install.ps1 | iex</code>
-          </li>
-          <li class="zone" id="dl-mac">
-            <h3>macOS</h3>
-            <a class="btn" href="https://github.com/arcanite24/playmat/releases/latest/download/Playmat-macOS-arm64.dmg">Apple silicon (M1 and later)</a>
-            <a class="btn btn-quiet" href="https://github.com/arcanite24/playmat/releases/latest/download/Playmat-macOS-x64.dmg">Intel Mac</a>
-            <p class="small">Not sure? Apple menu, <em>About This Mac</em>: "Apple M…" is Apple silicon. Drag Playmat to
-              Applications. The first time, macOS asks you to allow it: open <em>System Settings, Privacy &amp;
-              Security</em> and choose <em>Open Anyway</em>. Or skip that step by installing from the Terminal:</p>
-            <code class="oneliner">curl -fsSL https://github.com/arcanite24/playmat/releases/latest/download/install.sh | sh</code>
-          </li>
-          <li class="zone" id="dl-linux">
-            <h3>Linux</h3>
-            <p class="small">Paste this in a terminal. It picks x64 or ARM, installs Playmat in your home folder, adds it
-              to the applications menu and starts it.</p>
-            <code class="oneliner">curl -fsSL https://github.com/arcanite24/playmat/releases/latest/download/install.sh | sh</code>
-            <p class="small">Or download the <a href="https://github.com/arcanite24/playmat/releases/latest">x64 or ARM
-              archive</a> and run <code>Playmat/playmat</code>.</p>
-          </li>
-        </ul>
-
-        <ul class="facts">
-          <li>Your accounts, decks and Career progress stay on your computer and are kept when you update.</li>
-          <li>Playmat tells you when a new version is out.</li>
-          <li>Card pictures come from Scryfall, so an internet connection helps.</li>
-        </ul>
-        <p class="small center">Release notes and earlier versions are on the
-          <a href="https://github.com/arcanite24/playmat/releases">releases page</a>.</p>
-        <p class="small center">Official downloads only come from
-          <a href="https://github.com/arcanite24/playmat/releases">github.com/arcanite24/playmat</a>, and the server
-          images from <code>ghcr.io/arcanite24</code>. Other copies of Playmat on GitHub aren't ours, even when they
-          link to our Discord: don't run their installers or install commands.</p>
-      </div>
-    </section>
-
     <section id="host" class="host">
       <div class="wrap host-row">
         <div class="host-copy">
@@ -350,36 +282,6 @@ docker compose -f ops/web/docker-compose.yml --env-file ops/web/.env up -d</code
   </footer>
 
   <script>
-    // The hero button: the right installer for this computer when that's clear, the download section otherwise.
-    (function () {
-      var get = document.getElementById('get');
-      var note = document.getElementById('get-note');
-      var base = 'https://github.com/arcanite24/playmat/releases/latest/download/';
-      var ua = navigator.userAgent;
-      var platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || '';
-      var mobile = /Android|iPhone|iPad|iPod/i.test(ua) || (/Mac/.test(platform) && navigator.maxTouchPoints > 1);
-      if (mobile) return;
-      if (/Win/i.test(platform) || /Windows/.test(ua)) {
-        get.href = base + 'Playmat-Setup-Windows-x64.exe';
-        get.textContent = 'Download for Windows';
-        note.innerHTML = 'Windows 10 or 11, 64-bit. <a href="#download">Other systems and help</a>';
-      } else if (/Mac/i.test(platform)) {
-        get.href = '#dl-mac';
-        get.textContent = 'Download for Mac';
-      } else if (/Linux/i.test(platform)) {
-        get.href = '#dl-linux';
-        get.textContent = 'Download for Linux';
-      }
-    })();
-    // the latest version's number, from GitHub (the page reads fine without it)
-    fetch('https://api.github.com/repos/arcanite24/playmat/releases/latest')
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (release) {
-        if (!release || !release.tag_name) return;
-        var note = document.getElementById('get-note');
-        if (note && note.textContent.indexOf('Free for') === 0) note.firstChild.textContent = 'Free for Windows, macOS and Linux. Version ' + release.tag_name.replace(/^v/, '') + '. ';
-      })
-      .catch(function () {});
     // the public server's month (calendar month, UTC, US dollars); the section stays hidden without it
     fetch('https://playmat.deimos.studio/public/support.json')
       .then(function (r) { return r.ok ? r.json() : null; })

@@ -1,47 +1,55 @@
-## Quickstart
+# Quickstart
 
-This guide will show you how to quickly setup a playmat server.
+Two ways to run Playmat with Docker. Both use the pure-Rust server and require zero Java setup.
 
-First we need a few requirements to be met:
-- Docker Engine
-- Docker Compose
-- MKCERT (if you want HTTPS, reffer to [MKCERT.md](./MKCERT.md))
+## Option 1: Single container (fastest for local/LAN or behind your own proxy)
 
-With those requirements met, simply choose a place and create the stack folder
+If you just want to try Playmat on your computer, on a LAN, or behind an existing reverse proxy (SWAG, Nginx Proxy Manager, Traefik, Caddy, or Cloudflare Tunnel):
 
-```
-$ mkdir playmat
-
-$ cd playmat
-```
-
-Now that you created the folder and is inside it, copy the following files to the :
-
-- .env
-- docker-compose.yml
-- imgcache.conf.template
-
-With those files inside the folder, now you might want to take a look inside the `.env` file and change some values according your needs, specially: `DOMAIN`, `XMAGE_AUTH`, `XMAGE_OWNER` and `XMAGE_ADMIN_PASSWORD`
-
-The env file is very well documented, take a read before changing values you don't know too much.
-
-Now to close it you just need to boot up the stack, so, make sure you're still inside the stack folder, if not `cd` into it
-
-```
-$ cd playmat
+```bash
+docker run -d \
+  --name playmat \
+  --restart unless-stopped \
+  -p 8080:8080 \
+  -v playmat-data:/data \
+  ghcr.io/arcanite24/playmat:latest
 ```
 
-To start the stack just use
+Open `http://localhost:8080` (or `http://<HOST_IP>:8080` on your LAN). All data is persisted in the `playmat-data` volume under `/data`.
 
-```
-$ docker compose up -d
-```
+## Option 2: Full Docker Compose stack (automatic HTTPS, image cache, nightly backups)
 
-What this does:  
-- Pulls the required images from the respective registries
-- Boots up all containers
-- Detachs the Standard Output (logging) from the current console session (you can view logs by using a docker frontend ( such asDocker Desktop or Dockhan) or using `docker compose logs` on the stack folder
+Requirements: Docker Engine and Docker Compose.
 
-WIth those steps followed, just go into your browser and access the stack with either localhost:80 or MACHINE_IP:80 (if you're accessing from another machine).
+1. Clone the repository and enter `ops/web`:
 
-Have fun and enjoy.
+   ```bash
+   git clone https://github.com/arcanite24/playmat.git
+   cd playmat
+   cp ops/web/.env.example ops/web/.env
+   ```
+
+2. Edit `ops/web/.env` to match your setup. At minimum, review:
+   - `DOMAIN` (your public hostname or local domain)
+   - `XMAGE_AUTH` (`false` for private/LAN play, `true` for a public server)
+   - `XMAGE_OWNER` (your account name)
+   - `XMAGE_ADMIN_PASSWORD` (enables `/admin`)
+
+3. Start the stack:
+
+   ```bash
+   docker compose -f ops/web/docker-compose.yml --env-file ops/web/.env up -d
+   ```
+
+4. Check logs if needed:
+
+   ```bash
+   docker compose -f ops/web/docker-compose.yml logs -f
+   ```
+
+By default Caddy serves HTTPS on ports 80 and 443 (`TLS_MODE=https`).
+
+## Next steps
+
+- For local or LAN HTTPS using `mkcert` and nginx, see [MKCERT.md](./MKCERT.md) and [nginx.conf.sample](./nginx.conf.sample).
+- For every environment variable, SSO/OIDC, mail, Turnstile, backups, and the updater, see [README.md](./README.md).

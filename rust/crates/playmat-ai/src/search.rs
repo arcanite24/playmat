@@ -232,6 +232,8 @@ pub struct Table {
     pub max_answers: u64,
     /// optional per-game wall-clock deadline (`PLAYMAT_GAME_TIMEOUT_SECS`)
     pub deadline: Option<std::time::Instant>,
+    /// optional per-stretch/per-turn AI thinking deadline set by the host for live games
+    pub turn_deadline: Option<std::time::Instant>,
     stop: bool,
 }
 
@@ -266,6 +268,7 @@ impl Table {
                 .map(|secs| std::time::Instant::now() + std::time::Duration::from_secs(secs)),
             #[cfg(target_arch = "wasm32")]
             deadline: None,
+            turn_deadline: None,
             stop: false,
         }
     }
@@ -342,22 +345,41 @@ impl Table {
     }
 
     fn search(&mut self, game: &Game, seat: Seat, q: &Query, quick: Answer) -> Answer {
-        let Some(cfg) = self.ai.get(seat).cloned().flatten() else { return quick };
+        let Some(mut cfg) = self.ai.get(seat).cloned().flatten() else { return quick };
         #[cfg(not(target_arch = "wasm32"))]
-        let cfg = {
-            let mut cfg = cfg;
-            if let Some(dl) = self.deadline {
-                let rem_ms = dl.saturating_duration_since(std::time::Instant::now()).as_millis() as u64;
-                if rem_ms < 4_000 {
-                    return quick;
-                }
-                if rem_ms < 90_000 {
-                    let cap_ms = (rem_ms / 28).clamp(15, 2500) as u32;
-                    cfg.time_ms = if cfg.time_ms == 0 { cap_ms } else { cfg.time_ms.min(cap_ms) };
-                }
+        if let Some(dl) = self.turn_deadline {
+            let rem_ms = dl.saturating_duration_since(std::time::Instant::now()).as_millis() as u64;
+            if rem_ms < 50 {
+                return quick;
             }
-            cfg
-        };
+            let cap_ms = rem_ms.min(u32::MAX as u64) as u32;
+            cfg.time_ms = if cfg.time_ms == 0 { cap_ms } else { cfg.time_ms.min(cap_ms) };
+        }
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(dl) = self.deadline {
+            let rem_ms = dl.saturating_duration_since(std::time::Instant::now()).as_millis() as u64;
+            if rem_ms < 4_000 {
+                return quick;
+            }
+            if rem_ms < 90_000 {
+                let cap_ms = (rem_ms / 28).clamp(15, 2500) as u32;
+                cfg.time_ms = if cfg.time_ms == 0 { cap_ms } else { cfg.time_ms.min(cap_ms) };
+            }
+        }
+        // In live games (time_ms > 0), bound multiplayer search and off-turn empty-stack priority probes.
+        if cfg.time_ms > 0 {
+            if game.players.len() > 2 {
+                cfg.extra_turns = 0;
+                cfg.budget = cfg.budget.min(1200);
+                cfg.playout_cap = cfg.playout_cap.min(400);
+            }
+            if matches!(q, Query::Priority { .. }) && game.active != Some(seat) && game.stack.is_empty() {
+                cfg.time_ms = cfg.time_ms.min(350);
+                cfg.width = cfg.width.min(4);
+                cfg.budget = cfg.budget.min(400);
+                cfg.extra_turns = 0;
+            }
+        }
         let combat = matches!(q, Query::Attackers { .. } | Query::Blockers { .. } | Query::BlockTarget { .. });
         if !combat {
             self.plan[seat].clear();
@@ -443,6 +465,11 @@ impl DecisionPolicy for Playouts {
         let stop = d.game.turn + 1 + cfg.extra_turns;
         let k = d.candidates.len();
         let per = (cfg.budget / k as u64).clamp(50, cfg.playout_cap);
+        #[cfg(not(target_arch = "wasm32"))]
+        let deadline =
+            (cfg.time_ms > 0).then(|| std::time::Instant::now() + std::time::Duration::from_millis(cfg.time_ms as u64));
+        #[cfg(target_arch = "wasm32")]
+        let deadline: Option<std::time::Instant> = None;
         if cfg.samples <= 1 && root.hidden.is_none() {
             let mut nodes = 0;
             let mut best = (i64::MIN, d.quick.clone());
@@ -450,7 +477,11 @@ impl DecisionPolicy for Playouts {
                 if nodes >= cfg.budget {
                     break;
                 }
-                match root.play_out(c, per, stop, None) {
+                #[cfg(not(target_arch = "wasm32"))]
+                if deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+                    break;
+                }
+                match root.play_out_until(c, per, stop, None, deadline) {
                     Ok(o) => {
                         nodes += o.nodes;
                         let score = eval::score_with(&o.game, d.seat, cfg);
@@ -464,7 +495,7 @@ impl DecisionPolicy for Playouts {
             return Some(Choice { answer: best.1, nodes });
         }
         let plans: Vec<Vec<Answer>> = d.candidates.iter().map(|c| vec![c.clone()]).collect();
-        let (best, nodes) = sampled(root, d.game, d.seat, cfg, &plans, per, stop);
+        let (best, nodes) = sampled_until(root, d.game, d.seat, cfg, &plans, per, stop, deadline);
         Some(Choice { answer: d.candidates[best].clone(), nodes })
     }
 }
@@ -480,6 +511,25 @@ pub fn sampled(
     plans: &[Vec<Answer>],
     per: u64,
     stop: u32,
+) -> (usize, u64) {
+    #[cfg(not(target_arch = "wasm32"))]
+    let deadline =
+        (cfg.time_ms > 0).then(|| std::time::Instant::now() + std::time::Duration::from_millis(cfg.time_ms as u64));
+    #[cfg(target_arch = "wasm32")]
+    let deadline: Option<std::time::Instant> = None;
+    sampled_until(root, game, seat, cfg, plans, per, stop, deadline)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn sampled_until(
+    root: &Root,
+    game: &Game,
+    seat: Seat,
+    cfg: &Config,
+    plans: &[Vec<Answer>],
+    per: u64,
+    stop: u32,
+    deadline: Option<std::time::Instant>,
 ) -> (usize, u64) {
     let base = eval::score_with(game, seat, cfg);
     let seed = ((game.turn as u64) << 40) ^ ((root.since.len() as u64) << 16) ^ seat as u64 ^ 0x2545_f491;
@@ -499,15 +549,31 @@ pub fn sampled(
             })
             .clone()
     };
-    halving(plans.len(), samples, cfg.budget * samples as u64, |i, j| {
+    let budget = cfg.budget * samples as u64;
+    #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+    let mut expired = false;
+    halving(plans.len(), samples, budget, |i, j| {
+        #[cfg(not(target_arch = "wasm32"))]
+        if expired || deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+            expired = true;
+            return None;
+        }
+        #[cfg(target_arch = "wasm32")]
+        let _ = expired;
         let g = world(j);
-        match root.play_on(g, &plans[i], per, stop) {
+        match root.play_on_until(g, &plans[i], per, stop, deadline) {
             Ok(o) => Some((eval::value_with(&o.game, seat, base, cfg), o.nodes)),
             // a sample the copy can't replay to the question: the real game instead
-            Err(_) => root
-                .play_on(root.snapshot.clone(), &plans[i], per, stop)
-                .ok()
-                .map(|o| (eval::value_with(&o.game, seat, base, cfg), o.nodes)),
+            Err(_) => {
+                #[cfg(not(target_arch = "wasm32"))]
+                if deadline.is_some_and(|dl| std::time::Instant::now() >= dl) {
+                    expired = true;
+                    return None;
+                }
+                root.play_on_until(root.snapshot.clone(), &plans[i], per, stop, deadline)
+                    .ok()
+                    .map(|o| (eval::value_with(&o.game, seat, base, cfg), o.nodes))
+            }
         }
     })
 }
@@ -647,6 +713,38 @@ impl Decider for Table {
 
     fn stopped(&self) -> bool {
         self.stop || self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl)
+    }
+}
+
+impl Table {
+    /// The AI's quick answer for `seat` without running search (used when the live thinking cap expires).
+    pub fn answer_quick(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+        self.answers += 1;
+        self.observe(game);
+        if matches!(q, Query::Priority { .. }) {
+            self.snapshot = Some(playout_copy(game));
+            self.since.clear();
+        }
+        let filtered;
+        let q = match q {
+            Query::Priority { playable } => {
+                let pol = &mut self.policy[seat];
+                filtered = Query::Priority { playable: pol.playable(game, seat, playable) };
+                &filtered
+            }
+            _ => q,
+        };
+        let quick = match q {
+            Query::Priority { playable } => self.policy[seat].priority(game, seat, playable),
+            _ => self.policy[seat].answer(game, seat, q),
+        };
+        let options = candidates(game, seat, q, &quick, usize::MAX);
+        let a = self.repeats.guard(seat, q, quick, &options);
+        if matches!(q, Query::Priority { .. }) {
+            self.policy[seat].played(&a);
+        }
+        self.since.push(a.clone());
+        a
     }
 }
 
@@ -834,4 +932,76 @@ fn playout_copy(game: &Game) -> Game {
     g.events = None;
     g.log = None;
     g
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn playouts_respect_time_ms_and_support_four_player_games() {
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 42);
+        let forest = db.get("Forest").expect("Forest");
+        let bears = db.get("Grizzly Bears").expect("Grizzly Bears");
+        for seat in 0..4 {
+            for _ in 0..20 {
+                let id = game.create_obj(forest.clone(), seat, Zone::Library);
+                game.player_mut(seat).library.push(id);
+            }
+            for _ in 0..20 {
+                let id = game.create_obj(bears.clone(), seat, Zone::Library);
+                game.player_mut(seat).library.push(id);
+            }
+            let h = game.create_obj(forest.clone(), seat, Zone::Hand);
+            game.player_mut(seat).hand.push(h);
+            let b = game.create_obj(bears.clone(), seat, Zone::Battlefield);
+            std::sync::Arc::make_mut(&mut game.battlefield).push(b);
+        }
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(playmat_engine::state::Step::PrecombatMain);
+        let cfg = Config {
+            budget: 100_000,
+            width: 12,
+            extra_turns: 1,
+            playout_cap: 10_000,
+            time_ms: 50,
+            ..Config::default()
+        };
+        let mut table = Table::new(vec![Some(cfg.clone()), Some(cfg.clone()), Some(cfg.clone()), Some(cfg)]);
+        let playable = vec![game.player(0).hand[0], game.battlefield[0]];
+        let q = Query::Priority { playable };
+        let start = std::time::Instant::now();
+        let ans = table.decide(&game, 0, &q);
+        assert!(q.accepts(&ans));
+        assert!(start.elapsed().as_millis() < 500, "decide exceeded time_ms cap: {:?}", start.elapsed());
+
+        // Seat 3 (index >= 2) must also play out cleanly without panicking or colliding with seat 1's Policy slot.
+        game.active = Some(3);
+        game.priority = Some(3);
+        let q3 = Query::Priority { playable: vec![game.player(3).hand[0]] };
+        let ans3 = table.decide(&game, 3, &q3);
+        assert!(q3.accepts(&ans3));
+    }
+
+    #[test]
+    fn turn_deadline_forces_quick_fallback_without_searching() {
+        let db = playmat_engine::cards();
+        let deck = crate::duel::Deck::parse("d", "20 Mountain\n20 Lightning Bolt\n20 Goblin Guide");
+        let mut game = crate::duel::new_duel(&db, [&deck, &deck], 7, 0).unwrap();
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(playmat_engine::state::Step::PrecombatMain);
+        let cfg = Config { budget: 20_000, width: 12, extra_turns: 1, time_ms: 0, ..Config::default() };
+        let mut table = Table::new(vec![Some(cfg), None]);
+        table.turn_deadline = Some(std::time::Instant::now());
+        let q = Query::Priority { playable: game.player(0).hand.clone() };
+        let start = std::time::Instant::now();
+        let ans = table.decide(&game, 0, &q);
+        assert!(q.accepts(&ans));
+        assert!(start.elapsed().as_millis() < 250, "expired turn_deadline must return quick immediately");
+    }
 }

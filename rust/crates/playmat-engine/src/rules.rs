@@ -3871,7 +3871,7 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                     }
                 }
                 if o.is(CardType::Land) {
-                    // from a graveyard only with Crucible of Worlds' effect
+                    // from a graveyard only with Crucible of Worlds' effect; from exile only when permitted
                     let from_graveyard = o.zone != Zone::Graveyard
                         || game.any_static(|g, src, e| {
                             let (inner, cond) = match e {
@@ -3890,12 +3890,16 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                         // a land an effect lets you play from your graveyard this turn (Tablet of Discovery)
                         || game.may_play_now(id, seat)
                         || !play_ways_now(game, seat, id, def).is_empty();
+                    let from_exile = o.zone != Zone::Exile
+                        || (game.may_play_now(id, seat) && !o.cast_only)
+                        || valgavoth_play(game, seat, id)
+                        || !play_ways_now(game, seat, id, def).is_empty();
                     let tomik_blocks_gy = game.any_static(|g, s, e| {
                         matches!(e, EffectDef::OpponentsCantPlayLandsFromGraveyardEffect) && g.obj(s).controller != seat
                     });
-                    if let Some(k) = index(def, &AbilityDef::PlayLandAbility)
-                        .filter(|_| from_graveyard && !tomik_blocks_gy && can_play_land_def(game, seat, def))
-                    {
+                    if let Some(k) = index(def, &AbilityDef::PlayLandAbility).filter(|_| {
+                        from_graveyard && from_exile && !tomik_blocks_gy && can_play_land_def(game, seat, def)
+                    }) {
                         out.push((id, k, PlayKind::Land, face));
                     }
                 } else {
@@ -3996,8 +4000,14 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
                         }
                         let mayhem_at =
                             def.abilities.iter().position(|a| matches!(a, AbilityDef::MayhemAbility { .. }));
-                        if let Some(k) = mayhem_at.filter(|_| mayhem(game, seat, id).is_some()) {
-                            out.push((id, k, PlayKind::Other, None));
+                        if mayhem(game, seat, id).is_some() {
+                            if let Some(k) = mayhem_at {
+                                out.push((id, k, PlayKind::Other, None));
+                            } else if let Some(k) = index(def, &AbilityDef::SpellAbility) {
+                                out.push((id, k, PlayKind::Cast, None));
+                            } else {
+                                out.push((id, 0, PlayKind::Cast, None));
+                            }
                         }
                         let escape = def.abilities.iter().position(|a| matches!(a, AbilityDef::EscapeAbility { .. }));
                         if let Some(k) = escape.filter(|_| def.escape().is_some_and(|f| castable(game, seat, id, &f))) {
@@ -4267,6 +4277,10 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
         // cycling works from hand, graveyard abilities from graveyard (or listed zones), everything else on battlefield
         let in_zone = match a {
             AbilityDef::CommandZoneActivatedAbility { .. } => o.zone == Zone::Command,
+            AbilityDef::NinjutsuAbility { rule, .. } => {
+                o.zone == Zone::Hand
+                    || (o.zone == Zone::Command && rule.to_ascii_lowercase().starts_with("commander ninjutsu"))
+            }
             AbilityDef::GraveyardActivatedAbility { zones, .. } if !zones.is_empty() => zones.iter().any(|z| {
                 matches!(
                     (z.as_str(), o.zone),
@@ -4277,11 +4291,9 @@ fn activatable(game: &Game, seat: Seat, id: ObjId) -> Vec<usize> {
                         | ("STACK", Zone::Stack)
                 )
             }),
-            _ => {
-                o.zone != Zone::Command
-                    && a.from_hand() == (o.zone == Zone::Hand)
-                    && a.from_graveyard() == (o.zone == Zone::Graveyard)
-            }
+            _ if a.from_hand() => o.zone == Zone::Hand,
+            _ if a.from_graveyard() => o.zone == Zone::Graveyard,
+            _ => o.zone == Zone::Battlefield,
         };
         if !in_zone {
             continue;
@@ -7652,9 +7664,15 @@ fn can_pay_extra(game: &Game, seat: Seat, cost: &ManaCost, extra: Vec<Vec<Mana>>
             return true;
         }
     } else {
-        // each such source with one of its abilities at a time, every combination
+        // each such source with one of its abilities at a time, capped so late-game Commander boards cannot hang
         let mut pick = vec![0usize; alternatives.len()];
+        let mut combos = 0usize;
+        const MAX_MANA_COMBOS: usize = 256;
         loop {
+            combos += 1;
+            if combos > MAX_MANA_COMBOS {
+                break;
+            }
             let chosen: Vec<(ObjId, usize)> =
                 alternatives.iter().zip(&pick).map(|((id, ks), p)| (*id, ks[*p])).collect();
             let outer = MANA_PICK.with(|f| std::mem::replace(&mut *f.borrow_mut(), chosen));
@@ -8186,43 +8204,77 @@ fn options_pay(options: &[Vec<Mana>], cost: &ManaCost) -> bool {
         });
     }
     // the costs' symbols, colored and colorless first; each needs a different source
-    let mut needs: Vec<usize> = Vec::new();
+    let mut needs: Vec<u8> = Vec::new();
     for c in Color::ALL {
-        needs.extend(std::iter::repeat_n(c.index(), cost.colored[c.index()] as usize));
+        needs.extend(std::iter::repeat_n(1u8 << c.index(), cost.colored[c.index()] as usize));
     }
-    needs.extend(std::iter::repeat_n(5, cost.colorless as usize));
-    // a hybrid symbol: 6 + its two colors; a colorless hybrid symbol: 31 + its color
-    needs.extend(cost.hybrid.iter().map(|(a, b)| 6 + a * 5 + b));
-    needs.extend(cost.colorless_hybrid.iter().map(|k| 31 + k));
-    let mut used = vec![false; options.len()];
-    fn fits(m: &Mana, k: usize) -> bool {
-        if k < 5 {
-            m.colored[k] > 0
-        } else if k == 5 {
-            m.colorless > 0
-        } else if k < 31 {
-            m.colored[(k - 6) / 5] > 0 || m.colored[(k - 6) % 5] > 0
-        } else {
-            m.colorless > 0 || m.colored[k - 31] > 0
+    needs.extend(std::iter::repeat_n(1u8 << 5, cost.colorless as usize));
+    // a hybrid symbol: its two colors; a colorless hybrid symbol: colorless or its color
+    needs.extend(cost.hybrid.iter().map(|(a, b)| (1u8 << a) | (1u8 << b)));
+    needs.extend(cost.colorless_hybrid.iter().map(|k| (1u8 << 5) | (1u8 << k)));
+    if options.len() < needs.len() + cost.generic as usize {
+        return false;
+    }
+    if needs.is_empty() {
+        return true;
+    }
+    let opt_masks: Vec<u8> = options
+        .iter()
+        .map(|opt| {
+            let mut mask = 0u8;
+            for m in opt {
+                for (c, &amt) in m.colored.iter().enumerate() {
+                    if amt > 0 {
+                        mask |= 1u8 << c;
+                    }
+                }
+                if m.colorless > 0 {
+                    mask |= 1u8 << 5;
+                }
+            }
+            mask
+        })
+        .collect();
+    for (c, &req) in cost.colored.iter().enumerate() {
+        let req = req as usize;
+        if req > 0 && opt_masks.iter().filter(|&&m| (m & (1u8 << c)) != 0).count() < req {
+            return false;
         }
     }
-    fn assign(needs: &[usize], options: &[Vec<Mana>], used: &mut [bool]) -> bool {
-        let Some((&k, rest)) = needs.split_first() else { return true };
-        for i in 0..options.len() {
-            if !used[i] && options[i].iter().any(|m| fits(m, k)) {
-                used[i] = true;
-                if assign(rest, options, used) {
+    if cost.colorless > 0 && opt_masks.iter().filter(|&&m| (m & (1u8 << 5)) != 0).count() < cost.colorless as usize {
+        return false;
+    }
+    // Kuhn's augmenting-path bipartite matching: polynomial in `needs.len() * options.len()`.
+    let mut matched_opt: Vec<Option<usize>> = vec![None; opt_masks.len()];
+    let mut visited: Vec<usize> = vec![0; opt_masks.len()];
+    fn augment(
+        need_idx: usize,
+        need_masks: &[u8],
+        opt_masks: &[u8],
+        matched_opt: &mut [Option<usize>],
+        visited: &mut [usize],
+        stamp: usize,
+    ) -> bool {
+        let nm = need_masks[need_idx];
+        for (opt_idx, &om) in opt_masks.iter().enumerate() {
+            if (om & nm) != 0 && visited[opt_idx] != stamp {
+                visited[opt_idx] = stamp;
+                if matched_opt[opt_idx].is_none()
+                    || augment(matched_opt[opt_idx].unwrap(), need_masks, opt_masks, matched_opt, visited, stamp)
+                {
+                    matched_opt[opt_idx] = Some(need_idx);
                     return true;
                 }
-                used[i] = false;
             }
         }
         false
     }
-    if !assign(&needs, options, &mut used) {
-        return false;
+    for i in 0..needs.len() {
+        if !augment(i, &needs, &opt_masks, &mut matched_opt, &mut visited, i + 1) {
+            return false;
+        }
     }
-    used.iter().filter(|u| !**u).count() as u32 >= cost.generic
+    true
 }
 
 /// `ManaUtil.tryToAutoPay`: with only basic and any-color abilities, the one ability that pays the one mana symbol
@@ -11147,6 +11199,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         };
         let max_paws = def.spell.max_paw_prints;
         let repeat = def.spell.repeat_modes;
+        let mut dilemma_chooser = seat;
         if n == min && !repeat && max_paws == 0 {
             modes = (0..n).filter(|k| possible(game, *k)).collect();
         } else {
@@ -11161,6 +11214,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
             } else {
                 seat
             };
+            dilemma_chooser = mode_chooser;
             let mut paws_used: u32 = 0;
             while (max_paws == 0 && modes.len() < max) || (max_paws > 0 && paws_used < max_paws) {
                 let available: Vec<usize> = (0..n)
@@ -11205,6 +11259,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         modes.sort();
         if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
             top.modes = modes.clone();
+        }
+        if !modes.is_empty() {
+            note_faced_dilemma(game, dilemma_chooser);
         }
     }
     // spree: each chosen mode's cost
@@ -14971,8 +15028,12 @@ fn activate_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, 
             mode_targets.extend(modes[*k].1.iter().cloned());
             mode_ends.push(mode_targets.len());
         }
+        let chose_any = !chosen.is_empty();
         if let Some(top) = Arc::make_mut(&mut game.stack).last_mut() {
             top.modes = if chosen.is_empty() { vec![NO_MODE] } else { chosen };
+        }
+        if chose_any {
+            note_faced_dilemma(game, seat);
         }
         &mode_targets[..]
     };
@@ -22448,6 +22509,31 @@ fn activate_mana_paying(
 
 /// A mana ability's mana cost (Castle Garenbrig's {2}{G}{G}), paid as for a land's ability. Some(false): not paid,
 /// and what paying it did is undone; None: stopped.
+/// CR 700.17: A player faces a dilemma whenever they choose one or more modes for a spell or ability.
+fn note_faced_dilemma(game: &mut Game, seat: Seat) {
+    game.watch.faced_dilemma.push(seat);
+    let mut sources = game.trigger_sources();
+    for p in game.players.iter() {
+        sources.extend(p.graveyard.iter().copied());
+    }
+    let fired = game.triggers(sources, |g, src, you, t| {
+        if you != seat {
+            return false;
+        }
+        match t {
+            Trigger::FacedDilemma { graveyard } => {
+                if g.obj(src).zone == Zone::Graveyard {
+                    *graveyard
+                } else {
+                    !*graveyard
+                }
+            }
+            _ => false,
+        }
+    });
+    game.pending.extend(fired);
+}
+
 /// A mana ability's exert cost, and what its mana does for the spell it pays for (Arena of Glory: a creature spell
 /// gains haste until end of turn, on the permanent it becomes)
 fn mana_spent_riders(game: &mut Game, id: ObjId, i: usize, unpaid: Option<&ManaCost>) {
@@ -22669,6 +22755,24 @@ fn mana_spent_riders(game: &mut Game, id: ObjId, i: usize, unpaid: Option<&ManaC
                         game.pending
                             .push(StackItem { delayed: Some(Arc::new(delayed)), ..StackItem::spell(id, controller) });
                     }
+                }
+            }
+        }
+    }
+    // `Animal Attendant`: if this mana is spent to cast a non-Human creature spell, it enters with an additional
+    // +1/+1 counter on it (`AnimalAttendantWatcher`).
+    if matches!(&ability, AbilityDef::ManaAbility { make: ManaMake::AnyOneColor { .. }, .. })
+        && game.obj(id).def.name == "Animal Attendant"
+    {
+        let usable = unpaid.is_some_and(|u| u.generic > 0 || u.colored.iter().any(|&c| c > 0));
+        if usable {
+            if let Some(s) = game.paying_for.get().filter(|_| !game.paying_ability.get()) {
+                if s != ANY_SPELL
+                    && game.obj(s).zone == Zone::Stack
+                    && game.has_type(s, CardType::Creature)
+                    && !game.has_subtype(s, "Human")
+                {
+                    game.obj_mut(s).enter_p1p1 += 1;
                 }
             }
         }
@@ -25059,21 +25163,27 @@ fn refresh_land_types(game: &mut Game) {
     static_sources.sort_by_key(|id| (game.obj(*id).zone != Zone::Battlefield, game.static_at(*id), id.0));
     for id in &static_sources {
         let in_gy = game.obj(*id).zone == Zone::Graveyard;
+        let cmd_is_commander = game.obj(*id).zone == Zone::Command && game.obj(*id).is_commander;
         // an Aura/Equipment that gives a keyword and an activated/triggered/mana ability (even across separate
         // `SimpleStaticAbility`s, e.g. Lightning Prowess's haste and "{T}: 1 damage"): Java numbers both, the
         // keyword first, so it goes into the list too
         let gives_activated = game.obj(*id).def.abilities.iter().any(|ab| match ab {
-            AbilityDef::SimpleStaticAbility { effects: ef, graveyard: g, .. } if *g == in_gy => ef.iter().any(|e| {
-                matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
-                if ability.mana().is_some()
-                    || matches!(
-                        **ability,
-                        AbilityDef::SimpleActivatedAbility { .. }
-                            | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
-                            | AbilityDef::LoyaltyAbility { .. }
-                            | AbilityDef::TriggeredAbility { .. }
-                    ))
-            }),
+            AbilityDef::SimpleStaticAbility { effects: ef, graveyard: g, .. } if *g == in_gy => {
+                if cmd_is_commander && !ab.static_works_in_command_zone() {
+                    return false;
+                }
+                ef.iter().any(|e| {
+                    matches!(e, EffectDef::GainAbilityAttachedEffect { ability, .. }
+                    if ability.mana().is_some()
+                        || matches!(
+                            **ability,
+                            AbilityDef::SimpleActivatedAbility { .. }
+                                | AbilityDef::ActivateAsSorceryActivatedAbility { .. }
+                                | AbilityDef::LoyaltyAbility { .. }
+                                | AbilityDef::TriggeredAbility { .. }
+                        ))
+                })
+            }
             _ => false,
         });
         for a in &game.obj(*id).def.abilities {
@@ -37047,7 +37157,7 @@ fn apply_each_effect(
                 let defender = game.obj_mut(card).ninjutsu_defender.take();
                 // attacking what the returned creature attacked, a planeswalker too
                 let pw = game.obj_mut(card).ninjutsu_pw.take();
-                if game.obj(card).zone != Zone::Hand {
+                if !matches!(game.obj(card).zone, Zone::Hand | Zone::Command) {
                     continue;
                 }
                 enter_battlefield(game, d, card, controller, false);
@@ -51071,13 +51181,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     }
     for &c in game.command.iter() {
         let co = game.obj(c);
-        if !co.is_commander
-            || co
-                .def
-                .abilities
-                .iter()
-                .any(|a| matches!(a.intervening_if(), Some(Condition::SourceOnBattlefieldOrCommandZone)))
-        {
+        if !co.is_commander || co.def.abilities.iter().any(AbilityDef::trigger_works_in_command_zone) {
             sources.push(c);
         }
     }
@@ -52230,7 +52334,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let Some(chosen) = chosen else { return happened };
                     let Some(chosen) = chosen else { continue };
                     mode_targets = Some(chosen.iter().flat_map(|k| modes[*k].1.iter().cloned()).collect::<Vec<_>>());
+                    let chose_any = !chosen.is_empty();
                     t.modes = if chosen.is_empty() { vec![NO_MODE] } else { chosen };
+                    if chose_any {
+                        note_faced_dilemma(game, seat);
+                    }
                 } else if !modes.is_empty() {
                     // (`canChooseTarget` before the push, as above)
                     if !modes.iter().any(|m| m.1.iter().all(|x| target_possible(game, seat, x, Some(t.card)))) {
@@ -52264,6 +52372,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let Some(k) = k else { continue };
                     t.modes = vec![k];
                     mode_targets = Some(modes[k].1.to_vec());
+                    note_faced_dilemma(game, seat);
                 }
                 if let Some(rm) = t.reflexive_modes.clone() {
                     let (all_modes, mc) = (&rm.0, &rm.1);
@@ -52342,7 +52451,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     let Some(mut delayed) = t.delayed.as_deref().cloned() else { continue };
                     delayed.targets = mode_targets;
                     t.delayed = Some(Arc::new(delayed));
+                    let chose_any = !chosen.is_empty();
                     t.modes = if chosen.is_empty() { vec![NO_MODE] } else { chosen };
+                    if chose_any {
+                        note_faced_dilemma(game, seat);
+                    }
                 }
                 if !t.delayed_modes.is_empty() {
                     let available: Vec<usize> = t
@@ -52383,6 +52496,7 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                     t.delayed = Some(Arc::new(delayed));
                     t.modes = vec![k];
                     t.delayed_modes.clear();
+                    note_faced_dilemma(game, seat);
                 }
                 let reflexive = t
                     .delayed
@@ -56513,16 +56627,13 @@ fn can_block_inner(game: &Game, blocker: ObjId, attacker: ObjId, check_tromo: bo
                 game.battlefield.iter().any(|l| game.obj(*l).controller == defender && game.has_subtype(*l, land))
             }
         })
-        || game.obj(attacker).def.abilities.iter().any(|a| match a {
-            AbilityDef::LandwalkAbility { filter, .. } => {
-                !can_block_landwalk(game, blocker, None) && {
-                    let defender = game.obj(blocker).controller;
-                    game.battlefield.iter().any(|l| {
-                        game.obj(*l).controller == defender && game.filter_matches(filter, defender, Some(attacker), *l)
-                    })
-                }
+        || game.landwalk_filters(attacker).iter().any(|filter| {
+            !can_block_landwalk(game, blocker, None) && {
+                let defender = game.obj(blocker).controller;
+                game.battlefield.iter().any(|l| {
+                    game.obj(*l).controller == defender && game.filter_matches(filter, defender, Some(attacker), *l)
+                })
             }
-            _ => false,
         })
         || game.protected_from(attacker, blocker)
     {
@@ -57412,6 +57523,9 @@ fn collect_untap_limits(game: &Game, active: Seat) -> Vec<(ObjId, usize, crate::
         }
         for ab in &ob.def.abilities {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                if ob.zone == Zone::Command && ob.is_commander && !ab.static_works_in_command_zone() {
+                    continue;
+                }
                 for e in effects {
                     if let EffectDef::RestrictionUntapNotMoreThanEffect { amount, filter, who, source_untapped } = e {
                         if (!*source_untapped || !ob.tapped) && who_ok(who, ob.controller) {
@@ -57426,6 +57540,9 @@ fn collect_untap_limits(game: &Game, active: Seat) -> Vec<(ObjId, usize, crate::
         let ob = game.obj(src);
         for ab in &ob.def.abilities {
             if let AbilityDef::SimpleStaticAbility { effects, .. } = ab {
+                if ob.zone == Zone::Command && ob.is_commander && !ab.static_works_in_command_zone() {
+                    continue;
+                }
                 for e in effects {
                     if let EffectDef::RestrictionUntapNotMoreThanEffect { amount, filter, who, .. } = e {
                         if who_ok(who, ob.controller) {
@@ -64050,6 +64167,416 @@ mod tests {
         assert!(
             game.revealed.iter().any(|r| r.cards.iter().any(|(id, z)| *id == top && *z == Zone::Library)),
             "Powerbalance must push the revealed top card into game.revealed"
+        );
+    }
+
+    #[test]
+    fn command_zone_only_runs_eminence_and_emblems() {
+        let db = crate::cards();
+
+        // Normal commander in command zone does not trigger on spells cast or apply statics.
+        let mut game = game_with(&db, &[("Mountain", 10), ("Plains", 10), ("Bear Cub", 4)]);
+        game.commander_rules.enabled = true;
+        let talrand_def = db.get("Talrand, Sky Summoner").expect("Talrand");
+        let talrand = game.create_obj(talrand_def.clone(), 0, Zone::Command);
+        game.register_commander(0, talrand, false);
+        let bolt_def = db.get("Lightning Bolt").expect("Lightning Bolt");
+        let bolt = game.create_obj(bolt_def, 0, Zone::Stack);
+        let sources = game.trigger_sources();
+        let fired = game.triggers(sources, |g, src, _, t| {
+            src == talrand && matches!(t, Trigger::SpellCast { .. }) && g.obj(bolt).controller == 0
+        });
+        assert!(fired.is_empty(), "normal commander in command zone must not trigger");
+
+        let thalia_def = db.get("Thalia, Guardian of Thraben").expect("Thalia");
+        let thalia = game.create_obj(thalia_def.clone(), 0, Zone::Command);
+        game.register_commander(0, thalia, false);
+        assert!(
+            !thalia_def.abilities.iter().any(AbilityDef::static_works_in_command_zone),
+            "normal commander static must not apply in command zone"
+        );
+
+        // Eminence commander (Edgar Markov) still triggers from the command zone.
+        let edgar_def = db.get("Edgar Markov").expect("Edgar Markov");
+        let edgar = game.create_obj(edgar_def, 0, Zone::Command);
+        game.register_commander(0, edgar, false);
+        let edgar_fired = game.triggers([edgar], |_, _, _, t| matches!(t, Trigger::SpellCast { .. }));
+        assert_eq!(edgar_fired.len(), 1, "Edgar Markov Eminence must trigger from command zone");
+
+        // Eminence static commander (The Ur-Dragon) enables its rule-text static once (not the empty duplicate).
+        let ur_def = db.get("The Ur-Dragon").expect("The Ur-Dragon");
+        let ur_statics = ur_def
+            .abilities
+            .iter()
+            .filter(|a| matches!(a, AbilityDef::SimpleStaticAbility { .. }) && a.static_works_in_command_zone())
+            .count();
+        assert_eq!(ur_statics, 1, "The Ur-Dragon must apply its Eminence cost reduction exactly once");
+
+        // Emblem (!is_commander) in command zone still triggers and applies statics.
+        let mut emblem_def = (*talrand_def).clone();
+        emblem_def.name = "Test Emblem".into();
+        let emblem = game.create_obj(Arc::new(emblem_def), 0, Zone::Command);
+        assert!(!game.obj(emblem).is_commander);
+        let emb_fired = game.triggers([emblem], |_, _, _, t| matches!(t, Trigger::SpellCast { .. }));
+        assert!(!emb_fired.is_empty(), "emblem in command zone must still trigger");
+    }
+
+    #[test]
+    fn options_pay_matches_commander_mana_base_in_polynomial_time() {
+        let g = vec![Mana::of(Color::G, 1)];
+        let b = vec![Mana::of(Color::B, 1)];
+        let c = vec![Mana { colorless: 1, ..Mana::default() }];
+        let gb = vec![Mana::of(Color::G, 1), Mana::of(Color::B, 1)];
+        // 35 Forests + 2 Swamps cannot pay {G}{G}{G}{B}{B}{B}
+        let mut options = vec![g.clone(); 35];
+        options.extend(vec![b.clone(); 2]);
+        let start = std::time::Instant::now();
+        let cost = ManaCost::parse("{G}{G}{G}{B}{B}{B}").unwrap();
+        assert!(!options_pay(&options, &cost));
+        assert!(start.elapsed().as_millis() < 50, "options_pay took too long");
+
+        // 20 dual G/B + 15 Forests + 2 Swamps can pay {G}{G}{G}{B}{B}{B} + generic
+        let mut rich = vec![gb.clone(); 20];
+        rich.extend(vec![g.clone(); 15]);
+        rich.extend(vec![b.clone(); 2]);
+        assert!(options_pay(&rich, &ManaCost::parse("{10}{G}{G}{G}{B}{B}{B}").unwrap()));
+
+        // Hybrid and colorless hybrid matching
+        assert!(options_pay(&[g.clone(), b.clone(), c.clone()], &ManaCost::parse("{G/B}{B/U}{C}").unwrap()));
+        assert!(!options_pay(&[g.clone(), g.clone(), c.clone()], &ManaCost::parse("{G/B}{B/U}{C}").unwrap()));
+        assert!(options_pay(&[c.clone(), g.clone()], &ManaCost::parse("{C/W}{G}").unwrap()));
+        assert!(options_pay(&[g.clone(), g.clone(), g.clone()], &ManaCost::parse("{2/B}{G}").unwrap()));
+    }
+
+    #[test]
+    fn exiled_permanents_do_not_expose_battlefield_abilities_and_stack_stays_activatable() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Plains", 10), ("Mountain", 10), ("Bear Cub", 4)]);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Creature on battlefield so Equip {0} is legally activatable there.
+        let bear = game.create_obj(db.get("Bear Cub").expect("Bear Cub"), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bear);
+        game.obj_mut(bear).entered_turn = 0;
+
+        let greaves_def = db.get("Lightning Greaves").expect("Lightning Greaves");
+        let greaves = game.create_obj(greaves_def, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(greaves);
+        assert!(!activatable(&game, 0, greaves).is_empty(), "Lightning Greaves on battlefield must expose Equip {{0}}");
+
+        game.move_to(greaves, Zone::Exile);
+        assert!(
+            activatable(&game, 0, greaves).is_empty(),
+            "exiled Lightning Greaves must not expose battlefield Equip ability"
+        );
+
+        // An exiled land without permission must not be listed as playable.
+        let plains = game.create_obj(db.get("Plains").expect("Plains"), 0, Zone::Exile);
+        Arc::make_mut(&mut game.exile).push(plains);
+        assert!(
+            !playable_abilities(&game, 0).iter().any(|(id, _, _, _)| *id == plains),
+            "exiled land without play permission must not be playable"
+        );
+
+        // Lightning Storm on the stack must retain its stack-zone activated ability.
+        let storm_def = db.get("Lightning Storm").expect("Lightning Storm");
+        let storm = game.create_obj(storm_def, 0, Zone::Stack);
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(storm, 0));
+        let land_in_hand = game.create_obj(db.get("Mountain").expect("Mountain"), 0, Zone::Hand);
+        game.player_mut(0).hand.push(land_in_hand);
+        assert!(
+            !activatable(&game, 0, storm).is_empty(),
+            "Lightning Storm on the stack must retain its stack activated ability"
+        );
+    }
+
+    #[test]
+    fn yuriko_commander_ninjutsu_activates_from_command_zone() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Island", 10), ("Swamp", 10), ("Bear Cub", 4)]);
+        game.commander_rules.enabled = true;
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::DeclareBlockers);
+
+        let island = game.create_obj(db.get("Island").expect("Island"), 0, Zone::Battlefield);
+        let swamp = game.create_obj(db.get("Swamp").expect("Swamp"), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(island);
+        Arc::make_mut(&mut game.battlefield).push(swamp);
+        game.obj_mut(island).tapped = false;
+        game.obj_mut(swamp).tapped = false;
+
+        let attacker = game.create_obj(db.get("Bear Cub").expect("Bear Cub"), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(attacker);
+        game.obj_mut(attacker).entered_turn = 1;
+        game.obj_mut(attacker).tapped = true;
+        game.obj_mut(attacker).attacking = Some(1);
+        game.combat_groups.push(crate::state::CombatGroup { attacker, left: None });
+
+        let yuriko = game.create_obj(db.get("Yuriko, the Tiger's Shadow").expect("Yuriko"), 0, Zone::Command);
+        Arc::make_mut(&mut game.command).push(yuriko);
+        game.register_commander(0, yuriko, false);
+        let acts = activatable(&game, 0, yuriko);
+        let ninjutsu_idx = acts
+            .into_iter()
+            .find(|&i| matches!(game.obj(yuriko).def.abilities.get(i), Some(AbilityDef::NinjutsuAbility { .. })))
+            .expect("Yuriko must expose Commander Ninjutsu from command zone");
+
+        struct PickFirst {
+            attacker: ObjId,
+        }
+        impl Decider for PickFirst {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } if objs.contains(&self.attacker) => Answer::Obj(self.attacker),
+                    Query::Cards { objs, .. } if objs.contains(&self.attacker) => Answer::Obj(self.attacker),
+                    Query::PlayMana { sources, .. } => {
+                        sources.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = PickFirst { attacker };
+        assert!(activate(&mut game, &mut d, 0, yuriko, ninjutsu_idx), "Commander Ninjutsu must activate");
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.obj(yuriko).zone, Zone::Battlefield, "Yuriko must enter the battlefield from command zone");
+        assert_eq!(game.obj(yuriko).attacking, Some(1), "Yuriko must enter attacking");
+    }
+
+    #[test]
+    fn pick_trigger_choice_flips_stack_and_resolution_order() {
+        fn run_with_pick(pick_first: usize) -> (Vec<String>, Vec<String>) {
+            let db = crate::cards();
+            let mut game = game_with(&db, &[("Forest", 10), ("Plains", 10)]);
+            game.turn = 1;
+            game.active = Some(0);
+            game.priority = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            game.player_mut(0).life = 20;
+
+            let a = game.create_obj(db.get("Soul Warden").expect("Soul Warden"), 0, Zone::Battlefield);
+            let b = game.create_obj(db.get("Ajani's Pridemate").expect("Ajani's Pridemate"), 0, Zone::Battlefield);
+            let a_idx =
+                game.obj(a).def.abilities.iter().position(|ab| ab.triggered().is_some()).expect("Soul Warden trigger");
+            let b_idx = game
+                .obj(b)
+                .def
+                .abilities
+                .iter()
+                .position(|ab| ab.triggered().is_some())
+                .expect("Ajani's Pridemate trigger");
+
+            let mut item_a = StackItem::spell(a, 0);
+            item_a.ability = Some((a_idx, 0));
+            let mut item_b = StackItem::spell(b, 0);
+            item_b.ability = Some((b_idx, 0));
+            game.pending = vec![item_a, item_b];
+
+            struct PickOrder {
+                pick_first: usize,
+                asked: bool,
+            }
+            impl Decider for PickOrder {
+                fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                    match q {
+                        Query::PickTrigger { .. } if !self.asked => {
+                            self.asked = true;
+                            Answer::Trigger(self.pick_first)
+                        }
+                        _ => Answer::Bool(false),
+                    }
+                }
+            }
+            let mut d = PickOrder { pick_first, asked: false };
+            check_state_and_triggered(&mut game, &mut d);
+            assert!(d.asked, "PickTrigger must be asked for distinct triggers");
+
+            let bottom_to_top: Vec<String> = game.stack.iter().map(|i| game.obj(i.card).name().to_string()).collect();
+            let mut resolved_order = Vec::new();
+            while let Some(top) = game.stack.last() {
+                resolved_order.push(game.obj(top.card).name().to_string());
+                resolve_top(&mut game, &mut d);
+            }
+            (bottom_to_top, resolved_order)
+        }
+
+        let (stack_0, res_0) = run_with_pick(0);
+        let (stack_1, res_1) = run_with_pick(1);
+        assert_eq!(stack_0, vec!["Soul Warden", "Ajani's Pridemate"]);
+        assert_eq!(res_0, vec!["Ajani's Pridemate", "Soul Warden"]);
+        assert_eq!(stack_1, vec!["Ajani's Pridemate", "Soul Warden"]);
+        assert_eq!(res_1, vec!["Soul Warden", "Ajani's Pridemate"]);
+    }
+
+    #[test]
+    fn color_identity_covers_dfcs_basic_subtypes_rules_text_and_excludes_reminder_text() {
+        let db = crate::cards();
+        let id =
+            |name: &str| Game::card_color_identity(db.get(name).unwrap_or_else(|| panic!("missing {name}")).as_ref());
+
+        // Terra, Magical Adept transforms into Esper Terra (chapter IV adds W/U/B/R/G)
+        assert_eq!(id("Terra, Magical Adept"), [true, true, true, true, true]);
+        // Extort reminder text ({W/B}) does not add white
+        assert_eq!(id("Crypt Ghast"), [false, false, true, false, false]);
+        // Activated ability mana symbols
+        assert_eq!(id("Kenrith, the Returned King"), [true, true, true, true, true]);
+        // Commander Ninjutsu cost {U}{B}
+        assert_eq!(id("Yuriko, the Tiger's Shadow"), [false, true, true, false, false]);
+        // Land subtype + color indicator
+        assert_eq!(id("Dryad Arbor"), [false, false, false, false, true]);
+        // Back face color indicator
+        assert_eq!(id("Archangel Avacyn"), [true, false, false, true, false]);
+    }
+
+    #[test]
+    fn command_tower_offers_all_five_colors_for_terra_commander() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.commander_rules = crate::state::CommanderRules::from_game_type("Commander Free For All");
+        let terra = game.create_obj(db.get("Terra, Magical Adept").unwrap(), 0, Zone::Command);
+        game.register_commander(0, terra, false);
+        assert_eq!(game.player(0).color_identity, [true, true, true, true, true]);
+
+        let tower = game.create_obj(db.get("Command Tower").unwrap(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(tower);
+        game.step = Some(Step::PrecombatMain);
+        game.priority = Some(0);
+        game.active = Some(0);
+        game.set_pool_mode(0, true, false);
+
+        let mut seen_choices = Vec::new();
+        struct CaptureChoice<'a>(&'a mut Vec<String>);
+        impl Decider for CaptureChoice<'_> {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                if let Query::Choice { choices, .. } = query {
+                    *self.0 = choices.clone();
+                    return Answer::Text(choices[0].clone());
+                }
+                Answer::Bool(false)
+            }
+        }
+        let mut d = CaptureChoice(&mut seen_choices);
+        assert!(activate_mana(
+            &mut game,
+            &mut d,
+            0,
+            tower,
+            1,
+            Mana::default(),
+            ManaKind::AnyColor,
+            &ManaCost::default(),
+        ));
+        assert_eq!(seen_choices.len(), 5, "expected 5 colors for Command Tower, got {seen_choices:?}");
+    }
+
+    #[test]
+    fn nonbasic_landwalk_works_printed_and_via_trailblazers_boots() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::DeclareBlockers);
+        let dryad = game.create_obj(db.get("Dryad Sophisticate").unwrap().clone(), 0, Zone::Battlefield);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        let blocker = game.create_obj(db.get("Runeclaw Bear").unwrap().clone(), 1, Zone::Battlefield);
+        let forest = game.create_obj(db.get("Forest").unwrap().clone(), 1, Zone::Battlefield);
+        let boots = game.create_obj(db.get("Trailblazer's Boots").unwrap().clone(), 0, Zone::Battlefield);
+        game.obj_mut(boots).attached_to = Some((bear, game.obj(bear).zcc));
+        Arc::make_mut(&mut game.battlefield).extend([dryad, bear, blocker, forest, boots]);
+
+        assert!(can_block(&game, blocker, dryad), "basic land alone should not stop Dryad Sophisticate");
+        assert!(can_block(&game, blocker, bear), "basic land alone should not stop Trailblazer's Boots");
+
+        let nonbasic = game.create_obj(db.get("Command Tower").unwrap().clone(), 1, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(nonbasic);
+        assert!(!can_block(&game, blocker, dryad), "nonbasic land must block Dryad Sophisticate");
+        assert!(!can_block(&game, blocker, bear), "nonbasic land must block Trailblazer's Boots");
+    }
+
+    #[test]
+    fn crowd_lands_enter_untapped_only_with_two_or_more_opponents() {
+        let db = crate::cards();
+        struct NoOp;
+        impl Decider for NoOp {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+        let mut d = NoOp;
+
+        // 2-player game (1 opponent): enters tapped.
+        let mut g2 = Game::new(2, 1);
+        let l2 = g2.create_obj(db.get("Luxury Suite").unwrap().clone(), 0, Zone::Hand);
+        g2.player_mut(0).hand.push(l2);
+        put_onto_battlefield(&mut g2, &mut d, l2, 0);
+        assert!(g2.obj(l2).tapped, "Luxury Suite must enter tapped with 1 opponent");
+
+        // 3-player game (2 opponents): enters untapped.
+        let mut g3 = Game::new(3, 1);
+        let l3 = g3.create_obj(db.get("Luxury Suite").unwrap().clone(), 0, Zone::Hand);
+        g3.player_mut(0).hand.push(l3);
+        put_onto_battlefield(&mut g3, &mut d, l3, 0);
+        assert!(!g3.obj(l3).tapped, "Luxury Suite must enter untapped with 2 opponents");
+
+        // After one opponent loses (leaving 1 opponent): enters tapped again.
+        g3.player_mut(2).lost = true;
+        let l3b = g3.create_obj(db.get("Morphic Pool").unwrap().clone(), 0, Zone::Hand);
+        g3.player_mut(0).hand.push(l3b);
+        put_onto_battlefield(&mut g3, &mut d, l3b, 0);
+        assert!(g3.obj(l3b).tapped, "Morphic Pool must enter tapped when only 1 opponent remains");
+    }
+
+    #[test]
+    fn righteous_valkyrie_uses_starting_life_plus_seven() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.starting_life = 40;
+        game.player_mut(0).life = 40;
+        let valk = game.create_obj(db.get("Righteous Valkyrie").unwrap().clone(), 0, Zone::Battlefield);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).extend([valk, bear]);
+
+        assert_eq!(game.power_toughness(bear), (2, 2), "no buff at 40 life in Commander");
+        game.player_mut(0).life = 46;
+        assert_eq!(game.power_toughness(bear), (2, 2), "no buff at 46 life in Commander");
+        game.player_mut(0).life = 47;
+        assert_eq!(game.power_toughness(bear), (4, 4), "buff active at 47 life in Commander");
+
+        game.starting_life = 20;
+        game.player_mut(0).life = 27;
+        assert_eq!(game.power_toughness(bear), (4, 4), "buff active at 27 life in 20-life game");
+    }
+
+    #[test]
+    fn green_goblin_mayhem_appears_in_playable_abilities_and_can_be_cast() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let norman = db.get("Norman Osborn").unwrap();
+        let goblin_back = norman.back.clone().expect("Norman Osborn transforms into Green Goblin");
+        let goblin = game.create_obj(goblin_back, 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(goblin);
+        for _ in 0..3 {
+            let m = game.create_obj(db.get("Mountain").unwrap().clone(), 0, Zone::Battlefield);
+            Arc::make_mut(&mut game.battlefield).push(m);
+        }
+        let bolt = game.create_obj(db.get("Lightning Bolt").unwrap().clone(), 0, Zone::Graveyard);
+        game.player_mut(0).graveyard.push(bolt);
+        game.discarded_this_turn.push((bolt, game.obj(bolt).zcc));
+
+        assert!(playable(&game, 0).contains(&bolt), "discarded spell must be in playable()");
+        let pas = playable_abilities(&game, 0);
+        assert!(
+            pas.iter().any(|(id, _, kind, _)| *id == bolt && *kind == PlayKind::Cast),
+            "discarded spell granted mayhem by Green Goblin must appear in playable_abilities(), got {pas:?}"
         );
     }
 }

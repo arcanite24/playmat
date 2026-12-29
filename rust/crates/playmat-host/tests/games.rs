@@ -224,6 +224,7 @@ fn start(human_deck: &Deck, ai_deck: &Deck, seed: i64, chooser: Option<&str>) ->
         rules: playmat_host::TableRules::default(),
         prelude: None,
         lines: false,
+        allow_unverified: false,
     }
 }
 
@@ -316,10 +317,14 @@ fn a_deck_with_an_unverified_card_is_refused() {
     let Some(unverified) = unverified else { return };
     let (mut company, zombies) = (deck("gw-company.txt"), deck("b-zombies.txt"));
     company.cards[0] = unverified.clone();
-    match HostedGame::start(start(&company, &zombies, 1, None), db) {
+    match HostedGame::start(start(&company, &zombies, 1, None), db.clone()) {
         Ok(_) => panic!("{unverified} isn't verified, the host must refuse the deck"),
         Err(e) => assert_eq!(e, format!("card not verified: {unverified}")),
     }
+    let allowed = Start { allow_unverified: true, ..start(&company, &zombies, 1, None) };
+    let game = HostedGame::start(allowed, db).expect("allow_unverified should start translated card");
+    game.call(Call::Quit);
+    let _ = game.join();
 }
 
 /// A match's next game: the last game's loser chooses who plays first (`MatchImpl.getChooser`)
@@ -904,6 +909,7 @@ fn a_line_carries_the_game_on_from_a_turns_start() {
     let line = line.unwrap();
     let prelude = playmat_host::record::prelude_of(&line).expect("the line reads back");
     assert_eq!(prelude.turn, 4);
+    assert!(!prelude.ai_answers.is_empty(), "prelude should record AI answers for instant solo fork replay");
     // a new table: its own game and player ids, the same seats and decks
     let mut s = start(&company, &zombies, 99, None);
     s.game_id = "game-carried-on".into();
@@ -911,8 +917,10 @@ fn a_line_carries_the_game_on_from_a_turns_start() {
     s.seats[1].player_id = "55555555-5555-4555-8555-555555555555".into();
     s.prelude = Some(prelude);
     s.lines = true;
+    s.drop_stale = true;
     let path = std::path::PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("host-records/carried-on.jsonl");
     s.record = Some(path.clone());
+    let fork_started = std::time::Instant::now();
     let game = HostedGame::start(s, Arc::new(playmat_engine::cards())).unwrap();
     game.call(Call::Join);
     let mut first = None;
@@ -928,6 +936,11 @@ fn a_line_carries_the_game_on_from_a_turns_start() {
             log.push(e.data["message"].as_str().unwrap_or("").to_string());
         }
         if e.method == "GAME_INIT" {
+            assert!(
+                fork_started.elapsed().as_secs() < 5,
+                "forked game took too long to reach GAME_INIT: {:?}",
+                fork_started.elapsed()
+            );
             assert_eq!(e.data["turn"], 4, "the game carries on at turn 4");
             assert_eq!(e.data["myPlayerId"], "44444444-4444-4444-8444-444444444444", "with the new table's ids");
             first = Some(board(&e.data));
@@ -1222,6 +1235,7 @@ fn the_career_setup_java_sends_is_read_whole() {
             life_bonus: 0,
             cards: 2,
             permanents: vec![],
+            tokens: vec![],
             emblem: None,
             log: Some(" starts with: 25 life, 2 extra cards.".into()),
             timed: vec![Timed {
@@ -1243,6 +1257,7 @@ fn the_career_setup_java_sends_is_read_whole() {
             life_bonus: 5,
             cards: 1,
             permanents: vec![("Llanowar Elves".into(), true), ("Runeclaw Bear".into(), false)],
+            tokens: vec![],
             emblem: Some("Glorious Anthem".into()),
             log: Some(
                 " starts with an edge: +5 life, 1 extra card, Llanowar Elves, Runeclaw Bear, an emblem of Glorious Anthem."

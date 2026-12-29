@@ -122,6 +122,7 @@ async fn main() {
     .await
     .expect("career modes manager");
     career_modes.set_lobby(lobby.clone());
+    career_modes.set_solo_pool(solo.pool().clone());
     ladder.set_career(career_modes.pool().clone());
     sessions.set_career(career_modes.pool().clone());
     let admin_live = playmat_platform::admin_live::AdminLiveManager::new(sessions.clone(), lobby.clone());
@@ -143,6 +144,7 @@ async fn main() {
         Some(career_modes),
         Some(admin_live),
     );
+    platform.set_engine_cards(Arc::new(playmat_engine::cards().names().map(str::to_string).collect()));
     platform.load_catalog().await;
     tokio::spawn(platform.clone().watch());
     let hosts =

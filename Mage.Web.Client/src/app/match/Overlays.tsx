@@ -620,17 +620,20 @@ export function GameOverOverlay({ message, endInfo, myName, onLeave, leaveLabel 
     return () => window.removeEventListener('keydown', onKey);
   }, [inspectingBoard]);
 
+  // why a match ended early ("Bob has quit the match.")
+  const extra = stripMarkup(endInfo?.additionalInfo);
+  const startError = /could(?:n't| not) start/i.test(extra || message || endInfo?.gameInfo || '');
   // a match of several games ends on the match's result; a single game on the game's
   const matchEnd = matchResult(endInfo);
   const progress = matchEnd ? matchProgress(endInfo) : null;
   const result = matchEnd ?? gameResult(message, endInfo, myName);
-  const line = matchEnd && progress
-    ? t(END_MATCH[matchEnd], { wins: progress.wins, losses: progress.losses })
-    : result ? t(END_GAME[result]) : stripMarkup(endInfo?.gameInfo) || message;
-  // why a match ended early ("Bob has quit the match.")
-  const extra = stripMarkup(endInfo?.additionalInfo);
-  const stamp = !paintedArt ? null : result === 'won' ? stamps?.mine : result === 'lost' ? stamps?.theirs : null;
-  const title = t(result ? END_TITLE[result] : 'match.end.over');
+  const line = startError
+    ? (extra || stripMarkup(endInfo?.gameInfo) || message)
+    : matchEnd && progress
+      ? t(END_MATCH[matchEnd], { wins: progress.wins, losses: progress.losses })
+      : result ? t(END_GAME[result]) : stripMarkup(endInfo?.gameInfo) || message;
+  const stamp = !paintedArt || startError ? null : result === 'won' ? stamps?.mine : result === 'lost' ? stamps?.theirs : null;
+  const title = startError ? 'Game could not start' : t(result ? END_TITLE[result] : 'match.end.over');
 
   // opponent AI deck name(s): server-authoritative GameEndView first, client fallback second (#416)
   const serverDecks = Object.entries(endInfo?.opponentDecks ?? {}).filter(([, deck]) => !!deck?.trim());
@@ -668,7 +671,7 @@ export function GameOverOverlay({ message, endInfo, myName, onLeave, leaveLabel 
         </div>
         <p className={styles.subtitle}>{line}</p>
         {deckLine && <p className={styles.opponentDeck}>{deckLine}</p>}
-        {extra && <p className={styles.score}>{extra}</p>}
+        {extra && !startError && <p className={styles.score}>{extra}</p>}
         {rewards}
         <div className={styles.buttons}>
           <Button variant="quiet" size="lg" icon={<Eye size={20} />} onClick={() => setInspectingBoard(true)}>

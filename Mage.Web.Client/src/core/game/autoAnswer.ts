@@ -62,6 +62,8 @@ export function resetCommand(kind: AutoRuleKind): Command {
   return { type: 'action', action: kind === 'answer' ? 'REQUEST_AUTO_ANSWER_RESET_ALL' : 'TRIGGER_AUTO_ORDER_RESET_ALL' };
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Commands to remove a single standing rule: resets that kind on the server and re-sends every remaining rule
  * that carries a server key (works on both Java and Rust servers without new protocol actions).
@@ -77,9 +79,12 @@ export function removeRuleCommands(remaining: readonly AutoRule[], kind: AutoRul
         data: rule.key,
       });
     } else {
+      const byName = !UUID_RE.test(rule.key);
       commands.push({
         type: 'action',
-        action: rule.choice === 'first' ? 'TRIGGER_AUTO_ORDER_ABILITY_FIRST' : 'TRIGGER_AUTO_ORDER_ABILITY_LAST',
+        action: byName
+          ? (rule.choice === 'first' ? 'TRIGGER_AUTO_ORDER_NAME_FIRST' : 'TRIGGER_AUTO_ORDER_NAME_LAST')
+          : (rule.choice === 'first' ? 'TRIGGER_AUTO_ORDER_ABILITY_FIRST' : 'TRIGGER_AUTO_ORDER_ABILITY_LAST'),
         data: rule.key,
       });
     }
@@ -92,12 +97,19 @@ export function removeRule(rules: readonly AutoRule[], gameId: string, kind: Aut
   return rules.filter((rule) => !(rule.gameId === gameId && rule.kind === kind && rule.label === label));
 }
 
+/** The trigger's rule text with `{this}` replaced by its source's name, matching the server's `open_triggers` key. */
+export function triggerRuleText(card: CardView): string {
+  const ability = card as StackAbilityView & { sourceName?: string };
+  const source = ability.sourceName ?? ability.sourceCard?.name ?? (card.name !== 'Ability' ? card.name : undefined);
+  return stripMarkup((card.rules ?? []).join(' ')).replace(/\{this\}/gi, source ?? 'this');
+}
+
 /** "Soul Warden: Whenever another creature enters, you gain 1 life." */
 export function triggerLabel(card: CardView): string {
   // the server's AbilityView also carries the source's name, outside the generated types
   const ability = card as StackAbilityView & { sourceName?: string };
   const source = ability.sourceName ?? ability.sourceCard?.name ?? (card.name !== 'Ability' ? card.name : undefined);
-  const rule = stripMarkup((card.rules ?? []).join(' ')).replace(/\{this\}/gi, source ?? 'this');
+  const rule = triggerRuleText(card);
   return source ? `${source}: ${rule}` : rule;
 }
 

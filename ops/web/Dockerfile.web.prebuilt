@@ -1,0 +1,14 @@
+# Playmat web client runtime image built from CI-staged prebuilt artifacts (Caddy, Vite dist, WASM AI).
+# Uses alpine:3.21 instead of caddy:alpine so the image does not carry a duplicate 50 MB stock Caddy binary.
+FROM alpine:3.21
+RUN apk add --no-cache ca-certificates mailcap \
+ && mkdir -p /config/caddy /data/caddy /etc/caddy /srv/wasm
+ENV XDG_CONFIG_HOME=/config \
+    XDG_DATA_HOME=/data
+WORKDIR /srv
+COPY caddy /usr/bin/caddy
+COPY dist /srv
+COPY playmat_browser_ai.wasm /srv/wasm/playmat_browser_ai.wasm
+COPY Caddyfile sites-https.caddy sites-external.caddy sites-external-host.caddy /etc/caddy/
+EXPOSE 80 443 443/udp 2019
+CMD ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
