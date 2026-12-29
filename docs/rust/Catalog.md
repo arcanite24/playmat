@@ -39,7 +39,8 @@ file is written again when a format changes without the card data changing (Stan
 
 Keys (`exact`, `names.query`) are lower case: the H2 card database compares text ignoring case (`IGNORECASE=TRUE`),
 and Rust lowers what it looks up. The queries cover every name a card has: its name, flip, second-side,
-spell-option and back-face names, and each half of an `A // B` name.
+spell-option and back-face names, and each half of an `A // B` name. A second half that is also a
+card's own name finds only that card.
 
 ## Lookup, as `CardSearchService.findEntry` does it
 

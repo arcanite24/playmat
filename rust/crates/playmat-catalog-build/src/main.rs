@@ -141,6 +141,55 @@ mod tests {
     use sqlx::Row;
 
     #[tokio::test]
+    async fn a_second_half_does_not_hide_the_card_of_that_name() {
+        let dir = env::temp_dir().join(format!("playmat-catalog-test-{}", uuid::Uuid::new_v4()));
+        fs::create_dir_all(&dir).unwrap();
+        let card = |name: &str, layout: &str, set: &str, number: &str, faces: serde_json::Value| {
+            serde_json::json!({
+                "name": name, "lang": "en", "layout": layout, "set": set, "collector_number": number,
+                "rarity": "rare", "cmc": 1.0, "mana_cost": "{W}", "type_line": "Instant", "oracle_text": "",
+                "colors": ["W"], "color_identity": ["W"], "keywords": [], "card_faces": faces
+            })
+        };
+        let face = |name: &str| serde_json::json!({"name": name, "mana_cost": "{W}", "type_line": "Instant", "oracle_text": ""});
+        let pair = |front: &str, back: &str| serde_json::json!([face(front), face(back)]);
+        let both = "Emeritus of Truce // Swords to Plowshares";
+        let other = "Honorbound Page // Forum's Favor";
+        let scryfall_path = dir.join("scryfall.json");
+        let printings = serde_json::json!([
+            card(both, "prepare", "fdn", "13", pair("Emeritus of Truce", "Swords to Plowshares")),
+            card(other, "prepare", "fdn", "19", pair("Honorbound Page", "Forum's Favor")),
+            card("Swords to Plowshares", "normal", "ice", "54", serde_json::json!([])),
+        ]);
+        fs::write(&scryfall_path, printings.to_string()).unwrap();
+        let repo_root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../..");
+        let declarative = data::DeclarativeData::load(&repo_root.join("data"), (2025, 1, 1)).unwrap();
+        let records = cards::load_printings(Some(&scryfall_path), None).unwrap();
+        let out_db = dir.join("catalog.sqlite");
+        db::write_catalog(&out_db, &records, &declarative, "test").await.unwrap();
+        let pool = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(SqliteConnectOptions::new().filename(&out_db).read_only(true))
+            .await
+            .unwrap();
+        for (query, found) in
+            [("swords to plowshares", "Swords to Plowshares"), ("emeritus of truce", both), ("forum's favor", other)]
+        {
+            let names: Vec<String> = sqlx::query_scalar(
+                "SELECT DISTINCT p.name FROM names n JOIN printings p ON p.id = n.printing \
+                 WHERE n.query = ? AND n.kind IN (0, 2)",
+            )
+            .bind(query)
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+            assert_eq!(names, [found], "{query}");
+        }
+        pool.close().await;
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[tokio::test]
     async fn builds_valid_v5_catalog_schema() {
         let dir = env::temp_dir().join(format!("playmat-catalog-test-{}", uuid::Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
