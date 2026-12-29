@@ -122,11 +122,19 @@ pub async fn write_catalog(
     let mut by_any_name: BTreeMap<String, Vec<(i64, String)>> = BTreeMap::new();
     let mut by_exact_name: BTreeMap<String, Vec<i64>> = BTreeMap::new();
     for (rec, &pid) in records.iter().zip(&printing_ids) {
+        push_unique_id(by_exact_name.entry(rec.name.to_ascii_lowercase()).or_default(), pid);
+    }
+    for (rec, &pid) in records.iter().zip(&printing_ids) {
         let lower_name = rec.name.to_ascii_lowercase();
-        push_unique_pair(by_any_name.entry(lower_name.clone()).or_default(), pid, &rec.set_code);
-        push_unique_id(by_exact_name.entry(lower_name).or_default(), pid);
+        let front = lower_name.split(" // ").next().unwrap_or_default().to_string();
+        push_unique_pair(by_any_name.entry(lower_name).or_default(), pid, &rec.set_code);
         for alt in &rec.alt_names {
             let lower_alt = alt.to_ascii_lowercase();
+            // a second half named as a card of its own is that card: "Swords to Plowshares" isn't
+            // "Emeritus of Truce // Swords to Plowshares" (Java's findCards tries the card's own name first)
+            if lower_alt != front && by_exact_name.contains_key(&lower_alt) {
+                continue;
+            }
             push_unique_pair(by_any_name.entry(lower_alt).or_default(), pid, &rec.set_code);
         }
     }
