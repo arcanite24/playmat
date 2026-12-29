@@ -847,10 +847,7 @@ impl Edge {
                     .collect()
             })
             .unwrap_or_default();
-        let tokens = v["tokens"]
-            .as_array()
-            .map(|a| a.iter().filter_map(TokenSetup::of).collect())
-            .unwrap_or_default();
+        let tokens = v["tokens"].as_array().map(|a| a.iter().filter_map(TokenSetup::of).collect()).unwrap_or_default();
         let mut timed: Vec<Timed> =
             v["timed"].as_array().map(|a| a.iter().filter_map(Timed::of).collect()).unwrap_or_default();
         if let Some(phases) = v["phases"].as_array() {
@@ -862,9 +859,8 @@ impl Edge {
                 let gain_life = ph["gainLife"].as_i64().unwrap_or(0) as i32;
                 let message = ph["say"].as_str().map(String::from);
                 let rule = message.clone().unwrap_or_else(|| format!("At {at_life} life or less, phase triggers."));
-                let then = (!ph_tokens.is_empty() || draw > 0).then(|| {
-                    Box::new(Edge { cards: draw, tokens: ph_tokens, ..Default::default() })
-                });
+                let then = (!ph_tokens.is_empty() || draw > 0)
+                    .then(|| Box::new(Edge { cards: draw, tokens: ph_tokens, ..Default::default() }));
                 timed.push(Timed {
                     when: "life".to_string(),
                     turn: None,
@@ -3184,11 +3180,8 @@ impl Host {
         let turn_dl = turn_start + Duration::from_millis(live_ai_max_turn_ms(self.seats.len()));
         let deadline = stretch_dl.min(turn_dl);
         self.table.turn_deadline = Some(deadline);
-        let ans = if now >= deadline {
-            self.table.answer_quick(game, seat, q)
-        } else {
-            self.table.answer(game, seat, q)
-        };
+        let ans =
+            if now >= deadline { self.table.answer_quick(game, seat, q) } else { self.table.answer(game, seat, q) };
         if self.ai_last_update.is_none_or(|t| t.elapsed() >= Duration::from_secs(2)) {
             self.ai_last_update = Some(Instant::now());
             self.game = game.clone();

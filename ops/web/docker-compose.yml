@@ -1,4 +1,4 @@
-# Web deployment: XMage server + web client behind Caddy (HTTPS) + nightly backups of the user databases.
+# Pure-Rust web deployment: standalone playmat-gateway + web client behind Caddy (HTTPS) + nightly SQLite backups.
 #   cp ops/web/.env.example ops/web/.env   # then edit
 #   docker compose -f ops/web/docker-compose.yml --env-file ops/web/.env up -d
 # Every server setting is documented in ops/web/README.md. Empty values use the image defaults.
@@ -13,18 +13,15 @@ services:
     build:
       context: ../..
       dockerfile: ops/web/Dockerfile.server
+      args:
+        SCRYFALL_BULK_URL: ${SCRYFALL_BULK_URL:-}
     environment:
+      XMAGE_GATEWAY_JAVA_URL: none
+      XMAGE_GATEWAY_LISTEN: 0.0.0.0:17180
+      XMAGE_ROUTE_DEFAULT: rust
+      XMAGE_ROUTE_CAREERPAYOUTS: ${XMAGE_ROUTE_CAREERPAYOUTS:-rust}
+      XMAGE_RUST_HOST: on
       XMAGE_ALLOWED_ORIGINS: ${XMAGE_ALLOWED_ORIGINS:-https://${DOMAIN:?set DOMAIN}}
-      XMAGE_MEMORY: ${XMAGE_MEMORY:-}
-      XMAGE_EXIT_ON_OOM: ${XMAGE_EXIT_ON_OOM:-}
-      XMAGE_HEAP_DUMP: ${XMAGE_HEAP_DUMP:-}
-      XMAGE_HEAP_PERCENT: ${XMAGE_HEAP_PERCENT:-}
-      XMAGE_GC: ${XMAGE_GC:-}
-      XMAGE_METASPACE: ${XMAGE_METASPACE:-}
-      XMAGE_CDS: ${XMAGE_CDS:-}
-      XMAGE_COMPACT_HEADERS: ${XMAGE_COMPACT_HEADERS:-}
-      XMAGE_BASE64_INTRINSICS: ${XMAGE_BASE64_INTRINSICS:-}
-      XMAGE_JAVA_OPTS: ${XMAGE_JAVA_OPTS:-}
       XMAGE_ADMIN_PASSWORD: ${XMAGE_ADMIN_PASSWORD:-}
       # the proxy's network: the server trusts X-Forwarded-For only from these addresses
       XMAGE_TRUSTED_PROXIES: ${XMAGE_TRUSTED_PROXIES:-${CADDY_IP:-10.89.17.10}}
@@ -42,120 +39,66 @@ services:
       XMAGE_GITHUB_TOKEN: ${XMAGE_GITHUB_TOKEN:-}
       # single sign-on: the header the proxy in front names the user with (Caddy passes it on only from that proxy)
       XMAGE_AUTH_TRUSTED_HEADER: ${AUTH_TRUSTED_HEADER:-}
-      XMAGE_PASSWORD_SIGNIN: ${XMAGE_PASSWORD_SIGNIN:-}
-      XMAGE_TRUSTED_HEADER_STRIP_DOMAIN: ${XMAGE_TRUSTED_HEADER_STRIP_DOMAIN:-}
+      XMAGE_PASSWORD_SIGNIN: ${XMAGE_PASSWORD_SIGNIN:-true}
+      XMAGE_TRUSTED_HEADER_STRIP_DOMAIN: ${XMAGE_TRUSTED_HEADER_STRIP_DOMAIN:-false}
       XMAGE_OIDC_DISCOVERY: ${XMAGE_OIDC_DISCOVERY:-}
       XMAGE_OIDC_CLIENT_ID: ${XMAGE_OIDC_CLIENT_ID:-}
       XMAGE_OIDC_CLIENT_SECRET: ${XMAGE_OIDC_CLIENT_SECRET:-}
       XMAGE_OIDC_LABEL: ${XMAGE_OIDC_LABEL:-}
-      XMAGE_OIDC_ONLY: ${XMAGE_OIDC_ONLY:-}
+      XMAGE_OIDC_ONLY: ${XMAGE_OIDC_ONLY:-false}
       XMAGE_OIDC_ADMIN_GROUP: ${XMAGE_OIDC_ADMIN_GROUP:-}
       XMAGE_OIDC_SCOPE: ${XMAGE_OIDC_SCOPE:-}
       XMAGE_OIDC_GROUPS_CLAIM: ${XMAGE_OIDC_GROUPS_CLAIM:-}
       XMAGE_PUBLIC_URL: ${XMAGE_PUBLIC_URL:-https://${DOMAIN}}
       XMAGE_SERVER_NAME: ${XMAGE_SERVER_NAME:-}
-      XMAGE_SERVER_ADDRESS: ${XMAGE_SERVER_ADDRESS:-}
-      XMAGE_PORT: ${XMAGE_PORT:-}
-      # on: the Rust gateway in front of the bridge (17180); the web service's XMAGE_GATEWAY sends /ws to it
-      XMAGE_GATEWAY: ${XMAGE_GATEWAY:-off}
-      # rust: the Rust AI plays the AI's seat for XMAGE_RUST_AI_USERS (docs/rust/Ai.md); XMAGE_ENGINE=java turns it off
-      XMAGE_AI_BACKEND: ${XMAGE_AI_BACKEND:-java}
-      XMAGE_RUST_AI_USERS: ${XMAGE_RUST_AI_USERS:-}
       # who answers the Rust AI's decisions: playouts (default), mcts, quick or random (docs/rust/Ai.md)
       PLAYMAT_AI_POLICY: ${PLAYMAT_AI_POLICY:-playouts}
-      # the Rust engine hosts these users' qualifying AI duels, through the gateway (docs/rust/GameHost.md, step D)
-      XMAGE_RUST_HOST_USERS: ${XMAGE_RUST_HOST_USERS:-}
-      # on: players can turn the Rust engine on for themselves in Settings (docs/rust/GameHost.md)
-      XMAGE_RUST_OPT_IN: ${XMAGE_RUST_OPT_IN:-}
-      # how many hosted games' records the gateway keeps in saved/host-games (docs/rust/GameHost.md, "Game records")
+      PLAYMAT_AI_MAX_THINK_MS: ${PLAYMAT_AI_MAX_THINK_MS:-}
+      XMAGE_RUST_HOST_ALLOW_UNVERIFIED: ${XMAGE_RUST_HOST_ALLOW_UNVERIFIED:-}
+      # how many hosted games' records the gateway keeps in saved/host-games (docs/rust/GameHost.md)
       XMAGE_RUST_HOST_RECORDS_KEEP: ${XMAGE_RUST_HOST_RECORDS_KEEP:-500}
-      # where the gateway keeps its shadow and hosted-game counters across deploys (default saved/gateway-totals.json)
-      XMAGE_GATEWAY_TOTALS: ${XMAGE_GATEWAY_TOTALS:-}
-      XMAGE_ENGINE: ${XMAGE_ENGINE:-}
-      # where the gateway sends each group of calls: java (default), shadow or rust (ops/web/README.md "Rust gateway")
-      XMAGE_GATEWAY_JAVA_URL: ${XMAGE_GATEWAY_JAVA_URL:-}
+      # where the gateway keeps its shadow and hosted-game counters across deploys
+      XMAGE_GATEWAY_TOTALS: ${XMAGE_GATEWAY_TOTALS:-/opt/xmage/saved/gateway-totals.json}
       XMAGE_PLATFORM_DB_DIR: ${XMAGE_PLATFORM_DB_DIR:-/opt/xmage/db}
       XMAGE_REPLAYS_DIR: ${XMAGE_REPLAYS_DIR:-/opt/xmage/saved/replays}
-      XMAGE_ROUTES_FILE: ${XMAGE_ROUTES_FILE:-}
-      XMAGE_ROUTE_DEFAULT: ${XMAGE_ROUTE_DEFAULT:-}
-      XMAGE_ROUTE_CATALOG: ${XMAGE_ROUTE_CATALOG:-}
-      XMAGE_ROUTE_ACCOUNT: ${XMAGE_ROUTE_ACCOUNT:-}
-      XMAGE_ROUTE_MYACCOUNT: ${XMAGE_ROUTE_MYACCOUNT:-}
-      XMAGE_ROUTE_DECKIMPORT: ${XMAGE_ROUTE_DECKIMPORT:-}
-      XMAGE_ROUTE_ACCESS: ${XMAGE_ROUTE_ACCESS:-}
-      XMAGE_ROUTE_STAFF: ${XMAGE_ROUTE_STAFF:-}
-      XMAGE_ROUTE_ADMIN: ${XMAGE_ROUTE_ADMIN:-}
-      XMAGE_ROUTE_ACCOUNTS: ${XMAGE_ROUTE_ACCOUNTS:-}
-      XMAGE_ROUTE_SETTINGS: ${XMAGE_ROUTE_SETTINGS:-}
-      XMAGE_ROUTE_SUPPORT: ${XMAGE_ROUTE_SUPPORT:-}
-      XMAGE_ROUTE_SESSION: ${XMAGE_ROUTE_SESSION:-}
-      XMAGE_ROUTE_LOBBY: ${XMAGE_ROUTE_LOBBY:-}
-      XMAGE_ROUTE_GAME: ${XMAGE_ROUTE_GAME:-}
-      XMAGE_ROUTE_EVENT: ${XMAGE_ROUTE_EVENT:-}
-      XMAGE_ROUTE_SOLO: ${XMAGE_ROUTE_SOLO:-}
-      XMAGE_ROUTE_HOME: ${XMAGE_ROUTE_HOME:-}
-      XMAGE_ROUTE_LEAGUE: ${XMAGE_ROUTE_LEAGUE:-}
-      XMAGE_ROUTE_LADDER: ${XMAGE_ROUTE_LADDER:-}
-      XMAGE_ROUTE_CAREER: ${XMAGE_ROUTE_CAREER:-}
-      XMAGE_ROUTE_CAREERPROGRESS: ${XMAGE_ROUTE_CAREERPROGRESS:-}
-      XMAGE_ROUTE_CAREERMODES: ${XMAGE_ROUTE_CAREERMODES:-}
-      # who pays finished games in the Career: java, shadow or rust (docs/rust/Payouts.md); set by name only
-      XMAGE_ROUTE_CAREERPAYOUTS: ${XMAGE_ROUTE_CAREERPAYOUTS:-}
-      XMAGE_ACCOUNTS_DB: ${XMAGE_ACCOUNTS_DB:-}
-      XMAGE_SHADOW_USERS: ${XMAGE_SHADOW_USERS:-}
-      XMAGE_MONTE_CARLO: ${XMAGE_MONTE_CARLO:-}
-      XMAGE_AI_THREADS: ${XMAGE_AI_THREADS:-}
-      XMAGE_AI_NODE_SCALE: ${XMAGE_AI_NODE_SCALE:-}
-      XMAGE_DB_CACHE: ${XMAGE_DB_CACHE:-}
-      XMAGE_SECONDARY_PORT: ${XMAGE_SECONDARY_PORT:-}
-      XMAGE_MAX_GAME_THREADS: ${XMAGE_MAX_GAME_THREADS:-}
-      XMAGE_MAX_AI_OPPONENTS: ${XMAGE_MAX_AI_OPPONENTS:-}
-      XMAGE_MAX_SECONDS_IDLE: ${XMAGE_MAX_SECONDS_IDLE:-}
-      XMAGE_MAX_POOL_SIZE: ${XMAGE_MAX_POOL_SIZE:-}
-      XMAGE_AUTH: ${XMAGE_AUTH:-}
-      XMAGE_SAVE_GAMES: ${XMAGE_SAVE_GAMES:-}
-      XMAGE_REPLAYS: ${XMAGE_REPLAYS:-}
-      XMAGE_REPLAY_DAYS: ${XMAGE_REPLAY_DAYS:-}
-      XMAGE_REPLAY_MAX: ${XMAGE_REPLAY_MAX:-}
-      XMAGE_DISK_MIN_FREE_MB: ${XMAGE_DISK_MIN_FREE_MB:-}
+      XMAGE_AUTH: ${XMAGE_AUTH:-false}
+      XMAGE_REPLAYS: ${XMAGE_REPLAYS:-true}
+      XMAGE_REPLAY_DAYS: ${XMAGE_REPLAY_DAYS:-30}
+      XMAGE_REPLAY_MAX: ${XMAGE_REPLAY_MAX:-300}
+      XMAGE_DISK_MIN_FREE_MB: ${XMAGE_DISK_MIN_FREE_MB:-3072}
       XMAGE_MAILGUN_API_KEY: ${XMAGE_MAILGUN_API_KEY:-}
       XMAGE_MAILGUN_DOMAIN: ${XMAGE_MAILGUN_DOMAIN:-}
+      XMAGE_MAILGUN_BASE_URL: ${XMAGE_MAILGUN_BASE_URL:-}
       XMAGE_MAIL_SMTP_HOST: ${XMAGE_MAIL_SMTP_HOST:-}
       XMAGE_MAIL_SMTP_PORT: ${XMAGE_MAIL_SMTP_PORT:-}
       XMAGE_MAIL_USER: ${XMAGE_MAIL_USER:-}
       XMAGE_MAIL_PASSWORD: ${XMAGE_MAIL_PASSWORD:-}
       XMAGE_MAIL_FROM: ${XMAGE_MAIL_FROM:-}
       XMAGE_MAIL_SMTP_STARTTLS: ${XMAGE_MAIL_SMTP_STARTTLS:-}
-      XMAGE_MAILGUN_BASE_URL: ${XMAGE_MAILGUN_BASE_URL:-}
       XMAGE_TURNSTILE_SITE_KEY: ${XMAGE_TURNSTILE_SITE_KEY:-}
       XMAGE_TURNSTILE_SECRET: ${XMAGE_TURNSTILE_SECRET:-}
       XMAGE_CONTACT_EMAIL: ${XMAGE_CONTACT_EMAIL:-}
       XMAGE_UPDATE_CHECK: ${XMAGE_UPDATE_CHECK:-}
-      # support for the server: Ko-fi's verification token, the GitHub Sponsors webhook secret, and the port Caddy
-      # forwards /hooks and /public to (on the compose network only: nothing publishes it)
       XMAGE_KOFI_TOKEN: ${XMAGE_KOFI_TOKEN:-}
       XMAGE_GITHUB_SPONSORS_SECRET: ${XMAGE_GITHUB_SPONSORS_SECRET:-}
-      XMAGE_HOOKS_PORT: ${XMAGE_HOOKS_PORT:-}
       # Mana@Home cosmetics credit redemption bridge (docs/swarm/S6.md)
       SWARM_BRIDGE_SECRET: ${SWARM_BRIDGE_SECRET:-}
       MANA_COORDINATOR_URL: ${MANA_COORDINATOR_URL:-}
     volumes:
-      - xmage-db:/opt/xmage/db         # user data only (accounts, stats, table records, feedback, support ledger)
-      - xmage-cards:/opt/xmage/cards-db # card database cache, rebuilt when the image changes
+      - xmage-db:/opt/xmage/db
+      - xmage-cards:/opt/xmage/cards-db
       - xmage-logs:/opt/xmage/logs
       - xmage-saved:/opt/xmage/saved
-      - xmage-updates:/opt/xmage/updates # requests to the updater and its answers (UpdateRunner.java)
-      - xmage-selfplay:/opt/xmage/selfplay # the self-play worker's state and the console's settings for it (SelfPlayStatus.java)
+      - xmage-updates:/opt/xmage/updates
+      - xmage-selfplay:/opt/xmage/selfplay
     networks:
       - xmage
-    # the bridge port opens only after the card database is loaded; the first start builds it (minutes)
     healthcheck:
-      # /healthz answers on the loopback address only; try the Rust gateway (17180) first, then Java (17173)
-      test: ["CMD", "bash", "-c", "probe() { exec 3<>/dev/tcp/127.0.0.1/\"$1\" && printf 'GET /healthz HTTP/1.0\\r\\n\\r\\n' >&3 && head -n1 <&3 | grep -q ' 200 '; }; probe 17180 || probe 17173"]
+      test: ["CMD", "playmat-gateway", "health"]
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 15m
+      start_period: 30s
     restart: unless-stopped
     # no published ports: only the proxy reaches the server
 
@@ -173,8 +116,6 @@ services:
       # same Docker network (docker-compose.proxy.yml). external-host: plain HTTP on HTTP_PORT behind a proxy on another
       # host (docker-compose.external-host.yml). See README "Behind your own reverse proxy".
       TLS_MODE: ${TLS_MODE:-https}
-      # on: /ws goes to the Rust gateway (falls back to the bridge while it doesn't answer)
-      XMAGE_GATEWAY: ${XMAGE_GATEWAY:-off}
       # optional: the host's LAN address, served too (with its own certificate) for devices that can't resolve DOMAIN
       LAN_IP: ${LAN_IP:-}
       TLS_DEFAULT_SNI: ${LAN_IP:-${DOMAIN}}
@@ -213,11 +154,9 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-      start_period: 20s
+      start_period: 10s
     depends_on:
       xmage:
-        condition: service_healthy
-      imgcache:
         condition: service_healthy
     restart: unless-stopped
 
@@ -225,7 +164,6 @@ services:
   imgcache:
     image: nginx:1.30.5-alpine
     environment:
-      IMGCACHE_IMAGES_MAX_SIZE: ${IMGCACHE_IMAGES_MAX_SIZE:-20g}
       IMGCACHE_API_MAX_SIZE: ${IMGCACHE_API_MAX_SIZE:-1g}
       IMGCACHE_API_RATE: ${IMGCACHE_API_RATE:-10r/s}
       IMGCACHE_API_BURST: ${IMGCACHE_API_BURST:-20}
@@ -242,7 +180,7 @@ services:
     networks:
       - xmage
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 30s
       timeout: 5s
       retries: 3
@@ -250,6 +188,7 @@ services:
     restart: unless-stopped
     # no published ports: only the proxy reaches it
 
+  # Nightly online backups of the SQLite databases (pure SQLite, no H2).
   backup:
     image: *server-image
     pull_policy: never # the xmage service's image, built or pulled for it
@@ -260,11 +199,11 @@ services:
       BACKUP_AT: ${BACKUP_AT:-03:30}
       BACKUP_KEEP: ${BACKUP_KEEP:-14}
       BACKUP_MIN_FREE_MB: ${BACKUP_MIN_FREE_MB:-1024}
+      BACKUP_SERVER_PORT: 17180
       TZ: ${TZ:-UTC}
     volumes:
       - xmage-db:/opt/xmage/db
       - xmage-backups:/backups
-    # on the server's network so H2 can join the running database for a consistent online dump
     networks:
       - xmage
     depends_on:

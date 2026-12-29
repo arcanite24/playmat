@@ -13186,10 +13186,7 @@ impl CardDb {
     }
 
     pub fn get(&self, name: &str) -> Option<Arc<CardDef>> {
-        self.cards
-            .get(name)
-            .or_else(|| name.split_once(" // ").and_then(|(front, _)| self.cards.get(front)))
-            .cloned()
+        self.cards.get(name).or_else(|| name.split_once(" // ").and_then(|(front, _)| self.cards.get(front))).cloned()
     }
 
     pub fn len(&self) -> usize {

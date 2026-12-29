@@ -1725,17 +1725,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "playmat-desktop"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "axum",
- "tokio",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "playmat-engine"
 version = "0.1.0"
 dependencies = [

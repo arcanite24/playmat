@@ -6,7 +6,7 @@ name: Images
 #   ghcr.io/arcanite24/playmat-server   Dockerfile.server.prebuilt (pure-Rust gateway + catalog.sqlite v5)
 #   ghcr.io/arcanite24/playmat-web      Dockerfile.web.prebuilt (alpine:3.21 + cached xcaddy + Vite dist + wasm-opt AI)
 #   ghcr.io/arcanite24/playmat-updater  Dockerfile.updater (the admin console's Update button, compose profile updater)
-#   ghcr.io/arcanite24/playmat          Dockerfile.allinone.rust (single-container pure-Rust server + web)
+#   ghcr.io/arcanite24/playmat          Dockerfile.allinone (single-container pure-Rust server + web)
 # Tags: sha-<7> always; master for master's latest commit (Multivac follows it, ops/web/pull-images.ps1); for a
 # release, its tag (vX.Y.Z) and latest (not for a pre-release such as v1.2.0-rc.1).
 # deploy.yml calls this for a published release before it deploys. Each architecture is pushed by digest, then one
@@ -29,9 +29,9 @@ on:
       - "ops/web/Caddyfile"
       - "ops/web/Caddyfile.allinone"
       - "ops/web/*.caddy"
-      - "ops/web/server-entrypoint.rust.sh"
+      - "ops/web/server-entrypoint.sh"
       - "ops/web/allinone-entrypoint.sh"
-      - "ops/web/backup.rust.sh"
+      - "ops/web/backup.sh"
       - "ops/web/updater/**"
       # the server image carries the compose kit the deploy runs (ops/web/deploy)
       - "ops/web/docker-compose.yml"
@@ -177,9 +177,9 @@ jobs:
               sys.exit(0)
 
           server_re = re.compile(
-              r"^(rust/(?!rl/|tools/|crates/(playmat-swarm|playmat-swarm-proto|playmat-worker|playmat-worker-wasm|playmat-browser-ai-wasm|playmat-desktop)/)"
+              r"^(rust/(?!rl/|tools/|crates/(playmat-swarm|playmat-swarm-proto|playmat-worker|playmat-worker-wasm|playmat-browser-ai-wasm)/)"
               r"|data/"
-              r"|ops/web/(Dockerfile\.server|server-entrypoint\.rust\.sh|backup\.rust\.sh|docker-compose|imgcache\.conf\.template)"
+              r"|ops/web/(Dockerfile\.server|server-entrypoint\.sh|backup\.sh|docker-compose|imgcache\.conf\.template)"
               r"|\.github/workflows/images\.yml)"
           )
           web_re = re.compile(
@@ -547,12 +547,12 @@ jobs:
           date -u +%Y%m%dT%H%M%S%N > build-ctx/.build-id
           printf '%s\n' "$SHA" > build-ctx/.commit
           cp -r data/career data/formats data/boosters data/cubes data/ladder data/league build-ctx/data/
-          cp ops/web/server-entrypoint.rust.sh ops/web/backup.rust.sh \
+          cp ops/web/server-entrypoint.sh ops/web/backup.sh \
             ops/web/docker-compose.yml ops/web/docker-compose.proxy.yml \
             ops/web/docker-compose.external-host.yml ops/web/imgcache.conf.template \
             build-ctx/ops/web/
-          sed -i 's/\r$//' build-ctx/ops/web/server-entrypoint.rust.sh build-ctx/ops/web/backup.rust.sh
-          chmod 755 build-ctx/playmat-gateway build-ctx/ops/web/server-entrypoint.rust.sh build-ctx/ops/web/backup.rust.sh
+          sed -i 's/\r$//' build-ctx/ops/web/server-entrypoint.sh build-ctx/ops/web/backup.sh
+          chmod 755 build-ctx/playmat-gateway build-ctx/ops/web/server-entrypoint.sh build-ctx/ops/web/backup.sh
       - id: args
         name: Build arguments
         env:
@@ -876,7 +876,7 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: build-ctx
-          file: ops/web/Dockerfile.allinone.rust
+          file: ops/web/Dockerfile.allinone
           platforms: linux/amd64,linux/arm64
           push: true
           provenance: false

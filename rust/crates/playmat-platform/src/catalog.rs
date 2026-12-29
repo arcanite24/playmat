@@ -640,15 +640,10 @@ impl Catalog {
                     let set = entry.set_code.as_deref().unwrap_or("");
                     let number = entry.number.as_deref().unwrap_or("");
                     if !set.is_empty() && !number.is_empty() {
-                        let fallback_idx = entry
-                            .name
-                            .as_deref()
-                            .map(str::trim)
-                            .filter(|n| !n.is_empty())
-                            .map(|n| {
-                                names.push(lower(n));
-                                names.len() - 1
-                            });
+                        let fallback_idx = entry.name.as_deref().map(str::trim).filter(|n| !n.is_empty()).map(|n| {
+                            names.push(lower(n));
+                            names.len() - 1
+                        });
                         let label = entry
                             .name
                             .as_deref()
@@ -680,7 +675,8 @@ impl Catalog {
         for (sideboard, at, fallback_idx, label) in &wanted {
             let id = if *at < 0 {
                 exact.get(&keys[(-at - 1) as usize]).copied().or_else(|| {
-                    fallback_idx.and_then(|fi| preferred.get(&names[fi]).and_then(|found| found.first()).map(|(id, _)| *id))
+                    fallback_idx
+                        .and_then(|fi| preferred.get(&names[fi]).and_then(|found| found.first()).map(|(id, _)| *id))
                 })
             } else {
                 preferred.get(&names[(*at - 1) as usize]).and_then(|found| found.first()).map(|(id, _)| *id)

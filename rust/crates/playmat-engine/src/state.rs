@@ -8407,7 +8407,8 @@ impl Game {
         if o.zone != Zone::Battlefield {
             return out;
         }
-        for g in self.grants.iter().chain(self.grants_eoc.iter()).chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
+        for g in
+            self.grants.iter().chain(self.grants_eoc.iter()).chain(self.grants_until_next_eot.iter().map(|(_, _, g)| g))
         {
             if g.target == id && g.zcc == o.zcc {
                 if let AbilityDef::LandwalkAbility { filter, .. } = &g.ability {

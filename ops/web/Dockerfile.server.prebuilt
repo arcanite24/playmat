@@ -10,8 +10,8 @@ RUN apt-get update \
 
 WORKDIR /opt/xmage
 COPY --chown=xmage:xmage playmat-gateway /usr/local/bin/playmat-gateway
-COPY --chown=xmage:xmage ops/web/server-entrypoint.rust.sh /usr/local/bin/xmage-server
-COPY --chown=xmage:xmage ops/web/backup.rust.sh /usr/local/bin/xmage-backup
+COPY --chown=xmage:xmage ops/web/server-entrypoint.sh /usr/local/bin/xmage-server
+COPY --chown=xmage:xmage ops/web/backup.sh /usr/local/bin/xmage-backup
 COPY --chown=xmage:xmage cards-prebuilt /opt/xmage/cards-prebuilt
 COPY --chown=xmage:xmage .build-id /opt/xmage/.build-id
 COPY --chown=xmage:xmage .commit /opt/xmage/.commit

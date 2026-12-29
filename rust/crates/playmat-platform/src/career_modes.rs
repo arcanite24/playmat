@@ -1258,30 +1258,29 @@ impl CareerModesManager {
     /// corresponding `career_decks` row exists (e.g. players who started before `careerStart` mirrored starters).
     async fn ensure_starter_deck_row(&self, user: &str) {
         let key = user_key(user);
-        let Some(starter_id) =
-            sqlx::query_scalar::<_, String>("SELECT `starter` FROM `profile` WHERE `user` = ?")
-                .bind(&key)
-                .fetch_optional(&self.pool)
-                .await
-                .ok()
-                .flatten()
-                .filter(|s| !s.trim().is_empty())
+        let Some(starter_id) = sqlx::query_scalar::<_, String>("SELECT `starter` FROM `profile` WHERE `user` = ?")
+            .bind(&key)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten()
+            .filter(|s| !s.trim().is_empty())
         else {
             return;
         };
         let source = format!("starter:{starter_id}");
-        let existing: i64 =
-            sqlx::query_scalar("SELECT COUNT(*) FROM `career_decks` WHERE `user` = ? AND `source` = ?")
-                .bind(&key)
-                .bind(&source)
-                .fetch_one(&self.pool)
-                .await
-                .unwrap_or(0);
+        let existing: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM `career_decks` WHERE `user` = ? AND `source` = ?")
+            .bind(&key)
+            .bind(&source)
+            .fetch_one(&self.pool)
+            .await
+            .unwrap_or(0);
         if existing > 0 {
             return;
         }
         let data = self.content();
-        let Some(starter) = data.starters.iter().find(|s| s.get("id").and_then(Value::as_str) == Some(starter_id.as_str()))
+        let Some(starter) =
+            data.starters.iter().find(|s| s.get("id").and_then(Value::as_str) == Some(starter_id.as_str()))
         else {
             return;
         };
@@ -1309,14 +1308,9 @@ impl CareerModesManager {
         if matching_count > 0 {
             return;
         }
-        let deck_file = starter
-            .get("deck")
-            .or_else(|| starter.get("file"))
-            .and_then(Value::as_str)
-            .unwrap_or("");
-        let Some(mut deck) = data
-            .resolve_deck(&format!("starters/{deck_file}"))
-            .or_else(|| data.resolve_deck(deck_file))
+        let deck_file = starter.get("deck").or_else(|| starter.get("file")).and_then(Value::as_str).unwrap_or("");
+        let Some(mut deck) =
+            data.resolve_deck(&format!("starters/{deck_file}")).or_else(|| data.resolve_deck(deck_file))
         else {
             return;
         };
@@ -3864,12 +3858,8 @@ impl CareerModesManager {
             "SELECT `deck` FROM `career_decks` WHERE `user` = ? AND LOWER(`format`) NOT LIKE '%commander%' \
              ORDER BY `active` DESC, `updated` DESC LIMIT 1"
         };
-        let row: Option<String> = sqlx::query_scalar(fmt_sql)
-            .bind(&key)
-            .fetch_optional(&self.pool)
-            .await
-            .ok()
-            .flatten();
+        let row: Option<String> =
+            sqlx::query_scalar(fmt_sql).bind(&key).fetch_optional(&self.pool).await.ok().flatten();
         if let Some(raw) = row {
             if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {
                 if deck_has_cards(&parsed) {
@@ -6661,7 +6651,10 @@ mod tests {
         };
         let arr = decks.as_array().unwrap();
         assert_eq!(arr.len(), 2, "both 60-card starter and commander precon must exist: {arr:?}");
-        assert!(arr.iter().any(|d| d["source"] == json!(format!("starter:{starter_id}")) && d["active"] == json!(true)));
-        assert!(arr.iter().any(|d| d["source"] == json!(format!("starter:{precon_id}")) && d["format"] == json!("Variant Magic - Commander")));
+        assert!(arr
+            .iter()
+            .any(|d| d["source"] == json!(format!("starter:{starter_id}")) && d["active"] == json!(true)));
+        assert!(arr.iter().any(|d| d["source"] == json!(format!("starter:{precon_id}"))
+            && d["format"] == json!("Variant Magic - Commander")));
     }
 }
