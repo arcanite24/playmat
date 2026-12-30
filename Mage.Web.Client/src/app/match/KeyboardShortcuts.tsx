@@ -43,6 +43,7 @@ export function KeyboardShortcuts({ open, onOpenChange }: { open: boolean; onOpe
     },
     { keys: '↑ ↓ ← → / 1–9 / 0', label: 'match.shortcuts.choices' },
     { keys: withPad(formatActionKeyboard(binds.cancel), binds.cancel.gamepad, unbound), label: 'match.shortcuts.cancel' },
+    { keys: 'Esc', label: 'match.shortcuts.menu' },
     { keys: withPad(formatActionKeyboard(binds.undo), binds.undo.gamepad, unbound), label: 'match.shortcuts.undo' },
     { keys: withPad(formatActionKeyboard(binds.fullControl), binds.fullControl.gamepad, unbound), label: 'match.shortcuts.control' },
     { keys: withPad(formatActionKeyboard(binds.passTurn), binds.passTurn.gamepad, unbound), label: 'match.shortcuts.passTurn' },

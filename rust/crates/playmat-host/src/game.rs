@@ -3896,6 +3896,10 @@ impl Decider for HostDecider<'_> {
                     if let Answer::Obj(o) | Answer::Ability(o, _) = &a {
                         h.seats[me].just_played = Some((*o, game.stack.len()));
                     }
+                    if matches!(a, Answer::Bool(false)) && !h.seats[me].passing.holding {
+                        let p = &mut h.seats[me];
+                        p.passing.arm_same_effect_run(game, &p.settings);
+                    }
                     // a permanent clicked for its mana: undoable until the player does anything else
                     let mana = matches!(a, Answer::Obj(o) if !playable.contains(&o) && game.battlefield.contains(&o));
                     let p = &mut h.seats[me];

@@ -2,11 +2,11 @@
 .quests {
   display: grid;
   gap: 10px;
-  max-width: 300px;
-  padding: 8px 14px 10px;
+  padding: 4px 2px 6px;
 }
 
 .heading {
+  margin: 0;
   color: var(--ink-dim);
   font-size: var(--text-xs);
   font-weight: 600;
@@ -61,7 +61,8 @@
 }
 
 .separator {
-  height: 1.5px;
-  margin: 2px 6px 6px;
+  border: 0;
+  height: 1px;
+  margin: 4px 0;
   background: var(--ink-faint);
 }

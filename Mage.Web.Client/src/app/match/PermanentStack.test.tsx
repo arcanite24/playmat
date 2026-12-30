@@ -71,3 +71,61 @@ it('drops the block line when its card leaves mid-drag or loses the pointer', ()
   expect(useMatchUi.getState().blockDrag).toBeNull();
   second.unmount();
 });
+
+it('renders Arena-style computed P/T plaques without a minus-damage suffix', () => {
+  const damaged: PermanentView = {
+    id: 'courser',
+    name: 'Centaur Courser',
+    cardTypes: ['CREATURE'],
+    power: '3',
+    toughness: '3',
+    damage: 1,
+    original: { power: '3', toughness: '3' },
+  };
+  const buffedDamaged: PermanentView = {
+    id: 'buffed',
+    name: 'Centaur Courser',
+    cardTypes: ['CREATURE'],
+    power: '5',
+    toughness: '5',
+    damage: 1,
+    original: { power: '3', toughness: '3' },
+  };
+  const debuffed: PermanentView = {
+    id: 'bear',
+    name: 'Grizzly Bears',
+    cardTypes: ['CREATURE'],
+    power: '1',
+    toughness: '1',
+    originalPower: { cardValue: '2', baseValue: 2 },
+    originalToughness: { cardValue: '2', baseValue: 2 },
+  };
+  const makeGroup = (p: PermanentView): PermanentGroup => ({ key: p.id!, lead: p, members: [p], attachments: [] });
+  const { container } = render(
+    <>
+      {[damaged, buffedDamaged, debuffed].map((perm) => (
+        <PermanentStack
+          key={perm.id}
+          group={makeGroup(perm)}
+          width={120}
+          sleeve="default"
+          clickable={new Set()}
+          selected={new Set()}
+          attacking={new Set()}
+          blocking={new Set()}
+          forward={1}
+          onClick={() => undefined}
+        />
+      ))}
+    </>,
+  );
+  const plaques = [...container.querySelectorAll<HTMLElement>('[data-pt-plaque]')];
+  expect(plaques.map((el) => el.textContent)).toEqual(['3/2', '5/4', '1/1']);
+  expect(plaques[0].getAttribute('title')).toBe('Printed 3/3, 1 damage');
+  expect(plaques[1].getAttribute('title')).toBe('Printed 3/3, 1 damage');
+  expect(plaques[2].getAttribute('title')).toBe('Printed 2/2');
+  expect(container.textContent).not.toContain('−1');
+
+  const cards = [...container.querySelectorAll<HTMLElement>('[data-object-id]')];
+  expect(cards[0].getAttribute('aria-label')).toContain('3/2 (printed 3/3, 1 damage)');
+});

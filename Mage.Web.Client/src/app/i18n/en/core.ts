@@ -13,6 +13,7 @@ export default {
   'shell.nav.train': 'Train',
   'shell.nav.history': 'History',
   'shell.nav.career': 'Career',
+  'shell.nav.collection': 'Collection',
   'shell.reconnecting': 'Reconnecting…',
   'shell.offline': 'Offline',
   'shell.maintenance': 'Maintenance at {time}',

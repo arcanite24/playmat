@@ -927,6 +927,27 @@ fn card_view(game: &Game, id: ObjId, r: &str, game_object: bool, names: &[&str])
         if game_object && o.zone != Zone::Battlefield {
             land_frame(game, id, m);
             cda_power(game, id, m);
+            if matches!(o.zone, Zone::Hand | Zone::Command | Zone::Exile | Zone::Graveyard)
+                && !o.face_down
+                && !o.def.is(CardType::Land)
+                && !o.def.cost.unpayable
+                && !(o.def.cost.is_empty() && o.def.cost.text.is_empty())
+            {
+                let effective = crate::rules::modified_cost_of(game, o.controller, id, &o.def, o.def.cost.clone());
+                if !effective.same_cost(&o.def.cost) {
+                    let base_mv = o.def.cost.mana_value();
+                    let eff_mv = effective.mana_value();
+                    let change = if eff_mv < base_mv {
+                        "reduced"
+                    } else if eff_mv > base_mv {
+                        "increased"
+                    } else {
+                        "changed"
+                    };
+                    m.insert("modifiedManaCostStr".into(), json!(effective.to_symbols()));
+                    m.insert("costChange".into(), json!(change));
+                }
+            }
         }
         if game_object && o.zone == Zone::Battlefield {
             characteristics(game, id, m);
@@ -3120,5 +3141,88 @@ mod tests {
             .unwrap()
             .iter()
             .any(|x| x.as_str().is_some_and(|s| s.contains("becomes a 2/2 face-down creature"))));
+    }
+
+    #[test]
+    fn mana_cost_to_symbols_canonical_order() {
+        use crate::card::ManaCost;
+        let complex = ManaCost::parse("{X}{2}{C}{S}{2/R}{C/W}{G/W}{G/W/P}{W}{B/P}").unwrap();
+        assert_eq!(
+            complex.to_symbols(),
+            vec!["{X}", "{2}", "{C}", "{S}", "{2/R}", "{C/W}", "{G/W}", "{G/W/P}", "{W}", "{B/P}"]
+        );
+        let zero = ManaCost::parse("{0}").unwrap();
+        assert_eq!(zero.to_symbols(), vec!["{0}"]);
+        let unpayable = ManaCost { unpayable: true, ..ManaCost::default() };
+        assert!(unpayable.to_symbols().is_empty());
+        let mut copy = complex.clone();
+        copy.text = "different text".into();
+        assert!(complex.same_cost(&copy));
+        copy.generic += 1;
+        assert!(!complex.same_cost(&copy));
+    }
+
+    #[test]
+    fn modified_mana_cost_emitted_for_tax_and_reductions() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.commander_rules.enabled = true;
+
+        // Commander in command zone with 1 prior cast (+2 generic tax)
+        let cmdr_def = db.get("Grizzly Bears").unwrap().clone(); // {1}{G}
+        let cmdr = game.create_obj(cmdr_def, 0, crate::state::Zone::Command);
+        game.obj_mut(cmdr).is_commander = true;
+        game.player_mut(0).commander_casts.push((cmdr, 1));
+        std::sync::Arc::make_mut(&mut game.command).push(cmdr);
+        let cmdr_ref = "C0";
+
+        // Unmodified spell in hand should omit modifiedManaCostStr and costChange
+        let plain_def = db.get("Lightning Bolt").unwrap().clone(); // {R}
+        let plain = game.create_obj(plain_def, 0, crate::state::Zone::Hand);
+        game.player_mut(0).hand.push(plain);
+        let plain_ref = crate::replay::reference(&game, plain);
+
+        // Spell in hand with cost reduction via Ruby Medallion ({R} or {1}{R} -> cheaper)
+        let red_def = db.get("Hill Giant").unwrap().clone(); // {3}{R}
+        let red_spell = game.create_obj(red_def, 0, crate::state::Zone::Hand);
+        game.player_mut(0).hand.push(red_spell);
+        let red_ref = crate::replay::reference(&game, red_spell);
+        let medallion_def = db.get("Ruby Medallion").unwrap().clone();
+        let medallion = game.create_obj(medallion_def, 0, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(medallion);
+
+        // Spell in hand increased by Thalia, Guardian of Thraben
+        let inst_def = db.get("Opt").unwrap().clone(); // {U}
+        let inst = game.create_obj(inst_def, 0, crate::state::Zone::Hand);
+        game.player_mut(0).hand.push(inst);
+        let inst_ref = crate::replay::reference(&game, inst);
+        let thalia_def = db.get("Thalia, Guardian of Thraben").unwrap().clone();
+        let thalia = game.create_obj(thalia_def, 1, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(thalia);
+
+        let v = game_view(&game, 0, &["Alice", "Bob"]);
+        let cmdr_view = v["players"][0]["commandList"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|c| c["id"] == cmdr_ref)
+            .expect("commander in commandList");
+        assert_eq!(cmdr_view["modifiedManaCostStr"], json!(["{3}", "{G}"]));
+        assert_eq!(cmdr_view["costChange"], "increased");
+
+        // Ruby Medallion reduces Hill Giant {3}{R} by {1} -> {2}{R}
+        let red_view = &v["myHand"][&red_ref];
+        assert_eq!(red_view["modifiedManaCostStr"], json!(["{2}", "{R}"]));
+        assert_eq!(red_view["costChange"], "reduced");
+
+        // Thalia increases Opt {U} by {1} -> {1}{U}
+        let inst_view = &v["myHand"][&inst_ref];
+        assert_eq!(inst_view["modifiedManaCostStr"], json!(["{1}", "{U}"]));
+        assert_eq!(inst_view["costChange"], "increased");
+
+        // Thalia also increases Lightning Bolt {R} by {1} -> {1}{R} (and Ruby Medallion reduces it by {1} -> back to {R}!)
+        let plain_view = &v["myHand"][&plain_ref];
+        assert!(plain_view.get("modifiedManaCostStr").is_none());
+        assert!(plain_view.get("costChange").is_none());
     }
 }

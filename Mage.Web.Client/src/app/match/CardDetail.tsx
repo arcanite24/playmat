@@ -1,6 +1,7 @@
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { Check, Info, Layers, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { computedStats, effectiveManaCost, toStatOverlay, type StatTone } from '../../core/game/cardStats';
 import { isStackAbility } from '../../core/game/cards';
 import { keywordMarks } from '../../core/game/keywords';
 import { explainCard, LINE_KIND_HELP, LINE_KIND_LABEL, type LineKind, type Term } from '../../core/game/glossary';
@@ -9,6 +10,7 @@ import type { CardView, GameView, PermanentView } from '../../protocol/generated
 import { AbilityCard } from '../ui/AbilityCard';
 import { showsBackFace } from '../../core/images/imageLinks';
 import { CardFace } from '../ui/CardFace';
+import { CardOverlayBadges } from './CardOverlayBadges';
 import { useResolvedCardStyle } from '../ui/cardStyles';
 import { InteractiveCardStage } from '../ui/cardTreatments/InteractiveCardStage';
 import { FINISH_LABELS, TREATMENT_LABELS } from '../ui/cardTreatments/types';
@@ -78,15 +80,24 @@ function stateOf(card: PermanentView, view: GameView | null, attacking: Readonly
   const attachments = names(card.attachments);
   if (attachments.length > 0) notes.push(`With ${attachments.join(', ')} attached.`);
 
-  let stats: { label: string; value: string; base?: string } | null = null;
-  const printed = (value: string | undefined, original: CardView['originalPower']) => value
-    ?? original?.cardValue ?? (original?.baseValue !== undefined ? String(original.baseValue) : undefined);
-  if (creature && card.power !== undefined && card.toughness !== undefined) {
-    const value = `${card.power}/${card.toughness}`;
-    const power = printed(card.original?.power, card.originalPower);
-    const toughness = printed(card.original?.toughness, card.originalToughness);
-    const base = power !== undefined && toughness !== undefined ? `${power}/${toughness}` : undefined;
-    stats = { label: 'Power / Toughness', value, base: base && base !== value ? base : undefined };
+  let stats: { label: string; value: string; power?: string; toughness?: string; powerTone?: StatTone; toughnessTone?: StatTone; base?: string } | null = null;
+  if (creature) {
+    const computed = computedStats(card);
+    if (computed) {
+      const value = `${computed.power}/${computed.effectiveToughness}`;
+      const base = computed.printedPower !== undefined && computed.printedToughness !== undefined
+        ? `${computed.printedPower}/${computed.printedToughness}`
+        : undefined;
+      stats = {
+        label: 'Power / Toughness',
+        value,
+        power: computed.power,
+        toughness: computed.effectiveToughness,
+        powerTone: computed.powerTone,
+        toughnessTone: computed.toughnessTone,
+        base: computed.modified && base ? base : undefined,
+      };
+    }
   } else if ((card.cardTypes ?? []).includes('PLANESWALKER') && card.loyalty) {
     stats = { label: 'Loyalty', value: card.loyalty, base: card.startingLoyalty && card.startingLoyalty !== card.loyalty ? card.startingLoyalty : undefined };
   } else if ((card.cardTypes ?? []).includes('BATTLE') && card.defense) {
@@ -233,6 +244,8 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
   const close = () => setTimeout(() => openDetail(null), 0);
   const ability = isStackAbility(live);
   const permanent = live as PermanentView;
+  const modCost = !ability ? effectiveManaCost(card) : null;
+  const statOverlay = !ability && (card.cardTypes ?? []).includes('CREATURE') ? toStatOverlay(computedStats(card as PermanentView)) : undefined;
   const { chips, notes, stats } = stateOf(permanent, view, attacking, blocking);
   const kinds = [...new Set(explanation.lines.map((line) => line.kind))]
     .filter((kind): kind is Exclude<LineKind, 'keyword' | 'spell' | 'static'> => !['keyword', 'spell', 'static'].includes(kind));
@@ -284,7 +297,7 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
                       exploded={exploded}
                     />
                   )
-                  : <CardFace card={card} face={backFace && !showsBackFace(live) ? 'back' : 'front'} size="large" priority="high" sleeve={sleeve} printed={asPrinted} />}
+                  : <CardFace card={card} face={backFace && !showsBackFace(live) ? 'back' : 'front'} size="large" priority="high" sleeve={sleeve} printed={asPrinted} overlay={modCost || statOverlay ? <CardOverlayBadges cost={modCost} stats={statOverlay} /> : undefined} />}
             </div>
             {showInteractiveShader && wornStyle && (
               <div className={styles.styleBadge}>
@@ -331,7 +344,20 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
             <header className={styles.head}>
               <div className={styles.titleRow}>
                 <RadixDialog.Title className={styles.name}>{name}</RadixDialog.Title>
-                {!ability && <ManaCost cost={card.manaCostLeftStr} size="lg" />}
+                {!ability && (modCost ? (
+                  <span className={styles.costGroup}>
+                    <span className={styles.costMod} data-cost={modCost.change}>
+                      <ManaCost cost={modCost.symbols} size="lg" />
+                    </span>
+                    {modCost.baseSymbols.length > 0 && (
+                      <span className={styles.costPrinted}>
+                        printed <ManaCost cost={modCost.baseSymbols} size="sm" />
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <ManaCost cost={card.manaCostLeftStr} size="lg" />
+                ))}
               </div>
               <p className={styles.type}>{ability ? (card.abilityType?.startsWith('TRIGGERED') ? 'Triggered ability' : 'Activated ability') : typeLine(card)}</p>
             </header>
@@ -341,7 +367,15 @@ export function CardDetail({ view, extra, sleeveOf, attacking, blocking }: {
                 {stats && (
                   <p className={styles.stats}>
                     <span className={styles.statsLabel}>{stats.label}</span>
-                    <span className={styles.statsValue}>{stats.value}</span>
+                    {stats.power !== undefined && stats.toughness !== undefined ? (
+                      <span className={styles.statsValue}>
+                        <span className={styles[`stat_${stats.powerTone ?? 'base'}`]}>{stats.power}</span>
+                        <span className={styles.statSep}>/</span>
+                        <span className={styles[`stat_${stats.toughnessTone ?? 'base'}`]}>{stats.toughness}</span>
+                      </span>
+                    ) : (
+                      <span className={styles.statsValue}>{stats.value}</span>
+                    )}
                     {stats.base && <span className={styles.statsBase}>printed {stats.base}</span>}
                   </p>
                 )}

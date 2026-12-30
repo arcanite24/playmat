@@ -139,6 +139,43 @@
   flex-wrap: wrap;
 }
 
+.costGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.costMod {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+
+.costMod[data-cost='reduced'] {
+  background: rgb(10 28 36 / 0.92);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--playable-rgb) / 0.88);
+}
+
+.costMod[data-cost='increased'] {
+  background: rgb(36 14 14 / 0.92);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--danger-rgb) / 0.88);
+}
+
+.costMod[data-cost='changed'] {
+  background: rgb(30 24 12 / 0.92);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--brass-rgb) / 0.88);
+}
+
+.costPrinted {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 16px;
+  color: var(--ink-dim);
+}
+
 .name {
   font-family: var(--font-print);
   font-size: 50px;
@@ -196,6 +233,23 @@
   font-variant-numeric: tabular-nums;
   line-height: 0.9;
   color: var(--ink-strong);
+}
+
+.stat_base {
+  color: var(--ink-strong);
+}
+
+.stat_up {
+  color: var(--playable-strong);
+}
+
+.stat_down {
+  color: var(--danger-text);
+}
+
+.statSep {
+  margin: 0 0.08em;
+  color: var(--ink-dim);
 }
 
 .statsBase {

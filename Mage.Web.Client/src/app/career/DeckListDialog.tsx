@@ -10,24 +10,23 @@ import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
 import { saveNamedCareerDeck, useCareerCollection, useCareerDecks } from './careerData';
 import { ownedByName, shortfalls } from './careerModel';
-import { mergeByName } from './careerModesModel';
+import { DeckInspectView } from './DeckInspectView';
 import styles from './CareerModes.module.css';
 
-function rows(cards: readonly DeckCardInfo[] | undefined) {
-  return mergeByName((cards ?? []).map((card) => ({ name: card.cardName, amount: card.amount }))).sort((a, b) => a.name.localeCompare(b.name));
-}
-
-function toDeckCardLists(name: string, cards: readonly DeckCardInfo[] | undefined, sideboard: readonly DeckCardInfo[] | undefined): DeckCardLists {
-  const map = (list: readonly DeckCardInfo[] | undefined) => (list ?? []).map((entry) => ({
+function toDeckEntries(cards: readonly DeckCardInfo[] | undefined) {
+  return (cards ?? []).map((entry) => ({
     cardName: entry.cardName ?? '',
     setCode: entry.setCode ?? '',
     cardNumber: entry.cardNumber ?? '',
     amount: entry.amount ?? 1,
   }));
-  return { name, cards: map(cards), sideboard: map(sideboard) };
 }
 
-/** The list of the deck a campaign duel hands you, to study before you sit down — or save to Career decks once owned. */
+function toDeckCardLists(name: string, cards: readonly DeckCardInfo[] | undefined, sideboard: readonly DeckCardInfo[] | undefined): DeckCardLists {
+  return { name, cards: toDeckEntries(cards), sideboard: toDeckEntries(sideboard) };
+}
+
+/** The list of the deck a campaign duel hands you, to study before you sit down or save to Career decks once owned. */
 export function DeckListDialog({ campaignId, chapterId, nodeId, name, onClose }: {
   campaignId: string;
   chapterId?: string;
@@ -41,11 +40,8 @@ export function DeckListDialog({ campaignId, chapterId, nodeId, name, onClose }:
   const savedDecks = useCareerDecks(true);
   const [saving, setSaving] = useState(false);
 
-  const main = rows(deck.data?.cards);
-  const side = rows(deck.data?.sideboard);
-  const count = main.reduce((sum, row) => sum + row.amount, 0);
-  // a Commander or Brawl deck keeps its commander in the sideboard
-  const commander = side.length > 0 && side.length <= 2 && (count === 99 || count === 98 || count === 59 || count === 58);
+  const main = useMemo(() => toDeckEntries(deck.data?.cards), [deck.data?.cards]);
+  const side = useMemo(() => toDeckEntries(deck.data?.sideboard), [deck.data?.sideboard]);
 
   const owned = useMemo(() => ownedByName(collection.data ?? []), [collection.data]);
   const asDeck = useMemo(() => (deck.data ? toDeckCardLists(name, deck.data.cards, deck.data.sideboard) : null), [deck.data, name]);
@@ -71,8 +67,7 @@ export function DeckListDialog({ campaignId, chapterId, nodeId, name, onClose }:
       open
       onOpenChange={(open) => !open && onClose()}
       title={name}
-      description={t('career.deckList.count', { count })}
-      width="md"
+      width="xl"
       footer={ownsAll ? (
         <>
           {alreadySaved && <span className={styles.small}><Check size={14} aria-hidden="true" /> {t('career.decks.alreadySaved')}</span>}
@@ -85,24 +80,7 @@ export function DeckListDialog({ campaignId, chapterId, nodeId, name, onClose }:
       {deck.isPending && <p className={styles.note}>{t('career.loading')}</p>}
       {deck.isError && <p className={styles.error} role="alert">{t('career.failed')}</p>}
       {deck.data && (
-        <div className={styles.deckDialog}>
-          {side.length > 0 && commander && (
-            <section>
-              <h4 className={styles.subhead}>{t('career.deckList.commander')}</h4>
-              <ul>{side.map((row) => <li key={row.name}>{row.name}</li>)}</ul>
-            </section>
-          )}
-          <section>
-            <h4 className={styles.subhead}>{t('career.deckList.main')}</h4>
-            <ul>{main.map((row) => <li key={row.name}><b>{row.amount}</b> {row.name}</li>)}</ul>
-          </section>
-          {side.length > 0 && !commander && (
-            <section>
-              <h4 className={styles.subhead}>{t('career.deckList.sideboard')}</h4>
-              <ul>{side.map((row) => <li key={row.name}><b>{row.amount}</b> {row.name}</li>)}</ul>
-            </section>
-          )}
-        </div>
+        <DeckInspectView deckName={name} main={main} sideboard={side} />
       )}
     </Dialog>
   );

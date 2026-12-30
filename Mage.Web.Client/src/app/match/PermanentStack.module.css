@@ -315,31 +315,44 @@
   bottom: 3%;
   display: inline-flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 1px;
   padding: 1px 7px;
   border-radius: 6px;
-  background: rgb(var(--mat-rgb) / 0.9);
+  background: rgb(var(--mat-rgb) / 0.92);
   box-shadow: 0 0 0 1px var(--ink-faint);
   font-family: var(--font-print);
   font-size: 17px;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
   color: var(--ink-strong);
   pointer-events: none;
   transform: scale(var(--badge, 1));
   transform-origin: bottom right;
 }
 
-.up {
-  color: var(--sage);
+.ptUp {
+  box-shadow: 0 0 0 1.25px rgb(var(--playable-rgb) / 0.72), 0 1px 4px rgb(var(--shade-rgb) / 0.45);
 }
 
-.down {
+.ptDown {
+  box-shadow: 0 0 0 1.25px rgb(var(--danger-rgb) / 0.78), 0 1px 4px rgb(var(--shade-rgb) / 0.45);
+}
+
+.stat_base {
+  color: var(--ink-strong);
+}
+
+.stat_up {
+  color: var(--playable-strong);
+}
+
+.stat_down {
   color: var(--danger-text);
 }
 
-.damage {
-  font-size: 21px;
-  color: var(--danger-text);
+.statSep {
+  margin: 0 0.5px;
+  color: var(--ink-dim);
 }
 
 .loyalty {

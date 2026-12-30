@@ -2,7 +2,7 @@ import { CalendarDays, Check, Coins, Download, KeyRound, Package, Sparkles, Trop
 import { useEffect, useMemo, useRef, type CSSProperties, type WheelEvent } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import type { CareerAchievement, CareerCosmetic, CareerLevelTrack, CareerPayout, CareerProfile } from '../../protocol/generated/views';
-import { MAT_CLOTHS, clothSwatch } from '../match/playmats';
+import { MAT_CLOTHS, clothSwatch, playmatFit } from '../match/playmats';
 import { formatNumber, registerMessages, useT, type MessageKey } from '../i18n';
 import messages from '../i18n/en/career';
 import { useSession } from '../stores/session';
@@ -223,7 +223,11 @@ function CosmeticPreview({ cosmetic, user }: { cosmetic: CareerCosmetic; user: s
       return <span className={progress.sleeve}><CardFace card={{ name: '' }} hidden sleeve={CAREER_SLEEVES[id]} size="normal" /></span>;
     case 'playmat': {
       const cloth = MAT_CLOTHS.find((item) => item.id === id);
-      return <span className={progress.cloth} style={cloth ? clothSwatch(cloth) : undefined}><Art kind="playmat" id={id} size={56} className={progress.clothPrint} /></span>;
+      return (
+        <span className={progress.cloth} style={cloth ? clothSwatch(cloth) : undefined}>
+          <Art kind="playmat" id={id} size={56} className={playmatFit(id) === 'emblem' ? progress.clothPrint : progress.clothScene} />
+        </span>
+      );
     }
     default:
       return <span className={progress.titleArt}><Art kind="reward" id="title" size={64} /><TitleText className={progress.plate} id={id} /></span>;

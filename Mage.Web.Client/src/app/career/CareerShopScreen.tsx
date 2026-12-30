@@ -4,7 +4,7 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import type { CareerCatalogItem, CareerShopSet, CareerStarter } from '../../protocol/generated/views';
 import { formatNumber, registerMessages, useI18n, useT, type MessageKey } from '../i18n';
 import messages from '../i18n/en/career';
-import { clothOf, clothSwatch } from '../match/playmats';
+import { clothOf, clothSwatch, playmatFit } from '../match/playmats';
 import { notify } from '../stores/toasts';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
@@ -603,12 +603,22 @@ function BoutiquePreview({ item, locale }: { item: CareerCatalogItem; locale: st
   switch (item.kind) {
     case 'playmat': {
       const cloth = clothOf(item.id);
+      const fit = playmatFit(item.id);
       return (
         <span
           className={shop.previewPlaymat}
           style={cloth ? clothSwatch(cloth) : { background: item.dye ?? '#2c4a3e' }}
           aria-hidden="true"
-        />
+        >
+          {item.id && (
+            <Art
+              kind="playmat"
+              id={item.id}
+              size={160}
+              className={fit === 'emblem' ? shop.previewPlaymatEmblem : shop.previewPlaymatScene}
+            />
+          )}
+        </span>
       );
     }
     case 'sleeve':

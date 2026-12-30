@@ -36,6 +36,67 @@ describe('player plate life', () => {
       vi.useRealTimers();
     }
   });
+
+  it('drops life step-by-step when lifeSteps are noted for multiple hits', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const props = { isMe: false, targetable: false, selected: false, deciding: false, onClick: () => undefined };
+      const { container, rerender } = render(<PlayerPlate {...props} player={{ playerId: 'bob', name: 'Bob', life: 20 }} />);
+      noteBeats(
+        { turn: 6 },
+        {
+          impact: 200,
+          land: 0,
+          settle: 800,
+          changes: new Map([['bob', 500]]),
+          lifeSteps: new Map([['bob', [{ at: 200, delta: -2 }, { at: 350, delta: -3 }, { at: 500, delta: -6 }]]]),
+        },
+      );
+      const life = () => container.querySelector('[aria-label^="Bob,"]')?.getAttribute('aria-label');
+      rerender(<PlayerPlate {...props} player={{ playerId: 'bob', name: 'Bob', life: 9 }} />);
+      await act(async () => vi.advanceTimersByTime(100));
+      expect(life()).toMatch(/^Bob, 20 life/);
+      await act(async () => vi.advanceTimersByTime(120));
+      expect(life()).toMatch(/^Bob, 18 life/);
+      await act(async () => vi.advanceTimersByTime(150));
+      expect(life()).toMatch(/^Bob, 15 life/);
+      await act(async () => vi.advanceTimersByTime(150));
+      expect(life()).toMatch(/^Bob, 9 life/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('waits to show OUT until after lethal damage finishes, while keeping concedes immediate', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      const props = { isMe: false, targetable: false, selected: false, deciding: false, onClick: () => undefined };
+      const { container, rerender } = render(<PlayerPlate {...props} player={{ playerId: 'bob', name: 'Bob', life: 5, hasLeft: false }} />);
+      // lethal damage hits at 400ms
+      noteBeats({ turn: 7 }, { impact: 400, land: 0, settle: 1700, changes: new Map([['bob', 400]]) });
+      rerender(<PlayerPlate {...props} player={{ playerId: 'bob', name: 'Bob', life: -4, hasLeft: true }} />);
+      await act(async () => vi.advanceTimersByTime(350));
+      expect(container.textContent).not.toMatch(/\bOut\b/);
+      expect(container.querySelector(`.${styles.left}`)).toBeNull();
+      // right after hit connects, life is still shown (counting down) before Out appears
+      await act(async () => vi.advanceTimersByTime(100));
+      expect(container.textContent).not.toMatch(/\bOut\b/);
+      // after hold finishes (400 + 140ms without motion / 520ms with motion), Out renders
+      await act(async () => vi.advanceTimersByTime(520));
+      expect(container.textContent).toContain('Out');
+      expect(container.querySelector(`.${styles.left}`)).not.toBeNull();
+
+      // concede (no pending beat): flips to Out immediately
+      const concede = render(<PlayerPlate {...props} player={{ playerId: 'carol', name: 'Carol', life: 20, hasLeft: false }} />);
+      noteBeats({ turn: 8 }, { impact: 0, land: 0, settle: 0 });
+      concede.rerender(<PlayerPlate {...props} player={{ playerId: 'carol', name: 'Carol', life: 20, hasLeft: true }} />);
+      await act(async () => vi.advanceTimersByTime(10));
+      expect(concede.container.textContent).toContain('Out');
+      expect(concede.container.querySelector(`.${styles.left}`)).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('player plate hud', () => {

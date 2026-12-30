@@ -1,6 +1,10 @@
 import type { CombatGroupView, GameView } from '../../protocol/generated/views';
 import { MAX_HOLD_MS, type Stage } from '../../core/game/pacing';
+import { stackEffectKey } from '../../core/game/stackBatch';
 import type { Primitive } from './cardVfx';
+import type { LifeStep } from './combatDamageLayout';
+
+export type { LifeStep };
 
 /**
  * The timeline of each game view the table draws, so everything that view changes happens in order. Vfx.tsx plays a
@@ -18,6 +22,10 @@ import type { Primitive } from './cardVfx';
 
 /** a plain bolt of noncombat damage flying to what it hits */
 export const BOLT_MS = 480;
+/** shortened bolt flight when fast-resolving a burst of identical stack effects */
+export const FAST_BOLT_MS = 110;
+/** shortened post-hit pause during a fast-resolve burst */
+export const FAST_AFTER_HIT_MS = 25;
 
 /** when each signature effect reaches what it hits (SignatureVfx.tsx); the rest hit as they start */
 const SIGNATURE_IMPACT: Partial<Record<Primitive, number>> = { lightning: 60, fire: 420, counter: 420, tendrils: 450, claws: 120 };
@@ -33,7 +41,7 @@ export function signatureImpact(fx: Primitive): number {
  * - a player brought to 0 or less: the lethal moment holds, so the result screen comes after it
  * Not blocking: cards flying between zones, damage numbers floating away, dissolves, rings, counters, beams.
  */
-export const BLOCKING = { afterHit: 220, afterSwing: 0, afterLethal: 950 } as const;
+export const BLOCKING = { afterHit: 220, afterSwing: 0, afterLethal: 1300 } as const;
 
 export interface ViewBeats {
   /** when the view's first hit lands (ms after it arrives) */
@@ -44,6 +52,8 @@ export interface ViewBeats {
   settle: number;
   /** when each player's or creature's change shows: hit, or healed by lifelink motes reaching them */
   changes?: ReadonlyMap<string, number>;
+  /** step-by-step timed life deltas for players hit or healed several times in one update */
+  lifeSteps?: ReadonlyMap<string, readonly LifeStep[]>;
 }
 
 interface Noted extends ViewBeats {
@@ -56,6 +66,8 @@ const beats = new WeakMap<GameView, Noted>();
 const waiting = new WeakMap<GameView, Set<() => void>>();
 /** when each object's latest change shows (performance.now() time), from the latest view noted */
 const changes = new Map<string, number>();
+/** timed life steps per player (performance.now() timestamps), from the latest view noted */
+const timedSteps = new Map<string, { at: number; delta: number }[]>();
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
@@ -65,6 +77,16 @@ export function noteBeats(view: GameView, value: ViewBeats) {
   // the changes already shown are forgotten
   for (const [id, when] of changes) if (when <= at) changes.delete(id);
   for (const [id, ms] of value.changes ?? []) changes.set(id, at + ms);
+  for (const [id, steps] of timedSteps) {
+    if (steps.length === 0 || steps[steps.length - 1].at <= at) timedSteps.delete(id);
+  }
+  for (const [id, steps] of value.lifeSteps ?? []) {
+    if (steps.length >= 2) {
+      timedSteps.set(id, steps.map((step) => ({ at: at + step.at, delta: step.delta })));
+    } else {
+      timedSteps.delete(id);
+    }
+  }
   const waiters = waiting.get(view);
   waiting.delete(view);
   waiters?.forEach((wake) => wake());
@@ -79,6 +101,14 @@ export function beatsOf(view: GameView | null | undefined): ViewBeats {
 export function changeIn(id: string | null | undefined): number {
   const at = id ? changes.get(id) : undefined;
   return at === undefined ? 0 : Math.max(0, at - now());
+}
+
+/** Remaining timed life steps for this player (empty when none are pending). */
+export function lifeStepsIn(id: string | null | undefined): readonly LifeStep[] {
+  const steps = id ? timedSteps.get(id) : undefined;
+  if (!steps || steps.length === 0) return [];
+  const current = now();
+  return steps.map((step) => ({ at: Math.max(0, step.at - current), delta: step.delta }));
 }
 
 /** Vfx notes a view within a frame or two of it being shown; a view it never notes (not drawn) doesn't wait long. */
@@ -127,16 +157,43 @@ export function isAiActionBeat(previous: GameView, next: GameView): boolean {
   return false;
 }
 
+function isRepeatedAiStackResolution(previous: GameView, next: GameView): boolean {
+  const aiIds = new Set(
+    (next.players ?? [])
+      .filter((player) => player.isHuman === false && player.playerId)
+      .map((player) => player.playerId!),
+  );
+  if (aiIds.size === 0) return false;
+  const prevStack = previous.stack ?? {};
+  const nextStack = next.stack ?? {};
+  const nextItems = Object.values(nextStack);
+  if (nextItems.length === 0) return false;
+  const nextKeys = new Set(nextItems.map(stackEffectKey));
+  for (const [id, item] of Object.entries(prevStack)) {
+    if (!(id in nextStack) && item.controllerId && aiIds.has(item.controllerId) && nextKeys.has(stackEffectKey(item))) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Creates a playback stage for the table (pacing.ts): each view waits for its noted blocking VFX, and when
  * `aiDelayMs > 0` holds AI spells, resolutions and combat declarations for at least `aiDelayMs`.
+ * With `fastResolveStack`, repeated resolutions of the same AI effect cap the delay to 120ms.
  */
-export function createTablePlayback(options: { aiDelayMs?: number } = {}): Stage {
+export function createTablePlayback(options: { aiDelayMs?: number; fastResolveStack?: boolean } = {}): Stage {
   const aiDelayMs = Math.max(0, options.aiDelayMs ?? 0);
+  const fastResolveStack = Boolean(options.fastResolveStack);
   let previous: GameView | null = null;
   const stage: Stage = {
     present(view, ready) {
-      const holdMs = aiDelayMs > 0 && previous && isAiActionBeat(previous, view) ? aiDelayMs : 0;
+      let holdMs = 0;
+      if (aiDelayMs > 0 && previous && isAiActionBeat(previous, view)) {
+        holdMs = fastResolveStack && isRepeatedAiStackResolution(previous, view)
+          ? Math.min(aiDelayMs, 120)
+          : aiDelayMs;
+      }
       previous = view;
       // a hidden page draws nothing (and its timers are throttled): it keeps up with the game
       if (typeof document !== 'undefined' && document.hidden) {

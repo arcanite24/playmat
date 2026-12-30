@@ -156,6 +156,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           </Row>
           <Row label={t('settings.emptyPool')} detail={t('settings.emptyPool.detail')}>{toggle('confirmEmptyManaPool')}</Row>
           <Row label={t('settings.orderTriggers')} detail={t('settings.orderTriggers.detail')}>{toggle('autoOrderTriggers')}</Row>
+          <Row label={t('settings.fastResolveStack')} detail={t('settings.fastResolveStack.detail')}>{toggle('fastResolveStack')}</Row>
           <Row label={t('settings.autoTarget')} detail={t('settings.autoTarget.detail')}>
             <Switch checked={settings.autoTargetLevel > 0} onChange={(value) => update({ autoTargetLevel: value ? 1 : 0 })} />
           </Row>

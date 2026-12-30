@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { CardView, GameView, PermanentView } from '../../protocol/generated/views';
+import { computedStats, effectiveManaCost, toStatOverlay } from '../../core/game/cardStats';
 import { isStackAbility } from '../../core/game/cards';
 import { explainCard } from '../../core/game/glossary';
 import { stripMarkup } from '../../core/game/prompt';
@@ -7,6 +8,8 @@ import { describeStackTargets } from '../../core/game/stackTargets';
 import { AbilityCard } from '../ui/AbilityCard';
 import { showsBackFace } from '../../core/images/imageLinks';
 import { CardFace } from '../ui/CardFace';
+import { ManaCost } from '../ui/ManaCost';
+import { CardOverlayBadges } from './CardOverlayBadges';
 import { warmCards } from '../ui/imageCache';
 import { useT } from '../i18n';
 import { useResolvedCardStyle } from '../ui/cardStyles';
@@ -84,6 +87,10 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
   if (!shown || touch || detailOpen || !element || !element.isConnected || !element.matches(':hover')) return null;
   const card = shown.card as PermanentView;
   const back = card.secondCardFace;
+  const ability = isStackAbility(shown.card);
+  const modCost = !ability ? effectiveManaCost(card) : null;
+  const creatureStats = !ability && (card.cardTypes ?? []).includes('CREATURE') ? computedStats(card) : null;
+  const statOverlay = toStatOverlay(creatureStats);
   const extra = details(card, view, attackTargets);
   const rules = styled ? (card.rules ?? []).map(stripMarkup).filter(Boolean) : [];
   const width = large ? LARGE_WIDTH : big ? BIG_WIDTH : ZOOM_WIDTH;
@@ -113,7 +120,7 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
           ? <AbilityCard ability={card} sleeve={shown.sleeve} style={{ width }} />
           : useHeroShader && resolvedStyle
             ? <InteractiveCardStage cardStyle={resolvedStyle} name={shown.card.displayName ?? shown.card.name ?? ''} mode="auto" style={{ width }} />
-            : <CardFace card={card} size="large" priority="high" sleeve={shown.sleeve} style={{ width }} />}
+            : <CardFace card={card} size="large" priority="high" sleeve={shown.sleeve} overlay={modCost || statOverlay ? <CardOverlayBadges cost={modCost} stats={statOverlay} /> : undefined} style={{ width }} />}
         {back && card.transformable && (
           <CardFace card={back} face={showsBackFace(card) ? 'front' : 'back'} size="normal" priority="high" sleeve={shown.sleeve} style={{ width: width * 0.62 }} />
         )}
@@ -123,8 +130,17 @@ export function CardZoom({ large = false, big = false, view, attackTargets }: {
           {rules.map((line) => <li key={line}><PromptText text={line} /></li>)}
         </ul>
       )}
-      {extra.length > 0 && (
+      {(modCost || extra.length > 0) && (
         <ul className={styles.details}>
+          {modCost && (
+            <li className={styles.costLine} data-cost={modCost.change}>
+              <span>Cost</span>
+              <span className={styles.costNow}><ManaCost cost={modCost.symbols} size="sm" /></span>
+              {modCost.baseSymbols.length > 0 && (
+                <span className={styles.costBase}>(printed <ManaCost cost={modCost.baseSymbols} size="sm" />)</span>
+              )}
+            </li>
+          )}
           {extra.map((line) => <li key={line}>{line}</li>)}
         </ul>
       )}
@@ -152,13 +168,19 @@ function details(card: PermanentView & CardView, view?: GameView | null, attackT
     const attacking = attackTargets?.get(card.id);
     if (attacking) lines.push(`Attacking ${attacking}`);
   }
-  if (card.power !== undefined && card.toughness !== undefined && (card.cardTypes ?? []).includes('CREATURE')) {
-    const base = card.original;
-    if (base && (base.power !== card.power || base.toughness !== card.toughness)) {
-      lines.push(`Now ${card.power}/${card.toughness} (printed ${base.power}/${base.toughness})`);
+  if ((card.cardTypes ?? []).includes('CREATURE')) {
+    const stats = computedStats(card);
+    if (stats && stats.modified) {
+      const notes: string[] = [];
+      if (stats.printedPower !== undefined && stats.printedToughness !== undefined) {
+        notes.push(`printed ${stats.printedPower}/${stats.printedToughness}`);
+      }
+      if (stats.damage > 0) notes.push(`${stats.damage} damage`);
+      lines.push(notes.length > 0
+        ? `Now ${stats.power}/${stats.effectiveToughness} (${notes.join(', ')})`
+        : `Now ${stats.power}/${stats.effectiveToughness}`);
     }
   }
-  if ((card.damage ?? 0) > 0) lines.push(`${card.damage} damage marked`);
   for (const counter of card.counters ?? []) {
     if ((counter.count ?? 0) > 0) lines.push(`${counter.count} × ${counter.name}`);
   }

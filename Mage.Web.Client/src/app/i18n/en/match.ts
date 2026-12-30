@@ -28,6 +28,7 @@ export default {
   'match.shortcuts.focus': "Move between cards, targets and controls; Enter activates.",
   'match.shortcuts.choices': "Choices open without a selection: arrows or Tab move focus; Enter chooses. Numbers choose directly.",
   'match.shortcuts.cancel': "Cancel or skip a choice when allowed.",
+  'match.shortcuts.menu': 'Open or close the match menu (when nothing is being cancelled).',
   'match.shortcuts.undo': "Undo mana taps at priority, when available.",
   'match.shortcuts.control': "Press and release together to toggle full control.",
   'match.shortcuts.passTurn': "Pass the turn (the » button): skip every stop until this turn ends. Press again to stop.",
@@ -92,6 +93,10 @@ export default {
   'match.plate.commanderHide': 'Click to hide commander damage',
   'match.menu.commanderDamageShow': 'Show commander damage',
   'match.menu.commanderDamageHide': 'Hide commander damage',
+  'match.menu.title': 'Match menu',
+  'match.menu.resume': 'Resume match',
+  'match.menu.soundOn': 'Sound: On',
+  'match.menu.soundOff': 'Sound: Off',
 
   // the zone viewer, and your library in it (names and counts only)
   'match.viewer.copies': { one: '{count} copy', other: '{count} copies' },

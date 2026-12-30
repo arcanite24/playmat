@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import type { LadderState } from '../../protocol/generated/views';
 import { toWire } from '../decks/deckModel';
@@ -45,11 +45,23 @@ function useSignedIn(): boolean {
 export type RankedQueue = 'open' | 'bo3' | 'pod' | 'league';
 
 export function useRankedState(format: string, enabled = true, queue: RankedQueue = 'open') {
-  return useQuery({ queryKey: KEY.state(format, queue), queryFn: () => api.ladderState(format, queue), enabled: useSignedIn() && enabled, staleTime: 0 });
+  return useQuery({
+    queryKey: KEY.state(format, queue),
+    queryFn: () => api.ladderState(format, queue),
+    enabled: useSignedIn() && enabled,
+    staleTime: 0,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useRankedOpponent(format: string, enabled = true, queue: RankedQueue = 'open') {
-  return useQuery({ queryKey: KEY.opponent(format, queue), queryFn: () => api.ladderOpponent(format, queue), enabled: useSignedIn() && enabled, staleTime: 0 });
+  return useQuery({
+    queryKey: KEY.opponent(format, queue),
+    queryFn: () => api.ladderOpponent(format, queue),
+    enabled: useSignedIn() && enabled,
+    staleTime: 0,
+    placeholderData: keepPreviousData,
+  });
 }
 
 export function useRankedGameDeck(gameId: string | null) {
@@ -67,6 +79,7 @@ export function useMythicStandings(format: string, queue: RankedQueue = 'open', 
     queryFn: () => api.ladderMythicStandings(format, queue, includeBots),
     enabled: useSignedIn() && enabled && format !== 'limited',
     staleTime: 30_000,
+    placeholderData: keepPreviousData,
   });
 }
 

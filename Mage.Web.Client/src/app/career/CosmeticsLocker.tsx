@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from
 import type { CareerAchievement, CareerCatalogItem, CareerLevelTrack, CareerPetProgress } from '../../protocol/generated/views';
 import { registerMessages, useI18n, useT, type MessageKey } from '../i18n';
 import messages from '../i18n/en/career';
-import { clothOf, clothSwatch } from '../match/playmats';
+import { clothOf, clothSwatch, playmatFit } from '../match/playmats';
 import { PETS } from '../pets/pets';
 import { useServerInfo } from '../queries';
 import { useSession } from '../stores/session';
@@ -151,6 +151,7 @@ function Mirror({ user, look, thanks }: { user: string; look: CareerLook; thanks
         {patron ? <small className={styles.patron}>{t('support.locker.patron')}</small> : look.title && <TitleText as="small" id={look.title} />}
       </span>
       <ShowcaseBadges badges={look.badges} />
+      <Link to="/collection" className={styles.tab} data-nav>{t('collection.browseFull')}</Link>
     </div>
   );
 }
@@ -377,7 +378,9 @@ function PlaymatShelf({ shelf, catalog }: ShelfProps) {
       <div className={styles.tiles} role="radiogroup" aria-label={t('career.look.playmats')}>
         {shelfOrder(shelf, catalogOf('playmat', catalog)).map((item) => (
           <Tile key={item.id} shelf={shelf} item={item} on={cloth === item.id} onPick={() => useSettings.getState().update({ matCloth: item.id! })}>
-            <span className={progress.cloth} style={clothSwatch(clothOf(item.id))}><Art kind="playmat" id={item.id!} size={56} className={progress.clothPrint} /></span>
+            <span className={progress.cloth} style={clothSwatch(clothOf(item.id))}>
+              <Art kind="playmat" id={item.id!} size={56} className={playmatFit(item.id) === 'emblem' ? progress.clothPrint : progress.clothScene} />
+            </span>
           </Tile>
         ))}
       </div>

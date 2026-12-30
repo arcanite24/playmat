@@ -328,3 +328,75 @@ test('with Confirm targets off, a tapped target is sent at once', () => {
   expect(sendPlayerUUID).toHaveBeenCalledWith('g-pick', 'bear');
   dispose();
 });
+
+test('Escape opens and closes the Arena-style pause menu when nothing is being cancelled', () => {
+  const { dispose } = match();
+  expect(screen.queryByRole('dialog', { name: 'Match menu' })).toBeNull();
+
+  // Open via Escape
+  fireEvent.keyDown(window, { key: 'Escape' });
+  const dialog = screen.getByRole('dialog', { name: 'Match menu' });
+  expect(dialog.textContent).toContain('Resume match');
+  expect(dialog.textContent).toContain('Settings');
+  expect(dialog.textContent).toContain('Concede');
+
+  // Close via Escape
+  fireEvent.keyDown(dialog, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Match menu' })).toBeNull();
+
+  // Open again and close via Resume match button
+  fireEvent.keyDown(window, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Resume match' }));
+  expect(screen.queryByRole('dialog', { name: 'Match menu' })).toBeNull();
+  dispose();
+});
+
+test('Escape closes an open unpinned GameLog before opening the pause menu', () => {
+  const { dispose } = match();
+  fireEvent.click(screen.getByRole('button', { name: /log/i }));
+  expect(screen.queryByRole('dialog', { name: 'Match menu' })).toBeNull();
+
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Match menu' })).toBeNull();
+
+  // Now that the log is closed, a second Escape opens the pause menu
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.getByRole('dialog', { name: 'Match menu' })).toBeTruthy();
+  dispose();
+});
+
+test('Escape cancels a cancelable payMana prompt instead of opening the pause menu', () => {
+  const bus = new EventBus(rpc);
+  const sendPlayerBoolean = vi.fn().mockResolvedValue(true);
+  const session = new GameSession({ ...api, sendPlayerBoolean } as unknown as Api, bus, { gameId: 'g-mana', playerId: 'me', mode: 'play' });
+  const view = {
+    players: [
+      { playerId: 'me', name: 'Alice', life: 20, handCount: 1 },
+      { playerId: 'them', name: 'Bob', life: 20, handCount: 1 },
+    ],
+  };
+  const Live = () => <MatchStage session={session} state={useSyncExternalStore(session.store.subscribe, () => session.getState())} />;
+  const rendered = render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <Live />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  act(() => bus.dispatch(({
+    method: 'GAME_PLAY_MANA',
+    objectId: 'g-mana',
+    data: {
+      message: 'Pay {1}{R}',
+      gameView: view,
+      options: { special: false },
+    },
+  } as unknown as ServerEvent)));
+
+  fireEvent.keyDown(window, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Match menu' })).toBeNull();
+  expect(sendPlayerBoolean).toHaveBeenCalledWith('g-mana', false);
+  rendered.unmount();
+  session.dispose();
+  bus.dispose();
+});

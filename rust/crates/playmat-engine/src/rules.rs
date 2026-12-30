@@ -13338,7 +13338,7 @@ fn face_matches(game: &Game, filter: &crate::card::Filter, you: Seat, src: ObjId
     filter.0.iter().all(|p| holds(game, p, you, src, id, face))
 }
 
-fn modified_cost_of(game: &Game, seat: Seat, id: ObjId, face: &CardDef, cost: ManaCost) -> ManaCost {
+pub(crate) fn modified_cost_of(game: &Game, seat: Seat, id: ObjId, face: &CardDef, cost: ManaCost) -> ManaCost {
     modified_cost_of_inner(game, seat, id, face, cost, true)
 }
 

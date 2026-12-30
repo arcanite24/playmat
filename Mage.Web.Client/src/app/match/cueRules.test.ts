@@ -45,6 +45,12 @@ describe('pickCue', () => {
     expect(pickCue(next({ stack: 1, triggers: ['a1'] }), next({ stack: 1, triggers: ['a1'] }), 'me', false)).toBeNull();
   });
 
+  it('plays the commander cast fanfare for a newly cast commander spell', () => {
+    expect(pickCue(base, next({ stack: 1, commanderStack: ['cmd-s1'] }), 'me', false)).toBe('commanderCast');
+    expect(pickCue(next({ stack: 1, commanderStack: ['cmd-s1'] }), next({ stack: 2, commanderStack: ['cmd-s1'] }), 'me', false)).toBe('cast');
+    expect(pickCue(next({ stack: 1, commanderStack: ['cmd-s1'] }), next({ stack: 2, commanderStack: ['cmd-s1'], triggers: ['t1'] }), 'me', false)).toBe('trigger');
+  });
+
   it('hears lands and draws within a turn', () => {
     expect(pickCue(base, next({ myLands: 4, hand: 4 }), 'me', false)).toBe('land');
     expect(pickCue(base, next({ hand: 6 }), 'me', false)).toBe('draw');

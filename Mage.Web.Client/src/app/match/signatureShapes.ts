@@ -64,3 +64,47 @@ export function lightningPath(from: Point, to: Point, seed: number, segments = 9
   points.push(to);
   return points;
 }
+
+/** Angle in degrees from `from` to `to`. */
+export function angleDeg(from: Point, to: Point): number {
+  return (Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI;
+}
+
+function controlPointOf(from: Point, to: Point, bend: number): Point {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  return {
+    x: (from.x + to.x) / 2 - dy * bend,
+    y: (from.y + to.y) / 2 + dx * bend,
+  };
+}
+
+/** SVG quadratic Bezier path bowed perpendicularly by `bend` times the chord length. */
+export function curvePath(from: Point, to: Point, bend = 0.22): string {
+  const ctrl = controlPointOf(from, to, bend);
+  return `M${from.x.toFixed(1)} ${from.y.toFixed(1)} Q${ctrl.x.toFixed(1)} ${ctrl.y.toFixed(1)} ${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+}
+
+/** Point along the quadratic Bezier defined by `curvePath(from, to, bend)` at `t` in [0, 1]. */
+export function curveSample(from: Point, to: Point, bend: number, t: number): Point {
+  const ctrl = controlPointOf(from, to, bend);
+  const inv = 1 - t;
+  return {
+    x: inv * inv * from.x + 2 * inv * t * ctrl.x + t * t * to.x,
+    y: inv * inv * from.y + 2 * inv * t * ctrl.y + t * t * to.y,
+  };
+}
+
+/** SVG `<polygon points="...">` string for a crisp symmetric starburst centered at (0, 0). */
+export function starPolygon(outerR: number, innerR: number, points: number, rotationDeg = -90): string {
+  const total = Math.max(3, points) * 2;
+  const start = (rotationDeg * Math.PI) / 180;
+  const step = Math.PI / Math.max(3, points);
+  const coords: string[] = [];
+  for (let i = 0; i < total; i++) {
+    const r = i % 2 === 0 ? outerR : innerR;
+    const angle = start + i * step;
+    coords.push(`${(Math.cos(angle) * r).toFixed(1)},${(Math.sin(angle) * r).toFixed(1)}`);
+  }
+  return coords.join(' ');
+}

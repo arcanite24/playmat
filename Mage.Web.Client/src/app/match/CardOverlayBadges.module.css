@@ -1,0 +1,94 @@
+/* Arena-style modified mana cost pill overlaid on the card's top-right corner */
+.costBadge {
+  position: absolute;
+  top: 3.4%;
+  right: 3.6%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  padding: 1.4cqi 2.2cqi;
+  border-radius: 999px;
+  background: rgb(14 18 16 / 0.9);
+  box-shadow: inset 0 0 0 1px rgb(233 228 214 / 0.4), 0 2px 6px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+.costBadge :global(.ms) {
+  font-size: max(8px, 8cqi);
+}
+
+.costBadge :global(.ms-cost) {
+  box-shadow: 0 0 0 0.08em rgb(0 0 0 / 0.55);
+}
+
+.costBadge[data-cost='reduced'] {
+  background: rgb(10 28 36 / 0.94);
+  box-shadow: inset 0 0 0 max(1px, 0.7cqi) rgb(var(--playable-rgb) / 0.92), 0 0 10px rgb(var(--playable-rgb) / 0.35), 0 2px 6px rgb(0 0 0 / 0.55);
+}
+
+.costBadge[data-cost='reduced'] :global(.ms-cost) {
+  box-shadow: 0 0 0 0.1em rgb(var(--playable-rgb) / 0.92);
+}
+
+.costBadge[data-cost='increased'] {
+  background: rgb(36 14 14 / 0.94);
+  box-shadow: inset 0 0 0 max(1px, 0.7cqi) rgb(var(--danger-rgb) / 0.92), 0 0 10px rgb(var(--danger-rgb) / 0.32), 0 2px 6px rgb(0 0 0 / 0.55);
+}
+
+.costBadge[data-cost='increased'] :global(.ms-cost) {
+  box-shadow: 0 0 0 0.1em rgb(var(--danger-rgb) / 0.92);
+}
+
+.costBadge[data-cost='changed'] {
+  background: rgb(30 24 12 / 0.94);
+  box-shadow: inset 0 0 0 max(1px, 0.7cqi) rgb(var(--brass-rgb) / 0.92), 0 0 10px rgb(var(--brass-rgb) / 0.28), 0 2px 6px rgb(0 0 0 / 0.55);
+}
+
+.costBadge[data-cost='changed'] :global(.ms-cost) {
+  box-shadow: 0 0 0 0.1em rgb(var(--brass-rgb) / 0.92);
+}
+
+/* live P/T corner badge on CardZoom/CardDetail when stats are modified or damaged */
+.statBadge {
+  position: absolute;
+  right: 4%;
+  bottom: 3.4%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: baseline;
+  padding: 1.2cqi 3cqi;
+  border-radius: 2.6cqi;
+  background: rgb(14 18 16 / 0.94);
+  box-shadow: inset 0 0 0 max(1px, 0.65cqi) rgb(233 228 214 / 0.35), 0 2px 8px rgb(0 0 0 / 0.55);
+  font-family: var(--font-print);
+  font-size: max(9px, 9.2cqi);
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.statBadge[data-tone='up'] {
+  box-shadow: inset 0 0 0 max(1px, 0.65cqi) rgb(var(--playable-rgb) / 0.85), 0 2px 8px rgb(0 0 0 / 0.55);
+}
+
+.statBadge[data-tone='down'] {
+  box-shadow: inset 0 0 0 max(1px, 0.65cqi) rgb(var(--danger-rgb) / 0.88), 0 2px 8px rgb(0 0 0 / 0.55);
+}
+
+.stat_base {
+  color: var(--ink-strong);
+}
+
+.stat_up {
+  color: var(--playable-strong);
+}
+
+.stat_down {
+  color: var(--danger-text);
+}
+
+.statSep {
+  margin: 0 0.08em;
+  color: var(--ink-dim);
+}

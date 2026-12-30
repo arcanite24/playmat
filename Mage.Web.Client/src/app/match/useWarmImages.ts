@@ -33,12 +33,17 @@ export function criticalCardsIn(view: GameView): CardView[] {
  */
 export function useInitialImagesReady(view: GameView | null, timeoutMs = 1200): boolean {
   const [ready, setReady] = useState(() => import.meta.env.MODE === 'test' || typeof Image === 'undefined');
-  const startedRef = useRef(false);
+  const latestView = useRef(view);
+  useEffect(() => {
+    latestView.current = view;
+  }, [view]);
+  const hasView = !!view;
 
   useEffect(() => {
-    if (ready || startedRef.current || !view) return;
-    startedRef.current = true;
-    const critical = criticalCardsIn(view);
+    if (ready || !hasView) return;
+    const snapshot = latestView.current;
+    if (!snapshot) return;
+    const critical = criticalCardsIn(snapshot);
     let cancelled = false;
     void (critical.length === 0 ? Promise.resolve() : warmCardsReady(critical, ['normal'], timeoutMs)).then(() => {
       if (!cancelled) setReady(true);
@@ -46,7 +51,7 @@ export function useInitialImagesReady(view: GameView | null, timeoutMs = 1200): 
     return () => {
       cancelled = true;
     };
-  }, [ready, view, timeoutMs]);
+  }, [ready, hasView, timeoutMs]);
 
   return ready;
 }
