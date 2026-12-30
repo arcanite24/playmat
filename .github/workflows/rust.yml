@@ -46,6 +46,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Add swap and install lld
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 22 ]; then
             SWAPFILE=/mnt/swapfile-rust
             SWAPSIZE=16G
@@ -59,6 +60,7 @@ jobs:
           sudo swapon "$SWAPFILE"
           sudo apt-get update -qq && sudo apt-get install -y -qq lld
           free -h
+          df -h / /mnt
       - name: Toolchain
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
       - name: Format
@@ -75,9 +77,9 @@ jobs:
           cargo clippy -p playmat-engine --tests --locked -j 1 -- -D warnings
           cargo clippy --workspace --exclude playmat-engine --all-targets --locked -- -D warnings
 
-  test:
+  test-engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
     defaults:
       run:
         working-directory: rust
@@ -85,6 +87,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Add swap and install lld
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 22 ]; then
             SWAPFILE=/mnt/swapfile-rust
             SWAPSIZE=16G
@@ -98,21 +101,61 @@ jobs:
           sudo swapon "$SWAPFILE"
           sudo apt-get update -qq && sudo apt-get install -y -qq lld
           free -h
+          df -h / /mnt
       - name: Toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
-          shared-key: test
+          shared-key: test-engine
+          cache-on-failure: true
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - name: Engine tests
+        run: |
+          CARGO_BUILD_JOBS=1 cargo nextest run -p playmat-engine --locked --no-fail-fast -E 'not test(shadow_games_match_java)'
+          cargo test -p playmat-engine --test shadow --locked
+
+  test-workspace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v5
+      - name: Add swap and install lld
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 22 ]; then
+            SWAPFILE=/mnt/swapfile-rust
+            SWAPSIZE=16G
+          else
+            SWAPFILE=/swapfile-rust
+            SWAPSIZE=8G
+          fi
+          sudo fallocate -l "$SWAPSIZE" "$SWAPFILE"
+          sudo chmod 600 "$SWAPFILE"
+          sudo mkswap "$SWAPFILE"
+          sudo swapon "$SWAPFILE"
+          sudo apt-get update -qq && sudo apt-get install -y -qq lld
+          free -h
+          df -h / /mnt
+      - name: Toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust
+          shared-key: test-workspace
           cache-on-failure: true
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
       # playmat-worker ships strict only: its tests run in the strict job
-      - name: Tests
+      - name: Workspace tests
         run: |
-          CARGO_BUILD_JOBS=1 cargo nextest run -p playmat-engine --locked --no-fail-fast -E 'not test(shadow_games_match_java)'
-          cargo test -p playmat-engine --test shadow --locked
+          cargo build -p playmat-engine --lib --profile test --locked -j 1
           cargo nextest run --workspace --exclude playmat-worker --exclude playmat-engine --locked --no-fail-fast
 
   strict:
@@ -125,6 +168,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Add swap and install lld
         run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 22 ]; then
             SWAPFILE=/mnt/swapfile-rust
             SWAPSIZE=16G
@@ -138,6 +182,7 @@ jobs:
           sudo swapon "$SWAPFILE"
           sudo apt-get update -qq && sudo apt-get install -y -qq lld
           free -h
+          df -h / /mnt
       - name: Toolchain
         run: rustup toolchain install stable --profile minimal && rustup default stable
       - uses: Swatinem/rust-cache@v2
