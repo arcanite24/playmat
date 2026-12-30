@@ -227,11 +227,7 @@ fn relevant_choice_hints(
     let lower_msg = message.to_ascii_lowercase();
     let is_creature_type = lower_msg.starts_with("choose a creature type") || lower_msg.contains("creature type");
     let is_pw_type = lower_msg.starts_with("choose a planeswalker type") || lower_msg.contains("planeswalker type");
-    let is_card_name = playmat_engine::cards()
-        .iter()
-        .next()
-        .and_then(|c| c.fits_name_question(message))
-        .is_some();
+    let is_card_name = playmat_engine::cards().iter().next().and_then(|c| c.fits_name_question(message)).is_some();
 
     if !is_creature_type && !is_pw_type && !is_card_name && resolved.len() <= 8 {
         return (Map::new(), Map::new());
@@ -436,10 +432,8 @@ fn relevant_choice_hints(
         return (Map::new(), Map::new());
     }
 
-    let mut ranked: Vec<(String, i64, Vec<String>)> = tallies
-        .into_iter()
-        .map(|(k, tally)| (k, tally.score(is_card_name), tally.tags(is_card_name)))
-        .collect();
+    let mut ranked: Vec<(String, i64, Vec<String>)> =
+        tallies.into_iter().map(|(k, tally)| (k, tally.score(is_card_name), tally.tags(is_card_name))).collect();
     ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
 
     let mut hint_data = Map::new();
@@ -754,11 +748,8 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             } else {
                 choices.clone()
             };
-            let (hint_data, sort_data) = if mana_color {
-                (Map::new(), Map::new())
-            } else {
-                relevant_choice_hints(game, seat, m, &resolved)
-            };
+            let (hint_data, sort_data) =
+                if mana_color { (Map::new(), Map::new()) } else { relevant_choice_hints(game, seat, m, &resolved) };
             let search = resolved.len() > 12;
             let mut choice_obj = Map::new();
             choice_obj.insert("message".into(), json!(m));
@@ -1165,8 +1156,7 @@ mod tests {
 
         let my_goblin = *game.players[0].library.iter().find(|c| game.obj(**c).name() == "Goblin Piker").unwrap();
         game.move_to(my_goblin, Zone::Battlefield);
-        let opp_vamp =
-            *game.players[1].library.iter().find(|c| game.obj(**c).name() == "Vampire Interloper").unwrap();
+        let opp_vamp = *game.players[1].library.iter().find(|c| game.obj(**c).name() == "Vampire Interloper").unwrap();
         game.move_to(opp_vamp, Zone::Battlefield);
 
         let ct = prompt(&game, 0, &Query::Choice { message: "Choose a creature type".into(), choices: Vec::new() });

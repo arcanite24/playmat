@@ -61,6 +61,7 @@ public class WebClientApiContractTest {
             "adminServerStats", // bridge metrics
             "adminUpdateStatus", "adminUpdateApply", "adminUpdateRollback", // the registry and GitHub, the updater's files
             "adminSelfPlayStatus", "adminSelfPlaySet", // the self-play worker's files (SelfPlayStatusTest)
+            "adminImageWarmStatus", "adminImageWarmStart", "adminImageWarmStop", "adminImageWarmSchedule", // handled by the Rust gateway
             "gamePractice", // game controller practice tools, with readable errors
             "ladderState", "ladderOpponent", "ladderPlay", "ladderResult", "ladderGameDeck", "ladderMythicStandings", "leaguePlay", "leagueState", "leagueStart", "leagueSets",
             "leagueOpen", "leagueDecks", "leagueSaveDeck", "leagueDeleteDeck", "leagueCraftMissing", "homeLayoutGet", "homeLayoutSet", "homeActivity",

@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static mage.server.websocket.rpc.RpcParam.Type.ARRAY;
 import static mage.server.websocket.rpc.RpcParam.Type.BOOLEAN;
 import static mage.server.websocket.rpc.RpcParam.Type.INT;
 import static mage.server.websocket.rpc.RpcParam.Type.STRING;
@@ -255,6 +256,40 @@ final class AdminApi {
                                     + (cpuMax == null ? "" : ", cpu " + cpuMax) + (gamesMax == null ? "" : ", games " + gamesMax)
                                     + (jobs == null ? "" : ", jobs " + jobs), null);
                             return view;
+                        }),
+
+                RpcMethod.named("adminImageWarmStatus")
+                        .returns("ImageWarmStatus")
+                        .doc("Staff (admin): status and progress of the server-side card image cache warmer.")
+                        .handler(call -> {
+                            Staff.require(ctx, call, StaffRole.ADMIN);
+                            throw new RpcException(RpcException.SERVER_ERROR, "Image cache warmer is handled by the Rust gateway.");
+                        }),
+
+                RpcMethod.named("adminImageWarmStart")
+                        .params(optional("scope", STRING), optional("sizes", ARRAY).typed("string[]"), optional("rate", INT))
+                        .returns("ImageWarmStatus")
+                        .doc("Staff (admin): start warming card images through imgcache in the background (scope: 'decks' or 'all').")
+                        .handler(call -> {
+                            Staff.require(ctx, call, StaffRole.ADMIN);
+                            throw new RpcException(RpcException.SERVER_ERROR, "Image cache warmer is handled by the Rust gateway.");
+                        }),
+
+                RpcMethod.named("adminImageWarmStop")
+                        .returns("ImageWarmStatus")
+                        .doc("Staff (admin): stop a running image cache warming job.")
+                        .handler(call -> {
+                            Staff.require(ctx, call, StaffRole.ADMIN);
+                            throw new RpcException(RpcException.SERVER_ERROR, "Image cache warmer is handled by the Rust gateway.");
+                        }),
+
+                RpcMethod.named("adminImageWarmSchedule")
+                        .params(of("nightly", BOOLEAN), optional("scope", STRING), optional("sizes", ARRAY).typed("string[]"), optional("rate", INT))
+                        .returns("ImageWarmStatus")
+                        .doc("Staff (admin): save the nightly image cache warming schedule.")
+                        .handler(call -> {
+                            Staff.require(ctx, call, StaffRole.ADMIN);
+                            throw new RpcException(RpcException.SERVER_ERROR, "Image cache warmer is handled by the Rust gateway.");
                         }),
 
                 RpcMethod.named("adminGetReports")
