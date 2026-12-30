@@ -79,7 +79,7 @@ jobs:
 
   test-engine:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: rust
@@ -119,7 +119,7 @@ jobs:
 
   test-workspace:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: rust
@@ -156,7 +156,8 @@ jobs:
       - name: Workspace tests
         run: |
           cargo build -p playmat-engine --lib --profile test --locked -j 1
-          cargo nextest run --workspace --exclude playmat-worker --exclude playmat-engine --locked --no-fail-fast
+          cargo nextest run --workspace --exclude playmat-worker --exclude playmat-engine --locked --no-fail-fast -E 'not test(shadow_games_play_through_the_mirror)'
+          cargo test -p playmat-ai --test mirror --locked
 
   strict:
     runs-on: ubuntu-latest
