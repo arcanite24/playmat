@@ -1,13 +1,54 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CardImageRef } from '../../core/images/imageLinks';
 import type { CardView, GameView } from '../../protocol/generated/views';
 import { isStackAbility } from '../../core/game/cards';
 import { useSettings } from '../stores/settings';
 import { cardBackOf } from '../ui/cardBack';
-import { warmCards, warmImage } from '../ui/imageCache';
+import { warmCards, warmCardsReady, warmImage } from '../ui/imageCache';
 
 function refKey(card: CardImageRef): string {
   return `${card.expansionSetCode ?? card.setCode ?? ''}:${card.cardNumber ?? ''}:${card.name ?? ''}:${card.backFace || card.transformed ? 'b' : 'f'}`;
+}
+
+/** Frame-0 cards whose art should be decoded immediately before revealing a newly opened match. */
+export function criticalCardsIn(view: GameView): CardView[] {
+  const cards: CardView[] = [...Object.values(view.myHand ?? {})];
+  for (const item of Object.values(view.stack ?? {})) {
+    if (!isStackAbility(item)) cards.push(item);
+  }
+  for (const player of view.players ?? []) {
+    cards.push(
+      ...Object.values(player.battlefield ?? {}),
+      ...((player.commandList ?? []) as CardView[]),
+    );
+  }
+  for (const zone of view.revealed ?? []) cards.push(...Object.values(zone.cards ?? {}));
+  return cards.filter((card) => !isStackAbility(card));
+}
+
+/**
+ * Waits briefly (capped at `timeoutMs`) for the opening hand, commanders, and visible battlefield cards to decode
+ * when a match first receives `GAME_INIT`, so frame 0 renders art instead of placeholders. Returns `true` immediately
+ * when everything is already decoded (warm cache) or in test environments.
+ */
+export function useInitialImagesReady(view: GameView | null, timeoutMs = 1200): boolean {
+  const [ready, setReady] = useState(() => import.meta.env.MODE === 'test' || typeof Image === 'undefined');
+  const startedRef = useRef(false);
+
+  useEffect(() => {
+    if (ready || startedRef.current || !view) return;
+    startedRef.current = true;
+    const critical = criticalCardsIn(view);
+    let cancelled = false;
+    void (critical.length === 0 ? Promise.resolve() : warmCardsReady(critical, ['normal'], timeoutMs)).then(() => {
+      if (!cancelled) setReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, view, timeoutMs]);
+
+  return ready;
 }
 
 /** Every card the view shows or could show next (board, hands, piles, command zone, stack, reveals, and DFC backs). */

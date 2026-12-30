@@ -2380,6 +2380,79 @@
       "description": "Staff (admin): settings for the self-play worker, read on its next run (within 2 minutes; a pause also stops a chunk under way within 15 seconds). quietUtc (HH-HH or HH:MM-HH:MM, UTC; empty for none) limits it to those hours; cpuMax (5-200, percent of one core) and gamesMax (0-50) are when the server counts as busy; jobs (1-3) its cores. A missing value keeps the host's own setting (rl.env)."
     },
     {
+      "name": "adminImageWarmStatus",
+      "group": "Admin",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [],
+      "result": "ImageWarmStatus",
+      "description": "Staff (admin): status and progress of the server-side card image cache warmer."
+    },
+    {
+      "name": "adminImageWarmStart",
+      "group": "Admin",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "scope",
+          "tsType": "string",
+          "optional": true
+        },
+        {
+          "name": "sizes",
+          "tsType": "string[]",
+          "optional": true
+        },
+        {
+          "name": "rate",
+          "tsType": "number",
+          "optional": true
+        }
+      ],
+      "result": "ImageWarmStatus",
+      "description": "Staff (admin): start warming card images through imgcache in the background (scope: 'decks' or 'all')."
+    },
+    {
+      "name": "adminImageWarmStop",
+      "group": "Admin",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [],
+      "result": "ImageWarmStatus",
+      "description": "Staff (admin): stop a running image cache warming job."
+    },
+    {
+      "name": "adminImageWarmSchedule",
+      "group": "Admin",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "nightly",
+          "tsType": "boolean",
+          "optional": false
+        },
+        {
+          "name": "scope",
+          "tsType": "string",
+          "optional": true
+        },
+        {
+          "name": "sizes",
+          "tsType": "string[]",
+          "optional": true
+        },
+        {
+          "name": "rate",
+          "tsType": "number",
+          "optional": true
+        }
+      ],
+      "result": "ImageWarmStatus",
+      "description": "Staff (admin): save the nightly image cache warming schedule."
+    },
+    {
       "name": "adminGetReports",
       "group": "Admin",
       "access": "session",

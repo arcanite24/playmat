@@ -71,8 +71,8 @@ describe('ImageResolver', () => {
       if (String(url).endsWith('scryfall-links.json')) return jsonResponse(LINKS);
       const body = JSON.parse(String(init?.body));
       expect(body.identifiers).toEqual([
-        { set: 'm10', collector_number: '146' },
         { set: 'isd', collector_number: '51' },
+        { set: 'm10', collector_number: '146' },
       ]);
       return jsonResponse({
         data: [

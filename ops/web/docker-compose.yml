@@ -60,6 +60,8 @@ services:
       # where the gateway keeps its shadow and hosted-game counters across deploys
       XMAGE_GATEWAY_TOTALS: ${XMAGE_GATEWAY_TOTALS:-/opt/xmage/saved/gateway-totals.json}
       XMAGE_PLATFORM_DB_DIR: ${XMAGE_PLATFORM_DB_DIR:-/opt/xmage/db}
+      # Internal URL for the Admin image cache warmer (#660); empty disables server-side warming.
+      PLAYMAT_IMGCACHE_URL: ${PLAYMAT_IMGCACHE_URL:-http://imgcache:8080}
       XMAGE_REPLAYS_DIR: ${XMAGE_REPLAYS_DIR:-/opt/xmage/saved/replays}
       XMAGE_AUTH: ${XMAGE_AUTH:-false}
       XMAGE_REPLAYS: ${XMAGE_REPLAYS:-true}

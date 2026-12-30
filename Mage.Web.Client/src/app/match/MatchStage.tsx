@@ -81,7 +81,7 @@ import { isTriggerOrderPrompt } from '../../core/game/autoAnswer';
 import { promptSourceId } from '../../core/game/promptSource';
 import { abilityChooserSource } from '../../core/game/prompt';
 import { useGameCues } from './useGameCues';
-import { useWarmImages } from './useWarmImages';
+import { useInitialImagesReady, useWarmImages } from './useWarmImages';
 import { useAutoCrew } from './useAutoCrew';
 import { useAutoDamage } from './useAutoDamage';
 import { useAutoTargetPlayer, usePickIdentical, useSkipSingleChoice, useSmartPreselect } from './useAutoChoices';
@@ -473,6 +473,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     [commanders, nextCmdrMemory],
   );
   useWarmImages(view);
+  const imagesReady = useInitialImagesReady(view);
   useAutoPay(session, state, actingBoard, autoPay && !fullControl && mode === 'play', {
     hybrid: automation.autoPayHybrid,
     anyColor: automation.autoPayAnyColor,
@@ -804,7 +805,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
           return activeIndex >= 0 ? { index: activeIndex, count: livingOpponents.length } : null;
         };
         return (
-          <div className={styles.layout} data-phone={layout.actionRow > 0 ? '' : undefined} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
+          <div className={styles.layout} data-phone={layout.actionRow > 0 ? '' : undefined} data-warming={imagesReady ? undefined : ''} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
             {/* an opponent's own cloth dyes their half of the table (B295); several opponents dye their columns */}
             {theirCloths.map((cloth, index) => {
               const opponent = board.opponents[index];

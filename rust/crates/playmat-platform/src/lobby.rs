@@ -151,6 +151,49 @@ pub const METHODS: &[&str] = &[
     "chatFindByRoom",
 ];
 
+/// Extracts unique `{ name, setCode, cardNumber }` image-warm entries from wire deck JSONs (`cards` + `sideboard`).
+/// Only call this with AI/encounter decks or the caller's own server-assigned deck, never another human's hidden deck.
+pub fn warm_from_decks<'a>(decks: impl IntoIterator<Item = &'a Value>) -> Vec<Value> {
+    let mut seen = std::collections::HashSet::new();
+    let mut out = Vec::new();
+    for deck in decks {
+        for field in ["cards", "sideboard"] {
+            let Some(items) = deck.get(field).and_then(Value::as_array) else { continue };
+            for item in items {
+                let name = item
+                    .get("cardName")
+                    .or_else(|| item.get("name"))
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .unwrap_or("");
+                if name.is_empty() {
+                    continue;
+                }
+                let set_code = item
+                    .get("setCode")
+                    .or_else(|| item.get("expansionSetCode"))
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .unwrap_or("");
+                let card_number = item.get("cardNumber").and_then(Value::as_str).map(str::trim).unwrap_or("");
+                if !seen.insert((name.to_string(), set_code.to_string(), card_number.to_string())) {
+                    continue;
+                }
+                let mut entry = serde_json::Map::new();
+                entry.insert("name".into(), json!(name));
+                if !set_code.is_empty() {
+                    entry.insert("setCode".into(), json!(set_code));
+                }
+                if !card_number.is_empty() {
+                    entry.insert("cardNumber".into(), json!(card_number));
+                }
+                out.push(Value::Object(entry));
+            }
+        }
+    }
+    out
+}
+
 #[derive(Debug, Clone)]
 pub struct SeatLaunch {
     pub name: String,
@@ -3446,5 +3489,22 @@ mod tests {
         let huge_items: Vec<Value> = (0..40).map(|i| json!({"cardName": format!("Card {i}"), "amount": 100})).collect();
         let (expanded, _) = extract_cards_and_printings(Some(&json!({"cards": huge_items})), "cards");
         assert_eq!(expanded.len(), crate::validate::MAX_CARDS_PER_DECK);
+
+        // warm_from_decks extracts unique { name, setCode, cardNumber } from main + sideboard
+        let d1 = json!({
+            "cards": [
+                {"cardName": "Lightning Bolt", "setCode": "STA", "cardNumber": "42", "amount": 4},
+                {"cardName": "Lightning Bolt", "setCode": "STA", "cardNumber": "42", "amount": 1},
+                {"cardName": "Mountain", "amount": 20}
+            ],
+            "sideboard": [
+                {"cardName": "Smash to Smithereens", "setCode": "ORI", "cardNumber": "163", "amount": 2}
+            ]
+        });
+        let warm = warm_from_decks([&d1]);
+        assert_eq!(warm.len(), 3);
+        assert_eq!(warm[0], json!({"name": "Lightning Bolt", "setCode": "STA", "cardNumber": "42"}));
+        assert_eq!(warm[1], json!({"name": "Mountain"}));
+        assert_eq!(warm[2], json!({"name": "Smash to Smithereens", "setCode": "ORI", "cardNumber": "163"}));
     }
 }

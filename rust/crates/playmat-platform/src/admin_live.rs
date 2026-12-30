@@ -28,6 +28,10 @@ pub const METHODS: &[&str] = &[
     "adminUpdateRollback",
     "adminSelfPlayStatus",
     "adminSelfPlaySet",
+    "adminImageWarmStatus",
+    "adminImageWarmStart",
+    "adminImageWarmStop",
+    "adminImageWarmSchedule",
     "testEndGame",
     "testConcedeMatch",
 ];
@@ -58,6 +62,7 @@ pub struct AdminLiveManager {
     started_at: i64,
     updates_dir: PathBuf,
     selfplay_dir: PathBuf,
+    image_warmer: Arc<crate::image_warmer::ImageWarmer>,
     state: Mutex<AdminLiveState>,
 }
 
@@ -74,12 +79,16 @@ impl AdminLiveManager {
         updates_dir: PathBuf,
         selfplay_dir: PathBuf,
     ) -> Arc<Self> {
+        let warmer_state =
+            std::env::var("XMAGE_PLATFORM_DB_DIR").ok().filter(|s| !s.trim().is_empty()).map(PathBuf::from);
+        let image_warmer = crate::image_warmer::ImageWarmer::from_env(warmer_state);
         Arc::new(Self {
             sessions,
             lobby,
             started_at: now_ms(),
             updates_dir,
             selfplay_dir,
+            image_warmer,
             state: Mutex::new(AdminLiveState {
                 selfplay_paused: false,
                 selfplay_quiet_utc: String::new(),
@@ -88,6 +97,10 @@ impl AdminLiveManager {
                 selfplay_jobs: 1,
             }),
         })
+    }
+
+    pub fn image_warmer(&self) -> Arc<crate::image_warmer::ImageWarmer> {
+        self.image_warmer.clone()
     }
 
     pub fn handles(&self, method: &str) -> bool {
@@ -270,6 +283,61 @@ impl AdminLiveManager {
                     return o;
                 }
                 Outcome::Result(self.build_selfplay_view())
+            }
+            "adminImageWarmStatus" => {
+                if let Err(o) = self.sessions.require_staff(caller, 2).await {
+                    return o;
+                }
+                Outcome::Result(self.image_warmer.status())
+            }
+            "adminImageWarmStart" => {
+                let actor = match self.sessions.require_staff(caller, 2).await {
+                    Ok(a) => a,
+                    Err(o) => return o,
+                };
+                let scope = p.first().and_then(Value::as_str);
+                let sizes: Option<Vec<String>> = p
+                    .get(1)
+                    .and_then(Value::as_array)
+                    .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect());
+                let rate = p.get(2).and_then(Value::as_f64);
+                match self.image_warmer.start(scope, sizes.as_deref(), rate) {
+                    Ok(status) => {
+                        self.sessions.record_audit(&actor, "images.warm.start", None, None, scope).await;
+                        Outcome::Result(status)
+                    }
+                    Err(err) => Outcome::error(INVALID_PARAMS, err),
+                }
+            }
+            "adminImageWarmStop" => {
+                let actor = match self.sessions.require_staff(caller, 2).await {
+                    Ok(a) => a,
+                    Err(o) => return o,
+                };
+                let status = self.image_warmer.stop();
+                self.sessions.record_audit(&actor, "images.warm.stop", None, None, None).await;
+                Outcome::Result(status)
+            }
+            "adminImageWarmSchedule" => {
+                let actor = match self.sessions.require_staff(caller, 2).await {
+                    Ok(a) => a,
+                    Err(o) => return o,
+                };
+                let nightly = p.first().and_then(Value::as_bool).unwrap_or(false);
+                let scope = p.get(1).and_then(Value::as_str);
+                let sizes: Option<Vec<String>> = p
+                    .get(2)
+                    .and_then(Value::as_array)
+                    .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect());
+                let rate = p.get(3).and_then(Value::as_f64);
+                match self.image_warmer.schedule(nightly, scope, sizes.as_deref(), rate) {
+                    Ok(status) => {
+                        let detail = format!("nightly={nightly}");
+                        self.sessions.record_audit(&actor, "images.warm.schedule", None, None, Some(&detail)).await;
+                        Outcome::Result(status)
+                    }
+                    Err(err) => Outcome::error(INVALID_PARAMS, err),
+                }
             }
             "adminSelfPlaySet" => {
                 let actor = match self.sessions.require_staff(caller, 2).await {
@@ -1514,5 +1582,62 @@ mod tests {
         for expected in ["user.mute", "user.disconnect", "user.lock", "user.deactivate", "user.activate"] {
             assert!(actions.contains(&expected), "missing audit action {expected} in {actions:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn image_warm_rpcs_require_admin_and_save_schedule() {
+        let cfg = ServerConfig { accounts: true, owner: "Owner".into(), ..ServerConfig::default() };
+        let sessions = SessionManager::in_memory(cfg).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
+        let admin = AdminLiveManager::new(sessions.clone(), lobby);
+
+        let (tx_mod, _rx_mod) = tokio::sync::mpsc::unbounded_channel();
+        let (tx_own, _rx_own) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_own);
+        sessions.register_connection(2, "127.0.0.2", tx_mod);
+        let own = owner_caller();
+        for (u, e) in [("Owner", "owner@example.com"), ("ModUser", "mod@example.com")] {
+            assert_eq!(
+                sessions
+                    .call(&own, &req("authRegister", vec![json!(""), json!(u), json!("password123"), json!(e)]))
+                    .await,
+                Outcome::Result(json!(true))
+            );
+        }
+        assert!(matches!(
+            sessions
+                .call(&own, &req("adminStaffGrant", vec![json!("ModUser"), json!("moderator"), json!("test")]))
+                .await,
+            Outcome::Result(_)
+        ));
+        let mod_caller = Caller {
+            user: Some("ModUser".into()),
+            account: true,
+            connection: 2,
+            ip: "127.0.0.2".into(),
+            ..Caller::default()
+        };
+
+        // Moderator cannot access image warmer controls.
+        assert!(matches!(admin.call(&mod_caller, &req("adminImageWarmStatus", vec![])).await, Outcome::Error { .. }));
+        assert!(matches!(
+            admin.call(&mod_caller, &req("adminImageWarmSchedule", vec![json!(true)])).await,
+            Outcome::Error { .. }
+        ));
+
+        let Outcome::Result(status) = admin.call(&own, &req("adminImageWarmStatus", vec![])).await else {
+            panic!("expected status");
+        };
+        assert!(status.get("available").is_some());
+        let Outcome::Result(sched) = admin
+            .call(&own, &req("adminImageWarmSchedule", vec![json!(true), json!("all"), json!(["normal"]), json!(3.5)]))
+            .await
+        else {
+            panic!("expected schedule result");
+        };
+        assert_eq!(sched["nightly"], true);
+        assert_eq!(sched["scope"], "all");
+        assert_eq!(sched["rate"], 3.5);
     }
 }

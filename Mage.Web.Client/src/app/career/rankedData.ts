@@ -14,6 +14,7 @@ import { useGames } from '../stores/games';
 import { usePlay } from '../stores/play';
 import { useSession } from '../stores/session';
 import { warmMatch } from './careerData';
+import { warmDeck } from '../ui/imageCache';
 import { rewardsPath } from './progressModel';
 
 /** Ranked (#431) from the server: a format's standing, the picked opponent, starting a game and what it did. */
@@ -140,6 +141,7 @@ export function useRankedResult(tableId: string | null) {
 export async function playRanked(format: string, deck: WireDeck, queue: 'open' | 'bo3' | 'pod' = 'open'): Promise<void> {
   useEvents.setState({ currentTournamentId: null });
   usePlay.setState({ phase: 'waitingForGame', error: null, deckId: null, returnPath: rankedPath(format, null, queue) });
+  warmDeck(deck);
   try {
     const match = await api.ladderPlay(format, deck, queue);
     warmMatch(match);

@@ -20,6 +20,7 @@ pub mod dice;
 pub mod event;
 pub mod game_api;
 pub mod gauntlet;
+pub mod image_warmer;
 pub mod ladder;
 pub mod ladder_roster;
 pub mod limited;
@@ -1163,7 +1164,7 @@ mod coverage_tests {
             playmat_protocol::methods().len(),
             missing
         );
-        assert_eq!(playmat_protocol::methods().len(), 304);
+        assert_eq!(playmat_protocol::methods().len(), 308);
     }
 
     #[tokio::test]

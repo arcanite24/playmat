@@ -10,6 +10,7 @@ import { usePlay } from '../stores/play';
 import { useDeckRoster } from '../stores/useDeckRoster';
 import { Button } from '../ui/Button';
 import { Dialog } from '../ui/Dialog';
+import { deckPictures, warmCards } from '../ui/imageCache';
 import { useCareerState } from './careerData';
 import { CareerAvatar } from './CareerScreen';
 import { Pips } from './Portraits';
@@ -373,6 +374,18 @@ function Queue({ format, queue, state, versus, setVersus }: {
   const deck = decks.find((item) => item.id === deckId) ?? decks[0] ?? null;
   const them = opponent.data;
   const formatLabel = t(formatKey(format));
+
+  // Warm the selected Ranked deck's normal art while idle so clicking Play starts with decoded images.
+  const selectedDeckId = deck?.id;
+  useEffect(() => {
+    if (!selectedDeckId) return;
+    void loadList(selectedDeckId)
+      .then((loadedDeck) => {
+        const pics = deckPictures(loadedDeck);
+        if (pics.length > 0) warmCards(pics, ['normal'], 'low');
+      })
+      .catch(() => undefined);
+  }, [selectedDeckId, loadList]);
 
   function choose(id: string) {
     setDeckId(id);

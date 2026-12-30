@@ -126,6 +126,24 @@ async fn main() {
     ladder.set_career(career_modes.pool().clone());
     sessions.set_career(career_modes.pool().clone());
     let admin_live = playmat_platform::admin_live::AdminLiveManager::new(sessions.clone(), lobby.clone());
+    {
+        let content = career_modes.content();
+        let mut deck_names = Vec::new();
+        for deck in content.decks.values() {
+            for entry in playmat_platform::lobby::warm_from_decks([deck]) {
+                if let Some(name) = entry.get("name").and_then(serde_json::Value::as_str) {
+                    deck_names.push(name.to_string());
+                }
+            }
+        }
+        for name in content.starter_cards.keys() {
+            deck_names.push(name.clone());
+        }
+        let all_names: Vec<String> = playmat_engine::cards().names().map(str::to_string).collect();
+        let warmer = admin_live.image_warmer();
+        warmer.set_sources(deck_names, all_names);
+        warmer.start_scheduler();
+    }
     let lobby_for_app = lobby.clone();
     let games_replays_dir = games.replays_dir().to_path_buf();
     let replays_off = std::env::var("XMAGE_REPLAYS")

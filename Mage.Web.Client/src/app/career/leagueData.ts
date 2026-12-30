@@ -5,6 +5,7 @@ import { useEvents } from '../stores/events';
 import { usePlay } from '../stores/play';
 import { useSession } from '../stores/session';
 import { warmMatch } from './careerData';
+import { warmDeck } from '../ui/imageCache';
 import { rewardsPath } from './progressModel';
 
 /** The Career League (#433) from the server: Leagues per format, their packs and League decks, and starting a game. */
@@ -61,9 +62,10 @@ export async function openLeaguePack(format: string, setCode: string) {
 }
 
 /** Starts a League game with a League deck; leaving it shows Career's rewards, then the League with the result. */
-export async function playLeague(format: string, deckId: string, pod = false): Promise<void> {
+export async function playLeague(format: string, deckId: string, pod = false, deck?: Parameters<typeof warmDeck>[0]): Promise<void> {
   useEvents.setState({ currentTournamentId: null });
   usePlay.setState({ phase: 'waitingForGame', error: null, deckId: null, returnPath: leaguePath(format) });
+  if (deck) warmDeck(deck);
   try {
     const match = pod ? await api.leaguePlay(format, deckId, true) : await api.leaguePlay(format, deckId);
     warmMatch(match);

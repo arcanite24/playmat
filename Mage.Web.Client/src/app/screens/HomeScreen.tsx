@@ -12,7 +12,7 @@ import { useT, type MessageKey } from '../i18n';
 import { Button } from '../ui/Button';
 import { DeckBox } from '../ui/DeckBox';
 import { MatPrint } from '../ui/MatPrint';
-import { deckPictures, storeCards } from '../ui/imageCache';
+import { deckPictures, storeCards, warmCards } from '../ui/imageCache';
 import { useImportDrop, useImportPaste } from '../decks/import/useImportShortcuts';
 import { openImport } from '../stores/importSheet';
 import { aiDeckLabel, describeAi } from './aiSetup';
@@ -110,15 +110,34 @@ export function HomeScreen() {
     if (!decks.loaded) void decks.refresh();
   }, [decks]);
 
-  // the chosen deck's picture links are looked up now, so its next game only downloads them; the Android app also
-  // keeps the pictures on the device, so that game opens without the network
+  // the chosen deck's pictures are looked up and warmed ahead of time (normal satisfies both hand and board), so
+  // clicking Play opens straight into art instead of placeholders
   const selectedId = selected?.id;
   useEffect(() => {
     if (!selectedId) return;
     void useDecks.getState().loadList(selectedId)
-      .then((deck) => storeCards(deckPictures(deck)))
+      .then((deck) => {
+        const pics = deckPictures(deck);
+        storeCards(pics);
+        if (pics.length > 0) warmCards(pics, ['normal'], 'low');
+      })
       .catch(() => undefined);
   }, [selectedId]);
+
+  // if the player pinned a specific AI opponent deck, warm its normal art while idle too
+  const pinnedOpponentId = mode === 'ai' && play.aiOptions.opponentDeckId
+    && opponentSource(play.aiOptions.opponentDeckId).kind === 'roster'
+    ? play.aiOptions.opponentDeckId
+    : null;
+  useEffect(() => {
+    if (!pinnedOpponentId) return;
+    void useDecks.getState().loadList(pinnedOpponentId)
+      .then((deck) => {
+        const pics = deckPictures(deck);
+        if (pics.length > 0) warmCards(pics, ['normal'], 'low');
+      })
+      .catch(() => undefined);
+  }, [pinnedOpponentId]);
 
   function chooseQueue(queue: Queue) {
     setMode(queue === 'free' ? freeMode : queue);

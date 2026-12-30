@@ -315,6 +315,8 @@ export class ImageResolver {
     try {
       while (this.queue.length > 0) {
         const batch = this.queue.splice(0, MAX_BATCH);
+        // Sort identifiers deterministically so identical decks share nginx imgcache POST cache entries.
+        batch.sort((a, b) => a.key.localeCompare(b.key));
         const wait = this.lastRequestAt + this.options.minRequestIntervalMs - this.options.now();
         if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
         this.lastRequestAt = this.options.now();

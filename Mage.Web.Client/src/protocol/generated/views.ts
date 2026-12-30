@@ -2532,6 +2532,29 @@ export interface SelfPlayTrainer {
     run?: string;
 }
 
+export interface ImageWarmStatus {
+    available?: boolean;
+    bytes?: number;
+    cached?: number;
+    catalogCards?: number;
+    deckCards?: number;
+    done?: number;
+    failed?: number;
+    fetched?: number;
+    finishedAt?: number | null;
+    lastError?: string | null;
+    lastRunAt?: number | null;
+    missing?: number;
+    nightly?: boolean;
+    phase?: string;
+    rate?: number;
+    running?: boolean;
+    scope?: string;
+    sizes?: string[];
+    startedAt?: number | null;
+    total?: number;
+}
+
 export interface SelfPlayView {
     chunksDone24h?: number;
     chunksStopped24h?: number;

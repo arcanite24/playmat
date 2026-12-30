@@ -3,6 +3,12 @@
   display: contents;
 }
 
+/* brief pre-match warm curtain while opening hand/commanders decode (capped at 1.2s) */
+.layout[data-warming] > * {
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+
 /* two mats meet at a stitched seam across the middle of the table */
 .mat {
   position: absolute;

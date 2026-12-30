@@ -2333,6 +2333,9 @@ impl LadderManager {
             options["podBotIds"] = json!(pod_bot_ids);
         }
 
+        // Build warm list from AI/bot decks only (seats[0] is the caller's deck, already warmed on client).
+        let warm = crate::lobby::warm_from_decks(seats.iter().skip(1).map(|s| &s.deck));
+
         // Clear sticky pick before launching; restore if launch fails.
         self.clear_pick(&key, &format, &queue).await;
         let (table_id, game_id) =
@@ -2369,7 +2372,7 @@ impl LadderManager {
             "gameId": game_id,
             "opponent": primary_opp_json,
             "podOpponents": pod_opponents_val.unwrap_or(Value::Null),
-            "warm": [],
+            "warm": warm,
         }))
     }
 

@@ -4535,6 +4535,7 @@ impl CareerModesManager {
             },
             "setup": setup,
         });
+        let warm = crate::lobby::warm_from_decks([&opp_deck]);
         match self.launch_mode_match(
             user,
             &format!("{user} vs {opp_name}"),
@@ -4548,7 +4549,7 @@ impl CareerModesManager {
                 "tableId": table_id,
                 "gameId": game_id,
                 "opponentId": opp_id,
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -4686,6 +4687,7 @@ impl CareerModesManager {
             },
             "setup": setup,
         });
+        let warm = crate::lobby::warm_from_decks(ai_seats.iter().map(|(_, _, d)| d));
         match self.launch_mode_match(
             user,
             &format!("{user} vs {opp_name}"),
@@ -4699,7 +4701,7 @@ impl CareerModesManager {
                 "tableId": table_id,
                 "gameId": game_id,
                 "opponentId": opp_id,
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -4910,13 +4912,15 @@ impl CareerModesManager {
         if !setup.is_empty() {
             options["setup"] = Value::Object(setup);
         }
+        let warm =
+            crate::lobby::warm_from_decks(std::iter::once(&player_deck).chain(ai_seats.iter().map(|(_, _, d)| d)));
         match self.launch_mode_match(user, &title, &game_type, &deck_type, options, player_deck, ai_seats) {
             Ok((table_id, game_id)) => Outcome::Result(json!({
                 "tableId": table_id,
                 "gameId": game_id,
                 "opponentId": format!("campaign:{campaign_id}:{node_id}"),
                 "mode": "careerCampaignPlay",
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -5117,6 +5121,7 @@ impl CareerModesManager {
                 }
             },
         });
+        let warm = crate::lobby::warm_from_decks([&horde_deck]);
         match self.launch_mode_match(
             user,
             &format!("Horde: {horde_name}"),
@@ -5131,7 +5136,7 @@ impl CareerModesManager {
                 "gameId": game_id,
                 "opponentId": format!("horde:{horde_id}"),
                 "mode": "careerHordePlay",
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -5240,6 +5245,7 @@ impl CareerModesManager {
                 }
             },
         });
+        let warm = crate::lobby::warm_from_decks(ai_seats.iter().map(|(_, _, d)| d));
         match self.launch_mode_match(
             user,
             &format!("Archenemy: {boss_name}"),
@@ -5254,7 +5260,7 @@ impl CareerModesManager {
                 "gameId": game_id,
                 "opponentId": format!("archenemy:{encounter_id}"),
                 "mode": "careerArchenemyPlay",
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -5337,6 +5343,7 @@ impl CareerModesManager {
                 }
             },
         });
+        let warm = crate::lobby::warm_from_decks(ai_seats.iter().map(|(_, _, d)| d));
         match self.launch_mode_match(
             user,
             &format!("Two-Headed Giant: {pair_name}"),
@@ -5351,7 +5358,7 @@ impl CareerModesManager {
                 "gameId": game_id,
                 "opponentId": format!("thg:{pair_id}"),
                 "mode": "careerThgPlay",
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -5416,6 +5423,7 @@ impl CareerModesManager {
         if let Some(tw) = twists.filter(|v| v.is_object()) {
             options["setup"] = json!({ "opponent": tw });
         }
+        let warm = crate::lobby::warm_from_decks([&opp_deck]);
         match self.launch_mode_match(
             user,
             &format!("Weekly Trial: {ch_name}"),
@@ -5430,7 +5438,7 @@ impl CareerModesManager {
                 "gameId": game_id,
                 "opponentId": format!("challenge:{week}"),
                 "mode": "careerChallengePlay",
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -5490,6 +5498,7 @@ impl CareerModesManager {
         }
         let game_type = if commander { "Freeform Commander Two Player Duel" } else { "Two Player Duel" };
         let deck_type = if commander { "Variant Magic - Freeform Unlimited Commander" } else { "Limited" };
+        let warm = crate::lobby::warm_from_decks([&plan.player_deck, &boss_deck]);
         match self.launch_mode_match(
             user,
             &format!("Gauntlet {}: {user} vs {}", plan.boss_number, plan.boss.name),
@@ -5503,7 +5512,7 @@ impl CareerModesManager {
                 "tableId": table_id,
                 "gameId": game_id,
                 "opponentId": opponent_ref,
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
@@ -5574,6 +5583,7 @@ impl CareerModesManager {
                 "tier": 1,
             },
         });
+        let warm = crate::lobby::warm_from_decks([&player_deck, &opp_deck]);
         match self.launch_mode_match(
             user,
             &format!("Career Limited ({set_code}): {user} vs {opp_name}"),
@@ -5587,7 +5597,7 @@ impl CareerModesManager {
                 "tableId": table_id,
                 "gameId": game_id,
                 "opponentId": format!("limited:{run_id}"),
-                "warm": [],
+                "warm": warm,
             })),
             Err(err) => err,
         }
