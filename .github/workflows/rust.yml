@@ -92,6 +92,12 @@ jobs:
       RUSTC_WRAPPER: sccache
     steps:
       - uses: actions/checkout@v5
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /rust/
+            /data/
+            /Mage.Web.Client/src/core/rpc/__fixtures__/gameStatePatches.json
       - name: Select linker and toolchain
         run: |
           rustup default stable
@@ -106,11 +112,14 @@ jobs:
       - name: Format
         run: cargo fmt --all --check
       - name: Lints
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: |
+          cargo clippy -p playmat-engine --lib --locked -j 1 -- -D warnings
+          cargo clippy -p playmat-engine --tests --locked -j 1 -- -D warnings
+          cargo clippy --workspace --exclude playmat-engine --all-targets --locked -- -D warnings
       - name: Workspace tests (fast)
-        run: >-
-          cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast
-          -E 'not test(shadow_games_match_java) and not test(shadow_games_play_through_the_mirror)'
+        run: |
+          cargo build -p playmat-engine --lib --tests --profile test --locked -j 1
+          cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast -E 'not test(shadow_games_match_java) and not test(shadow_games_play_through_the_mirror)'
       - name: Shadow and mirror parity
         if: needs.route.outputs.engine_or_ai_changed == 'true'
         run: |
