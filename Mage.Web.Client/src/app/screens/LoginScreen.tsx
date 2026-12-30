@@ -337,262 +337,264 @@ export function LoginScreen() {
 
   return (
     <div className={[styles.mat, dealing ? styles.leaving : ''].join(' ')}>
-      <div className={styles.art} aria-hidden="true">
-        <MatPrint key={art ? `${art.setCode}:${art.cardNumber}` : 'none'} card={art} />
-      </div>
-      <SewnEdge />
+      <div className={styles.sheet}>
+        <div className={styles.art} aria-hidden="true">
+          <MatPrint key={art ? `${art.setCode}:${art.cardNumber}` : 'none'} card={art} />
+        </div>
+        <SewnEdge />
 
-      <header className={styles.brand}>
-        <span className={styles.mark}><Mark size={112} /></span>
-        <h1 className={styles.wordmark} aria-label={APP_NAME}>
-          {/* three separations of a screen print sliding into register */}
-          <span className={styles.passShadow} aria-hidden="true">{APP_NAME}</span>
-          <span className={styles.passLight} aria-hidden="true">{APP_NAME}</span>
-          <span className={styles.passKey} aria-hidden="true">{APP_NAME}</span>
-        </h1>
-      </header>
+        <header className={styles.brand}>
+          <span className={styles.mark}><Mark size={112} /></span>
+          <h1 className={styles.wordmark} aria-label={APP_NAME}>
+            {/* three separations of a screen print sliding into register */}
+            <span className={styles.passShadow} aria-hidden="true">{APP_NAME}</span>
+            <span className={styles.passLight} aria-hidden="true">{APP_NAME}</span>
+            <span className={styles.passKey} aria-hidden="true">{APP_NAME}</span>
+          </h1>
+        </header>
 
-      {elsewhere && (
-        <section className={styles.seat} aria-labelledby="elsewhere-title">
-          <h2 id="elsewhere-title" className={styles.seatLabel}>{t('login.elsewhere.title')}</h2>
-          <p className={styles.notice} role="status">{t('login.elsewhere.text', { name: session.userName })}</p>
-          <Button type="button" variant="decision" size="xl" busy={busy || takingBack} className={styles.submit} onClick={() => void takeBack()}>
-            {t('login.elsewhere.useHere', { app: APP_NAME })}
-          </Button>
-          <p className={styles.quiet}>{t('login.elsewhere.hint')}</p>
-          <button type="button" className={styles.linkButton} onClick={() => useSession.setState({ signedInElsewhere: false })}>
-            {t('login.elsewhere.other')}
-          </button>
-        </section>
-      )}
-
-      <form key={refused} hidden={elsewhere} className={[styles.seat, refused > 0 ? styles.refused : ''].join(' ')} onSubmit={submit} aria-labelledby="seat-title">
-        <h2 id="seat-title" className={styles.seatLabel}>{t(MODE_TITLES[mode === 'sit' && accounts ? 'signIn' : mode])}</h2>
-        {info?.notice && <p className={styles.serverNotice}>{info.notice}</p>}
-        {contributors && mode === 'sit' && <p className={styles.notice}>{t('login.contributors')}</p>}
-        {oidcOnly && mode === 'sit' && <p className={styles.notice} role="status">{t('login.oidcOnly', { name: info.oidcName || 'OIDC' })}</p>}
-        {inviteOnly && !invite && mode === 'register' && <p className={styles.notice}>{t('login.inviteOnly')}</p>}
-        {info?.ownerPending && (mode === 'sit' || mode === 'register') && <p className={styles.notice}>{t('login.ownerPending')}</p>}
-        {maintenanceAt > 0 && <p className={styles.notice} role="status">{t('shell.maintenanceHint')}{info?.maintenanceMessage ? ` ${info.maintenanceMessage}` : ''}</p>}
-        {invite && mode === 'register' && (
-          <p className={inviteCheck?.valid === false ? styles.error : styles.notice} role="status">
-            {inviteCheck === null ? t('login.invite.checking') : inviteCheck.valid ? t('login.invite.valid') : inviteCheck.reason}
-          </p>
-        )}
-
-        {signOn && (
-          <>
-            <SeatPlate name={signOn} placeholder={t('login.yourName')} />
-            <Button type="button" variant="decision" size="xl" busy={busy} className={styles.submit} onClick={() => void continueSignedOn()}>
-              {t('login.signOn.continue')}
+        {elsewhere && (
+          <section className={styles.seat} aria-labelledby="elsewhere-title">
+            <h2 id="elsewhere-title" className={styles.seatLabel}>{t('login.elsewhere.title')}</h2>
+            <p className={styles.notice} role="status">{t('login.elsewhere.text', { name: session.userName })}</p>
+            <Button type="button" variant="decision" size="xl" busy={busy || takingBack} className={styles.submit} onClick={() => void takeBack()}>
+              {t('login.elsewhere.useHere', { app: APP_NAME })}
             </Button>
-            <p className={styles.quiet}>{t('login.signOn.hint')}</p>
-          </>
+            <p className={styles.quiet}>{t('login.elsewhere.hint')}</p>
+            <button type="button" className={styles.linkButton} onClick={() => useSession.setState({ signedInElsewhere: false })}>
+              {t('login.elsewhere.other')}
+            </button>
+          </section>
         )}
-        {!signOn && signOnOnly && mode === 'sit' && <p className={styles.notice} role="status">{t('login.signOn.only')}</p>}
 
-        {!signOn && !signOnOnly && (mode === 'sit' || mode === 'register' || mode === 'ask' || mode === 'githubName' || mode === 'oidcName') && (
-          <>
-            <SeatPlate name={name && !nameError ? name : ''} placeholder={t('login.yourName')} />
+        <form key={refused} hidden={elsewhere} className={[styles.seat, refused > 0 ? styles.refused : ''].join(' ')} onSubmit={submit} aria-labelledby="seat-title">
+          <h2 id="seat-title" className={styles.seatLabel}>{t(MODE_TITLES[mode === 'sit' && accounts ? 'signIn' : mode])}</h2>
+          {info?.notice && <p className={styles.serverNotice}>{info.notice}</p>}
+          {contributors && mode === 'sit' && <p className={styles.notice}>{t('login.contributors')}</p>}
+          {oidcOnly && mode === 'sit' && <p className={styles.notice} role="status">{t('login.oidcOnly', { name: info.oidcName || 'OIDC' })}</p>}
+          {inviteOnly && !invite && mode === 'register' && <p className={styles.notice}>{t('login.inviteOnly')}</p>}
+          {info?.ownerPending && (mode === 'sit' || mode === 'register') && <p className={styles.notice}>{t('login.ownerPending')}</p>}
+          {maintenanceAt > 0 && <p className={styles.notice} role="status">{t('shell.maintenanceHint')}{info?.maintenanceMessage ? ` ${info.maintenanceMessage}` : ''}</p>}
+          {invite && mode === 'register' && (
+            <p className={inviteCheck?.valid === false ? styles.error : styles.notice} role="status">
+              {inviteCheck === null ? t('login.invite.checking') : inviteCheck.valid ? t('login.invite.valid') : inviteCheck.reason}
+            </p>
+          )}
+
+          {signOn && (
+            <>
+              <SeatPlate name={signOn} placeholder={t('login.yourName')} />
+              <Button type="button" variant="decision" size="xl" busy={busy} className={styles.submit} onClick={() => void continueSignedOn()}>
+                {t('login.signOn.continue')}
+              </Button>
+              <p className={styles.quiet}>{t('login.signOn.hint')}</p>
+            </>
+          )}
+          {!signOn && signOnOnly && mode === 'sit' && <p className={styles.notice} role="status">{t('login.signOn.only')}</p>}
+
+          {!signOn && !signOnOnly && (mode === 'sit' || mode === 'register' || mode === 'ask' || mode === 'githubName' || mode === 'oidcName') && (
+            <>
+              <SeatPlate name={name && !nameError ? name : ''} placeholder={t('login.yourName')} />
+              <Field
+                label={accounts ? t('login.accountName') : t('login.playerName')}
+                value={userName}
+                autoComplete="username"
+                autoFocus
+                maxLength={14}
+                onChange={(event) => setUserName(event.target.value)}
+                error={nameError}
+                required
+              />
+            </>
+          )}
+
+          {(mode === 'register' || mode === 'forgot' || mode === 'reset' || mode === 'ask') && (
             <Field
-              label={accounts ? t('login.accountName') : t('login.playerName')}
-              value={userName}
-              autoComplete="username"
+              label={t('login.email')}
+              type="email"
+              value={email}
+              autoComplete="email"
+              autoFocus={mode === 'forgot'}
+              onChange={(event) => setEmail(event.target.value)}
+              hint={mode === 'register' ? t('login.emailHint') : mode === 'ask' ? t('login.askEmailHint') : undefined}
+              required
+              readOnly={mode === 'reset'}
+            />
+          )}
+
+          {mode === 'ask' && (
+            <Field
+              label={t('login.askNote')}
+              value={note}
+              maxLength={500}
+              onChange={(event) => setNote(event.target.value)}
+              hint={t('login.askNoteHint')}
+            />
+          )}
+
+          {mode === 'reset' && (
+            <Field
+              label={t('login.code')}
+              value={code}
+              inputMode="numeric"
+              autoComplete="one-time-code"
               autoFocus
-              maxLength={14}
-              onChange={(event) => setUserName(event.target.value)}
-              error={nameError}
+              maxLength={6}
+              onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
+              hint={t('login.codeHint')}
               required
             />
-          </>
-        )}
+          )}
 
-        {(mode === 'register' || mode === 'forgot' || mode === 'reset' || mode === 'ask') && (
-          <Field
-            label={t('login.email')}
-            type="email"
-            value={email}
-            autoComplete="email"
-            autoFocus={mode === 'forgot'}
-            onChange={(event) => setEmail(event.target.value)}
-            hint={mode === 'register' ? t('login.emailHint') : mode === 'ask' ? t('login.askEmailHint') : undefined}
-            required
-            readOnly={mode === 'reset'}
-          />
-        )}
+          {mode === 'sit' && !signOn && !signOnOnly && !oidcOnly && (accounts || needsPassword) && (
+            <Field
+              label={t('login.password')}
+              type="password"
+              value={password}
+              autoComplete="current-password"
+              autoFocus={needsPassword && !accounts}
+              onChange={(event) => setPassword(event.target.value)}
+              required={accounts}
+            />
+          )}
+          {(mode === 'register' || mode === 'reset') && (
+            <Field
+              label={mode === 'reset' ? t('login.newPassword') : t('login.password')}
+              type="password"
+              value={password}
+              autoComplete="new-password"
+              onChange={(event) => setPassword(event.target.value)}
+              hint={passwordRule}
+              error={passwordError}
+              required
+            />
+          )}
 
-        {mode === 'ask' && (
-          <Field
-            label={t('login.askNote')}
-            value={note}
-            maxLength={500}
-            onChange={(event) => setNote(event.target.value)}
-            hint={t('login.askNoteHint')}
-          />
-        )}
+          {((mode === 'sit' && accounts && !signOn && !signOnOnly) || mode === 'register') && (
+            <label className={styles.remember}>
+              <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
+              {t('login.remember')}
+            </label>
+          )}
 
-        {mode === 'reset' && (
-          <Field
-            label={t('login.code')}
-            value={code}
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            autoFocus
-            maxLength={6}
-            onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))}
-            hint={t('login.codeHint')}
-            required
-          />
-        )}
+          {mode === 'register' && (
+            <label className={styles.remember}>
+              <input type="checkbox" checked={agreed} required onChange={(event) => setAgreed(event.target.checked)} />
+              <span>
+                <RichText
+                  text={t('login.agree')}
+                  parts={{
+                    terms: <Link to="/terms" target="_blank">{t('login.agree.terms')}</Link>,
+                    privacy: <Link to="/privacy" target="_blank">{t('login.agree.privacy')}</Link>,
+                  }}
+                />
+              </span>
+            </label>
+          )}
 
-        {mode === 'sit' && !signOn && !signOnOnly && !oidcOnly && (accounts || needsPassword) && (
-          <Field
-            label={t('login.password')}
-            type="password"
-            value={password}
-            autoComplete="current-password"
-            autoFocus={needsPassword && !accounts}
-            onChange={(event) => setPassword(event.target.value)}
-            required={accounts}
-          />
-        )}
-        {(mode === 'register' || mode === 'reset') && (
-          <Field
-            label={mode === 'reset' ? t('login.newPassword') : t('login.password')}
-            type="password"
-            value={password}
-            autoComplete="new-password"
-            onChange={(event) => setPassword(event.target.value)}
-            hint={passwordRule}
-            error={passwordError}
-            required
-          />
-        )}
-
-        {((mode === 'sit' && accounts && !signOn && !signOnOnly) || mode === 'register') && (
-          <label className={styles.remember}>
-            <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-            {t('login.remember')}
-          </label>
-        )}
-
-        {mode === 'register' && (
-          <label className={styles.remember}>
-            <input type="checkbox" checked={agreed} required onChange={(event) => setAgreed(event.target.checked)} />
-            <span>
-              <RichText
-                text={t('login.agree')}
-                parts={{
-                  terms: <Link to="/terms" target="_blank">{t('login.agree.terms')}</Link>,
-                  privacy: <Link to="/privacy" target="_blank">{t('login.agree.privacy')}</Link>,
-                }}
-              />
-            </span>
-          </label>
-        )}
-
-        {mode === 'sit' && !accounts && !needsPassword && !oidcOnly && (
-          <button type="button" className={styles.linkButton} onClick={() => setNeedsPassword(true)}>
-            <KeyRound size={15} aria-hidden="true" /> {t('login.needsPassword')}
-          </button>
-        )}
-
-        {mode === 'sit' && (
-          <div className={styles.server}>
-            <button type="button" className={styles.serverChip} aria-expanded={editServer} onClick={() => setEditServer((value) => !value)}>
-              <span className={[styles.dot, styles[status]].join(' ')} aria-hidden="true" />
-              <span>{describeServer(serverUrl) ?? t('login.server.choose')}</span>
-              <span className={styles.statusText}>{t(status === 'online' ? 'login.server.online' : status === 'offline' ? (navigator.onLine ? 'login.server.offline' : 'login.server.noNetwork') : 'login.server.checking')}</span>
-              <ChevronDown size={15} aria-hidden="true" className={editServer ? styles.flipped : ''} />
+          {mode === 'sit' && !accounts && !needsPassword && !oidcOnly && (
+            <button type="button" className={styles.linkButton} onClick={() => setNeedsPassword(true)}>
+              <KeyRound size={15} aria-hidden="true" /> {t('login.needsPassword')}
             </button>
-            {editServer && (
-              <Field
-                label={t('login.server.address')}
-                value={serverUrl}
-                onChange={(event) => setServerUrl(event.target.value)}
-                hint={t('login.server.hint')}
-                spellCheck={false}
-              />
-            )}
-          </div>
-        )}
+          )}
 
-        {turnstileKey && (
-          <div className={styles.turnstile}>
-            <Suspense fallback={null}>
-              <TurnstileWidget siteKey={turnstileKey} onToken={setTurnstileToken} onUnavailable={() => setTurnstileBroken(true)} />
-            </Suspense>
-            {turnstileBroken && <p className={styles.error} role="alert">{t('login.turnstile.unavailable')}</p>}
-          </div>
-        )}
+          {mode === 'sit' && (
+            <div className={styles.server}>
+              <button type="button" className={styles.serverChip} aria-expanded={editServer} onClick={() => setEditServer((value) => !value)}>
+                <span className={[styles.dot, styles[status]].join(' ')} aria-hidden="true" />
+                <span>{describeServer(serverUrl) ?? t('login.server.choose')}</span>
+                <span className={styles.statusText}>{t(status === 'online' ? 'login.server.online' : status === 'offline' ? (navigator.onLine ? 'login.server.offline' : 'login.server.noNetwork') : 'login.server.checking')}</span>
+                <ChevronDown size={15} aria-hidden="true" className={editServer ? styles.flipped : ''} />
+              </button>
+              {editServer && (
+                <Field
+                  label={t('login.server.address')}
+                  value={serverUrl}
+                  onChange={(event) => setServerUrl(event.target.value)}
+                  hint={t('login.server.hint')}
+                  spellCheck={false}
+                />
+              )}
+            </div>
+          )}
 
-        {notice && <p className={styles.notice} role="status">{notice}</p>}
-        {session.expired && !session.error && <p className={styles.error} role="alert">{t('login.serverRestarted')}</p>}
-        {session.staleLogin && !session.error && <p className={styles.notice} role="status">{t('login.staleLogin')}</p>}
-        {session.error && <p className={styles.error} role="alert">{session.error}</p>}
+          {turnstileKey && (
+            <div className={styles.turnstile}>
+              <Suspense fallback={null}>
+                <TurnstileWidget siteKey={turnstileKey} onToken={setTurnstileToken} onUnavailable={() => setTurnstileBroken(true)} />
+              </Suspense>
+              {turnstileBroken && <p className={styles.error} role="alert">{t('login.turnstile.unavailable')}</p>}
+            </div>
+          )}
 
-        {!signOn && !(signOnOnly && mode === 'sit') && !(mode === 'sit' && oidcOnly) && (
-          <Button type="submit" variant="decision" size="xl" busy={busy || working} disabled={!canSubmit} className={styles.submit}>
-            {submitLabel}
-          </Button>
-        )}
+          {notice && <p className={styles.notice} role="status">{notice}</p>}
+          {session.expired && !session.error && <p className={styles.error} role="alert">{t('login.serverRestarted')}</p>}
+          {session.staleLogin && !session.error && <p className={styles.notice} role="status">{t('login.staleLogin')}</p>}
+          {session.error && <p className={styles.error} role="alert">{session.error}</p>}
 
-        {mode === 'sit' && accounts && !signOn && info?.github && !oidcOnly && (
-          <Button type="button" variant="quiet" icon={<GithubMark />} onClick={startGithub} busy={working}>
-            {t('login.github')}
-          </Button>
-        )}
+          {!signOn && !(signOnOnly && mode === 'sit') && !(mode === 'sit' && oidcOnly) && (
+            <Button type="submit" variant="decision" size="xl" busy={busy || working} disabled={!canSubmit} className={styles.submit}>
+              {submitLabel}
+            </Button>
+          )}
 
-        {mode === 'sit' && accounts && !signOn && !signOnOnly && info?.oidc && (
-          <Button type="button" variant={oidcOnly ? 'decision' : 'quiet'} size={oidcOnly ? 'xl' : 'md'} className={oidcOnly ? `${styles.submit} ${styles.tight}` : ''} icon={<Fingerprint size={oidcOnly ? 45 : 16} />} onClick={startOidc} busy={working}>
-            {t('login.oidc', { name: info.oidcName || 'OIDC' })}
-          </Button>
-        )}
+          {mode === 'sit' && accounts && !signOn && info?.github && !oidcOnly && (
+            <Button type="button" variant="quiet" icon={<GithubMark />} onClick={startGithub} busy={working}>
+              {t('login.github')}
+            </Button>
+          )}
 
-        {mode === 'sit' && accounts && !signOn && !signOnOnly && (!oidcOnly || contributors || inviteOnly) && (
-          <div className={styles.accountLinks}>
-            {!oidcOnly && <button type="button" className={styles.linkButton} onClick={() => switchMode('register')}>{t('login.createAccount')}</button>}
-            {(contributors || inviteOnly) && <button type="button" className={styles.linkButton} onClick={() => switchMode('ask')}>{t('login.ask')}</button>}
-            {!oidcOnly && (info?.mail
-              ? <button type="button" className={styles.linkButton} onClick={() => switchMode('forgot')}>{t('login.forgot')}</button>
-              : <span className={styles.quiet}>{t('login.forgotAskAdmin')}</span>)}
-          </div>
-        )}
-        {mode !== 'sit' && (
-          <button type="button" className={styles.linkButton} onClick={() => switchMode('sit')}>
-            <ArrowLeft size={15} aria-hidden="true" /> {t('login.back')}
-          </button>
-        )}
-        {mode === 'sit' && (
-          <Button
-            type="button"
-            variant="quiet"
-            busy={working}
-            onClick={async () => {
-              setWorking(true);
-              try {
-                const gameId = await usePlay.getState().playOfflineVsAi();
-                if (gameId) navigate(`/game/${gameId}`);
-              } finally {
-                setWorking(false);
-              }
-            }}
-          >
-            Play Offline vs Browser AI
-          </Button>
-        )}
-        <nav className={styles.legal} aria-label={t('shell.about')}>
-          <Link to="/updates" className={styles.about}>{t('shell.updates')}</Link>
-          <a href={DISCORD_URL} target="_blank" rel="noreferrer" className={styles.about}>{t('shell.discord')}</a>
-          <Link to="/about" className={styles.about}>{t('shell.about')}</Link>
-          <Link to="/privacy" className={styles.about}>{t('legal.privacyLink')}</Link>
-          <Link to="/terms" className={styles.about}>{t('legal.termsLink')}</Link>
-          <CommitStamp compact serverCommit={info?.commit} serverVersion={info?.version} />
-        </nav>
-        {mode === 'sit' && status === 'online' && info?.support && <Suspense fallback={null}><SupportBar place="login" /></Suspense>}
-      </form>
+          {mode === 'sit' && accounts && !signOn && !signOnOnly && info?.oidc && (
+            <Button type="button" variant={oidcOnly ? 'decision' : 'quiet'} size={oidcOnly ? 'xl' : 'md'} className={oidcOnly ? `${styles.submit} ${styles.tight}` : ''} icon={<Fingerprint size={oidcOnly ? 45 : 16} />} onClick={startOidc} busy={working}>
+              {t('login.oidc', { name: info.oidcName || 'OIDC' })}
+            </Button>
+          )}
 
-      <Deck dealing={dealing} />
+          {mode === 'sit' && accounts && !signOn && !signOnOnly && (!oidcOnly || contributors || inviteOnly) && (
+            <div className={styles.accountLinks}>
+              {!oidcOnly && <button type="button" className={styles.linkButton} onClick={() => switchMode('register')}>{t('login.createAccount')}</button>}
+              {(contributors || inviteOnly) && <button type="button" className={styles.linkButton} onClick={() => switchMode('ask')}>{t('login.ask')}</button>}
+              {!oidcOnly && (info?.mail
+                ? <button type="button" className={styles.linkButton} onClick={() => switchMode('forgot')}>{t('login.forgot')}</button>
+                : <span className={styles.quiet}>{t('login.forgotAskAdmin')}</span>)}
+            </div>
+          )}
+          {mode !== 'sit' && (
+            <button type="button" className={styles.linkButton} onClick={() => switchMode('sit')}>
+              <ArrowLeft size={15} aria-hidden="true" /> {t('login.back')}
+            </button>
+          )}
+          {mode === 'sit' && (
+            <Button
+              type="button"
+              variant="quiet"
+              busy={working}
+              onClick={async () => {
+                setWorking(true);
+                try {
+                  const gameId = await usePlay.getState().playOfflineVsAi();
+                  if (gameId) navigate(`/game/${gameId}`);
+                } finally {
+                  setWorking(false);
+                }
+              }}
+            >
+              Play Offline vs Browser AI
+            </Button>
+          )}
+          <nav className={styles.legal} aria-label={t('shell.about')}>
+            <Link to="/updates" className={styles.about}>{t('shell.updates')}</Link>
+            <a href={DISCORD_URL} target="_blank" rel="noreferrer" className={styles.about}>{t('shell.discord')}</a>
+            <Link to="/about" className={styles.about}>{t('shell.about')}</Link>
+            <Link to="/privacy" className={styles.about}>{t('legal.privacyLink')}</Link>
+            <Link to="/terms" className={styles.about}>{t('legal.termsLink')}</Link>
+            <CommitStamp compact serverCommit={info?.commit} serverVersion={info?.version} />
+          </nav>
+          {mode === 'sit' && status === 'online' && info?.support && <Suspense fallback={null}><SupportBar place="login" /></Suspense>}
+        </form>
+
+        <Deck dealing={dealing} />
+      </div>
     </div>
   );
 }
