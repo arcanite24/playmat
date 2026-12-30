@@ -59944,12 +59944,7 @@ pub fn initiative_def() -> Arc<CardDef> {
 
 pub fn set_initiative(game: &mut Game, seat: Seat) {
     let init_obj = match game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Initiative") {
-        Some(id) => {
-            let o = game.obj_mut(id);
-            o.owner = seat;
-            o.controller = seat;
-            id
-        }
+        Some(id) => id,
         None => {
             let id = game.create_obj(initiative_def(), seat, Zone::Library);
             game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;

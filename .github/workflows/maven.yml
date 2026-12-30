@@ -19,7 +19,8 @@ on:
       - "!.github/**"
       # ...except the files the Java tests read from them (WebClientApiDocsTest, StateDiffTest, CareerCapsulesTest)
       - "rust/crates/playmat-protocol/methods.json"
-      - "Mage.Web.Client/src/protocol/generated/**"
+      - "Mage.Web.Client/src/protocol/generated/protocol.ts"
+      - "Mage.Web.Client/src/protocol/generated/api.ts"
       - "Mage.Web.Client/src/core/rpc/__fixtures__/**"
       - "Mage.Web.Client/public/career-art/**"
       - "docs/WebSocketAPI.md"
@@ -41,6 +42,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix:
@@ -75,5 +79,30 @@ jobs:
         key: maven-${{ runner.os }}-${{ runner.arch }}-${{ env.ImageOS }}-${{ steps.maven.outputs.version }}-${{ hashFiles('**/pom.xml') }}
     # -T 1C: one thread per core, so modules that don't depend on each other build and test side by side (Mage.Verify
     # beside Mage.Tests); each module's tests still run in their own JVM and folder
+    - id: scope
+      name: Detect test scope
+      if: github.event_name == 'pull_request'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR_NUM: ${{ github.event.pull_request.number }}
+      run: |
+        changed=$(gh api "repos/$REPO/pulls/$PR_NUM/files" --paginate --jq '.[].filename')
+        if [ -z "$changed" ]; then
+          echo "targeted=false" >> "$GITHUB_OUTPUT"
+        elif ! echo "$changed" | grep -qE '(\.java$|pom\.xml$)'; then
+          echo "targeted=true" >> "$GITHUB_OUTPUT"
+        elif ! echo "$changed" | grep -vqE '^Mage\.Server/' && echo "$changed" | grep -qE 'WebClientApi|AdminApi'; then
+          echo "targeted=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "targeted=false" >> "$GITHUB_OUTPUT"
+        fi
     - name: Build and test
-      run: mvn test -B -T 1C -Dxmage.dataCollectors.printGameLogs=false -Dlog4j.configuration="file:${GITHUB_WORKSPACE}/.travis/log4j.properties"
+      env:
+        TARGETED: ${{ steps.scope.outputs.targeted }}
+      run: |
+        if [ "$TARGETED" = "true" ]; then
+          mvn -pl Mage.Server -am test -B -T 1C -Dtest=WebClientApiDocsTest,WebClientApiContractTest,StateDiffTest,CareerCapsulesTest -Dsurefire.failIfNoSpecifiedTests=false -Dxmage.dataCollectors.printGameLogs=false -Dlog4j.configuration="file:${GITHUB_WORKSPACE}/.travis/log4j.properties"
+        else
+          mvn test -B -T 1C -Dxmage.dataCollectors.printGameLogs=false -Dlog4j.configuration="file:${GITHUB_WORKSPACE}/.travis/log4j.properties"
+        fi
