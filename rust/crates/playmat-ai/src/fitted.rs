@@ -108,9 +108,51 @@ fn side(game: &Game, seat: Seat) -> Side {
     s
 }
 
+fn living_opponents(game: &Game, seat: Seat) -> Vec<Seat> {
+    (0..game.players.len()).filter(|&s| s != seat && !game.player(s).lost && game.player(s).life > 0).collect()
+}
+
+fn avg_opponent_side(game: &Game, opps: &[Seat]) -> Side {
+    let mut sum = Side::default();
+    if opps.is_empty() {
+        return sum;
+    }
+    let inv = 1.0 / opps.len() as f64;
+    for &opp in opps {
+        let s = side(game, opp);
+        sum.life += s.life * inv;
+        sum.creatures += s.creatures * inv;
+        sum.power += s.power * inv;
+        sum.toughness += s.toughness * inv;
+        sum.evasive += s.evasive * inv;
+        sum.lands += s.lands * inv;
+        sum.other += s.other * inv;
+        sum.hand += s.hand * inv;
+        sum.loyalty += s.loyalty * inv;
+        sum.poison += s.poison * inv;
+        sum.java += s.java * inv;
+        sum.short_library += s.short_library * inv;
+        sum.graveyard += s.graveyard * inv;
+        sum.hand_mv += s.hand_mv * inv;
+    }
+    sum
+}
+
 /// The generic features from `seat`'s side, in `NAMES` order
 pub fn features(game: &Game, seat: Seat) -> [f64; 17] {
-    let (a, b) = (side(game, seat), side(game, game.opponent(seat)));
+    let (a, b, b_life_score) = if game.players.len() > 2 {
+        let opps = living_opponents(game, seat);
+        let avg_ls = if opps.is_empty() {
+            0.0
+        } else {
+            opps.iter().map(|&s| eval::life_score(game.player(s).life) as f64).sum::<f64>() / opps.len() as f64
+        };
+        (side(game, seat), avg_opponent_side(game, &opps), avg_ls)
+    } else {
+        let b = side(game, game.opponent(seat));
+        let ls = eval::life_score(b.life as i32) as f64;
+        (side(game, seat), b, ls)
+    };
     // how many of the opponent's lives my creatures take a turn, capped: a race in one number
     let clock = |x: &Side, y: &Side| (x.power / y.life.max(1.0)).min(2.0);
     let turn = match game.active {
@@ -120,7 +162,7 @@ pub fn features(game: &Game, seat: Seat) -> [f64; 17] {
     };
     [
         turn,
-        (eval::life_score(a.life as i32) - eval::life_score(b.life as i32)) as f64 / 1000.0,
+        (eval::life_score(a.life as i32) as f64 - b_life_score) / 1000.0,
         (a.life - b.life) / 10.0,
         a.creatures - b.creatures,
         (a.power - b.power) / 5.0,
@@ -163,10 +205,12 @@ pub fn logit(game: &Game, seat: Seat, w: &Weights) -> f64 {
     let f = features(game, seat);
     let mut z: f64 = f.iter().zip(&w.features).map(|(x, w)| x * w).sum();
     if !w.cards.is_empty() {
+        let opp_scale =
+            if game.players.len() > 2 { 1.0 / (living_opponents(game, seat).len().max(1) as f64) } else { 1.0 };
         for id in game.battlefield.iter() {
             let o = game.obj(*id);
             if let Some(v) = w.cards.get(o.def.name.as_str()) {
-                z += if o.controller == seat { *v } else { -*v };
+                z += if o.controller == seat { *v } else { -*v * opp_scale };
             }
         }
     }
@@ -192,11 +236,13 @@ pub fn evaluate_with_playbook(game: &Game, seat: Seat, pb: &crate::playbook::Pla
     let f = features(game, seat);
     let mut z: f64 = f.iter().zip(&w.features).zip(&pb.eval_weights).map(|((x, bw), mult)| x * bw * mult).sum();
     if !w.cards.is_empty() || !pb.eval_card_bonus.is_empty() {
+        let opp_scale =
+            if game.players.len() > 2 { 1.0 / (living_opponents(game, seat).len().max(1) as f64) } else { 1.0 };
         for id in game.battlefield.iter() {
             let o = game.obj(*id);
             let name = o.def.name.as_str();
             if let Some(v) = w.cards.get(name) {
-                z += if o.controller == seat { *v } else { -*v };
+                z += if o.controller == seat { *v } else { -*v * opp_scale };
             }
             if o.controller == seat {
                 if let Some(bonus) = pb.eval_card_bonus.get(name) {

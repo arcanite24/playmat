@@ -3,15 +3,15 @@
 //! the search's answer budget ends any loop).
 
 use crate::eval;
-use playmat_engine::card::{AbilityDef, CardType, CostDef, ManaCost};
+use playmat_engine::card::{AbilityDef, CardType, CostDef, EffectDef, ManaCost};
 use playmat_engine::decide::{Answer, Query};
 use playmat_engine::rules;
-use playmat_engine::state::{Game, Obj, ObjId, Seat, Step, Zone};
+use playmat_engine::state::{Game, Obj, ObjId, Seat, Step, Target, Zone};
 use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Effects whose text says they hurt what they target
-const HARMFUL: [&str; 16] = [
+const HARMFUL: [&str; 22] = [
     "destroy",
     "exile",
     "damage",
@@ -28,7 +28,147 @@ const HARMFUL: [&str; 16] = [
     "get -",
     "-1/-1",
     "can't block",
+    "shuffles it into",
+    "into its owner's library",
+    "on top of its owner's library",
+    "on the bottom of its owner's library",
+    "gain control of",
+    "gains control of",
 ];
+
+const HARMFUL_PERM_COUNTERS: [&str; 17] = [
+    "-1/-1", "stun", "finality", "blight", "slime", "doom", "age", "rust", "ice", "bribery", "bounty", "hit", "prey",
+    "quarry", "void", "flood", "mire",
+];
+
+const HARMFUL_PLAYER_COUNTERS: [&str; 2] = ["poison", "rad"];
+
+/// Living opponents of `seat` (excluding eliminated players).
+pub fn living_opponents(game: &Game, seat: Seat) -> Vec<Seat> {
+    (0..game.players.len()).filter(|&s| s != seat && !game.player(s).lost && game.player(s).life > 0).collect()
+}
+
+/// Best opponent to attack or target among `players`: fewest untapped blockers, then lowest life, then most permanents.
+pub fn best_attack_target(game: &Game, seat: Seat, players: &[Seat]) -> Option<Seat> {
+    players.iter().copied().filter(|&p| p != seat && !game.player(p).lost && game.player(p).life > 0).max_by_key(|&p| {
+        let blockers = game
+            .battlefield
+            .iter()
+            .filter(|&&id| {
+                let o = game.obj(id);
+                o.controller == p && !o.tapped && game.has_type(id, CardType::Creature)
+            })
+            .count();
+        let perms = game.battlefield.iter().filter(|&&id| game.obj(id).controller == p).count();
+        (std::cmp::Reverse(blockers), std::cmp::Reverse(game.player(p).life), perms)
+    })
+}
+
+fn effects_have_proliferate(effects: &[EffectDef]) -> bool {
+    effects.iter().any(|e| match e {
+        EffectDef::ProliferateEffect => true,
+        EffectDef::ConditionalOneShotEffect { effect, otherwise, also, .. } => {
+            effect.as_deref().is_some_and(|x| effects_have_proliferate(std::slice::from_ref(x)))
+                || otherwise.as_deref().is_some_and(|x| effects_have_proliferate(std::slice::from_ref(x)))
+                || effects_have_proliferate(also)
+        }
+        EffectDef::CardEffect { handler, .. } => format!("{handler:?}").to_ascii_lowercase().contains("proliferate"),
+        _ => false,
+    })
+}
+
+fn item_is_proliferate(game: &Game, item: &playmat_engine::state::StackItem) -> bool {
+    let def = game.item_def(item);
+    match item.ability {
+        Some((i, _)) => def.abilities.get(i).is_some_and(|a| {
+            if let Some((rule, effects, ..)) = a.activated() {
+                let after = rule.split_once(':').map_or(rule, |(_, r)| r);
+                effects_have_proliferate(effects) || after.to_ascii_lowercase().contains("proliferate")
+            } else {
+                format!("{a:?}").to_ascii_lowercase().contains("proliferate")
+            }
+        }),
+        None => {
+            effects_have_proliferate(&def.spell.effects) || def.spell.rule.to_ascii_lowercase().contains("proliferate")
+        }
+    }
+}
+
+/// True when the currently resolving or top-of-stack item is proliferating.
+pub fn is_proliferating(game: &Game) -> bool {
+    game.resolving_item.as_ref().is_some_and(|i| item_is_proliferate(game, i))
+        || game.stack.last().is_some_and(|i| item_is_proliferate(game, i))
+}
+
+/// Score proliferating `target` for `seat`. Positive = good to add another counter, negative/zero = skip.
+pub fn proliferate_score(game: &Game, seat: Seat, target: Target) -> i64 {
+    match target {
+        Target::Obj(id) => {
+            let o = game.obj(id);
+            let mine = o.controller == seat;
+            let is_creature = game.has_type(id, CardType::Creature);
+            let toughness = if is_creature { game.power_toughness(id).1 } else { 0 };
+            let mut total = 0i64;
+            for (kind, count) in &o.counters {
+                if *count <= 0 {
+                    continue;
+                }
+                let lower = kind.to_ascii_lowercase();
+                let is_harmful = HARMFUL_PERM_COUNTERS.iter().any(|&h| lower == h || lower.contains(h));
+                if is_harmful {
+                    let kills = lower == "-1/-1" && is_creature && toughness <= 1;
+                    let mag = if kills { 500 } else { 200 };
+                    total += if mine { -mag } else { mag };
+                } else {
+                    total += if mine { 100 } else { -150 };
+                }
+            }
+            total
+        }
+        Target::Player(p) => {
+            let mine = p == seat;
+            let mut total = 0i64;
+            for (kind, count) in &game.player(p).counters {
+                if *count <= 0 {
+                    continue;
+                }
+                let lower = kind.to_ascii_lowercase();
+                let is_harmful = HARMFUL_PLAYER_COUNTERS.iter().any(|&h| lower == h);
+                if is_harmful {
+                    total += if mine { -300 } else { 250 };
+                } else {
+                    total += if mine { 150 } else { -150 };
+                }
+            }
+            total
+        }
+    }
+}
+
+fn ability_creates_tokens_safely(def: &playmat_engine::card::CardDef, i: usize, game: &Game, seat: Seat) -> bool {
+    let Some((rule, effects, _, costs, _)) = def.abilities.get(i).and_then(|a| a.activated()) else {
+        return false;
+    };
+    let after = rule.split_once(':').map_or(rule, |(_, r)| r).to_ascii_lowercase();
+    let eff_dbg = format!("{effects:?}");
+    let creates = eff_dbg.contains("CreateTokenEffect") || after.contains("create ");
+    if !creates {
+        return false;
+    }
+    let mut mana_needed = 0u32;
+    for c in costs {
+        match c {
+            CostDef::TapSourceCost | CostDef::UntapSourceCost => {}
+            CostDef::ManaCost { cost } => {
+                if let Ok(mc) = ManaCost::parse(cost) {
+                    mana_needed += mc.generic + mc.colorless + mc.colored.iter().sum::<u32>();
+                }
+            }
+            _ => return false,
+        }
+    }
+    mana_needed <= usable_mana_total(game, seat)
+}
 
 #[derive(Default)]
 pub struct Policy {
@@ -420,7 +560,11 @@ impl Policy {
         }
         in_hand
             .iter()
-            .chain(playable.iter().filter(|id| matches!(game.obj(**id).zone, Zone::Graveyard | Zone::Exile)))
+            .chain(
+                playable
+                    .iter()
+                    .filter(|id| matches!(game.obj(**id).zone, Zone::Command | Zone::Graveyard | Zone::Exile)),
+            )
             .max_by_key(|id| game.obj(**id).def.mana_value())
             .map(|id| Answer::Obj(*id))
             .unwrap_or(Answer::Bool(false))
@@ -435,13 +579,38 @@ impl Policy {
         }
         let def = game.item_def(top);
         let text = match top.ability {
-            Some((i, _)) => def.abilities.get(i).map(|a| format!("{:?}", a)).unwrap_or_default().to_lowercase(),
-            None => def.spell.rule.to_lowercase(),
+            Some((i, _)) => def
+                .abilities
+                .get(i)
+                .map(|a| {
+                    if let Some((rule, effects, ..)) = a.activated() {
+                        let after = rule.split_once(':').map_or(rule, |(_, r)| r);
+                        format!("{} {effects:?}", after.to_lowercase()).to_lowercase()
+                    } else {
+                        format!("{a:?}").to_lowercase()
+                    }
+                })
+                .unwrap_or_default(),
+            None => format!("{} {:?}", def.spell.rule, def.spell.effects).to_lowercase(),
         };
         let h = HARMFUL.iter().any(|w| text.contains(w))
-            || ["destroy", "exile", "damage", "bounce", "tap", "counterunless", "sacrifice", "fight", "loselife"]
-                .iter()
-                .any(|w| text.contains(w));
+            || [
+                "destroy",
+                "exile",
+                "damage",
+                "bounce",
+                "tap",
+                "counterunless",
+                "sacrifice",
+                "fight",
+                "loselife",
+                "putintolibrary",
+                "shuffleintolibrary",
+                "gaincontroltarget",
+                "chaoswarp",
+            ]
+            .iter()
+            .any(|w| text.contains(w));
         self.harmful.insert(key, h);
         h
     }
@@ -451,7 +620,39 @@ impl Policy {
         if players.is_empty() && objs.is_empty() {
             return Answer::Bool(false);
         }
-        let opp = game.opponent(seat);
+        // Optional proliferate choice: only add counters that help us or hurt opponents, then stop.
+        if !required && is_proliferating(game) {
+            let best_obj = objs
+                .iter()
+                .copied()
+                .map(|id| (id, proliferate_score(game, seat, Target::Obj(id))))
+                .filter(|(_, sc)| *sc > 0)
+                .max_by_key(|(_, sc)| *sc);
+            let best_player = players
+                .iter()
+                .copied()
+                .map(|p| (p, proliferate_score(game, seat, Target::Player(p))))
+                .filter(|(_, sc)| *sc > 0)
+                .max_by_key(|(_, sc)| *sc);
+            return match (best_obj, best_player) {
+                (Some((id, os)), Some((p, ps))) => {
+                    if ps > os {
+                        Answer::Player(p)
+                    } else {
+                        Answer::Obj(id)
+                    }
+                }
+                (Some((id, _)), None) => Answer::Obj(id),
+                (None, Some((p, _))) => Answer::Player(p),
+                (None, None) => Answer::Bool(false),
+            };
+        }
+        // Choosing which opponent (or planeswalker) a declared attacker attacks in multiplayer.
+        if game.step == Some(Step::DeclareAttackers) && game.stack.is_empty() && !players.is_empty() {
+            if let Some(p) = best_attack_target(game, seat, players) {
+                return Answer::Player(p);
+            }
+        }
         let harmful = self.harmful(game);
         if self.v2 {
             if let Some(a) = self.target_v2(game, seat, players, objs, harmful) {
@@ -467,11 +668,12 @@ impl Policy {
             }
         };
         let whose = |id: &ObjId| game.obj(*id).controller;
+        let opp_players: Vec<Seat> = players.iter().copied().filter(|&p| p != seat).collect();
         if harmful {
-            if let Some(best) = objs.iter().filter(|o| whose(o) == opp).max_by_key(|o| value(o)) {
+            if let Some(best) = objs.iter().filter(|o| whose(o) != seat).max_by_key(|o| value(o)) {
                 return Answer::Obj(*best);
             }
-            if players.contains(&opp) {
+            if let Some(opp) = best_attack_target(game, seat, &opp_players).or_else(|| opp_players.first().copied()) {
                 return Answer::Player(opp);
             }
         } else {
@@ -480,6 +682,9 @@ impl Policy {
             }
             if players.contains(&seat) {
                 return Answer::Player(seat);
+            }
+            if !required {
+                return Answer::Bool(false);
             }
         }
         let _ = required;
@@ -628,7 +833,8 @@ pub(crate) fn damage_prevented(game: &Game, blocker: ObjId, attacker: ObjId) -> 
 
 /// Attacks with creatures guided by combat heuristics and optional Playbook role protection + aggression.
 fn attack_with(game: &Game, seat: Seat, creatures: &[ObjId], pb: Option<&crate::playbook::Playbook>) -> Answer {
-    let opp = game.opponent(seat);
+    let opps = living_opponents(game, seat);
+    let opp = best_attack_target(game, seat, &opps).unwrap_or_else(|| game.opponent(seat));
     let blockers: Vec<ObjId> = game
         .battlefield
         .iter()
@@ -670,6 +876,9 @@ fn attack_with(game: &Game, seat: Seat, creatures: &[ObjId], pb: Option<&crate::
     };
     let lethal = power >= game.player(opp).life + blockers.len() as i32 * 2
         || (unblocked_min > 0 && unblocked_min + hand_pump >= game.player(opp).life);
+    let pos_attackers: Vec<ObjId> = creatures.iter().copied().filter(|c| game.power_toughness(*c).0 > 0).collect();
+    let swarm_advantage =
+        pos_attackers.len() >= blockers.len() + 2 || (pos_attackers.len() > blockers.len() && unblocked_min >= 4);
     if blockers.is_empty() && !creatures.is_empty() {
         // Even with no blockers, control/ramp/combo decks keep protected mana dorks back unless lethal or they deal >= 2
         if pb.is_some_and(|p| p.aggression < 0) && !lethal {
@@ -715,6 +924,19 @@ fn attack_with(game: &Game, seat: Seat, creatures: &[ObjId], pb: Option<&crate::
             if trades_up_or_even {
                 return Answer::Obj(*c);
             }
+        }
+    }
+    // Go-wide swarm: when we clearly outnumber the opponent's blockers, attack with the swarm instead of sitting back.
+    if swarm_advantage {
+        let has_protected_dork = pb
+            .is_some_and(|p| p.aggression < 0 && pos_attackers.iter().any(|c| p.is_protected(&game.obj(*c).def.name)));
+        if !has_protected_dork {
+            return Answer::Text("special".into());
+        }
+        if let Some(c) =
+            pos_attackers.iter().copied().find(|c| !pb.is_some_and(|p| p.is_protected(&game.obj(*c).def.name)))
+        {
+            return Answer::Obj(c);
         }
     }
     Answer::Bool(true)
@@ -1375,7 +1597,9 @@ impl Policy {
     /// - in combat: removal on an attacker, a pump on a blocked attacker or on a blocker;
     /// - at the end of the opponent's turn: flash creatures, removal and card draw with the mana left.
     fn priority_v2(&mut self, game: &Game, seat: Seat, playable: &[ObjId]) -> Answer {
-        let opp = game.opponent(seat);
+        let opps = living_opponents(game, seat);
+        let opp = best_attack_target(game, seat, &opps).unwrap_or_else(|| game.opponent(seat));
+        let min_opp_life = opps.iter().map(|&s| game.player(s).life).min().unwrap_or_else(|| game.player(opp).life);
         let mine = game.active == Some(seat);
         let step = game.step;
         let own: Vec<ObjId> = playable
@@ -1389,7 +1613,7 @@ impl Policy {
         let castable: Vec<ObjId> = own
             .iter()
             .copied()
-            .filter(|id| matches!(game.obj(*id).zone, Zone::Hand | Zone::Graveyard | Zone::Exile))
+            .filter(|id| matches!(game.obj(*id).zone, Zone::Hand | Zone::Command | Zone::Graveyard | Zone::Exile))
             .collect();
         let kind = |id: ObjId| spell_kind(&game.obj(id).def);
         let is = |id: ObjId, t: CardType| game.obj(id).def.types.contains(&t);
@@ -1409,13 +1633,18 @@ impl Policy {
                 .filter(|id| game.obj(*id).controller == s && game.has_type(*id, CardType::Creature))
                 .collect()
         };
+        let opp_creatures_total = game
+            .battlefield
+            .iter()
+            .filter(|&&id| game.obj(id).controller != seat && game.has_type(id, CardType::Creature))
+            .count();
 
         let pb = self.playbook.as_deref();
         let min_counter_mv = pb.map_or(2, |p| p.min_counter_mv);
 
         // the stack: answer an opponent's spell or ability, or let it resolve
         if let Some(top) = game.stack.last() {
-            if top.controller == opp {
+            if top.controller != seat {
                 let spell = &game.obj(top.card).def;
                 let top_kind = match top.ability {
                     Some((i, _)) => ability_kind(spell, i),
@@ -1479,7 +1708,7 @@ impl Policy {
                 let has_unblocked = mine && attackers.iter().any(|a| !game.obj(*a).blocked);
                 let unblocked_dmg: i32 =
                     if has_unblocked { attackers.iter().map(|a| incoming_player_damage(game, *a)).sum() } else { 0 };
-                let opp_life = game.player(opp).life;
+                let opp_life = min_opp_life;
                 if let Some(c) = castable.iter().copied().find(|c| {
                     if !instant_speed(*c) {
                         return false;
@@ -1503,9 +1732,21 @@ impl Policy {
         }
 
         if !mine {
-            // the opponent's end step: use the mana left (including Playbook eot_instant / Collected Company / draw)
+            // the opponent's end step: use the mana left (including Playbook eot_instant / Collected Company / draw /
+            // safe instant-speed token generators like Krenko)
             if step == Some(Step::EndTurn) {
-                let opp_creatures = !creatures(opp).is_empty();
+                if let Some(gen) = own.iter().copied().find(|&id| {
+                    let o = game.obj(id);
+                    o.zone == Zone::Battlefield
+                        && !o.tapped
+                        && o.def.abilities.iter().enumerate().any(|(i, _)| {
+                            o.def.abilities[i].activated().is_some_and(|(_, _, _, _, sorcery)| !sorcery)
+                                && ability_creates_tokens_safely(&o.def, i, game, seat)
+                        })
+                }) {
+                    return Answer::Obj(gen);
+                }
+                let opp_creatures = opp_creatures_total > 0;
                 let pick = castable
                     .iter()
                     .copied()
@@ -1548,8 +1789,8 @@ impl Policy {
         {
             return Answer::Obj(land);
         }
-        // burn to the face when lethal or opponent is within the Playbook's burn-face threshold
-        let opp_life = game.player(opp).life;
+        // burn to the face when lethal or any living opponent is within the Playbook's burn-face threshold
+        let opp_life = min_opp_life;
         let burn_threshold = pb.map_or(0, |p| p.burn_face_threshold_life);
         let burn: Vec<ObjId> =
             castable.iter().copied().filter(|c| kind(*c).face && kind(*c).damage.is_some()).collect();
@@ -1560,7 +1801,7 @@ impl Policy {
             }
         }
         let my_count = creatures(seat).len();
-        let opp_count = creatures(opp).len();
+        let opp_count = opp_creatures_total;
         let my_life = game.player(seat).life;
         let avail_mana = crate::playbook::available_mana(game, seat);
         let reserve = pb.map_or(0, |p| p.reserve_mana(game, seat, &castable));
@@ -1636,7 +1877,7 @@ impl Policy {
         if let Some(c) = spell {
             return Answer::Obj(c);
         }
-        // permanents' abilities: planeswalkers, equipment, vehicles, lands that become creatures before combat
+        // permanents' abilities: planeswalkers, equipment, vehicles, token generators (e.g. Krenko), lands that animate
         for id in own.iter().copied().filter(|id| game.obj(*id).zone == Zone::Battlefield) {
             let o = game.obj(id);
             if o.def.types.contains(&CardType::Planeswalker) && o.loyalty_used == 0 {
@@ -1651,6 +1892,15 @@ impl Policy {
                 && !game.has_type(id, CardType::Creature)
                 && !o.tapped
                 && game.turn > o.entered_turn
+            {
+                return Answer::Obj(id);
+            }
+            if !o.tapped
+                && (!game.has_type(id, CardType::Creature)
+                    || !o.sick
+                    || game.has_ability(id, &AbilityDef::HasteAbility))
+                && (step == Some(Step::PostcombatMain) || game.has_ability(id, &AbilityDef::HasteAbility))
+                && o.def.abilities.iter().enumerate().any(|(i, _)| ability_creates_tokens_safely(&o.def, i, game, seat))
             {
                 return Answer::Obj(id);
             }
@@ -1673,18 +1923,18 @@ impl Policy {
         objs: &[ObjId],
         harmful: bool,
     ) -> Option<Answer> {
-        let opp = game.opponent(seat);
         let top = game.stack.last()?;
         let def = game.item_def(top);
         let k = match top.ability {
             Some((i, _)) => ability_kind(def, i),
             None => spell_kind(def),
         };
-        let theirs: Vec<ObjId> = objs.iter().copied().filter(|o| game.obj(*o).controller == opp).collect();
+        let opp_players: Vec<Seat> = players.iter().copied().filter(|&p| p != seat).collect();
+        let theirs: Vec<ObjId> = objs.iter().copied().filter(|o| game.obj(*o).controller != seat).collect();
         if harmful {
             if let Some(n) = k.damage {
-                if players.contains(&opp) && n >= game.player(opp).life {
-                    return Some(Answer::Player(opp));
+                if let Some(lethal_opp) = opp_players.iter().copied().find(|&p| n >= game.player(p).life) {
+                    return Some(Answer::Player(lethal_opp));
                 }
                 // the best creature the damage kills, an attacker first
                 let kills = theirs
@@ -1696,7 +1946,8 @@ impl Policy {
                 if let Some(o) = kills {
                     return Some(Answer::Obj(o));
                 }
-                if players.contains(&opp) {
+                if let Some(opp) = best_attack_target(game, seat, &opp_players).or_else(|| opp_players.first().copied())
+                {
                     return Some(Answer::Player(opp));
                 }
             }
@@ -1712,7 +1963,8 @@ impl Policy {
         if k.pump && matches!(game.step, Some(Step::DeclareBlockers)) && game.active == Some(seat) {
             let attackers = rules::attackers(game);
             let unblocked_dmg: i32 = attackers.iter().map(|a| incoming_player_damage(game, *a)).sum();
-            let opp_life = game.player(opp).life;
+            let opps = living_opponents(game, seat);
+            let opp_life = opps.iter().map(|&p| game.player(p).life).min().unwrap_or(i32::MAX);
             let boost = k.pump_power.unwrap_or(2);
             let lethal_unblocked = objs
                 .iter()
@@ -1747,7 +1999,7 @@ impl Policy {
     }
 }
 
-/// A planeswalker's loyalty ability: the minus one that keeps it alive when the opponent has a creature for it to
+/// A planeswalker's loyalty ability: the minus one that keeps it alive when an opponent has a creature for it to
 /// remove, else its plus ability, else the first
 fn loyalty_ability(game: &Game, seat: Seat, source: ObjId, abilities: &[usize]) -> Option<Answer> {
     let o = game.obj(source);
@@ -1764,9 +2016,8 @@ fn loyalty_ability(game: &Game, seat: Seat, source: ObjId, abilities: &[usize]) 
             _ => None,
         }
     };
-    let opp = game.opponent(seat);
     let opp_creatures =
-        game.battlefield.iter().any(|id| game.obj(*id).controller == opp && game.has_type(*id, CardType::Creature));
+        game.battlefield.iter().any(|id| game.obj(*id).controller != seat && game.has_type(*id, CardType::Creature));
     let minus = abilities
         .iter()
         .copied()
@@ -2005,5 +2256,132 @@ mod tests {
         let wrath = game.create_obj(db.get("Wrath of God").unwrap(), 1, Zone::Stack);
         std::sync::Arc::make_mut(&mut game.stack).push(StackItem::spell(wrath, 1));
         assert_eq!(policy.priority(&game, 0, &[hi]), Answer::Obj(hi));
+    }
+
+    #[test]
+    fn proliferate_skips_opponent_saga_and_own_minus_one_counters() {
+        use playmat_engine::state::StackItem;
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 21);
+        let bear = db.get("Grizzly Bears").expect("Grizzly Bears");
+        let own_good = game.create_obj(bear.clone(), 0, Zone::Battlefield);
+        game.obj_mut(own_good).counters.push(("+1/+1".into(), 1));
+        let own_bad = game.create_obj(bear.clone(), 0, Zone::Battlefield);
+        game.obj_mut(own_bad).counters.push(("-1/-1".into(), 1));
+        let opp_saga = game.create_obj(bear, 2, Zone::Battlefield);
+        game.obj_mut(opp_saga).counters.push(("lore".into(), 1));
+        std::sync::Arc::make_mut(&mut game.battlefield).extend([own_good, own_bad, opp_saga]);
+        game.player_mut(3).counters.push(("poison".into(), 2));
+
+        let mut custom_def = (*db.get("Forest").unwrap()).clone();
+        custom_def.spell.effects.push(EffectDef::ProliferateEffect);
+        let src = game.create_obj(std::sync::Arc::new(custom_def), 0, Zone::Stack);
+        std::sync::Arc::make_mut(&mut game.stack).push(StackItem::spell(src, 0));
+        assert!(is_proliferating(&game));
+
+        let mut policy = Policy::version(2);
+        // Only bad targets remaining -> must stop proliferating.
+        let q_bad = Query::Target { players: vec![], objs: vec![own_bad, opp_saga], required: false };
+        assert_eq!(policy.answer(&game, 0, &q_bad), Answer::Bool(false));
+        let cands = crate::search::candidates(&game, 0, &q_bad, &Answer::Bool(false), 8);
+        assert!(cands.contains(&Answer::Bool(false)));
+
+        // Good own counter vs poisoned opponent -> picks poisoned opponent (250 > 100).
+        let q_good = Query::Target { players: vec![3], objs: vec![own_good, own_bad, opp_saga], required: false };
+        assert_eq!(policy.answer(&game, 0, &q_good), Answer::Player(3));
+
+        // Own +1/+1 counter alone -> picks own_good.
+        let q_own = Query::Target { players: vec![], objs: vec![own_good, own_bad, opp_saga], required: false };
+        assert_eq!(policy.answer(&game, 0, &q_own), Answer::Obj(own_good));
+    }
+
+    #[test]
+    fn casts_commander_from_command_zone_and_activates_krenko_safely() {
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 23);
+        let krenko_def = db.get("Krenko, Mob Boss").expect("Krenko, Mob Boss");
+        let cmdr = game.create_obj(krenko_def.clone(), 0, Zone::Command);
+        game.turn = 4;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        assert_eq!(Policy::version(1).answer(&game, 0, &Query::Priority { playable: vec![cmdr] }), Answer::Obj(cmdr));
+        assert_eq!(Policy::version(2).answer(&game, 0, &Query::Priority { playable: vec![cmdr] }), Answer::Obj(cmdr));
+
+        // With Krenko on the battlefield in Main 2, AI activates his safe token ability.
+        let krenko_bf = game.create_obj(krenko_def, 0, Zone::Battlefield);
+        game.obj_mut(krenko_bf).sick = false;
+        std::sync::Arc::make_mut(&mut game.battlefield).push(krenko_bf);
+        game.step = Some(Step::PostcombatMain);
+        assert_eq!(
+            Policy::version(2).answer(&game, 0, &Query::Priority { playable: vec![krenko_bf] }),
+            Answer::Obj(krenko_bf)
+        );
+        // And on an opponent's end step since Krenko is instant-speed.
+        game.active = Some(2);
+        game.step = Some(Step::EndTurn);
+        assert_eq!(
+            Policy::version(2).answer(&game, 0, &Query::Priority { playable: vec![krenko_bf] }),
+            Answer::Obj(krenko_bf)
+        );
+    }
+
+    #[test]
+    fn chaos_warp_targets_opponent_and_chirurgeon_protects_own_creature() {
+        use playmat_engine::state::StackItem;
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 29);
+        let bear = db.get("Grizzly Bears").expect("Grizzly Bears");
+        let own_creature = game.create_obj(bear.clone(), 0, Zone::Battlefield);
+        let opp3_creature = game.create_obj(bear, 3, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).extend([own_creature, opp3_creature]);
+
+        // Chaos Warp: tuck/shuffle into library is harmful, must target seat 3's permanent (not own).
+        let warp = game.create_obj(db.get("Chaos Warp").expect("Chaos Warp"), 0, Zone::Stack);
+        std::sync::Arc::make_mut(&mut game.stack).push(StackItem::spell(warp, 0));
+        let q = Query::Target { players: vec![], objs: vec![own_creature, opp3_creature], required: true };
+        assert_eq!(Policy::version(2).answer(&game, 0, &q), Answer::Obj(opp3_creature));
+
+        // Goblin Chirurgeon: sacrifice is the COST, regenerate is the EFFECT -> beneficial, must target own creature.
+        let chirurgeon_def = db.get("Goblin Chirurgeon").expect("Goblin Chirurgeon");
+        let ab_idx = chirurgeon_def
+            .abilities
+            .iter()
+            .position(|a| a.activated().is_some())
+            .expect("Goblin Chirurgeon activated ability");
+        let chirurgeon = game.create_obj(chirurgeon_def, 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(chirurgeon);
+        Arc::make_mut(&mut game.stack).clear();
+        let mut item = StackItem::spell(chirurgeon, 0);
+        item.ability = Some((ab_idx, 0));
+        Arc::make_mut(&mut game.stack).push(item);
+        let q_regen = Query::Target { players: vec![], objs: vec![opp3_creature, own_creature], required: true };
+        assert_eq!(Policy::version(2).answer(&game, 0, &q_regen), Answer::Obj(own_creature));
+    }
+
+    #[test]
+    fn goblin_swarm_attacks_past_single_blocker() {
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 31);
+        let bear = db.get("Grizzly Bears").expect("Grizzly Bears");
+        let mut goblins = Vec::new();
+        for _ in 0..8 {
+            let g = game.create_obj(bear.clone(), 0, Zone::Battlefield);
+            game.obj_mut(g).sick = false;
+            std::sync::Arc::make_mut(&mut game.battlefield).push(g);
+            goblins.push(g);
+        }
+        // Give every opponent a single 2/2 blocker that trades with any lone attacker.
+        for s in 1..4 {
+            let b = game.create_obj(bear.clone(), s, Zone::Battlefield);
+            game.obj_mut(b).sick = false;
+            std::sync::Arc::make_mut(&mut game.battlefield).push(b);
+        }
+        game.turn = 6;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::DeclareAttackers);
+        let ans = Policy::version(2).answer(&game, 0, &Query::Attackers { creatures: goblins });
+        assert_eq!(ans, Answer::Text("special".into()), "swarm outnumbering blocker must attack");
     }
 }

@@ -381,10 +381,15 @@ impl Table {
             }
         }
         let combat = matches!(q, Query::Attackers { .. } | Query::Blockers { .. } | Query::BlockTarget { .. });
-        if !combat {
+        let picking_attack_defender = matches!(q, Query::Target { .. })
+            && game.step == Some(playmat_engine::state::Step::DeclareAttackers)
+            && game.stack.is_empty();
+        if !combat && !picking_attack_defender {
             self.plan[seat].clear();
-        } else if let Some(a) = self.plan[seat].pop_front() {
-            return a;
+        } else if combat {
+            if let Some(a) = self.plan[seat].pop_front() {
+                return a;
+            }
         }
         if cfg.plans && cfg.policy == PolicyKind::Playouts && !matches!(q, Query::BlockTarget { .. }) {
             if let Some(a) = self.plan_combat(game, seat, q, &quick, &cfg) {
@@ -778,27 +783,50 @@ pub fn candidates(game: &Game, seat: Seat, q: &Query, quick: &Answer, width: usi
             // Deduplicate identical clean cards in hand/graveyard/exile and clean identical permanents (e.g. Treasures)
             let mut seen_off: Vec<(&str, Zone)> = Vec::new();
             let mut seen_perm: Vec<(&str, Seat, bool, bool, bool, bool, u8)> = Vec::new();
-            for id in playable {
-                let o = game.obj(*id);
-                if o.controller != seat && o.owner != seat {
-                    continue;
-                }
-                // a land's mana on its own does nothing a payment won't do
-                if o.zone == Zone::Battlefield && o.def.abilities.iter().all(|a| a.mana().is_some()) {
-                    continue;
-                }
+            // Add commanders and other off-battlefield castables first, then permanents with non-mana activated
+            // abilities (e.g. Krenko), then plain permanents so wide boards never truncate key plays.
+            let mut ordered: Vec<(u8, playmat_engine::state::ObjId)> = playable
+                .iter()
+                .copied()
+                .filter_map(|id| {
+                    let o = game.obj(id);
+                    if o.controller != seat && o.owner != seat {
+                        return None;
+                    }
+                    if o.zone == Zone::Battlefield && o.def.abilities.iter().all(|a| a.mana().is_some()) {
+                        return None;
+                    }
+                    let tier = match o.zone {
+                        Zone::Command => 0,
+                        Zone::Hand | Zone::Graveyard | Zone::Exile => 1,
+                        Zone::Battlefield => {
+                            let has_act = o.def.abilities.iter().any(|a| a.activated().is_some() && a.mana().is_none());
+                            if has_act {
+                                2
+                            } else {
+                                3
+                            }
+                        }
+                        _ => 4,
+                    };
+                    Some((tier, id))
+                })
+                .collect();
+            ordered.sort_by_key(|(tier, _)| *tier);
+            for (_, id) in ordered {
+                let o = game.obj(id);
                 if o.zone == Zone::Battlefield {
                     let clean_perm = o.counters.is_empty()
                         && o.damage == 0
                         && o.attached_to.is_none()
-                        && !game.battlefield.iter().any(|x| game.attached(*x) == Some(*id))
-                        && !game.boosts.iter().any(|b| b.target == *id && b.zcc == o.zcc);
+                        && !game.battlefield.iter().any(|x| game.attached(*x) == Some(id))
+                        && !game.boosts.iter().any(|b| b.target == id && b.zcc == o.zcc);
                     if clean_perm {
                         let pkey = (
                             o.name(),
                             o.controller,
                             o.tapped,
-                            o.sick && game.has_type(*id, playmat_engine::card::CardType::Creature),
+                            o.sick && game.has_type(id, playmat_engine::card::CardType::Creature),
                             o.attacking.is_some(),
                             !o.blocking.is_empty(),
                             o.loyalty_used,
@@ -820,10 +848,13 @@ pub fn candidates(game: &Game, seat: Seat, q: &Query, quick: &Answer, width: usi
                     }
                     seen_off.push(key);
                 }
-                add(Answer::Obj(*id));
+                add(Answer::Obj(id));
             }
         }
         Query::Target { players, objs, required } => {
+            if !required && (crate::policy::is_proliferating(game) || *quick == Answer::Bool(false)) {
+                add(Answer::Bool(false));
+            }
             for p in players {
                 add(Answer::Player(*p));
             }
@@ -1003,5 +1034,58 @@ mod tests {
         let ans = table.decide(&game, 0, &q);
         assert!(q.accepts(&ans));
         assert!(start.elapsed().as_millis() < 250, "expired turn_deadline must return quick immediately");
+    }
+
+    #[test]
+    fn commander_and_activated_permanent_survive_wide_board_truncation() {
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 9);
+        let goblin = db.get("Grizzly Bears").expect("Grizzly Bears");
+        let krenko = db.get("Krenko, Mob Boss").expect("Krenko, Mob Boss");
+        let mut playable = Vec::new();
+        for i in 0..16 {
+            let id = game.create_obj(goblin.clone(), 0, Zone::Battlefield);
+            game.obj_mut(id).damage = i % 2; // prevent clean_perm dedup from hiding the truncation test
+            if i % 2 == 0 {
+                game.obj_mut(id).counters.push(("+1/+1".into(), i + 1));
+            }
+            std::sync::Arc::make_mut(&mut game.battlefield).push(id);
+            playable.push(id);
+        }
+        let krenko_bf = game.create_obj(krenko.clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(krenko_bf);
+        playable.push(krenko_bf);
+        let cmdr = game.create_obj(krenko, 0, Zone::Command);
+        playable.push(cmdr);
+        let q = Query::Priority { playable };
+        let cands = candidates(&game, 0, &q, &Answer::Bool(false), 6);
+        assert!(cands.contains(&Answer::Obj(cmdr)), "command zone commander must be prioritized in candidates");
+        assert!(cands.contains(&Answer::Obj(krenko_bf)), "activated ability permanent must beat plain creatures");
+    }
+
+    #[test]
+    fn decide_preserves_combat_plan_across_attack_defender_target_query() {
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 5);
+        let bear = db.get("Grizzly Bears").expect("Grizzly Bears");
+        let a = game.create_obj(bear.clone(), 0, Zone::Battlefield);
+        let b = game.create_obj(bear, 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).extend([a, b]);
+        game.turn = 2;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(playmat_engine::state::Step::DeclareAttackers);
+        let cfg = Config { budget: 1000, width: 8, time_ms: 0, ..Config::default() };
+        let mut table = Table::new(vec![Some(cfg.clone()), Some(cfg.clone()), Some(cfg.clone()), Some(cfg)]);
+        table.plan[0].push_back(Answer::Obj(b));
+        table.plan[0].push_back(Answer::Bool(true));
+        let target_q = Query::Target { players: vec![1, 2, 3], objs: vec![], required: true };
+        let ans = table.decide(&game, 0, &target_q);
+        assert!(target_q.accepts(&ans));
+        assert_eq!(
+            table.plan[0].front(),
+            Some(&Answer::Obj(b)),
+            "attack defender Target query must not wipe the queued attack plan"
+        );
     }
 }

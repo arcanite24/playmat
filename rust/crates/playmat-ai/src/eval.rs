@@ -19,6 +19,16 @@ const PERMANENT_SCORE: i64 = 300;
 /// Matches `evaluate(game, seat) >= WIN` and `<= LOSE` without scanning battlefield permanents.
 #[inline]
 pub fn terminal_outcome(game: &Game, seat: Seat) -> Option<bool> {
+    if game.players.len() > 2 {
+        let me = game.player(seat);
+        if me.lost || me.life <= 0 || game.players.iter().enumerate().any(|(s, p)| s != seat && p.won) {
+            return Some(false);
+        }
+        if me.won || game.players.iter().enumerate().all(|(s, p)| s == seat || p.lost || p.life <= 0) {
+            return Some(true);
+        }
+        return None;
+    }
     let opp = game.opponent(seat);
     let (me, them) = (game.player(seat), game.player(opp));
     if me.lost || them.won {
@@ -36,10 +46,45 @@ pub fn terminal_outcome(game: &Game, seat: Seat) -> Option<bool> {
     None
 }
 
-/// `GameStateEvaluator2.evaluate`: the seat's life, permanents and hand against its opponent's.
+/// `GameStateEvaluator2.evaluate`: the seat's life, permanents and hand against its opponent's (or the average of
+/// living opponents in multiplayer, with a bonus per eliminated opponent).
 pub fn evaluate(game: &Game, seat: Seat) -> i64 {
     if let Some(won) = terminal_outcome(game, seat) {
         return if won { WIN } else { LOSE };
+    }
+    if game.players.len() > 2 {
+        let me = game.player(seat);
+        let mut opps = Vec::new();
+        let mut eliminated = 0i64;
+        for s in 0..game.players.len() {
+            if s == seat {
+                continue;
+            }
+            let p = game.player(s);
+            if p.lost || p.life <= 0 {
+                eliminated += 1;
+            } else {
+                opps.push(s);
+            }
+        }
+        let n = opps.len().max(1) as i64;
+        let opp_life_sum: i64 = opps.iter().map(|&s| life_score(game.player(s).life)).sum();
+        let opp_hand_sum: i64 = opps.iter().map(|&s| game.player(s).hand.len() as i64).sum();
+        let mut my_perms = 0i64;
+        let mut opp_perms = 0i64;
+        for id in game.battlefield.iter() {
+            let o = game.obj(*id);
+            let v = permanent_score(game, *id);
+            if o.controller == seat {
+                my_perms += v;
+            } else if opps.contains(&o.controller) {
+                opp_perms += v;
+            }
+        }
+        return (life_score(me.life) - opp_life_sum / n)
+            + (my_perms - opp_perms / n)
+            + (me.hand.len() as i64 - opp_hand_sum / n) * HAND_CARD_SCORE
+            + eliminated * 5_000;
     }
     let opp = game.opponent(seat);
     let (me, them) = (game.player(seat), game.player(opp));
@@ -212,5 +257,33 @@ fn ability_score(a: &AbilityDef) -> i64 {
         AbilityDef::LifelinkAbility => 40,
         AbilityDef::HexproofAbility => 60,
         _ => 2,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use playmat_engine::state::Zone;
+
+    #[test]
+    fn multiplayer_terminal_and_evaluate_consider_all_opponents() {
+        let db = playmat_engine::cards();
+        let bears = db.get("Grizzly Bears").expect("Grizzly Bears");
+        let mut game = Game::new(4, 1);
+        assert_eq!(terminal_outcome(&game, 0), None);
+        // Eliminating only seat 1 must NOT end a 4-player game.
+        game.player_mut(1).life = 0;
+        assert_eq!(terminal_outcome(&game, 0), None);
+        let score_after_one_ko = evaluate(&game, 0);
+        assert!(score_after_one_ko > 0, "eliminating an opponent should improve score");
+        // Adding a board threat for seat 3 (not seat 1!) must lower seat 0's score.
+        let b3 = game.create_obj(bears.clone(), 3, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(b3);
+        assert!(evaluate(&game, 0) < score_after_one_ko, "seat 3 threat must affect seat 0 eval");
+        // Eliminating remaining opponents wins the game for seat 0.
+        game.player_mut(2).lost = true;
+        game.player_mut(3).life = 0;
+        assert_eq!(terminal_outcome(&game, 0), Some(true));
+        assert_eq!(evaluate(&game, 0), WIN);
     }
 }
