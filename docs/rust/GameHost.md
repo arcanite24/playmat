@@ -349,6 +349,8 @@ more cards ported first.
   (`HOST_GAME_QUIT`), which ends the hosted game as a quit. The new game keeps the player's turns before the one it
   starts from, so they can be played again as well (`SoloGames.seedResumedTurns`; on the standalone Rust server,
   `SoloManager::carry_turns`).
+  Each player's newest 5 games keep their turns for 7 days, as in Java (`SoloStore.pruneLines`; on the standalone Rust
+  server, `SoloManager::prune_turns`, at most once an hour as turns are recorded).
 - **Advice.** `gameAdvise` on a hosted game is answered by the gateway: a fresh AI search at the open question, in the
   player's place, given as Java's `Advice` (what to play, attack or block).
 - **Practice tools.** `gamePractice` (HAND, BATTLEFIELD, DRAW, UNTAP_ALL, LIFE) queues the tool; it runs at the
