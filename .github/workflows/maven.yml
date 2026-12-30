@@ -42,6 +42,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
     strategy:
       fail-fast: false
       matrix:
@@ -80,11 +83,11 @@ jobs:
       name: Detect test scope
       if: github.event_name == 'pull_request'
       env:
-        BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        GH_TOKEN: ${{ github.token }}
+        REPO: ${{ github.repository }}
+        PR_NUM: ${{ github.event.pull_request.number }}
       run: |
-        git fetch --no-tags --depth=1 origin "$BASE_SHA" || true
-        changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" 2>/dev/null || true)
+        changed=$(gh api "repos/$REPO/pulls/$PR_NUM/files" --paginate --jq '.[].filename')
         if [ -z "$changed" ]; then
           echo "targeted=false" >> "$GITHUB_OUTPUT"
         elif ! echo "$changed" | grep -qE '(\.java$|pom\.xml$)'; then

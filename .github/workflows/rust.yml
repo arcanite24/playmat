@@ -41,38 +41,36 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      pull-requests: read
     outputs:
       trusted: ${{ steps.eval.outputs.trusted }}
-      engine_or_ai_changed: ${{ steps.diff.outputs.engine_or_ai_changed || 'true' }}
+      engine_or_ai_changed: ${{ steps.eval.outputs.engine_or_ai_changed }}
     steps:
       - id: eval
         env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUM: ${{ github.event.pull_request.number }}
           EVENT_NAME: ${{ github.event_name }}
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
-          THIS_REPO: ${{ github.repository }}
         run: |
           trusted=false
           if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             trusted=true
-          elif [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$THIS_REPO" ]; then
+          elif [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$REPO" ]; then
             trusted=true
           fi
           echo "trusted=$trusted" >> "$GITHUB_OUTPUT"
-      - uses: actions/checkout@v5
-        if: github.event_name == 'pull_request'
-        with:
-          fetch-depth: 0
-      - id: diff
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" || true)
-          if echo "$changed" | grep -qE '^(rust/crates/playmat-(engine|ai|infer|worker)/|rust/Cargo\.(toml|lock)$|\.github/workflows/rust\.yml$)'; then
-            echo "engine_or_ai_changed=true" >> "$GITHUB_OUTPUT"
+
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            changed=$(gh api "repos/$REPO/pulls/$PR_NUM/files" --paginate --jq '.[].filename')
+            if echo "$changed" | grep -qE '^(rust/crates/playmat-(engine|ai|infer|worker)/|rust/Cargo\.(toml|lock)$|\.github/workflows/rust\.yml$)'; then
+              echo "engine_or_ai_changed=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "engine_or_ai_changed=false" >> "$GITHUB_OUTPUT"
+            fi
           else
-            echo "engine_or_ai_changed=false" >> "$GITHUB_OUTPUT"
+            echo "engine_or_ai_changed=true" >> "$GITHUB_OUTPUT"
           fi
 
   fast:
