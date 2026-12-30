@@ -5,10 +5,10 @@ name: Rust
 # Branch pushes are covered by their PR (push runs only on master, so a PR doesn't run this twice).
 # Run the same checks locally before pushing: ops/ci/check.sh (the .githooks/pre-push hook does).
 #
-# Three jobs side by side, each with its own cache: lints, the workspace's tests, and the strict build the Mana@Home
-# worker ships. Tests build with the workspace's test profile (opt-level 1, rust/Cargo.toml): the suites play
-# thousands of whole games, which unoptimized took most of this workflow's 35 to 45 minutes. nextest runs every test
-# binary side by side instead of one after another, and skips the doc-test pass (the workspace has no doc tests).
+# Routing:
+# - Pushes to master, manual dispatches, and same-repo PRs run on the hardened, Docker-less `multivac-ci`
+#   self-hosted runner in one unified `fast` job sharing a persistent target dir and sccache.
+# - External fork PRs always fall back to `ubuntu-latest` (never reach self-hosted hardware).
 on:
   push:
     branches: [ "master" ]
@@ -36,9 +36,104 @@ env:
   CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
+  route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      trusted: ${{ steps.eval.outputs.trusted }}
+      engine_or_ai_changed: ${{ steps.diff.outputs.engine_or_ai_changed || 'true' }}
+    steps:
+      - id: eval
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          trusted=false
+          if [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            trusted=true
+          elif [ "$EVENT_NAME" = "pull_request" ] && [ "$HEAD_REPO" = "$THIS_REPO" ]; then
+            trusted=true
+          fi
+          echo "trusted=$trusted" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v5
+        if: github.event_name == 'pull_request'
+        with:
+          fetch-depth: 0
+      - id: diff
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" || true)
+          if echo "$changed" | grep -qE '^(rust/crates/playmat-(engine|ai|infer|worker)/|rust/Cargo\.(toml|lock)$|\.github/workflows/rust\.yml$)'; then
+            echo "engine_or_ai_changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "engine_or_ai_changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  fast:
+    name: fast (multivac-ci)
+    needs: route
+    if: needs.route.outputs.trusted == 'true'
+    runs-on: [self-hosted, linux, x64, multivac-ci]
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: rust
+    env:
+      CARGO_BUILD_JOBS: "8"
+      CARGO_TARGET_DIR: /runner-toolcache/rust-ci-target
+      CARGO_HOME: /runner-toolcache/cargo
+      SCCACHE_DIR: /runner-toolcache/sccache
+      RUSTC_WRAPPER: sccache
+    steps:
+      - uses: actions/checkout@v5
+      - name: Select linker and toolchain
+        run: |
+          rustup default stable
+          if command -v mold >/dev/null 2>&1; then
+            echo "RUSTFLAGS=-C link-arg=-fuse-ld=mold" >> "$GITHUB_ENV"
+          else
+            echo "RUSTFLAGS=-C link-arg=-fuse-ld=lld" >> "$GITHUB_ENV"
+          fi
+          rustc --version
+          cargo nextest --version
+          sccache --version
+      - name: Format
+        run: cargo fmt --all --check
+      - name: Lints
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Workspace tests (fast)
+        run: >-
+          cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast
+          -E 'not test(shadow_games_match_java) and not test(shadow_games_play_through_the_mirror)'
+      - name: Shadow and mirror parity
+        if: needs.route.outputs.engine_or_ai_changed == 'true'
+        run: |
+          cargo test -p playmat-engine --test shadow --locked
+          cargo test -p playmat-ai --test mirror --locked
+      - name: Strict worker build and tests
+        if: needs.route.outputs.engine_or_ai_changed == 'true'
+        run: >-
+          cargo nextest run -p playmat-ai -p playmat-worker -p playmat-swarm-proto
+          --lib --bins --test strict_bits --features playmat-ai/strict --locked --no-fail-fast
+      - name: Cache stats
+        if: always()
+        run: sccache --show-stats
+
   lint:
+    needs: route
+    if: needs.route.outputs.trusted != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: rust
@@ -65,7 +160,6 @@ jobs:
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy && rustup default stable
       - name: Format
         run: cargo fmt --all --check
-      # keyed on the toolchain and Cargo.lock, saved after every run and pruned of stale artifacts
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
@@ -78,8 +172,12 @@ jobs:
           cargo clippy --workspace --exclude playmat-engine --all-targets --locked -- -D warnings
 
   test-engine:
+    needs: route
+    if: needs.route.outputs.trusted != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: rust
@@ -118,8 +216,12 @@ jobs:
           cargo test -p playmat-engine --test shadow --locked
 
   test-workspace:
+    needs: route
+    if: needs.route.outputs.trusted != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: rust
@@ -152,7 +254,6 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
-      # playmat-worker ships strict only: its tests run in the strict job
       - name: Workspace tests
         run: |
           cargo build -p playmat-engine --lib --profile test --locked -j 1
@@ -160,8 +261,12 @@ jobs:
           cargo test -p playmat-ai --test mirror --locked
 
   strict:
+    needs: route
+    if: needs.route.outputs.trusted != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: read
     defaults:
       run:
         working-directory: rust
@@ -194,8 +299,6 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: nextest
-      # the Mana@Home worker ships strict (docs/swarm/S0.md) and a workspace build never turns the feature on: the
-      # worker's own tests, the AI's unit tests and strict_bits (the recorded float bits), with the feature on
       - name: Strict build
         run: |
           cargo build -p playmat-engine --lib --profile test --locked -j 1
