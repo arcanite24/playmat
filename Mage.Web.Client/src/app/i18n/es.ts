@@ -466,6 +466,8 @@ const es: Catalog = {
   'settings.autoPayPainful.detail': "El pago automático también puede girar fuentes que cuestan vida o hacen daño, si nada más puede pagar.",
   'settings.autoPayX': "Pagar costes de X",
   'settings.autoPayX.detail': "Cuando anuncias X, el pago automático paga el coste como cualquier otro.",
+  'settings.confirmTargets': 'Confirmar objetivos',
+  'settings.confirmTargets.detail': "Al tocar un objetivo lo eliges, y lo confirmas antes de que quede fijado. Toca otro para cambiarlo.",
   'settings.xDefaultsToMax': "Empezar X en lo máximo que puedes pagar",
   'settings.xDefaultsToMax.detail': "El selector de X empieza en tu máximo. Igual lo confirmas tú.",
   'settings.skipSingleChoice': "Saltar menús de una sola opción",
