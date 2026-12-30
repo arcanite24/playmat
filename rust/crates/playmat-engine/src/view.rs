@@ -2705,6 +2705,8 @@ pub const IGNORED: &[(&str, &str)] = &[
         "the deck's sideboard: the decision log doesn't place its cards (every id is `?`), and play doesn't change it",
     ),
     ("libraryCards", "added after the recorded Java views"),
+    ("costChange", "added after the recorded Java views"),
+    ("modifiedManaCostStr", "added after the recorded Java views"),
 ];
 
 /// One field that differs: its path (`players[0].battlefield{B3}.tapped`), Java's value and the engine's.
