@@ -12,10 +12,10 @@ use sqlx::sqlite::{SqliteConnectOptions, SqlitePool, SqlitePoolOptions};
 use sqlx::Row;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
-use tracing::warn;
+use tracing::{info, warn};
 
 /// One AI seat in a simulated batch or tournament game.
 #[derive(Clone, Debug)]
@@ -69,6 +69,12 @@ const MAX_BATCH_TURNS: i64 = 60;
 const MAX_BATCH_SEATS: usize = 6;
 const MAX_OPEN_BATCH_JOBS: i64 = 3;
 const MAX_KEPT_CLOSEST: usize = 5;
+/// A player's newest games whose turns are kept to be played again, and for how long (`SoloGames.LINES_PER_USER`,
+/// `LINE_RETENTION_MS`)
+const LINES_PER_USER: i64 = 5;
+const LINE_RETENTION_MS: i64 = 7 * 24 * 60 * 60 * 1000;
+/// How often recording a turn also removes old ones
+const PRUNE_EVERY_MS: i64 = 60 * 60 * 1000;
 const COMMANDER_POD: &str = "Commander Free For All";
 
 const COMPANION_CARDS: &[&str] = &[
@@ -248,6 +254,8 @@ const SOLO_SCHEMA: &[&str] = &[
      `name` VARCHAR, `format` VARCHAR, `turn` INTEGER, `updatedAt` BIGINT, `data` TEXT)",
     "CREATE TABLE IF NOT EXISTS `solo_turns` (`gameId` VARCHAR, `turn` INTEGER, `user` VARCHAR COLLATE NOCASE, \
      `activePlayer` VARCHAR, `line` TEXT, `createdAt` BIGINT, PRIMARY KEY(`gameId`, `turn`))",
+    // finds each player's games without reading the lines
+    "CREATE INDEX IF NOT EXISTS `solo_turns_games` ON `solo_turns` (`user`, `gameId`, `createdAt`)",
     "CREATE TABLE IF NOT EXISTS `solo_jobs` (`id` VARCHAR PRIMARY KEY, `user` VARCHAR COLLATE NOCASE, \
      `kind` VARCHAR, `status` VARCHAR, `total` INTEGER, `done` INTEGER, `winsA` INTEGER, `winsB` INTEGER, \
      `draws` INTEGER, `seed` BIGINT, `spec` TEXT, `results` TEXT, `createdAt` BIGINT, `updatedAt` BIGINT)",
@@ -288,6 +296,8 @@ pub struct SoloManager {
     java_batches: bool,
     runtime: Arc<Mutex<SoloRuntime>>,
     games_in_flight: Arc<AtomicUsize>,
+    /// when old turns were last removed
+    turns_pruned_at: AtomicI64,
     host_runtime: RwLock<Option<Arc<dyn HostRuntime>>>,
     reload_hooks: Mutex<Vec<ReloadHook>>,
     career_data: RwLock<Option<Arc<crate::career_content::CareerData>>>,
@@ -357,6 +367,7 @@ impl SoloManager {
             java_batches,
             runtime: Arc::new(Mutex::new(SoloRuntime::default())),
             games_in_flight: Arc::new(AtomicUsize::new(0)),
+            turns_pruned_at: AtomicI64::new(0),
             host_runtime: RwLock::new(None),
             reload_hooks: Mutex::new(Vec::new()),
             career_data: RwLock::new(None),
@@ -590,6 +601,49 @@ impl SoloManager {
         .bind(now_ms())
         .execute(&self.pool)
         .await;
+        let (now, last) = (now_ms(), self.turns_pruned_at.load(Ordering::Relaxed));
+        if now - last >= PRUNE_EVERY_MS
+            && self.turns_pruned_at.compare_exchange(last, now, Ordering::Relaxed, Ordering::Relaxed).is_ok()
+        {
+            self.prune_turns(now).await;
+        }
+    }
+
+    /// Removes the turns of games past a player's newest `LINES_PER_USER`, or not played for `LINE_RETENTION_MS`
+    /// (Java's `SoloStore.pruneLines`). A game being played keeps its turns.
+    async fn prune_turns(&self, now: i64) {
+        let old = sqlx::query_as::<_, (String, String)>(
+            "SELECT `user`, `gameId` FROM (SELECT `user`, `gameId`, MAX(`createdAt`) AS `updated`, \
+             ROW_NUMBER() OVER (PARTITION BY `user` ORDER BY MAX(`createdAt`) DESC) AS `n` \
+             FROM `solo_turns` GROUP BY `user`, `gameId`) WHERE `updated` < ? OR `n` > ?",
+        )
+        .bind(now - LINE_RETENTION_MS)
+        .bind(LINES_PER_USER)
+        .fetch_all(&self.pool)
+        .await;
+        let old = match old {
+            Ok(old) => old,
+            Err(e) => return warn!("Solo: old turns couldn't be found: {e}"),
+        };
+        let running = self.lobby.running_game_ids();
+        let mut removed = 0;
+        for (user, game_id) in old.iter().filter(|(_, id)| !running.contains(id)) {
+            let deleted = sqlx::query("DELETE FROM `solo_turns` WHERE `gameId` = ? AND `user` = ?")
+                .bind(game_id)
+                .bind(user)
+                .execute(&self.pool)
+                .await;
+            match deleted {
+                Ok(_) => {
+                    self.games.forget_turns(game_id);
+                    removed += 1;
+                }
+                Err(e) => warn!("Solo: game {game_id}'s old turns couldn't be removed: {e}"),
+            }
+        }
+        if removed > 0 {
+            info!("Solo: removed the turns of {removed} old games");
+        }
     }
 
     /// A game carried on from a turn of another keeps the player's turns before it, so they can still be played again
@@ -2478,6 +2532,85 @@ mod tests {
         ] {
             assert_eq!(solo.call(&alice, &req(method, params)).await, Outcome::Declined, "{method}");
         }
+    }
+
+    #[tokio::test]
+    async fn old_games_turns_are_removed() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games.clone()).await.unwrap();
+        let (now, day) = (now_ms(), 24 * 60 * 60 * 1000);
+        // a game of two turns, the last one played this many days ago
+        let played = |gid: String, user: &'static str, days: i64| {
+            let (solo, games) = (solo.clone(), games.clone());
+            async move {
+                for (turn, at) in [(1, now - days * day - 60_000), (2, now - days * day)] {
+                    let line = json!({"turn": turn});
+                    let params = vec![json!(gid), json!(""), json!(turn), json!(""), line.clone()];
+                    games.call(&Caller::default(), &req("hostGameTurn", params)).await;
+                    sqlx::query("INSERT INTO `solo_turns` VALUES (?, ?, ?, '', ?, ?)")
+                        .bind(&gid)
+                        .bind(turn)
+                        .bind(user)
+                        .bind(line.to_string())
+                        .bind(at)
+                        .execute(&solo.pool)
+                        .await
+                        .unwrap();
+                }
+            }
+        };
+        let (_, running) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Solo",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({"lines": true}),
+                default_solo_seats("Alice"),
+            )
+            .unwrap();
+        played(running.clone(), "Alice", 30).await;
+        for days in 0..6 {
+            // one player, however the name is written
+            played(format!("alice-{days}"), if days % 2 == 0 { "Alice" } else { "alice" }, days).await;
+        }
+        played("bob-6".into(), "Bob", 6).await;
+        played("bob-8".into(), "Bob", 8).await;
+
+        // an old row under another name doesn't take the owner's turns with it
+        sqlx::query("INSERT INTO `solo_turns` VALUES ('alice-0', 0, '', '', '{}', ?)")
+            .bind(now - 30 * day)
+            .execute(&solo.pool)
+            .await
+            .unwrap();
+
+        solo.prune_turns(now).await;
+        assert!(solo.stored_turns("alice-0", "").await.is_empty());
+        let kept: Vec<String> = sqlx::query_scalar("SELECT DISTINCT `gameId` FROM `solo_turns` ORDER BY `gameId`")
+            .fetch_all(&solo.pool)
+            .await
+            .unwrap();
+        let mut expected: Vec<String> = (0..5).map(|days| format!("alice-{days}")).collect();
+        expected.extend(["bob-6".to_string(), running.clone()]);
+        expected.sort();
+        assert_eq!(kept, expected, "the newest five, a week back, and the game being played");
+        for id in &kept {
+            assert_eq!(solo.stored_turns(id, if id == "bob-6" { "Bob" } else { "Alice" }).await.len(), 2, "{id}");
+            if id != "alice-0" {
+                assert_eq!(games.recorded_turns(id).len(), 2, "{id}");
+            }
+        }
+        assert!(games.recorded_turns("alice-5").is_empty() && games.recorded_turns("bob-8").is_empty());
+
+        // recording a turn removes old ones by itself, at most once an hour
+        played("bob-9".into(), "Bob", 9).await;
+        solo.record_turn(&running, None, 3, "", &json!({"turn": 3})).await;
+        assert!(solo.stored_turns("bob-9", "Bob").await.is_empty());
+        played("bob-9".into(), "Bob", 9).await;
+        solo.record_turn(&running, None, 4, "", &json!({"turn": 4})).await;
+        assert_eq!(solo.stored_turns("bob-9", "Bob").await.len(), 2);
     }
 
     #[tokio::test]

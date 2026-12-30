@@ -94,6 +94,10 @@ impl GameManager {
         self.turn_lines.lock().unwrap().get(game_id).cloned().unwrap_or_default()
     }
 
+    pub(crate) fn forget_turns(&self, game_id: &str) {
+        self.turn_lines.lock().unwrap().remove(game_id);
+    }
+
     /// Evicts any active replay playback buffers held by `connection`.
     pub fn evict_connection(&self, connection: u64) {
         self.playbacks.lock().unwrap().retain(|(conn, _), _| *conn != connection);

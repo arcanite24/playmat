@@ -485,6 +485,11 @@ impl LobbyManager {
         st.tables.get(tid).cloned()
     }
 
+    /// The ids of the games being played now.
+    pub fn running_game_ids(&self) -> HashSet<String> {
+        self.state.lock().unwrap().game_to_table.keys().cloned().collect()
+    }
+
     /// Returns the usernames currently watching `game_id`, sorted.
     pub fn watchers_for_game(&self, game_id: &str) -> Vec<String> {
         let st = self.state.lock().unwrap();
