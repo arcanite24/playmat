@@ -6386,6 +6386,33 @@ impl Game {
         }
     }
 
+    /// Every player currently goading `id` (from temporary goad, until-source-leaves, or permanent goad).
+    pub fn goaders_of(&self, id: ObjId) -> Vec<Seat> {
+        let zcc = self.obj(id).zcc;
+        let mut out: Vec<Seat> = Vec::new();
+        let mut push_unique = |s: Seat| {
+            if !out.contains(&s) {
+                out.push(s);
+            }
+        };
+        for &(t, z, goader) in &self.goaded {
+            if t == id && z == zcc {
+                push_unique(goader);
+            }
+        }
+        for &(t, z, goader) in &self.goaded_forever {
+            if t == id && z == zcc {
+                push_unique(goader);
+            }
+        }
+        for &(t, tz, src, sz, goader) in &self.goaded_until_source_leaves {
+            if t == id && tz == zcc && self.obj(src).zone == Zone::Battlefield && self.obj(src).zcc == sz {
+                push_unique(goader);
+            }
+        }
+        out
+    }
+
     pub fn must_attack(&self, id: ObjId) -> bool {
         let o = self.obj(id);
         o.def.abilities.iter().any(|a| match a {

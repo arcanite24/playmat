@@ -9,6 +9,34 @@ use sqlx::Row as _;
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
 
+fn fold_card_name(name: &str) -> String {
+    if name.is_ascii() {
+        return name.to_string();
+    }
+    let mut out = String::with_capacity(name.len());
+    for ch in name.chars() {
+        match ch {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => out.push('a'),
+            'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ă' | 'Ą' => out.push('A'),
+            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' => out.push('e'),
+            'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ė' | 'Ę' => out.push('E'),
+            'ì' | 'í' | 'î' | 'ï' | 'ī' => out.push('i'),
+            'Ì' | 'Í' | 'Î' | 'Ï' | 'Ī' => out.push('I'),
+            'ñ' | 'ń' => out.push('n'),
+            'Ñ' | 'Ń' => out.push('N'),
+            'ò' | 'ó' | 'ô' | 'ö' | 'õ' | 'ø' | 'ō' => out.push('o'),
+            'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ō' => out.push('O'),
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' => out.push('u'),
+            'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ū' | 'Ů' => out.push('U'),
+            'ý' | 'ÿ' => out.push('y'),
+            'Ý' | 'Ÿ' => out.push('Y'),
+            '’' | '‘' | 'ʼ' => out.push('\''),
+            other => out.push(other),
+        }
+    }
+    out
+}
+
 /// `Deck.MAX_CARDS_PER_DECK`
 pub const MAX_CARDS_PER_DECK: usize = 2000;
 /// `CommanderBrackets.MAX_LEVEL` and `ANY_AMOUNT`
@@ -389,20 +417,21 @@ impl Formats {
             ));
             valid = false;
         }
-        let mut counts: Vec<(&str, usize)> = Vec::new();
-        let mut index: HashMap<&str, usize> = HashMap::new();
+        let mut counts: Vec<(String, usize)> = Vec::new();
+        let mut index: HashMap<String, usize> = HashMap::new();
         for card in cards.iter().chain(sideboard) {
-            match index.get(card.name.as_str()) {
+            let key = fold_card_name(&card.name);
+            match index.get(&key) {
                 Some(&i) => counts[i].1 += 1,
                 None => {
-                    index.insert(&card.name, counts.len());
-                    counts.push((&card.name, 1));
+                    index.insert(key.clone(), counts.len());
+                    counts.push((key, 1));
                 }
             }
         }
-        let count = |name: &str| index.get(name).map(|&i| counts[i].1);
+        let count = |name: &str| index.get(&fold_card_name(name)).map(|&i| counts[i].1);
         for (name, n) in &counts {
-            let max = MAX_COPIES.iter().find(|(card, _)| card == name).map(|(_, m)| *m).unwrap_or(4);
+            let max = MAX_COPIES.iter().find(|(card, _)| fold_card_name(card) == *name).map(|(_, m)| *m).unwrap_or(4);
             if *n > max {
                 errors.push(Error::new("OTHER", name, format!("Too many: {n}"), true));
                 valid = false;
@@ -548,21 +577,22 @@ impl Formats {
             valid = false;
         }
 
-        // Singleton count check (respecting basic lands & Relentless Rats / etc.)
-        let mut counts: Vec<(&str, usize)> = Vec::new();
-        let mut index: HashMap<&str, usize> = HashMap::new();
+        // Singleton count check (respecting basic lands & Relentless Rats / etc., folding diacritics like Nazgûl/Nazgul)
+        let mut counts: Vec<(String, usize)> = Vec::new();
+        let mut index: HashMap<String, usize> = HashMap::new();
         for card in cards.iter().chain(sideboard) {
-            match index.get(card.name.as_str()) {
+            let key = fold_card_name(&card.name);
+            match index.get(&key) {
                 Some(&i) => counts[i].1 += 1,
                 None => {
-                    index.insert(&card.name, counts.len());
-                    counts.push((&card.name, 1));
+                    index.insert(key.clone(), counts.len());
+                    counts.push((key, 1));
                 }
             }
         }
-        let count = |name: &str| index.get(name).map(|&i| counts[i].1);
+        let count = |name: &str| index.get(&fold_card_name(name)).map(|&i| counts[i].1);
         for (name, n) in &counts {
-            let max = MAX_COPIES.iter().find(|(card, _)| card == name).map(|(_, m)| *m).unwrap_or(1);
+            let max = MAX_COPIES.iter().find(|(card, _)| fold_card_name(card) == *name).map(|(_, m)| *m).unwrap_or(1);
             if *n > max {
                 errors.push(Error::new("OTHER", name, format!("Too many: {n}"), true));
                 valid = false;
@@ -1783,5 +1813,52 @@ mod tests {
             res["errors"][0]["message"],
             json!("Brawl companion illegal: Each permanent card in your starting deck has an activated ability.")
         );
+    }
+
+    #[test]
+    fn commander_allows_nine_mixed_nazgul_and_rejects_ten() {
+        let formats = Formats {
+            formats: HashMap::new(),
+            game_changers: HashSet::new(),
+            fast_mana_game_changers: HashSet::new(),
+            combos: vec![],
+        };
+        let typed = |name: &str, mv: i32, types: &str, identity: u8, flags: u32| Card {
+            mana_value: mv,
+            types: types.into(),
+            identity,
+            commander_flags: flags,
+            ..card(name, "LTR", "UNCOMMON")
+        };
+        let printings = HashMap::new();
+        let mut cmdr = typed("Sauron, the Dark Lord", 8, "CREATURE", 4, 0);
+        cmdr.commander_flags = cmd_flags::LEGENDARY | cmd_flags::CREATURE;
+        let cmd = vec![cmdr];
+        let mut deck: Vec<Card> = (0..90).map(|_| typed("Swamp", 0, "LAND", 4, 0)).collect();
+        for i in 0..9 {
+            deck.push(typed(if i % 2 == 0 { "Nazgûl" } else { "Nazgul" }, 3, "CREATURE", 4, 0));
+        }
+        let format = Format {
+            plain: false,
+            simple: None,
+            commander: CommanderKind::of("Variant Magic - Commander"),
+            title: "Variant Magic - Commander".into(),
+            short_name: "Commander".into(),
+            deck_min: 99,
+            set_codes: vec![],
+            banned: vec![],
+            restricted: vec![],
+            single: HashSet::new(),
+            rarities: vec![],
+            banned_commander: vec![],
+            banned_partner: vec![],
+            banned_companion: vec![],
+        };
+        let ok = formats.validate("Variant Magic - Commander", &format, &deck, &cmd, &printings).unwrap();
+        assert_eq!(ok["valid"], json!(true), "9 mixed Nazgul/Nazgûl should be legal: {ok}");
+        deck[0] = typed("Nazgûl", 3, "CREATURE", 4, 0);
+        let bad = formats.validate("Variant Magic - Commander", &format, &deck, &cmd, &printings).unwrap();
+        assert_eq!(bad["valid"], json!(false), "10 mixed Nazgul/Nazgûl must be rejected: {bad}");
+        assert!(bad["errors"].to_string().contains("Too many: 10"), "expected Too many: 10, got {bad}");
     }
 }

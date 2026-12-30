@@ -558,6 +558,10 @@ impl Policy {
         if let Some(land) = in_hand.iter().find(|id| game.obj(**id).def.types.contains(&CardType::Land)) {
             return Answer::Obj(*land);
         }
+        if let Some(vapors) = opponent_creature_hate_to_destroy(game, seat, playable) {
+            return Answer::Obj(vapors);
+        }
+        let has_creature_hate = has_opponent_creature_entry_destroy(game, seat);
         in_hand
             .iter()
             .chain(
@@ -565,6 +569,7 @@ impl Policy {
                     .iter()
                     .filter(|id| matches!(game.obj(**id).zone, Zone::Command | Zone::Graveyard | Zone::Exile)),
             )
+            .filter(|id| !has_creature_hate || !game.obj(**id).def.types.contains(&CardType::Creature))
             .max_by_key(|id| game.obj(**id).def.mana_value())
             .map(|id| Answer::Obj(*id))
             .unwrap_or(Answer::Bool(false))
@@ -1789,6 +1794,15 @@ impl Policy {
         {
             return Answer::Obj(land);
         }
+        // Destroy opponent creature-destroying locks (e.g. Lethal Vapors) via their ANY-player ability before
+        // casting creatures into them, as long as skipping a turn isn't immediately lethal on board.
+        let has_creature_to_cast = castable.iter().copied().any(|id| is(id, CardType::Creature));
+        if has_creature_to_cast {
+            if let Some(vapors) = opponent_creature_hate_to_destroy(game, seat, playable) {
+                return Answer::Obj(vapors);
+            }
+        }
+        let opp_creature_hate = has_opponent_creature_entry_destroy(game, seat);
         // burn to the face when lethal or any living opponent is within the Playbook's burn-face threshold
         let opp_life = min_opp_life;
         let burn_threshold = pb.map_or(0, |p| p.burn_face_threshold_life);
@@ -1825,6 +1839,10 @@ impl Policy {
                     return false;
                 }
                 if pb.is_some_and(|p| p.should_hold_card(name, game, seat)) {
+                    return false;
+                }
+                // don't walk creatures into an active Lethal Vapors if we couldn't/didn't remove it first
+                if opp_creature_hate && is(*c, CardType::Creature) {
                     return false;
                 }
                 // tricks and protection spells wait for combat or threats on the stack
@@ -2027,6 +2045,76 @@ fn loyalty_ability(game: &Game, seat: Seat, source: ObjId, abilities: &[usize]) 
     let plus = abilities.iter().copied().filter(|i| cost(*i).is_some_and(|c| c >= 0)).max_by_key(|i| cost(*i));
     minus.or(plus).or(abilities.first().copied()).map(|i| Answer::Ability(source, i))
 }
+
+/// True when an opponent controls a permanent that automatically destroys creatures entering the battlefield
+/// (such as Lethal Vapors).
+fn has_opponent_creature_entry_destroy(game: &Game, seat: Seat) -> bool {
+    game.battlefield.iter().copied().any(|id| {
+        let o = game.obj(id);
+        o.controller != seat && is_creature_entry_destroy(&o.def)
+    })
+}
+
+fn is_creature_entry_destroy(def: &playmat_engine::card::CardDef) -> bool {
+    def.abilities.iter().any(|a| {
+        matches!(
+            a,
+            AbilityDef::TriggeredAbility {
+                on: playmat_engine::card::Trigger::EntersAll { .. },
+                effects,
+                ..
+            } if effects.iter().any(|e| matches!(
+                e,
+                EffectDef::DestroyTargetEffect | EffectDef::DestroyAllEffect { .. }
+            ))
+        )
+    })
+}
+
+/// Returns an opponent-controlled creature-destroying lock (like Lethal Vapors) whose ANY-player ability destroys
+/// itself when the AI has creatures waiting to be cast and skipping one turn isn't immediately lethal on board.
+fn opponent_creature_hate_to_destroy(game: &Game, seat: Seat, playable: &[ObjId]) -> Option<ObjId> {
+    if !game.stack.is_empty() || game.active != Some(seat) || !game.step.is_some_and(|s| s.is_main()) {
+        return None;
+    }
+    let has_creature_in_hand = playable.iter().copied().any(|id| {
+        let o = game.obj(id);
+        matches!(o.zone, Zone::Hand | Zone::Command) && o.owner == seat && o.def.types.contains(&CardType::Creature)
+    });
+    if !has_creature_in_hand {
+        return None;
+    }
+    // Don't skip a turn if the opponent already represents lethal power on board.
+    let opp_power: i32 = game
+        .battlefield
+        .iter()
+        .copied()
+        .filter(|&id| game.obj(id).controller != seat && game.has_type(id, CardType::Creature))
+        .map(|id| game.power_toughness(id).0.max(0))
+        .sum();
+    if opp_power >= game.player(seat).life {
+        return None;
+    }
+    playable.iter().copied().find(|&id| {
+        let o = game.obj(id);
+        o.zone == Zone::Battlefield
+            && o.controller != seat
+            && is_creature_entry_destroy(&o.def)
+            && o.def.abilities.iter().any(|a| {
+                a.may_activate().is_some_and(|m| m.eq_ignore_ascii_case("ANY"))
+                    && a.activated().is_some()
+                    && match a {
+                        AbilityDef::SimpleActivatedAbility { effects, .. }
+                        | AbilityDef::ActivateAsSorceryActivatedAbility { effects, .. } => effects.iter().any(|e| {
+                            matches!(e, EffectDef::DestroySourceEffect)
+                                || matches!(e, EffectDef::CardEffect { handler, .. } if format!("{handler:?}").contains("DestroySourceEffect"))
+                        }),
+                        _ => false,
+                    }
+            })
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2383,5 +2471,21 @@ mod tests {
         game.step = Some(Step::DeclareAttackers);
         let ans = Policy::version(2).answer(&game, 0, &Query::Attackers { creatures: goblins });
         assert_eq!(ans, Answer::Text("special".into()), "swarm outnumbering blocker must attack");
+    }
+
+    #[test]
+    fn activates_opponent_lethal_vapors_before_casting_creature() {
+        let db = playmat_engine::cards();
+        let mut game = Game::new(2, 41);
+        let vapors = game.create_obj(db.get("Lethal Vapors").expect("Lethal Vapors"), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(vapors);
+        let bears = game.create_obj(db.get("Grizzly Bears").expect("Grizzly Bears"), 1, Zone::Hand);
+        game.player_mut(1).hand.push(bears);
+        game.turn = 4;
+        game.active = Some(1);
+        game.priority = Some(1);
+        game.step = Some(Step::PrecombatMain);
+        let ans = Policy::version(2).answer(&game, 1, &Query::Priority { playable: vec![vapors, bears] });
+        assert_eq!(ans, Answer::Obj(vapors), "AI must destroy Lethal Vapors before casting creatures into it");
     }
 }

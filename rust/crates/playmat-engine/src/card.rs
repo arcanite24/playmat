@@ -13194,7 +13194,21 @@ impl CardDb {
     }
 
     pub fn get(&self, name: &str) -> Option<Arc<CardDef>> {
-        self.cards.get(name).or_else(|| name.split_once(" // ").and_then(|(front, _)| self.cards.get(front))).cloned()
+        if let Some(card) =
+            self.cards.get(name).or_else(|| name.split_once(" // ").and_then(|(front, _)| self.cards.get(front)))
+        {
+            return Some(card.clone());
+        }
+        // Fallback for accented/diacritic card names imported from Scryfall (e.g. "Nazgûl" -> "Nazgul").
+        let folded = fold_ascii_diacritics(name);
+        if folded.as_ref() != name {
+            return self
+                .cards
+                .get(folded.as_ref())
+                .or_else(|| folded.split_once(" // ").and_then(|(front, _)| self.cards.get(front)))
+                .cloned();
+        }
+        None
     }
 
     pub fn len(&self) -> usize {
@@ -13204,6 +13218,44 @@ impl CardDb {
     pub fn is_empty(&self) -> bool {
         self.cards.is_empty()
     }
+}
+
+/// Folds common Latin diacritics and curly punctuation to ASCII for card-name fallback lookup
+/// (cards.json stores pure ASCII names such as "Nazgul", "Seance", "Lim-Dul's Vault").
+pub fn fold_ascii_diacritics(s: &str) -> std::borrow::Cow<'_, str> {
+    if s.is_ascii() {
+        return std::borrow::Cow::Borrowed(s);
+    }
+    let mut out = String::with_capacity(s.len());
+    for ch in s.chars() {
+        match ch {
+            'à' | 'á' | 'â' | 'ã' | 'ä' | 'å' | 'ā' | 'ă' | 'ą' => out.push('a'),
+            'À' | 'Á' | 'Â' | 'Ã' | 'Ä' | 'Å' | 'Ā' | 'Ă' | 'Ą' => out.push('A'),
+            'æ' => out.push_str("ae"),
+            'Æ' => out.push_str("AE"),
+            'ç' | 'ć' | 'č' => out.push('c'),
+            'Ç' | 'Ć' | 'Č' => out.push('C'),
+            'è' | 'é' | 'ê' | 'ë' | 'ē' | 'ė' | 'ę' => out.push('e'),
+            'È' | 'É' | 'Ê' | 'Ë' | 'Ē' | 'Ė' | 'Ę' => out.push('E'),
+            'ì' | 'í' | 'î' | 'ï' | 'ī' => out.push('i'),
+            'Ì' | 'Í' | 'Î' | 'Ï' | 'Ī' => out.push('I'),
+            'ñ' | 'ń' => out.push('n'),
+            'Ñ' | 'Ń' => out.push('N'),
+            'ò' | 'ó' | 'ô' | 'õ' | 'ö' | 'ø' | 'ō' => out.push('o'),
+            'Ò' | 'Ó' | 'Ô' | 'Õ' | 'Ö' | 'Ø' | 'Ō' => out.push('O'),
+            'œ' => out.push_str("oe"),
+            'Œ' => out.push_str("OE"),
+            'ù' | 'ú' | 'û' | 'ü' | 'ū' | 'ů' => out.push('u'),
+            'Ù' | 'Ú' | 'Û' | 'Ü' | 'Ū' | 'Ů' => out.push('U'),
+            'ý' | 'ÿ' => out.push('y'),
+            'Ý' | 'Ÿ' => out.push('Y'),
+            'ß' => out.push_str("ss"),
+            '’' | '‘' | 'ʼ' => out.push('\''),
+            '“' | '”' => out.push('"'),
+            other => out.push(other),
+        }
+    }
+    std::borrow::Cow::Owned(out)
 }
 
 #[cfg(test)]

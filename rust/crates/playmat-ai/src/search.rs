@@ -790,7 +790,12 @@ pub fn candidates(game: &Game, seat: Seat, q: &Query, quick: &Answer, width: usi
                 .copied()
                 .filter_map(|id| {
                     let o = game.obj(id);
-                    if o.controller != seat && o.owner != seat {
+                    let any_player_act = o.zone == Zone::Battlefield
+                        && o.def
+                            .abilities
+                            .iter()
+                            .any(|a| a.may_activate().is_some_and(|m| m.eq_ignore_ascii_case("ANY")));
+                    if o.controller != seat && o.owner != seat && !any_player_act {
                         return None;
                     }
                     if o.zone == Zone::Battlefield && o.def.abilities.iter().all(|a| a.mana().is_some()) {

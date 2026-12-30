@@ -55572,11 +55572,26 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
             .then_some((game.obj(gid).controller, gid, gz))
     });
     for id in possible(game) {
-        if can_attack(game, seat, id)
-            && game.must_attack(id)
-            && !cant_attack_defender(game, id, attackable[0])
-            && attack_taxes(game, id, attackable[0], None).is_empty()
-        {
+        if can_attack(game, seat, id) && game.must_attack(id) {
+            let goaders = game.goaders_of(id);
+            let preferred: Vec<Seat> = if !goaders.is_empty() {
+                let non_goaders: Vec<Seat> = attackable
+                    .iter()
+                    .copied()
+                    .filter(|&p| !goaders.contains(&p) && !cant_attack_defender(game, id, p))
+                    .collect();
+                if non_goaders.is_empty() {
+                    attackable.iter().copied().filter(|&p| !cant_attack_defender(game, id, p)).collect()
+                } else {
+                    non_goaders
+                }
+            } else {
+                attackable.iter().copied().filter(|&p| !cant_attack_defender(game, id, p)).collect()
+            };
+            let has_free_def = preferred.iter().any(|&p| attack_taxes(game, id, p, None).is_empty());
+            if !has_free_def {
+                continue;
+            }
             let (defender, pw) = if let Some((g_ctrl, gid, gz)) = forced_gideon {
                 (g_ctrl, Some((gid, gz)))
             } else {
@@ -56447,14 +56462,31 @@ fn choose_attack_defender_for(
     seat: Seat,
     attacker: Option<ObjId>,
 ) -> Option<(Seat, Option<(ObjId, u32)>)> {
-    let attackable = game.attackable_opponents(seat);
+    let mut attackable = game.attackable_opponents(seat);
     if attackable.is_empty() {
         return None;
     }
-    let cant_attack_pw = attacker.is_some_and(|a| {
-        let az = game.obj(a).zcc;
-        game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == a && tz == az)
-    });
+    // CR 701.38b: a goaded creature must attack a player other than each player who goaded it, if able.
+    let mut goad_forced_player = false;
+    if let Some(a) = attacker {
+        attackable.retain(|&p| !cant_attack_defender(game, a, p));
+        if attackable.is_empty() {
+            return None;
+        }
+        let goaders = game.goaders_of(a);
+        if !goaders.is_empty() {
+            let non_goaders: Vec<Seat> = attackable.iter().copied().filter(|p| !goaders.contains(p)).collect();
+            if !non_goaders.is_empty() {
+                attackable = non_goaders;
+                goad_forced_player = true;
+            }
+        }
+    }
+    let cant_attack_pw = goad_forced_player
+        || attacker.is_some_and(|a| {
+            let az = game.obj(a).zcc;
+            game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == a && tz == az)
+        });
     let pws: Vec<ObjId> = if cant_attack_pw {
         Vec::new()
     } else {
@@ -59829,10 +59861,17 @@ pub fn set_monarch(game: &mut Game, seat: Seat) {
     if game.monarch == Some(seat) || game.cant_become_monarch_eot.contains(&seat) {
         return;
     }
-    if game.monarch.is_none() {
-        let id = game.create_obj(monarch_def(), seat, Zone::Library);
-        game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
-        game.move_to(id, Zone::Command);
+    match game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Monarch") {
+        Some(id) => {
+            let o = game.obj_mut(id);
+            o.owner = seat;
+            o.controller = seat;
+        }
+        None => {
+            let id = game.create_obj(monarch_def(), seat, Zone::Library);
+            game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
+            game.move_to(id, Zone::Command);
+        }
     }
     game.monarch = Some(seat);
     if log::kept(game) {
@@ -59905,7 +59944,12 @@ pub fn initiative_def() -> Arc<CardDef> {
 
 pub fn set_initiative(game: &mut Game, seat: Seat) {
     let init_obj = match game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Initiative") {
-        Some(id) => id,
+        Some(id) => {
+            let o = game.obj_mut(id);
+            o.owner = seat;
+            o.controller = seat;
+            id
+        }
         None => {
             let id = game.create_obj(initiative_def(), seat, Zone::Library);
             game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
@@ -65188,5 +65232,148 @@ mod tests {
         assert!(d.prompts[0].contains("Demon"), "expected Demon prompt, got {:?}", d.prompts[0]);
         assert_eq!(game.obj(demon).zone, Zone::Hand);
         assert!(game.card_prompt.is_none());
+    }
+
+    #[test]
+    fn court_of_grace_tracks_monarch_transfer_and_view_flag() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 11);
+        game.turn = 1;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let court = game.create_obj(db.get("Court of Grace").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(court);
+        set_monarch(&mut game, 0);
+        assert_eq!(game.monarch, Some(0));
+        let v0 = crate::view::game_view(&game, 0, &["A", "B"]);
+        assert_eq!(v0["players"][0]["monarch"], serde_json::json!(true));
+        assert_eq!(v0["players"][1]["monarch"], serde_json::json!(false));
+        let monarch_obj = game.command.iter().copied().find(|o| game.obj(*o).def.name == "The Monarch").unwrap();
+        assert_eq!(game.obj(monarch_obj).owner, 0);
+        assert_eq!(game.obj(monarch_obj).controller, 0);
+
+        let court_def = db.get("Court of Grace").unwrap().clone();
+        let (idx, upkeep_effects) = court_def
+            .abilities
+            .iter()
+            .enumerate()
+            .find_map(|(i, a)| match a {
+                AbilityDef::TriggeredAbility { on: Trigger::StepBegins { .. }, effects, .. } => {
+                    Some((i, effects.as_slice()))
+                }
+                _ => None,
+            })
+            .unwrap();
+        struct Dummy;
+        impl Decider for Dummy {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+        let mut d = Dummy;
+        let item = StackItem { ability: Some((idx, 0)), ..StackItem::spell(court, 0) };
+        apply_effects(&mut game, &mut d, &item, upkeep_effects, &[], (court, 0));
+        let tokens: Vec<_> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|id| game.obj(*id).token)
+            .map(|id| game.obj(id).def.name.clone())
+            .collect();
+        assert!(tokens.iter().any(|n| n == "Angel Token"), "expected Angel while monarch, got {tokens:?}");
+
+        // Opponent takes the monarch: both the flag and The Monarch command object must transfer.
+        set_monarch(&mut game, 1);
+        assert_eq!(game.monarch, Some(1));
+        assert_eq!(game.obj(monarch_obj).owner, 1);
+        assert_eq!(game.obj(monarch_obj).controller, 1);
+        let v1 = crate::view::game_view(&game, 0, &["A", "B"]);
+        assert_eq!(v1["players"][0]["monarch"], serde_json::json!(false));
+        assert_eq!(v1["players"][1]["monarch"], serde_json::json!(true));
+
+        apply_effects(&mut game, &mut d, &item, upkeep_effects, &[], (court, 0));
+        let tokens: Vec<_> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|id| game.obj(*id).token)
+            .map(|id| game.obj(id).def.name.clone())
+            .collect();
+        assert!(tokens.iter().any(|n| n == "Spirit Token"), "expected Spirit after losing monarch, got {tokens:?}");
+    }
+
+    #[test]
+    fn rendmaw_bird_tokens_have_creature_view_and_cannot_attack_goader() {
+        let db = crate::cards();
+        let mut game = Game::new(3, 17);
+        game.turn = 2;
+        game.active = Some(1);
+        game.step = Some(Step::DeclareAttackers);
+        let rendmaw = game.create_obj(db.get("Rendmaw, Creaking Nest").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(rendmaw);
+        let rendmaw_def = db.get("Rendmaw, Creaking Nest").unwrap().clone();
+        let (idx, effs) = rendmaw_def
+            .abilities
+            .iter()
+            .enumerate()
+            .find_map(|(i, a)| match a {
+                AbilityDef::TriggeredAbility { effects, .. } => Some((i, effects.as_slice())),
+                _ => None,
+            })
+            .unwrap();
+        struct Dummy;
+        impl Decider for Dummy {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+        let mut d = Dummy;
+        let item = StackItem { ability: Some((idx, 0)), ..StackItem::spell(rendmaw, 0) };
+        apply_effects(&mut game, &mut d, &item, effs, &[], (rendmaw, 0));
+
+        let bird1 = game
+            .battlefield
+            .iter()
+            .copied()
+            .find(|&id| game.obj(id).token && game.obj(id).controller == 1)
+            .expect("seat 1 Bird token");
+        game.obj_mut(bird1).tapped = false;
+        game.obj_mut(bird1).sick = false;
+        let v = crate::view::game_view(&game, 1, &["A", "B", "C"]);
+        let bf = v["players"][1]["battlefield"].as_object().unwrap();
+        let bv = bf.values().find(|c| c["name"] == "Bird Token").expect("Bird token in view");
+        assert_eq!(bv["isToken"], serde_json::json!(true));
+        assert_eq!(bv["cardTypes"], serde_json::json!(["CREATURE"]));
+        assert_eq!(bv["power"], serde_json::json!("2"));
+        assert_eq!(bv["toughness"], serde_json::json!("2"));
+        assert_eq!(bv["expansionSetCode"], serde_json::json!("DSC"));
+
+        struct RecordDefender {
+            seen_players: Vec<Seat>,
+        }
+        impl Decider for RecordDefender {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { players, .. } => {
+                        self.seen_players = players.clone();
+                        Answer::Player(players[0])
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut rec = RecordDefender { seen_players: Vec::new() };
+        let (def, pw) = choose_attack_defender_for(&mut game, &mut rec, 1, Some(bird1)).expect("legal defender");
+        assert_eq!(def, 2, "goaded Bird must attack player other than goader (seat 0)");
+        assert!(pw.is_none());
+        assert!(!rec.seen_players.contains(&0));
+    }
+
+    #[test]
+    fn card_db_folds_diacritics_for_nazgul() {
+        let db = crate::cards();
+        assert!(db.get("Nazgul").is_some());
+        assert_eq!(db.get("Nazgûl").map(|c| c.name.clone()), Some("Nazgul".to_string()));
+        assert_eq!(db.get("Séance").map(|c| c.name.clone()), Some("Seance".to_string()));
     }
 }

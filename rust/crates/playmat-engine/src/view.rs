@@ -681,8 +681,8 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
         "passedUntilStackResolved": false,
         "passedAllTurns": false,
         "passedUntilEndStepBeforeMyTurn": false,
-        "monarch": false,
-        "initiative": false,
+        "monarch": game.monarch == Some(p),
+        "initiative": game.initiative == Some(p),
     });
     if p == viewer {
         let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
@@ -802,7 +802,7 @@ fn card_view(game: &Game, id: ObjId, r: &str, game_object: bool, names: &[&str])
         })
         .or_else(|| templates().get(&o.def.name).cloned())
         .or_else(|| if game_object { room_view(game, id) } else { room_card(game, id) })
-        .unwrap_or_else(|| json!({"name": o.def.name}));
+        .unwrap_or_else(|| if o.token { synthetic_token_view(game, id) } else { json!({"name": o.def.name}) });
     place_ids(&mut v, r, &format!("P{}", o.owner), &format!("P{}", o.controller), game_object);
     // the printing the card is in its deck as (a hosted game's deck): its picture
     if let (false, Some((set, number, image))) = (o.token, game.printing(id)) {
@@ -2367,6 +2367,98 @@ fn helper_emblems(game: &Game) -> Value {
 }
 
 const HELPER_EMBLEM: &str = r#"{"name":"Helper Emblem","displayName":"Helper Emblem","displayFullName":"Helper Emblem","rules":[],"power":"","toughness":"","loyalty":"","defense":"","startingLoyalty":"","startingDefense":"","cardTypes":[],"subTypes":[],"superTypes":[],"color":{"white":false,"blue":false,"black":false,"red":false,"green":false},"frameColor":{"white":false,"blue":false,"black":false,"red":false,"green":false},"frameStyle":"M15_NORMAL","manaCostLeftStr":[],"manaCostRightStr":[],"manaValue":0,"rarity":"SPECIAL","mageObjectType":"EMBLEM","isAbility":false,"isToken":false,"imageFileName":"","imageNumber":1,"extraDeckCard":false,"transformable":false,"transformed":false,"backFace":false,"flipCard":false,"faceDown":false,"isSplitCard":false,"isDoubleFacedCard":false,"artRect":"NORMAL","paid":false,"controlledByOwner":true,"rotate":false,"hideInfo":false,"canAttack":false,"canBlock":false,"inViewerOnly":false,"cardIcons":[],"originalIsCopy":false,"id":"?","expansionSetCode":"XMAGE","cardNumber":"","usesVariousArt":false,"gameObject":true,"isChoosable":false,"isSelected":false,"playableStats":{"basicManaAbilities":[],"basicPlayAbilities":[],"basicCastAbilities":[],"other":[]}}"#;
+
+/// Fallback view for a token whose class isn't present in `views.json.gz`, so it still carries its types, stats,
+/// colors, and image lookup metadata instead of collapsing into a blank non-creature permanent.
+fn synthetic_token_view(game: &Game, id: ObjId) -> Value {
+    let o = game.obj(id);
+    let base = o.printed_def.as_ref().unwrap_or(&o.def);
+    let set = o.token_image.as_ref().map(|(_, s, _)| s.as_str()).filter(|s| !s.is_empty()).unwrap_or(base.set.as_str());
+    let img_name = base.name.strip_suffix(" Token").unwrap_or(&base.name);
+    let types: Vec<&str> = base
+        .types
+        .iter()
+        .map(|t| match t {
+            CardType::Artifact => "ARTIFACT",
+            CardType::Battle => "BATTLE",
+            CardType::Creature => "CREATURE",
+            CardType::Enchantment => "ENCHANTMENT",
+            CardType::Instant => "INSTANT",
+            CardType::Kindred => "KINDRED",
+            CardType::Land => "LAND",
+            CardType::Planeswalker => "PLANESWALKER",
+            CardType::Sorcery => "SORCERY",
+        })
+        .collect();
+    let colors = json!({
+        "white": base.colors.contains(&crate::card::Color::W),
+        "blue": base.colors.contains(&crate::card::Color::U),
+        "black": base.colors.contains(&crate::card::Color::B),
+        "red": base.colors.contains(&crate::card::Color::R),
+        "green": base.colors.contains(&crate::card::Color::G),
+    });
+    let is_creature = base.types.contains(&CardType::Creature);
+    let power = if is_creature { base.power.to_string() } else { String::new() };
+    let toughness = if is_creature { base.toughness.to_string() } else { String::new() };
+    let mut v = json!({
+        "name": base.name,
+        "displayName": base.name,
+        "displayFullName": base.name,
+        "rules": [],
+        "power": power,
+        "toughness": toughness,
+        "loyalty": "",
+        "defense": "",
+        "startingLoyalty": "",
+        "startingDefense": "",
+        "cardTypes": types,
+        "subTypes": base.subtypes,
+        "superTypes": base.supertypes,
+        "color": colors,
+        "frameColor": colors,
+        "frameStyle": "M15_NORMAL",
+        "manaCostLeftStr": [],
+        "manaCostRightStr": [],
+        "manaValue": 0,
+        "rarity": "SPECIAL",
+        "mageObjectType": "TOKEN",
+        "isAbility": false,
+        "isToken": true,
+    });
+    if let Value::Object(m) = &mut v {
+        m.insert("imageFileName".into(), json!(img_name));
+        m.insert("imageNumber".into(), json!(0));
+        m.insert("expansionSetCode".into(), json!(set));
+        m.insert("cardNumber".into(), json!(""));
+        m.insert("usesVariousArt".into(), json!(false));
+        m.insert("extraDeckCard".into(), json!(false));
+        m.insert("transformable".into(), json!(false));
+        m.insert("transformed".into(), json!(false));
+        m.insert("backFace".into(), json!(false));
+        m.insert("flipCard".into(), json!(false));
+        m.insert("faceDown".into(), json!(false));
+        m.insert("isSplitCard".into(), json!(false));
+        m.insert("isDoubleFacedCard".into(), json!(false));
+        m.insert("artRect".into(), json!("NORMAL"));
+        m.insert("paid".into(), json!(false));
+        m.insert("controlledByOwner".into(), json!(o.controller == o.owner));
+        m.insert("rotate".into(), json!(false));
+        m.insert("hideInfo".into(), json!(false));
+        m.insert("canAttack".into(), json!(false));
+        m.insert("canBlock".into(), json!(false));
+        m.insert("inViewerOnly".into(), json!(false));
+        m.insert("cardIcons".into(), json!([]));
+        m.insert("originalIsCopy".into(), json!(false));
+        m.insert("gameObject".into(), json!(true));
+        m.insert("isChoosable".into(), json!(false));
+        m.insert("isSelected".into(), json!(false));
+        m.insert(
+            "playableStats".into(),
+            json!({"basicManaAbilities": [], "basicPlayAbilities": [], "basicCastAbilities": [], "other": []}),
+        );
+    }
+    v
+}
 
 /// A token made from a token class: its class's view, with the image the random pick took (`TokenImpl`)
 fn token_view(game: &Game, id: ObjId) -> Option<Value> {
