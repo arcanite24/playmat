@@ -69,6 +69,12 @@ useSession.subscribe((state) => {
   }
 });
 
+// iPhone and iPad (the only browsers with navigator.standalone) zoom the page in on a text field under 16px and leave it
+// that way. A maximum scale stops that; they still let the player pinch to zoom. Elsewhere it would block pinching.
+if ('standalone' in navigator) {
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover');
+}
+
 // uncaught errors and unhandled rejections are reported (to the console by default) and kept for debugging
 installGlobalErrorHandlers();
 // lazy-attach online Browser Neural AI bridge on the first AI_EVAL_REQ event so entry bundle stays lean
