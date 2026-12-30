@@ -4107,6 +4107,18 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
     out
 }
 
+/// The `playable_abilities` a mana payment takes (`pay_mana_from`): the mana abilities. Java lists the others during
+/// one too (a fetch land, an instant), though choosing them does nothing.
+pub fn payment_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKind, Option<u8>)> {
+    let paying = game.paying_for.get();
+    game.paying_for.set(Some(ANY_SPELL));
+    let mana = mana_sources_with_kinds(game, seat);
+    game.paying_for.set(paying);
+    let mut out = playable_abilities(game, seat);
+    out.retain(|(id, k, ..)| mana.iter().any(|(s, a)| s == id && a.iter().any(|(i, ..)| i == k)));
+    out
+}
+
 /// A Room's unlock cost (its `RoomUnlockAbility` at `index`), with the static handlers' changes
 fn unlock_cost(game: &Game, seat: Seat, id: ObjId, index: usize) -> Option<ManaCost> {
     let a = &game.obj(id).def.abilities[index];
@@ -60793,6 +60805,108 @@ mod tests {
         assert_eq!(d.0, vec![true], "the forest is listed during the payment");
         assert!(game.obj(forest).tapped);
         assert!(playable_abilities(&game, 0).is_empty(), "and only during it");
+    }
+
+    /// Keeps the names of what the client lets the paying player click, then cancels the payment.
+    struct PaymentPlayables(Vec<String>);
+
+    impl Decider for PaymentPlayables {
+        fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+            match query {
+                Query::PlayMana { .. } => {
+                    self.0 =
+                        payment_abilities(game, seat).iter().map(|(id, ..)| game.obj(*id).def.name.clone()).collect();
+                    self.0.sort();
+                    self.0.dedup();
+                    Answer::Bool(false)
+                }
+                _ => Passer.answer(game, seat, query),
+            }
+        }
+    }
+
+    /// While mana is paid only mana abilities can be activated: a fetch land, a sacrifice outlet or an instant isn't
+    /// listed, a mana source in any zone and with any cost of its own is
+    #[test]
+    fn payment_abilities_are_only_mana_abilities() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 20)]);
+        let battlefield = [
+            "Forest",
+            "Misty Rainforest",
+            "Fabled Passage",
+            "Birds of Paradise",
+            "Viscera Seer",
+            "Phyrexian Altar",
+            "Simic Signet",
+            "Mana Confluence",
+        ];
+        for name in battlefield {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            game.move_to(id, Zone::Battlefield);
+            game.obj_mut(id).sick = false;
+        }
+        for name in ["Simian Spirit Guide", "Brainstorm", "Giant Growth"] {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(id);
+        }
+        game.step = Some(Step::PrecombatMain);
+        game.active = Some(0);
+        game.priority = Some(0);
+        let names = |game: &Game| -> Vec<String> {
+            playable_abilities(game, 0).iter().map(|(id, ..)| game.obj(*id).def.name.clone()).collect()
+        };
+        let before = names(&game);
+        for name in ["Misty Rainforest", "Fabled Passage", "Viscera Seer", "Giant Growth"] {
+            assert!(before.iter().any(|n| n == name), "{name} is offered with priority: {before:?}");
+        }
+        let mut d = PaymentPlayables(Vec::new());
+        assert!(!pay_mana_from(&mut game, &mut d, 0, &ManaCost::parse("{1}{G}").unwrap()));
+        assert_eq!(
+            d.0,
+            [
+                "Birds of Paradise",
+                "Forest",
+                "Mana Confluence",
+                "Phyrexian Altar",
+                "Simian Spirit Guide",
+                "Simic Signet"
+            ]
+        );
+    }
+
+    /// Yavimaya, Cradle of Growth makes a fetch land a Forest: it's listed during a payment, for its {G} only, and
+    /// tapping it pays
+    #[test]
+    fn payment_abilities_have_a_fetch_land_that_taps_for_mana() {
+        struct TapsFetch(ObjId, Vec<usize>);
+        impl Decider for TapsFetch {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::PlayMana { .. } => {
+                        let listed = payment_abilities(game, seat);
+                        self.1 = listed.iter().filter(|(id, ..)| *id == self.0).map(|(_, k, ..)| *k).collect();
+                        Answer::Obj(self.0)
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 20)]);
+        let mut fetch = None;
+        for name in ["Yavimaya, Cradle of Growth", "Misty Rainforest"] {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            put_onto_battlefield(&mut game, &mut Passer, id, 0);
+            fetch = Some(id);
+        }
+        let fetch = fetch.unwrap();
+        let mut d = TapsFetch(fetch, Vec::new());
+        assert!(pay_mana_from(&mut game, &mut d, 0, &ManaCost::parse("{G}").unwrap()));
+        assert_eq!(d.1.len(), 1, "only its mana ability");
+        assert!(game.obj(fetch).def.abilities[d.1[0]].mana().is_some());
+        assert!(game.obj(fetch).tapped);
+        assert!(game.battlefield.contains(&fetch), "not sacrificed");
     }
 
     /// Says yes to every yes/no question and keeps what it was asked.
