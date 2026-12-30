@@ -43,3 +43,11 @@
   color: var(--ink-dim);
   font-size: var(--text-sm);
 }
+
+/* a phone: actions that don't fit beside the label go under it */
+@media (max-width: 640px) {
+  .head {
+    flex-wrap: wrap;
+    row-gap: var(--space-2);
+  }
+}

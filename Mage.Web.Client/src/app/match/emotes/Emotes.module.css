@@ -13,6 +13,14 @@
   bottom: auto;
 }
 
+/* a phone: at the left of the buttons' row, under your seat: the row starts 185 below the
+   seat's top (matchLayout's PHONE_BOTTOM_BAND less the seat's 20), and half its gap goes above the button */
+:global([data-phone]) .spot {
+  left: 0;
+  right: auto;
+  top: 195px;
+}
+
 .button {
   display: grid;
   place-items: center;

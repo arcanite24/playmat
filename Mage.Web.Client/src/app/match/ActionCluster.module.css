@@ -280,6 +280,12 @@
   width: 400px;
 }
 
+/* a phone: the buttons have a row of their own above the hand, as wide as they need */
+:global([data-phone]) .mainRow {
+  justify-content: flex-end;
+  width: max-content;
+}
+
 :global([data-layout='tall']) .headline {
   max-width: 400px;
   font-size: 26px;

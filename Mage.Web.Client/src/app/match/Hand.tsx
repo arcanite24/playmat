@@ -52,6 +52,9 @@ export interface HandProps {
   clearRight?: number;
   /** a card's width in stage pixels: bigger with the "Match size" setting. The same strip of it shows at the bottom edge */
   cardWidth?: number;
+  /** the tightest the fan gets before it scrolls, and the room kept for its leaning ends (matchLayout) */
+  minSpread?: number;
+  lean?: number;
 }
 
 const ZONE_TAG: Record<PlayableZone, string> = { exile: 'From exile', graveyard: 'From graveyard', library: 'From library', sideboard: 'From sideboard' };
@@ -65,7 +68,7 @@ const REVEAL_MARGIN = 24;
 const WHEEL_LINE = 40;
 
 /** The player's hand, fanned along the bottom edge. Hover lifts a card; drag it up (or click it) to play it. */
-export function Hand({ cards, choosing = false, clickable, selected, pending = null, sleeve, onPlay, onReorder, reorderCount, playLine, libraryOrigin, faceDown = false, label = 'Your hand', controlledLabel, switchHandLabel, onSwitchHand, fromZone, revealedKeys, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH }: HandProps) {
+export function Hand({ cards, choosing = false, clickable, selected, pending = null, sleeve, onPlay, onReorder, reorderCount, playLine, libraryOrigin, faceDown = false, label = 'Your hand', controlledLabel, switchHandLabel, onSwitchHand, fromZone, revealedKeys, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH, minSpread, lean = 0 }: HandProps) {
   const t = useT();
   const stage = useStage();
   const hints = useKeyboardHints();
@@ -84,7 +87,7 @@ export function Hand({ cards, choosing = false, clickable, selected, pending = n
     return () => window.removeEventListener('keydown', onKey, true);
   }, [cards, clickable, faceDown, pending, onPlay]);
   const count = cards.length;
-  const { center, spread, width, view } = placeHand(count, stage.width, clearLeft, clearRight, cardWidth);
+  const { center, spread, width, view } = placeHand(count, stage.width, clearLeft, clearRight, cardWidth, minSpread, lean);
   // a hand too big for the room (storm, Commander, a pile castable from exile) scrolls through its window: wheel,
   // a sideways drag or swipe, the arrows at its ends, and keyboard focus all move it
   const maxScroll = Math.max(0, width - view);
@@ -92,7 +95,9 @@ export function Hand({ cards, choosing = false, clickable, selected, pending = n
   const scroll = Math.min(maxScroll, Math.max(0, wantedScroll));
   const scrollTo = (x: number) => setWantedScroll(Math.min(maxScroll, Math.max(0, x)));
   // a fan that scrolls lies flat: an arc across the whole hand would tilt the cards at its far ends steeply
-  const arc = maxScroll > 0 ? 0 : Math.min(4, 26 / Math.max(1, count));
+  // (as does one that only just fits: its leaning ends would leave the stage)
+  const flat = maxScroll > 0 || width > stage.width - clearLeft - clearRight - 2 * lean + 0.5;
+  const arc = flat ? 0 : Math.min(4, 26 / Math.max(1, count));
   const edge = (count - 1) / 2;
   const curve = Math.min(MAX_DROP, edge * edge * arc * 0.9);
   const viewport = useRef<HTMLDivElement>(null);
