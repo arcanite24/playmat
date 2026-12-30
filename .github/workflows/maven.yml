@@ -102,7 +102,7 @@ jobs:
         TARGETED: ${{ steps.scope.outputs.targeted }}
       run: |
         if [ "$TARGETED" = "true" ]; then
-          mvn -pl Mage.Server -am test -B -T 1C -Dtest=WebClientApiDocsTest,WebClientApiContractTest,StateDiffTest,CareerCapsulesTest -DfailIfNoTests=false -Dxmage.dataCollectors.printGameLogs=false -Dlog4j.configuration="file:${GITHUB_WORKSPACE}/.travis/log4j.properties"
+          mvn -pl Mage.Server -am test -B -T 1C -Dtest=WebClientApiDocsTest,WebClientApiContractTest,StateDiffTest,CareerCapsulesTest -Dsurefire.failIfNoSpecifiedTests=false -Dxmage.dataCollectors.printGameLogs=false -Dlog4j.configuration="file:${GITHUB_WORKSPACE}/.travis/log4j.properties"
         else
           mvn test -B -T 1C -Dxmage.dataCollectors.printGameLogs=false -Dlog4j.configuration="file:${GITHUB_WORKSPACE}/.travis/log4j.properties"
         fi

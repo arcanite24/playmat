@@ -88,8 +88,6 @@ jobs:
       CARGO_BUILD_JOBS: "8"
       CARGO_TARGET_DIR: /runner-toolcache/rust-ci-target
       CARGO_HOME: /runner-toolcache/cargo
-      SCCACHE_DIR: /runner-toolcache/sccache
-      RUSTC_WRAPPER: sccache
     steps:
       - uses: actions/checkout@v5
         with:
@@ -108,7 +106,6 @@ jobs:
           fi
           rustc --version
           cargo nextest --version
-          sccache --version
       - name: Format
         run: cargo fmt --all --check
       - name: Lints
@@ -118,21 +115,19 @@ jobs:
           cargo clippy --workspace --exclude playmat-engine --all-targets --locked -- -D warnings
       - name: Workspace tests (fast)
         run: |
-          cargo build -p playmat-engine --lib --tests --profile test --locked -j 1
+          cargo test --no-run --locked -p playmat-protocol -p playmat-statediff -p playmat-infer -p playmat-swarm-proto -p playmat-swarm -p playmat-platform -p playmat-catalog-build
+          cargo build -p playmat-engine -p playmat-host --lib --profile test --locked -j 1
           cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast -E 'not test(shadow_games_match_java) and not test(shadow_games_play_through_the_mirror)'
       - name: Shadow and mirror parity
         if: needs.route.outputs.engine_or_ai_changed == 'true'
-        run: |
-          cargo test -p playmat-engine --test shadow --locked
-          cargo test -p playmat-ai --test mirror --locked
+        run: >-
+          cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast
+          -E 'test(shadow_games_match_java) | test(shadow_games_play_through_the_mirror)'
       - name: Strict worker build and tests
         if: needs.route.outputs.engine_or_ai_changed == 'true'
         run: >-
           cargo nextest run -p playmat-ai -p playmat-worker -p playmat-swarm-proto
           --lib --bins --test strict_bits --features playmat-ai/strict --locked --no-fail-fast
-      - name: Cache stats
-        if: always()
-        run: sccache --show-stats
 
   lint:
     needs: route

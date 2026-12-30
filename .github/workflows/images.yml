@@ -362,8 +362,6 @@ jobs:
         env:
           CARGO_TARGET_DIR: /runner-toolcache/wasm-target
           CARGO_HOME: /runner-toolcache/cargo
-          SCCACHE_DIR: /runner-toolcache/sccache
-          RUSTC_WRAPPER: sccache
           CARGO_BUILD_JOBS: 8
           CARGO_INCREMENTAL: 0
           RUSTFLAGS: "-C target-feature=+simd128"
