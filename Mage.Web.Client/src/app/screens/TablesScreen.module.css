@@ -181,6 +181,24 @@
   }
 }
 
+/* a phone: the table's name, its seats, then its state beside the actions */
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2) var(--space-3);
+  }
+
+  .rowMain,
+  .seats {
+    grid-column: 1 / -1;
+  }
+
+  .seats,
+  .rowActions {
+    flex-wrap: wrap;
+  }
+}
+
 .pair {
   display: grid;
   grid-template-columns: 1fr 1fr;

@@ -789,38 +789,52 @@
     overflow: auto;
   }
 
-  .problems {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  color: var(--danger-text);
-  font-size: var(--text-sm);
-}
-
-.problems:focus-visible {
-  outline: 2px solid var(--ink-strong);
-  outline-offset: 4px;
-  border-radius: 4px;
-}
-
-.intoNote {
-  color: var(--ink-soft);
-  font-size: var(--text-lg);
-}
-
-.intoNote b {
-  color: var(--ink-strong);
-}
-
-.detailSide {
+  /* the body scrolls as one, so each half is as tall as what's in it */
+  .deckSide,
+  .detailSide {
+    min-height: auto;
     overflow: visible;
+  }
+
+  .detailSide {
+    padding-bottom: 0;
+    mask-image: none;
+  }
+
+  .nameInput {
+    font-size: var(--text-xl);
+  }
+
+  .formatLine {
+    flex-wrap: wrap;
+  }
+
+  .formatLine .select {
+    max-width: 100%;
+  }
+
+  /* the card's name gets the first line, its buttons the next */
+  .fixHead {
+    flex-wrap: wrap;
+  }
+
+  .fixName {
+    flex: 1 0 calc(100% - 40px);
+    white-space: normal;
   }
 
   .foot {
     flex-wrap: wrap;
+  }
+
+  /* Save stays in reach under a long list */
+  .previewFoot {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    padding-bottom: 2px;
+    background-color: var(--mat-700);
+    background-image: var(--mat-grain);
   }
 }
 

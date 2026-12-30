@@ -42,6 +42,31 @@ describe('matchLayout', () => {
     expect(layout.them(1, 2).left).toBeCloseTo(300 + 1150 / 2);
   });
 
+  test.each([[390, 664], [393, 852], [320, 568], [430, 932]])('a phone %ix%i: the decision buttons have a row between your seat and your hand', (width, height) => {
+    const stage = fitStage(width, height);
+    const layout = matchLayout(stage);
+    const them = layout.them(0, 1);
+    const { me } = layout;
+    expect(layout.actionRow).toBeGreaterThanOrEqual(44 / stage.scale);
+    // from the top: their rows, the turn between the two halves, your rows, your seat and piles, the buttons, your hand
+    expect(them.frontTop).toBeGreaterThanOrEqual(them.backTop + them.backIdeal * CARD_RATIO);
+    expect(me.frontTop - (them.frontTop + them.frontIdeal * CARD_RATIO)).toBeGreaterThanOrEqual(130);
+    expect(me.backTop).toBeGreaterThanOrEqual(me.frontTop + me.frontIdeal * CARD_RATIO);
+    expect(layout.myPiles.top).toBeGreaterThan(me.backTop + me.backIdeal * CARD_RATIO);
+    expect(stage.height - 130 - layout.handRaise - layout.actionRow - layout.myPiles.top).toBeGreaterThanOrEqual(150);
+  });
+
+  test('a tablet held upright keeps the buttons beside your seat', () => {
+    expect(matchLayout(fitStage(768, 1024)).actionRow).toBe(0);
+    const layout = matchLayout(fitStage(820, 1180));
+    expect(layout.actionRow).toBe(0);
+    expect(layout.me).toMatchObject({ frontIdeal: 154, backIdeal: 114 });
+    expect(layout.me.frontTop).toBeCloseTo(803.65);
+    expect(layout.them(0, 1).backTop).toBe(215);
+    expect(layout).toMatchObject({ myPiles: { left: 290, top: 1206 }, seam: 702, handRaise: 46 });
+    expect(layout.hiddenHandX(0, 1)).toBe(750);
+  });
+
   test.each([1080, 1200, 1350, 1440])('wide %i: their rows, the seam, your rows, your seat, in that order, and cards grow with the height', (height) => {
     const layout = matchLayout({ layout: 'wide', width: 1920, height });
     const them = layout.them(0, 1);
@@ -159,6 +184,19 @@ describe('placeHand', () => {
     expect(hand.spread).toBeCloseTo(1000 / 7);
     expect(hand.width).toBeCloseTo(6 * (1000 / 7) + card);
     expect(placeHand(2, 1920, 0, 0, card).spread).toBeCloseTo(card * 0.78);
+  });
+
+  test.each([[390, 664, 10, 12], [320, 568, 8, 10]])('a phone %ix%i: up to %i cards fan out with room for their lean, and %i scroll', (width, height, most, scrolls) => {
+    const stage = fitStage(width, height);
+    const { handMinSpread, handLean, handCard } = matchLayout(stage);
+    const place = (count: number) => placeHand(count, stage.width, 0, 0, handCard, handMinSpread, handLean);
+    const full = place(most);
+    expect(full.view).toBe(full.width);
+    expect(full.center - full.width / 2).toBeGreaterThanOrEqual(handLean - 0.001);
+    expect(place(scrolls - 1).view).toBe(place(scrolls - 1).width);
+    expect(place(scrolls).width).toBeGreaterThan(place(scrolls).view);
+    // every card keeps enough showing for a finger, however many there are
+    for (const count of [most, 15, 40]) expect(place(count).spread * stage.scale).toBeGreaterThanOrEqual(30);
   });
 
   test('a seventy-card hand on a portrait tablet scrolls in a window as wide as the stage', () => {

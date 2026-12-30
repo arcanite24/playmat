@@ -53,6 +53,15 @@
   background: var(--mat-950);
 }
 
+/* a phone: as tall as a finger's button, below the cards' names */
+:global([data-phone]) .more {
+  justify-content: center;
+  min-width: 90px;
+  min-height: var(--touch-target, 48px);
+  border-radius: 24px;
+  font-size: 32px;
+}
+
 .earlier {
   left: 6px;
 }

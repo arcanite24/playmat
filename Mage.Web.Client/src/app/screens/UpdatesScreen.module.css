@@ -843,6 +843,9 @@
 
 @media (max-width: 680px) {
   .wrap { width: min(1200px, 100% - 32px); }
+  .hero { grid-template-columns: minmax(0, 1fr); }
+  .hero h1,
+  .articleHead h1 { font-size: var(--text-2xl); overflow-wrap: break-word; }
   .body :global(.bento),
   .bentoHost :global(.bento) {
     grid-template-columns: minmax(0, 1fr);

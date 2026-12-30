@@ -363,6 +363,42 @@
 }
 
 
+/* a phone: just the icon, so the tools beside it stay on the screen (the words are still there for a screen reader) */
+@media (max-width: 640px) {
+  .offline {
+    gap: 0;
+    font-size: 0;
+  }
+}
+
+/* the narrowest phones: Play in the bar below leads home too, so the brand gives its room to the tools */
+@media (max-width: 380px) {
+  .brand {
+    display: none;
+  }
+
+  .rail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .tools {
+    justify-self: stretch;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .navItem {
+    min-width: 0;
+    padding: 0 3px;
+    font-size: var(--text-xs);
+  }
+
+  .navItem::after {
+    left: 3px;
+    right: 3px;
+  }
+}
+
 /* a phone on its side keeps the top rail (a bottom bar would eat the little height there): the labels get a little
    smaller and closer so more of them fit (the rest scroll sideways) */
 @media (max-height: 480px) and (min-width: 641px) and (max-width: 1000px) {

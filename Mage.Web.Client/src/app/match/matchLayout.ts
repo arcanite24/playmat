@@ -43,10 +43,19 @@ export interface MatchLayout {
   hiddenHandX: (index: number, count: number) => number;
   /** where a resolving stack object bursts (the top of the stack) */
   stackPoint: { x: number; y: number };
+  /**
+   * a phone held upright: the height of a row of its own for the decision buttons, between your seat and your hand; 0
+   * where they fit beside your seat
+   */
+  actionRow: number;
   /** tall: how much higher than usual the hand stands, so more of each card shows */
   handRaise: number;
   /** the hand keeps this far from the stage's right edge: wide, clear of the decision corner */
   handClearRight: number;
+  /** the least a hand card shows beside the next one before the hand scrolls instead: on a phone, enough for a finger */
+  handMinSpread: number;
+  /** kept free at each end of a hand that doesn't scroll, for the lean of its outermost cards (a phone has no room to spare) */
+  handLean: number;
   /** a hand card's width: HAND_CARD_WIDTH, grown by the "Match size" setting */
   handCard: number;
 }
@@ -70,15 +79,16 @@ const HAND_MIN_SPREAD = 36;
  * tighter, if it must) to keep between `clearLeft` (a crowded seat) and `clearRight` (the decision corner). When even
  * the tightest fan can't fit (a storm or Commander hand of dozens), the fan keeps its tightest spread and is seen
  * through a window that fills the room between them, and scrolls. `center` is the window's middle, `view` its width,
- * `width` the whole fan's, `spread` the step between cards.
+ * `width` the whole fan's, `spread` the step between cards. `minSpread` is that tightest spread; `lean` is kept free at
+ * each end of a fan that doesn't scroll (one that does lies flat).
  */
-export function placeHand(count: number, stageWidth: number, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH): { center: number; spread: number; width: number; view: number } {
+export function placeHand(count: number, stageWidth: number, clearLeft = 0, clearRight = 0, cardWidth = HAND_CARD_WIDTH, minSpread = HAND_MIN_SPREAD, lean = 0): { center: number; spread: number; width: number; view: number } {
   // bigger cards (the "Match size" setting) overlap more instead of fanning wider, so the fan's tilted ends stay clear
   // of your seat and the decision corner
   const natural = Math.min(HAND_MAX_SPREAD * (cardWidth / HAND_CARD_WIDTH), HAND_FAN / Math.max(1, count));
   const room = stageWidth - clearLeft - clearRight;
-  const fit = count > 1 ? (room - cardWidth) / (count - 1) : natural;
-  const spread = Math.max(HAND_MIN_SPREAD, Math.min(natural, fit));
+  const fit = count > 1 ? (room - 2 * lean - cardWidth) / (count - 1) : natural;
+  const spread = Math.max(minSpread, Math.min(natural, fit));
   const width = spread * Math.max(0, count - 1) + cardWidth;
   const view = Math.min(width, Math.max(cardWidth, room));
   const center = Math.max(clearLeft + view / 2, Math.min(stageWidth / 2, stageWidth - clearRight - view / 2));
@@ -124,19 +134,40 @@ const TALL_EXTRA_BACK = 0.09;
 const TALL_EXTRA_HAND = 0.4;
 const TALL_MAX_HAND_RAISE = 110;
 const CARD_RATIO = 88 / 63;
+/**
+ * A phone held upright shows the tall stage at a third of its size, where a finger's button (44 window pixels) is over
+ * 120 stage pixels: beside your seat it would cover your piles, so the decision buttons get a row of their own. The
+ * hand and the creatures give up some of their extra height for it.
+ */
+const PHONE_BUTTON = 90;
+const PHONE_ROW_GAP = 20;
+const PHONE_EXTRA_FRONT = 0.08;
+const PHONE_MAX_HAND_RAISE = 60;
+/** both bands of seats and piles: the command zone's label is on a second line, under its crown */
+const PHONE_TOP_BAND = 235;
+const PHONE_BOTTOM_BAND = 205;
+/** the opponent's hidden hand, clear of the log and menu buttons */
+const PHONE_HIDDEN_HAND_X = 470;
+/** a hand card shows at least 31 of the 44 window pixels of a finger's button, about ten cards across; a bigger hand scrolls */
+const PHONE_HAND_SPREAD = 31 / 44;
+const PHONE_HAND_LEAN = 56;
 
 const cache = new Map<string, MatchLayout>();
+
+type StageSize = Pick<StageContextValue, 'layout' | 'width' | 'height'> & Partial<Pick<StageContextValue, 'scale'>>;
 
 /**
  * The layout for a stage size. The same size gives the same objects (rows included), so memoized zones don't
  * re-render because the layout was worked out again.
  */
-export function matchLayout(stage: Pick<StageContextValue, 'layout' | 'width' | 'height'>, size: MatchSize = 'fit'): MatchLayout {
-  const key = `${stage.layout}:${stage.width}:${stage.height}:${size}`;
+export function matchLayout(stage: StageSize, size: MatchSize = 'fit'): MatchLayout {
+  const button = stage.layout === 'tall' ? Math.ceil(44 / (stage.scale ?? 1)) : 0;
+  const actionRow = button > PHONE_BUTTON ? button + PHONE_ROW_GAP : 0;
+  const key = `${stage.layout}:${stage.width}:${stage.height}:${size}:${actionRow}`;
   let layout = cache.get(key);
   if (!layout) {
     if (cache.size > 16) cache.clear();
-    layout = computeLayout(stage, MATCH_SIZE_SCALE[size] ?? 1);
+    layout = computeLayout(stage, MATCH_SIZE_SCALE[size] ?? 1, actionRow);
     const columns = new Map<string, RowsPlacement>();
     const them = layout.them;
     layout.them = (index, count) => {
@@ -153,9 +184,9 @@ export function matchLayout(stage: Pick<StageContextValue, 'layout' | 'width' | 
   return layout;
 }
 
-function computeLayout(stage: Pick<StageContextValue, 'layout' | 'width' | 'height'>, sizeScale: number): MatchLayout {
+function computeLayout(stage: StageSize, sizeScale: number, actionRow: number): MatchLayout {
   // the tall layout has no room to spare: a bigger match size is for desktops and laptops
-  if (stage.layout === 'tall') return tallLayout(stage.width, stage.height);
+  if (stage.layout === 'tall') return tallLayout(stage.width, stage.height, actionRow);
   const fieldWidth = stage.width - FIELD_LEFT - FIELD_RIGHT_MARGIN;
   const extra = Math.max(0, stage.height - STAGE_HEIGHT);
   const half = Math.round(extra / 2);
@@ -192,25 +223,29 @@ function computeLayout(stage: Pick<StageContextValue, 'layout' | 'width' | 'heig
     theirPiles: { left: 24, top: 140 },
     hiddenHandX: (index, count) => FIELD_LEFT + (index + 0.5) * (fieldWidth / count),
     stackPoint: { x: stage.width - 341, y: 470 + half },
+    actionRow: 0,
     handRaise: 0,
     handClearRight: WIDE_CORNER,
+    handMinSpread: HAND_MIN_SPREAD,
+    handLean: 0,
     handCard: Math.round(HAND_CARD_WIDTH * sizeScale),
   };
 }
 
-function tallLayout(width: number, height: number): MatchLayout {
+function tallLayout(width: number, height: number, actionRow: number): MatchLayout {
+  const phone = actionRow > 0;
   const fieldLeft = TALL_MARGIN;
   const fieldWidth = width - 2 * TALL_MARGIN;
   const extra = Math.max(0, height - MIN_TALL_HEIGHT);
-  const frontIdeal = Math.round(TALL_FRONT_IDEAL + extra * TALL_EXTRA_FRONT);
+  const frontIdeal = Math.round(TALL_FRONT_IDEAL + extra * (phone ? PHONE_EXTRA_FRONT : TALL_EXTRA_FRONT));
   const backIdeal = Math.round(TALL_BACK_IDEAL + extra * TALL_EXTRA_BACK);
-  const handRaise = Math.round(Math.min(TALL_MAX_HAND_RAISE, extra * TALL_EXTRA_HAND));
+  const handRaise = Math.round(Math.min(phone ? PHONE_MAX_HAND_RAISE : TALL_MAX_HAND_RAISE, extra * TALL_EXTRA_HAND));
   const frontHeight = frontIdeal * CARD_RATIO;
   const backHeight = backIdeal * CARD_RATIO;
-  const bandTop = height - TALL_HAND - handRaise - TALL_BOTTOM_BAND;
+  const bandTop = height - TALL_HAND - handRaise - actionRow - (phone ? PHONE_BOTTOM_BAND : TALL_BOTTOM_BAND);
   const myBack = bandTop - TALL_ROW_GAP - backHeight;
   const myFront = myBack - TALL_ROW_GAP - frontHeight;
-  const theirBack = TALL_TOP_BAND;
+  const theirBack = phone ? PHONE_TOP_BAND : TALL_TOP_BAND;
   const theirFront = theirBack + backHeight + TALL_ROW_GAP;
   const seam = Math.round((theirFront + frontHeight + myFront) / 2);
   const column = (index: number, count: number) => fieldWidth / count * index;
@@ -233,10 +268,13 @@ function tallLayout(width: number, height: number): MatchLayout {
     myPiles: { left: 290, top: bandTop + 8 },
     theirPlate: (index, count) => ({ left: fieldLeft + column(index, count), top: count === 1 ? 24 : 16 }),
     theirPiles: { left: 290, top: 52 },
-    hiddenHandX: (index, count) => (count === 1 ? width - 330 : fieldLeft + column(index + 1, count) - 120),
+    hiddenHandX: (index, count) => (count === 1 ? (phone ? PHONE_HIDDEN_HAND_X : width - 330) : fieldLeft + column(index + 1, count) - 120),
     stackPoint: { x: TALL_MARGIN + 95, y: seam - 180 },
+    actionRow,
     handRaise,
     handClearRight: 0,
+    handMinSpread: phone ? Math.round((actionRow - PHONE_ROW_GAP) * PHONE_HAND_SPREAD) : HAND_MIN_SPREAD,
+    handLean: phone ? PHONE_HAND_LEAN : 0,
     handCard: HAND_CARD_WIDTH,
   };
 }

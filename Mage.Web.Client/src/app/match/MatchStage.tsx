@@ -804,7 +804,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
           return activeIndex >= 0 ? { index: activeIndex, count: livingOpponents.length } : null;
         };
         return (
-          <div className={styles.layout} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
+          <div className={styles.layout} data-phone={layout.actionRow > 0 ? '' : undefined} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
             {/* an opponent's own cloth dyes their half of the table (B295); several opponents dye their columns */}
             {theirCloths.map((cloth, index) => {
               const opponent = board.opponents[index];
@@ -941,6 +941,8 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 playLine={0}
                 libraryOrigin={`library:${board.me.player.playerId}`}
                 cardWidth={layout.handCard}
+                minSpread={layout.handMinSpread}
+                lean={layout.handLean}
               />
             )}
             {board.me && !handHidden && mode === 'play' && (
@@ -967,6 +969,8 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 playLine={layout.playLine}
                 libraryOrigin={`library:${board.me.player.playerId}`}
                 cardWidth={layout.handCard}
+                minSpread={layout.handMinSpread}
+                lean={layout.handLean}
                 // wide: the fan keeps clear of your seat (it grows sideways with counters) and of the decision corner
                 clearLeft={layout.tall || !plateRight ? 0 : plateRight + HAND_SEAT_GAP + (emotes ? EMOTE_BUTTON_ROOM : 0)}
                 clearRight={layout.handClearRight}

@@ -61,6 +61,11 @@
   transform: translateX(10px);
 }
 
+/* the name keeps clear of the tick */
+.selected .nameRow {
+  padding-right: 22px;
+}
+
 .window {
   display: grid;
   place-items: center;

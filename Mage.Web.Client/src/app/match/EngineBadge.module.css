@@ -22,6 +22,14 @@
   user-select: none;
 }
 
+/* a phone: in the buttons' row, beside the emote button; the corner belongs to the log and the menu */
+:global([data-phone]) .chip {
+  top: auto;
+  right: auto;
+  bottom: calc(140px + var(--hand-raise, 0px) + (var(--touch-target, 0px) - 30px) / 2);
+  left: calc(40px + var(--touch-target, 0px));
+}
+
 .beta {
   padding: 1px 6px;
   border-radius: 999px;
