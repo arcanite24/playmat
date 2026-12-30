@@ -38,7 +38,7 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     defaults:
       run:
         working-directory: rust
@@ -111,7 +111,8 @@ jobs:
       # playmat-worker ships strict only: its tests run in the strict job
       - name: Tests
         run: |
-          CARGO_BUILD_JOBS=1 cargo nextest run -p playmat-engine --locked --no-fail-fast
+          CARGO_BUILD_JOBS=1 cargo nextest run -p playmat-engine --locked --no-fail-fast -E 'not test(shadow_games_match_java)'
+          cargo test -p playmat-engine --test shadow --locked
           cargo nextest run --workspace --exclude playmat-worker --exclude playmat-engine --locked --no-fail-fast
 
   strict:
