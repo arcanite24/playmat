@@ -218,6 +218,14 @@ function render(b: Bus, out: AudioNode, cue: Cue, t: number) {
       bell(b, out, NOTE.E5 * 2, t + 0.01, 0.45, 0.06);
       bell(b, out, NOTE.A4 * 4, t + 0.08, 0.6, 0.055);
       break;
+    case 'commanderCast':
+      // a commander enters the stack: deep timpani thud, warm fifth swell, rising royal bell arpeggio, shimmer
+      thud(b, out, t, 0.36, 76);
+      tone(b, out, { freq: NOTE.C4 / 2, start: t + 0.04, length: 1.35, type: 'triangle', gain: 0.09, attack: 0.06 });
+      tone(b, out, { freq: NOTE.G4 / 2, start: t + 0.06, length: 1.25, type: 'sine', gain: 0.075, attack: 0.08 });
+      noise(b, out, { start: t + 0.02, length: 0.45, from: 700, to: 5200, gain: 0.09, type: 'bandpass', q: 1.1 });
+      [NOTE.C5, NOTE.G5, NOTE.C6].forEach((freq, i) => bell(b, out, freq, t + 0.08 + i * 0.095, 1.2, 0.11));
+      break;
     case 'victory':
       // a bright arpeggio landing on a held chord
       [NOTE.C5, NOTE.E5, NOTE.G5, NOTE.C6].forEach((freq, i) => bell(b, out, freq, t + i * 0.11, 1.4, 0.11));

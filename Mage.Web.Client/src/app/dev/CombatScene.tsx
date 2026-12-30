@@ -53,6 +53,8 @@ interface Board {
   myLife?: number;
   theirLife?: number;
   theirPoison?: number;
+  myLeft?: boolean;
+  theirLeft?: boolean;
   /** cards in the graveyards (creatures that died fly there) */
   myGrave?: Fixture[];
   theirGrave?: Fixture[];
@@ -73,7 +75,7 @@ function view(frame: Frame): GameView {
   const theirs = new Map(frame.board.theirs.map((card) => [card.id, permanent(card, 'them')]));
   const all = new Map([...mine, ...theirs]);
   const combat: CombatGroupView[] = (frame.combat ?? []).map((group) => ({
-    attackers: { [group.attacker]: all.get(group.attacker)! },
+    attackers: all.has(group.attacker) ? { [group.attacker]: all.get(group.attacker)! } : {},
     blockers: Object.fromEntries((group.blockers ?? []).filter((id) => all.has(id)).map((id) => [id, all.get(id)!])),
     defenderId: group.defender,
     isBlocked: (group.blockers ?? []).length > 0,
@@ -86,11 +88,11 @@ function view(frame: Frame): GameView {
   return {
     players: [
       {
-        playerId: 'me', name: 'Alice', life: frame.board.myLife ?? 20, handCount: 3, libraryCount: 40, battlefield: Object.fromEntries(mine),
+        playerId: 'me', name: 'Alice', life: frame.board.myLife ?? 20, hasLeft: !!frame.board.myLeft, handCount: 3, libraryCount: 40, battlefield: Object.fromEntries(mine),
         graveyard: Object.fromEntries((frame.board.myGrave ?? []).map((card) => [card.id, permanent(card, 'me')])),
       },
       {
-        playerId: 'them', name: 'Bob', life: frame.board.theirLife ?? 20, handCount: 4, libraryCount: 41, battlefield: Object.fromEntries(theirs),
+        playerId: 'them', name: 'Bob', life: frame.board.theirLife ?? 20, hasLeft: !!frame.board.theirLeft, handCount: 4, libraryCount: 41, battlefield: Object.fromEntries(theirs),
         graveyard: Object.fromEntries((frame.board.theirGrave ?? []).map((card) => [card.id, permanent(card, 'them')])),
         counters: frame.board.theirPoison ? [{ name: 'poison', count: frame.board.theirPoison }] : [],
       },
@@ -192,7 +194,54 @@ const SCENES: Record<string, () => Frame[]> = {
     return [
       { board, step: 'PRECOMBAT_MAIN' },
       { board, step: 'DECLARE_ATTACKERS', combat, events: [attack('bronto', 'them')] },
-      { board: { ...board, theirLife: -4 }, step: 'COMBAT_DAMAGE', combat, events: [hit('bronto', 'them', 9), lost('them', 9)] },
+      { board: { ...board, theirLife: -4, theirLeft: true }, step: 'COMBAT_DAMAGE', combat, events: [hit('bronto', 'them', 9), lost('them', 9)] },
+    ];
+  },
+  'Swarm lethal (5 -> OUT)': () => {
+    const mine = [ELVES('elf'), BEARS('bear'), GIANT('giant'), WURM('wurm'), BRONTO('bronto')];
+    const board = { mine, theirs: [], theirLife: 14 };
+    const combat = mine.map((card) => ({ attacker: card.id, defender: 'them' }));
+    return [
+      { board, step: 'PRECOMBAT_MAIN' },
+      { board, step: 'DECLARE_ATTACKERS', combat, events: combat.map((group) => attack(group.attacker, 'them')) },
+      {
+        board: { ...board, theirLife: -7, theirLeft: true },
+        step: 'COMBAT_DAMAGE',
+        combat,
+        events: [
+          hit('elf', 'them', 1),
+          hit('bear', 'them', 2),
+          hit('giant', 'them', 3),
+          hit('wurm', 'them', 6),
+          hit('bronto', 'them', 9),
+          lost('them', 21),
+        ],
+      },
+    ];
+  },
+  'Mutual trade (tokens + multi-death)': () => {
+    const mine = [SOLDIER('msol1'), SOLDIER('msol2'), BEARS('mbear')];
+    const theirs = [BEARS('tbear1'), BEARS('tbear2'), SOLDIER('tsol1')];
+    const combat = [
+      { attacker: 'msol1', defender: 'them', blockers: ['tsol1'] },
+      { attacker: 'msol2', defender: 'them', blockers: ['tbear1'] },
+      { attacker: 'mbear', defender: 'them', blockers: ['tbear2'] },
+    ];
+    return [
+      { board: { mine, theirs }, step: 'PRECOMBAT_MAIN' },
+      { board: { mine, theirs }, step: 'DECLARE_ATTACKERS', combat: combat.map(({ attacker, defender }) => ({ attacker, defender })), events: combat.map((group) => attack(group.attacker, 'them')) },
+      { board: { mine, theirs }, step: 'DECLARE_BLOCKERS', combat, events: [block('tsol1', 'msol1'), block('tbear1', 'msol2'), block('tbear2', 'mbear')] },
+      {
+        board: { mine: [], theirs: [], myGrave: [BEARS('mbear')], theirGrave: [BEARS('tbear1'), BEARS('tbear2')] },
+        step: 'COMBAT_DAMAGE',
+        combat,
+        events: [
+          hit('msol1', 'tsol1', 1), hit('tsol1', 'msol1', 1),
+          hit('msol2', 'tbear1', 2), hit('tbear1', 'msol2', 2),
+          hit('mbear', 'tbear2', 2), hit('tbear2', 'mbear', 2),
+          died('msol1'), died('tsol1'), died('msol2'), died('tbear1'), died('mbear'), died('tbear2'),
+        ],
+      },
     ];
   },
   'Indestructible + infect': () => {

@@ -1,4 +1,3 @@
-import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useQuery } from '@tanstack/react-query';
 import { progressionShown } from '../career/progressionEvents';
 import { api } from '../connection';
@@ -25,8 +24,8 @@ export function QuestTracker({ gameId, open }: { gameId: string; open: boolean }
   if (!bars.length) return null;
   return (
     <>
-      <DropdownMenu.Group className={styles.quests}>
-        <DropdownMenu.Label className={styles.heading}>{t('match.quests')}</DropdownMenu.Label>
+      <section className={styles.quests} aria-label={t('match.quests')}>
+        <h3 className={styles.heading}>{t('match.quests')}</h3>
         {bars.map((bar, i) => (
           <div key={i} className={styles.quest} data-done={bar.done || undefined}>
             <div className={styles.line}>
@@ -49,8 +48,8 @@ export function QuestTracker({ gameId, open }: { gameId: string; open: boolean }
             </div>
           </div>
         ))}
-      </DropdownMenu.Group>
-      <DropdownMenu.Separator className={styles.separator} />
+      </section>
+      <hr className={styles.separator} />
     </>
   );
 }

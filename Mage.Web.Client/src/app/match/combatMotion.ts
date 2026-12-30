@@ -16,6 +16,7 @@ import type { HitWeight } from '../../core/game/combatStrikes';
  */
 
 export type Point = { x: number; y: number };
+export type StageBox = { left: number; top: number; right: number; bottom: number };
 
 interface Swing {
   duration: number;
@@ -29,30 +30,39 @@ interface Swing {
   contact: number;
   /** hit-stop: ms the swing holds on contact */
   hold: number;
+  /** slight kinetic tilt in degrees during windup and lunge (fancy combat) */
+  tilt: number;
 }
 
-const PLAIN: Swing = { duration: 520, windup: 0.08, lift: 1, press: 4, contact: 0.55, hold: 0 };
+const PLAIN: Swing = { duration: 480, windup: 0.08, lift: 1, press: 5, contact: 0.54, hold: 0, tilt: 0 };
 
-// calm: a small wind-up and a gentle lift, the weight shown more in the hit-stop and the target's knockback than in a
-// big lunge. Every swing still travels until it touches its target.
+// punchier anticipation, lift, lunge tilt, hit-stop, and recoil scaled by strike weight.
 const FANCY: Record<HitWeight, Swing> = {
-  light: { duration: 560, windup: 0.06, lift: 1.01, press: 4, contact: 0.54, hold: 0 },
-  medium: { duration: 640, windup: 0.09, lift: 1.025, press: 6, contact: 0.56, hold: 40 },
-  heavy: { duration: 740, windup: 0.13, lift: 1.04, press: 8, contact: 0.58, hold: 60 },
-  huge: { duration: 840, windup: 0.17, lift: 1.06, press: 10, contact: 0.6, hold: 80 },
+  light: { duration: 500, windup: 0.12, lift: 1.04, press: 7, contact: 0.5, hold: 25, tilt: 2 },
+  medium: { duration: 560, windup: 0.16, lift: 1.07, press: 11, contact: 0.52, hold: 50, tilt: 3.5 },
+  heavy: { duration: 640, windup: 0.22, lift: 1.11, press: 15, contact: 0.54, hold: 75, tilt: 5 },
+  huge: { duration: 740, windup: 0.28, lift: 1.16, press: 20, contact: 0.56, hold: 105, tilt: 6.5 },
 };
 
 /** share of the gap a blocker covers striking back: the attacker covers it all, so they meet with a clash */
 const BLOCK_SHARE = 0.3;
 
 /** px: the wind-up's pull-back is a share of the travel, but never more than this, however far the target */
-const MAX_WINDUP = 18;
+const MAX_WINDUP = 32;
 
 /** px a target is knocked back, by weight */
-const KNOCKBACK: Record<HitWeight, number> = { light: 4, medium: 8, heavy: 14, huge: 20 };
+const KNOCKBACK: Record<HitWeight, number> = { light: 8, medium: 15, heavy: 24, huge: 34 };
 
 /** The table's shake for the biggest hit of an update (fancy combat): one per update, however many hit. */
-export const TABLE_SHAKE: Record<HitWeight, number> = { light: 0, medium: 0, heavy: 3, huge: 5 };
+export const TABLE_SHAKE: Record<HitWeight, number> = { light: 0, medium: 2, heavy: 6, huge: 10 };
+
+/** Pure timing calculation for a swing of the given weight and delay (matches `swing()`). */
+export function swingTiming(weight: HitWeight, fancy: boolean, delay: number): { contact: number; end: number } {
+  const plan = fancy ? FANCY[weight] : PLAIN;
+  const contactMs = plan.duration * plan.contact;
+  const total = plan.duration + plan.hold;
+  return { contact: delay + contactMs + plan.hold, end: delay + total };
+}
 
 function unit(from: Point, to: Point): Point {
   const dx = to.x - from.x;
@@ -207,36 +217,61 @@ function swingBody(element: Element): Element {
  * the splash, the number and the target's recoil can start there. An attacker travels until it touches its target; a
  * blocker striking back covers part of the gap, and the two meet with a clash.
  */
-export function swing(element: Element | null, from: Point, to: Point, options: { weight: HitWeight; fancy: boolean; delay: number; scale: number; target: Element | null; role: 'attack' | 'block' }): { contact: number; end: number } {
+export function swing(
+  element: Element | null,
+  from: Point,
+  to: Point,
+  options: {
+    weight: HitWeight;
+    fancy: boolean;
+    delay: number;
+    scale: number;
+    target: Element | null;
+    role: 'attack' | 'block';
+    fromBox?: StageBox | null;
+    toBox?: StageBox | null;
+  },
+): { contact: number; end: number } {
   const plan = options.fancy ? FANCY[options.weight] : PLAIN;
   const distance = Math.hypot(to.x - from.x, to.y - from.y) || 1;
   const direction = unit(from, to);
-  // the card travels until its edge meets the target's: a creature, or the opposing player's seat across the table.
-  // The boxes are on screen; the swing moves the card on the stage, which is drawn at `scale`
-  const gap = element && options.target ? gapBetween(restingBox(element, options.scale || 1), restingBox(options.target, options.scale || 1), direction) : null;
-  const length = travel(gap === null ? distance * 0.5 : gap / (options.scale || 1), plan.press, options.role);
+  // Prefer explicit stage-space boxes (reliable even for lingering departed cards); otherwise measure live elements.
+  let gapStage: number | null = null;
+  if (options.fromBox && options.toBox) {
+    gapStage = gapBetween(options.fromBox, options.toBox, direction);
+  } else if (element && options.target) {
+    const gap = gapBetween(restingBox(element, options.scale || 1), restingBox(options.target, options.scale || 1), direction);
+    gapStage = gap === null ? null : gap / (options.scale || 1);
+  }
+  const length = travel(gapStage === null ? distance * 0.5 : gapStage, plan.press, options.role);
   const body = element ? swingBody(element) : null;
   // the lunge on the stage, in the turned (tapped) card's own space
   const { x: dx, y: dy } = body ? toLocal(body, direction.x * length, direction.y * length, options.scale || 1) : { x: direction.x * length, y: direction.y * length };
-  const pull = Math.min(plan.windup * 0.4, MAX_WINDUP / Math.max(1, Math.hypot(dx, dy)));
+  const pull = Math.min(plan.windup * 0.55, MAX_WINDUP / Math.max(1, Math.hypot(dx, dy)));
   const total = plan.duration + plan.hold;
   const at = (ms: number) => Math.min(1, ms / total);
   const contactMs = plan.duration * plan.contact;
   const windupAt = at(contactMs * 0.45);
   const contactAt = at(contactMs);
   const holdEnd = at(contactMs + plan.hold);
+  const tiltSign = direction.x === 0 ? 1 : direction.x > 0 ? 1 : -1;
+  const windupTilt = options.fancy ? -plan.tilt * 0.8 * tiltSign : 0;
+  const lungeTilt = options.fancy ? plan.tilt * tiltSign : 0;
+  const contactScale = options.fancy ? 1 + (plan.lift - 1) * 0.65 : 1;
   const frames: Keyframe[] = [
-    { translate: '0 0', scale: '1', offset: 0 },
-    { translate: `${-dx * pull}px ${-dy * pull}px`, scale: `${plan.lift}`, offset: windupAt, easing: 'cubic-bezier(0.4, 0, 0.6, 1)' },
-    { translate: `${dx}px ${dy}px`, scale: `${options.fancy ? 1 + (plan.lift - 1) * 0.4 : 1}`, offset: contactAt },
+    { translate: '0 0', scale: '1', rotate: '0deg', offset: 0 },
+    { translate: `${-dx * pull}px ${-dy * pull}px`, scale: `${plan.lift}`, rotate: `${windupTilt}deg`, offset: windupAt, easing: 'cubic-bezier(0.38, 0, 0.58, 1)' },
+    { translate: `${dx}px ${dy}px`, scale: `${contactScale}`, rotate: `${lungeTilt}deg`, offset: contactAt, easing: 'cubic-bezier(0.2, 0.9, 0.25, 1)' },
   ];
-  if (plan.hold > 0) frames.push({ translate: `${dx}px ${dy}px`, scale: `${1 + (plan.lift - 1) * 0.4}`, offset: holdEnd });
+  if (plan.hold > 0) {
+    frames.push({ translate: `${dx}px ${dy}px`, scale: `${contactScale}`, rotate: `${lungeTilt}deg`, offset: holdEnd });
+  }
   if (options.fancy) {
     // bounce back off the target, past where it started, and settle
-    const back = Math.min(0.03, 6 / Math.max(1, Math.hypot(dx, dy)));
-    frames.push({ translate: `${-dx * back}px ${-dy * back}px`, scale: '1', offset: Math.min(0.94, holdEnd + (1 - holdEnd) * 0.6), easing: 'ease-in-out' });
+    const back = Math.min(0.055, 11 / Math.max(1, Math.hypot(dx, dy)));
+    frames.push({ translate: `${-dx * back}px ${-dy * back}px`, scale: '1', rotate: `${-lungeTilt * 0.25}deg`, offset: Math.min(0.94, holdEnd + (1 - holdEnd) * 0.6), easing: 'ease-in-out' });
   }
-  frames.push({ translate: '0 0', scale: '1', offset: 1 });
+  frames.push({ translate: '0 0', scale: '1', rotate: '0deg', offset: 1 });
   // added to whatever else moves the card (a creature that died swings on top of its held flight to the graveyard),
   // otherwise on the compositor
   if (body) {
@@ -255,17 +290,19 @@ export function recoil(element: Element | null, from: Point, to: Point, weight: 
   const length = Math.hypot(turned.x, turned.y) || 1;
   const direction = { x: turned.x / length, y: turned.y / length };
   const distance = KNOCKBACK[weight];
-  const tilt = weight === 'heavy' || weight === 'huge' ? (direction.x >= 0 ? 1 : -1) * (weight === 'huge' ? 2.5 : 1.5) : 0;
+  const tiltMag = weight === 'huge' ? 4.8 : weight === 'heavy' ? 3 : weight === 'medium' ? 1.6 : 0;
+  const tilt = tiltMag * (direction.x >= 0 ? 1 : -1);
+  const squash = weight === 'heavy' || weight === 'huge' ? '0.94' : '0.97';
   body.animate(
     [
-      { translate: '0 0', rotate: '0deg' },
-      { translate: `${direction.x * distance}px ${direction.y * distance}px`, rotate: `${tilt}deg`, offset: 0.18, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)' },
-      { translate: `${-direction.x * distance * 0.18}px ${-direction.y * distance * 0.18}px`, rotate: `${-tilt * 0.3}deg`, offset: 0.62 },
-      { translate: '0 0', rotate: '0deg' },
+      { translate: '0 0', rotate: '0deg', scale: '1' },
+      { translate: `${direction.x * distance}px ${direction.y * distance}px`, rotate: `${tilt}deg`, scale: squash, offset: 0.16, easing: 'cubic-bezier(0.18, 0.85, 0.28, 1)' },
+      { translate: `${-direction.x * distance * 0.22}px ${-direction.y * distance * 0.22}px`, rotate: `${-tilt * 0.35}deg`, scale: '1.02', offset: 0.6 },
+      { translate: '0 0', rotate: '0deg', scale: '1' },
     ],
     // a creature killed by the hit recoils on top of its held flight (which has no body): added to it
     // a second hit's knockback takes over from the first's
-    { id: 'hit', duration: 360 + distance * 6, delay, easing: 'ease-out', composite: compositeFor(body, ['hit']) },
+    { id: 'hit', duration: 380 + distance * 6, delay, easing: 'ease-out', composite: compositeFor(body, ['hit']) },
   );
 }
 

@@ -84,17 +84,20 @@ export function useFlipOrigin(key: string, ref: RefObject<HTMLElement | null>) {
  * until its swing and the hit that killed it have landed (#413), then flies on. Returns the flying element (it can
  * swing and recoil, with additive animations, on top of the held flight), or null when the card isn't flying.
  */
-export function holdFlight(cardId: string): { element: Element; release: (ms: number) => void } | null {
+export function holdFlight(cardId: string, options?: { hide?: boolean }): { element: Element; release: (ms: number) => void } | null {
   const flight = flights.get(cardId);
   const element = (flight?.effect as KeyframeEffect | null)?.target ?? null;
   if (!flight || !element || flight.playState === 'finished') return null;
   flight.pause();
   flight.currentTime = 0;
+  const html = options?.hide && element instanceof HTMLElement ? element : null;
+  if (html) html.style.visibility = 'hidden';
   let released = false;
   const release = (ms: number) => {
     if (released) return;
     released = true;
     setTimeout(() => {
+      if (html) html.style.visibility = '';
       if (flight.playState === 'paused') flight.play();
     }, Math.max(0, ms));
   };

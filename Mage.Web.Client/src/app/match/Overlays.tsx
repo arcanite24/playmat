@@ -10,7 +10,8 @@ import { ManaPicker } from './ManaPicker';
 import { isStackAbility } from '../../core/game/cards';
 import { matchProgress } from '../../core/game/matchProgress';
 import { gameResult, matchResult } from '../../core/game/matchResult';
-import type { CardView, GameEndView } from '../../protocol/generated/views';
+import type { CardView, GameEndView, GameView } from '../../protocol/generated/views';
+import { partitionChoices } from '../../core/game/smartChoices';
 import { useT, type MessageKey } from '../i18n';
 import { Button } from '../ui/Button';
 import { KeyTip } from '../ui/KeyTip';
@@ -174,7 +175,7 @@ interface PeekProps {
 }
 
 /** Choices that don't live on the board: modes, named choices, piles, numbers. */
-export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = false, sourceId, sourceInHand = false, stackActive = false, dungeon = null, revealedCards = null, sleeve, peeking, onPeekChange }: {
+export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = false, sourceId, sourceInHand = false, stackActive = false, dungeon = null, revealedCards = null, sleeve, view = null, myPlayerId = null, peeking, onPeekChange }: {
   prompt: Prompt;
   sourceId?: string | null;
   /** true when a single-option ability prompt comes from a card in hand (e.g. Cycling while unable to cast) */
@@ -186,6 +187,8 @@ export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = f
   /** revealed cards for a face-up/face-down pile question (Curator of Destinies, #485) */
   revealedCards?: CardView[] | null;
   sleeve?: string;
+  view?: GameView | null;
+  myPlayerId?: string | null;
   onCommand(command: Command): void;
   /** announcing X: the most the player could pay (see xLimit), when the server sets no real limit */
   xLimit?: number | null;
@@ -232,7 +235,7 @@ export function ChoicePanel({ prompt, onCommand, xLimit = null, startAtLimit = f
       );
     }
     case 'chooseChoice':
-      return <ChoiceList prompt={prompt} onCommand={onCommand} sourceId={sourceId} {...peek} />;
+      return <ChoiceList key={`${prompt.choice.message ?? prompt.text}:${prompt.choice.choices?.length ?? 0}`} prompt={prompt} onCommand={onCommand} sourceId={sourceId} view={view} myPlayerId={myPlayerId} {...peek} />;
     case 'choosePile':
       return (
         <PanelShell title={prompt.text || 'Choose a pile'} wide {...peek}>
@@ -398,23 +401,41 @@ function PanelShell({ title, children, wide, peeking = false, onPeekChange }: { 
   );
 }
 
-function ChoiceList({ prompt, onCommand, sourceId, peeking, onPeekChange }: { prompt: Extract<Prompt, { kind: 'chooseChoice' }>; onCommand(command: Command): void; sourceId?: string | null } & PeekProps) {
+const CHOICE_RENDER_BATCH = 200;
+
+function ChoiceList({ prompt, onCommand, sourceId, view = null, myPlayerId = null, peeking, onPeekChange }: { prompt: Extract<Prompt, { kind: 'chooseChoice' }>; onCommand(command: Command): void; sourceId?: string | null; view?: GameView | null; myPlayerId?: string | null } & PeekProps) {
   const t = useT();
   const hints = useKeyboardHints();
   const choice = prompt.choice;
-  const keyed = Object.entries(choice.keyChoices ?? {});
-  const entries = keyed.length > 0
-    ? keyed.map(([key, label]) => ({ value: key, label }))
-    : (choice.choices ?? []).map((label) => ({ value: label, label }));
-  const sorted = choice.sortData
-    ? [...entries].sort((a, b) => (choice.sortData![a.value] ?? 0) - (choice.sortData![b.value] ?? 0))
-    : entries;
-  const [query, setQuery] = useState('');
-  const [remember, setRemember] = useState(false);
-  const filtered = useMemo(
-    () => sorted.filter((entry) => stripMarkup(entry.label).toLowerCase().includes(query.trim().toLowerCase())),
-    [sorted, query],
+  const entries = useMemo(() => {
+    const keyed = Object.entries(choice.keyChoices ?? {});
+    return keyed.length > 0
+      ? keyed.map(([key, label]) => ({ value: key, label }))
+      : (choice.choices ?? []).map((label) => ({ value: label, label }));
+  }, [choice.choices, choice.keyChoices]);
+  const sorted = useMemo(() => (
+    choice.sortData
+      ? [...entries].sort((a, b) => (choice.sortData![a.value] ?? 0) - (choice.sortData![b.value] ?? 0))
+      : entries
+  ), [entries, choice.sortData]);
+  const partitioned = useMemo(
+    () => partitionChoices(sorted, choice, view, myPlayerId),
+    [sorted, choice, view, myPlayerId],
   );
+  const [query, setQuery] = useState('');
+  const [showAll, setShowAll] = useState(false);
+  const [limit, setLimit] = useState(CHOICE_RENDER_BATCH);
+  const [remember, setRemember] = useState(false);
+  const needle = query.trim().toLowerCase();
+  const searching = needle.length > 0;
+  const pool = searching || !partitioned.hasHiddenRest || showAll ? partitioned.all : partitioned.relevant;
+  const filtered = useMemo(
+    () => (searching
+      ? pool.filter((entry) => stripMarkup(entry.label).toLowerCase().includes(needle))
+      : pool),
+    [pool, searching, needle],
+  );
+  const visible = filtered.slice(0, limit);
   const title = stripMarkup(choice.message) || prompt.text || 'Choose one';
   const canRemember = !!choice.specialEnabled || /choose replacement effect/i.test(title);
   if (isDungeonChoice(choice)) {
@@ -431,15 +452,47 @@ function ChoiceList({ prompt, onCommand, sourceId, peeking, onPeekChange }: { pr
     <PanelShell title={title} peeking={peeking} onPeekChange={onPeekChange}>
       {choice.subMessage && <p className={styles.panelText}>{stripMarkup(choice.subMessage)}</p>}
       {entries.length > 8 && (
-        <input className={styles.search} placeholder="Search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search choices" />
+        <input className={styles.search} placeholder="Search" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(CHOICE_RENDER_BATCH); }} aria-label="Search choices" />
       )}
-      <div className={[styles.options, entries.length > 8 ? styles.optionsScroll : ''].join(' ')}>
-        {filtered.map((entry, index) => (
+      {partitioned.hasHiddenRest && !searching && (
+        <div className={styles.choiceFilterRow}>
+          <span className={styles.choiceFilterMeta}>
+            {showAll
+              ? `Showing all ${partitioned.all.length} options (${partitioned.relevant.length} relevant first)`
+              : `Relevant to this match (${partitioned.relevant.length} of ${partitioned.all.length})`}
+          </span>
+          <Button
+            variant="quiet"
+            size="sm"
+            onClick={() => {
+              setShowAll((current) => !current);
+              setLimit(CHOICE_RENDER_BATCH);
+            }}
+          >
+            {showAll ? `Show relevant only (${partitioned.relevant.length})` : `Show all (${partitioned.all.length})`}
+          </Button>
+        </div>
+      )}
+      <div className={[styles.options, visible.length > 6 || entries.length > 8 ? styles.optionsScroll : ''].join(' ')}>
+        {visible.map((entry, index) => (
           <button key={entry.value} data-choice type="button" className={styles.option} onClick={() => onCommand({ type: 'string', value: canRemember && remember ? `#${entry.value}` : entry.value })}>
             {index < 10 && <span className={styles.optionKey} aria-hidden="true">{(index + 1) % 10}</span>}
-            <span><PromptText text={stripMarkup(entry.label)} /></span>
+            <span className={styles.optionBody}>
+              <span><PromptText text={stripMarkup(entry.label)} /></span>
+              {entry.hints.length > 0 && (
+                <small className={styles.optionHint}>{entry.hints.join(' · ')}</small>
+              )}
+            </span>
           </button>
         ))}
+        {filtered.length > visible.length && (
+          <Button variant="quiet" size="sm" onClick={() => setLimit((current) => current + CHOICE_RENDER_BATCH)}>
+            Show more ({filtered.length - visible.length} left)
+          </Button>
+        )}
+        {filtered.length === 0 && (
+          <p className={styles.panelText}>No matching choices.</p>
+        )}
       </div>
       {(canRemember || !choice.required) && (
         <footer className={styles.panelFoot}>

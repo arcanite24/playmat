@@ -966,7 +966,8 @@ a.item.supportLocked:hover {
 }
 
 /* the playmat's print, pressed into its cloth */
-.cloth:has(.clothPrint) {
+.cloth:has(.clothPrint),
+.cloth:has(.clothScene) {
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -975,6 +976,13 @@ a.item.supportLocked:hover {
 .clothPrint {
   opacity: 0.6;
   mix-blend-mode: screen;
+}
+
+.clothScene {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.92;
 }
 
 .titleArt {

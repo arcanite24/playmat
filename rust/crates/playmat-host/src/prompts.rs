@@ -25,6 +25,24 @@ fn all_creature_types() -> &'static [String] {
     })
 }
 
+fn all_planeswalker_types() -> &'static [String] {
+    static TYPES: OnceLock<Vec<String>> = OnceLock::new();
+    TYPES.get_or_init(|| {
+        let mut set = std::collections::BTreeSet::new();
+        for card in playmat_engine::cards().iter() {
+            // Planeswalker subtypes live in `NON_CREATURE_TYPES`, so match pure Planeswalker cards directly.
+            if card.types.len() == 1 && card.types[0] == playmat_engine::card::CardType::Planeswalker {
+                for sub in &card.subtypes {
+                    if !sub.is_empty() {
+                        set.insert(sub.clone());
+                    }
+                }
+            }
+        }
+        set.into_iter().collect()
+    })
+}
+
 fn all_card_names() -> &'static [String] {
     static NAMES: OnceLock<Vec<String>> = OnceLock::new();
     NAMES.get_or_init(|| {
@@ -178,9 +196,263 @@ pub fn offer_names(prompt: &mut Value, q: &Query, cards: &[Arc<CardDef>]) {
     }
     let names: Vec<&str> =
         cards.iter().filter(|c| c.fits_name_question(message) == Some(true)).map(|c| c.name.as_str()).collect();
+    let allowed: std::collections::HashSet<&str> = names.iter().copied().collect();
     let choice = &mut prompt["data"]["choice"];
     choice["choices"] = json!(names);
     choice["searchEnabled"] = json!(true);
+    // Keep server-computed hintData/sortData pruned to the offered card names
+    if let Some(hints) = choice.get_mut("hintData").and_then(Value::as_object_mut) {
+        hints.retain(|k, _| allowed.contains(k.as_str()));
+        if hints.is_empty() {
+            if let Some(o) = choice.as_object_mut() {
+                o.remove("hintData");
+                o.remove("sortData");
+            }
+        }
+    }
+}
+
+/// Computes match- and deck-relevant hints (`hintData`) and ranking (`sortData`) for choice prompts.
+/// Strictly respects hidden information: inspects ALL zones of `seat` (the asking player's own deck),
+/// and ONLY public zones (`Battlefield`, `Command`, `Stack`, `Graveyard`, `Exile`) of opponents.
+fn relevant_choice_hints(
+    game: &Game,
+    seat: Seat,
+    message: &str,
+    resolved: &[String],
+) -> (Map<String, Value>, Map<String, Value>) {
+    use playmat_engine::card::{CardType, NON_CREATURE_TYPES};
+    use std::collections::{BTreeMap, BTreeSet};
+
+    let lower_msg = message.to_ascii_lowercase();
+    let is_creature_type = lower_msg.starts_with("choose a creature type") || lower_msg.contains("creature type");
+    let is_pw_type = lower_msg.starts_with("choose a planeswalker type") || lower_msg.contains("planeswalker type");
+    let is_card_name = playmat_engine::cards().iter().next().and_then(|c| c.fits_name_question(message)).is_some();
+
+    if !is_creature_type && !is_pw_type && !is_card_name && resolved.len() <= 8 {
+        return (Map::new(), Map::new());
+    }
+
+    let allowed: BTreeSet<&str> = resolved.iter().map(String::as_str).collect();
+    let mut skip_wall = message.contains("other than Wall");
+    if !is_creature_type {
+        skip_wall = false;
+    }
+
+    // Collect every object visible to `seat`: all own zones + public opponent zones only.
+    let mut visible: Vec<(ObjId, Zone)> = Vec::new();
+    for &id in game.battlefield.iter() {
+        visible.push((id, Zone::Battlefield));
+    }
+    for &id in game.command.iter() {
+        visible.push((id, Zone::Command));
+    }
+    for item in game.stack.iter() {
+        visible.push((item.card, Zone::Stack));
+    }
+    for &id in game.exile.iter() {
+        visible.push((id, Zone::Exile));
+    }
+    for (p_idx, player) in game.players.iter().enumerate() {
+        for &id in &player.graveyard {
+            visible.push((id, Zone::Graveyard));
+        }
+        if p_idx == seat {
+            for &id in &player.hand {
+                visible.push((id, Zone::Hand));
+            }
+            for &id in &player.library {
+                visible.push((id, Zone::Library));
+            }
+        }
+    }
+
+    #[derive(Default)]
+    struct Tally {
+        your_commander: bool,
+        your_board: usize,
+        your_hand: usize,
+        your_deck: usize,
+        your_public_off: usize,
+        opp_commander: bool,
+        opp_board: usize,
+        opp_public_off: usize,
+    }
+
+    impl Tally {
+        fn score(&self, prefer_opponents: bool) -> i64 {
+            if prefer_opponents {
+                let mut s: i64 = 0;
+                if self.opp_commander {
+                    s += 1000;
+                }
+                s += (self.opp_board as i64) * 120;
+                s += (self.opp_public_off as i64) * 50;
+                if self.your_commander {
+                    s += 80;
+                }
+                s += (self.your_board as i64) * 30;
+                s += (self.your_hand as i64) * 15;
+                s += (self.your_deck as i64) * 5;
+                s += (self.your_public_off as i64) * 10;
+                s
+            } else {
+                let mut s: i64 = 0;
+                if self.your_commander {
+                    s += 1000;
+                }
+                s += (self.your_board as i64) * 120;
+                s += (self.your_hand as i64) * 60;
+                s += (self.your_deck as i64) * 20;
+                s += (self.your_public_off as i64) * 15;
+                if self.opp_commander {
+                    s += 90;
+                }
+                s += (self.opp_board as i64) * 25;
+                s += (self.opp_public_off as i64) * 10;
+                s
+            }
+        }
+
+        fn tags(&self, is_name: bool) -> Vec<String> {
+            let mut out = Vec::new();
+            if self.your_commander {
+                out.push("Your commander".to_string());
+            }
+            if self.opp_commander {
+                out.push("Opponent's commander".to_string());
+            }
+            if self.your_board > 0 {
+                if is_name {
+                    out.push("On your board".to_string());
+                } else {
+                    out.push(format!("{} on your board", self.your_board));
+                }
+            }
+            if self.opp_board > 0 {
+                if is_name {
+                    out.push("On opponent's board".to_string());
+                } else {
+                    out.push(format!("{} on opponents' board", self.opp_board));
+                }
+            }
+            if self.your_hand > 0 {
+                if is_name {
+                    out.push("In your hand".to_string());
+                } else {
+                    out.push(format!("{} in hand", self.your_hand));
+                }
+            }
+            if self.your_deck > 0 {
+                if is_name {
+                    out.push("In your deck".to_string());
+                } else {
+                    out.push(format!("{} in your deck", self.your_deck));
+                }
+            }
+            if out.is_empty() && (self.your_public_off > 0 || self.opp_public_off > 0) {
+                out.push("In graveyard/exile".to_string());
+            }
+            out
+        }
+    }
+
+    let mut tallies: BTreeMap<String, Tally> = BTreeMap::new();
+    let mut record = |key: &str, obj: &playmat_engine::state::Obj, zone: Zone| {
+        if skip_wall && key == "Wall" {
+            return;
+        }
+        if !allowed.is_empty() && !allowed.contains(key) {
+            return;
+        }
+        let mine = obj.owner == seat;
+        let t = tallies.entry(key.to_string()).or_default();
+        if obj.is_commander {
+            if mine {
+                t.your_commander = true;
+            } else {
+                t.opp_commander = true;
+            }
+        }
+        match (mine, zone) {
+            (true, Zone::Battlefield) => t.your_board += 1,
+            (true, Zone::Hand) => t.your_hand += 1,
+            (true, Zone::Library) => t.your_deck += 1,
+            (true, Zone::Graveyard | Zone::Exile | Zone::Stack) => t.your_public_off += 1,
+            (false, Zone::Battlefield) => t.opp_board += 1,
+            (false, Zone::Graveyard | Zone::Exile | Zone::Stack) => t.opp_public_off += 1,
+            _ => {}
+        }
+    };
+
+    for (id, zone) in visible {
+        let obj = game.obj(id);
+        let is_opponent = obj.owner != seat;
+        // Double-check guard: never touch hidden opponent zones.
+        if is_opponent && matches!(zone, Zone::Hand | Zone::Library) {
+            continue;
+        }
+        if is_card_name {
+            if obj.def.fits_name_question(message) == Some(true) {
+                record(&obj.def.name, obj, zone);
+            }
+        } else if is_pw_type {
+            if obj.def.is(CardType::Planeswalker) || game.has_type(id, CardType::Planeswalker) {
+                for sub in &obj.def.subtypes {
+                    record(sub, obj, zone);
+                }
+                if zone == Zone::Battlefield {
+                    for sub in game.added_subtypes(id) {
+                        record(sub, obj, zone);
+                    }
+                }
+            }
+        } else {
+            // Creature types (or general large choice lists matching subtypes/names)
+            let mut seen_sub = BTreeSet::new();
+            for sub in &obj.def.subtypes {
+                if !NON_CREATURE_TYPES.contains(&sub.as_str()) && seen_sub.insert(sub.as_str()) {
+                    record(sub, obj, zone);
+                }
+            }
+            if zone == Zone::Battlefield {
+                for sub in game.added_subtypes(id) {
+                    if !NON_CREATURE_TYPES.contains(&sub) && seen_sub.insert(sub) {
+                        record(sub, obj, zone);
+                    }
+                }
+            }
+            if !is_creature_type && !allowed.is_empty() && allowed.contains(obj.def.name.as_str()) {
+                record(&obj.def.name, obj, zone);
+            }
+        }
+    }
+
+    if tallies.is_empty() {
+        return (Map::new(), Map::new());
+    }
+
+    let mut ranked: Vec<(String, i64, Vec<String>)> =
+        tallies.into_iter().map(|(k, tally)| (k, tally.score(is_card_name), tally.tags(is_card_name))).collect();
+    ranked.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+
+    let mut hint_data = Map::new();
+    let mut sort_data = Map::new();
+    for (idx, (key, _score, tags)) in ranked.into_iter().enumerate() {
+        if !tags.is_empty() {
+            hint_data.insert(key.clone(), json!(tags));
+        }
+        sort_data.insert(key, json!(idx));
+    }
+    // Place all other resolved entries after the relevant ones, keeping their existing order.
+    let mut next_rank = sort_data.len();
+    for entry in resolved {
+        if !sort_data.contains_key(entry) {
+            sort_data.insert(entry.clone(), json!(next_rank));
+            next_rank += 1;
+        }
+    }
+    (hint_data, sort_data)
 }
 
 /// `{method, data}` for a question, ids as references
@@ -462,6 +734,8 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 if m.starts_with("Choose a creature type") {
                     let skip_wall = m.contains("other than Wall");
                     all_creature_types().iter().filter(|t| !skip_wall || t.as_str() != "Wall").cloned().collect()
+                } else if m.starts_with("Choose a planeswalker type") {
+                    all_planeswalker_types().to_vec()
                 } else if m == "Card name" {
                     all_card_names().to_vec()
                 } else if m == "Land card name" {
@@ -474,10 +748,21 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             } else {
                 choices.clone()
             };
+            let (hint_data, sort_data) =
+                if mana_color { (Map::new(), Map::new()) } else { relevant_choice_hints(game, seat, m, &resolved) };
             let search = resolved.len() > 12;
+            let mut choice_obj = Map::new();
+            choice_obj.insert("message".into(), json!(m));
+            choice_obj.insert("choices".into(), json!(resolved));
+            choice_obj.insert("required".into(), json!(true));
+            choice_obj.insert("searchEnabled".into(), json!(search));
+            choice_obj.insert("manaColorChoice".into(), json!(mana_color));
+            if !hint_data.is_empty() {
+                choice_obj.insert("hintData".into(), Value::Object(hint_data));
+                choice_obj.insert("sortData".into(), Value::Object(sort_data));
+            }
             json!({"method": "GAME_CHOOSE_CHOICE", "data": {
-                "choice": {"message": m, "choices": resolved, "required": true, "searchEnabled": search,
-                           "manaColorChoice": mana_color},
+                "choice": Value::Object(choice_obj),
                 "message": m, "options": {"queryType": "CHOOSE_CHOICE"}}})
         }
         Query::ChooseAbility { .. }
@@ -860,5 +1145,63 @@ mod tests {
         assert!(name_choices.len() > 1000);
         assert!(name_choices.iter().any(|v| v == "Lightning Bolt"));
         assert_eq!(names["data"]["choice"]["searchEnabled"], true);
+    }
+
+    #[test]
+    fn creature_type_prompt_prioritizes_deck_and_visible_board_without_leaking_opponent_library() {
+        let db = playmat_engine::cards();
+        let my_deck = Deck::parse("me", "20 Plains\n18 Llanowar Elves\n2 Goblin Piker");
+        let opp_deck = Deck::parse("opp", "20 Mountain\n18 Shivan Dragon\n2 Vampire Interloper");
+        let mut game = new_duel(&db, [&my_deck, &opp_deck], 1, 0).unwrap();
+
+        let my_goblin = *game.players[0].library.iter().find(|c| game.obj(**c).name() == "Goblin Piker").unwrap();
+        game.move_to(my_goblin, Zone::Battlefield);
+        let opp_vamp = *game.players[1].library.iter().find(|c| game.obj(**c).name() == "Vampire Interloper").unwrap();
+        game.move_to(opp_vamp, Zone::Battlefield);
+
+        let ct = prompt(&game, 0, &Query::Choice { message: "Choose a creature type".into(), choices: Vec::new() });
+        let hints = ct["data"]["choice"]["hintData"].as_object().expect("hintData should be populated");
+        let sort = ct["data"]["choice"]["sortData"].as_object().expect("sortData should be populated");
+
+        assert!(hints.contains_key("Elf"), "own deck Elf should be hinted");
+        assert!(hints.contains_key("Goblin"), "own battlefield Goblin should be hinted");
+        assert!(hints.contains_key("Vampire"), "visible opponent Vampire should be hinted");
+        assert!(!hints.contains_key("Dragon"), "hidden opponent library Dragon must NOT leak");
+
+        // Goblin is on our battlefield, so it should rank ahead of an unrelated type like Angel
+        let goblin_rank = sort["Goblin"].as_u64().unwrap();
+        let elf_rank = sort["Elf"].as_u64().unwrap();
+        let angel_rank = sort["Angel"].as_u64().unwrap();
+        assert!(goblin_rank < angel_rank);
+        assert!(elf_rank < angel_rank);
+    }
+
+    #[test]
+    fn card_name_prompt_hints_visible_opponent_cards_and_own_deck_only() {
+        let db = playmat_engine::cards();
+        let my_deck = Deck::parse("me", "20 Plains\n20 Llanowar Elves");
+        let opp_deck = Deck::parse("opp", "20 Mountain\n10 Lightning Bolt\n10 Shivan Dragon");
+        let mut game = new_duel(&db, [&my_deck, &opp_deck], 1, 0).unwrap();
+
+        let opp_dragon = *game.players[1].library.iter().find(|c| game.obj(**c).name() == "Shivan Dragon").unwrap();
+        game.move_to(opp_dragon, Zone::Battlefield);
+
+        let p = prompt(&game, 0, &Query::Choice { message: "Choose a nonland card name".into(), choices: Vec::new() });
+        let hints = p["data"]["choice"]["hintData"].as_object().expect("hintData should be populated");
+        assert!(hints.contains_key("Shivan Dragon"), "visible opponent card should be hinted");
+        assert!(hints.contains_key("Llanowar Elves"), "own deck card should be hinted");
+        assert!(!hints.contains_key("Lightning Bolt"), "hidden opponent library card must NOT leak");
+    }
+
+    #[test]
+    fn planeswalker_type_prompt_populates_types_and_hints() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+
+        let p = prompt(&game, 0, &Query::Choice { message: "Choose a planeswalker type".into(), choices: Vec::new() });
+        let list = p["data"]["choice"]["choices"].as_array().unwrap();
+        assert!(list.iter().any(|v| v == "Jace"));
+        assert!(list.iter().any(|v| v == "Chandra"));
     }
 }

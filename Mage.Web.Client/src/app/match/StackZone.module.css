@@ -97,6 +97,29 @@
   filter: drop-shadow(0 16px 26px rgb(var(--shade-rgb) / 0.55));
 }
 
+/* subtle stacked card rim when contiguous identical effects are collapsed into one entry */
+.grouped {
+  box-shadow: 4px 4px 0 -1px var(--mat-900), 5px 5px 0 0 rgb(var(--ink-rgb) / 0.35), 9px 9px 0 -1px var(--mat-900), 10px 10px 0 0 rgb(var(--ink-rgb) / 0.2);
+  border-radius: var(--card-radius);
+}
+
+.batchCount {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--brass);
+  color: var(--mat-900);
+  font-family: var(--font-print);
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow-placed);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 .clickable {
   cursor: pointer;
 }

@@ -7,12 +7,98 @@
   overflow: hidden;
 }
 
+/* departed combat/spell cards stay visible at their battlefield box until swings and hits resolve */
+.lingeringLayer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lingeringCard {
+  position: absolute;
+  pointer-events: none;
+  transform-origin: center;
+  will-change: transform, opacity;
+}
+
+.lingeringBody {
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
 /* --- damage and healing ------------------------------------------------- */
 
 .hit {
   position: absolute;
   width: 0;
   height: 0;
+}
+
+.impactCore {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, rgb(var(--ink-strong-rgb) / 0.92), color-mix(in srgb, var(--oxblood-lit) 65%, transparent) 55%, transparent);
+  animation: impactFlash 180ms cubic-bezier(0.2, 0.85, 0.25, 1) forwards;
+}
+
+@keyframes impactFlash {
+  from {
+    transform: scale(0.35);
+    opacity: 0.95;
+  }
+  to {
+    transform: scale(1.65);
+    opacity: 0;
+  }
+}
+
+.hitStreak {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--streak-len, 66px);
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 999px;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--ink-strong), var(--oxblood-lit) 55%, transparent);
+  animation: hitStreakOut 280ms cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+}
+
+.infect .hitStreak {
+  background: linear-gradient(90deg, var(--ink-strong), var(--sage) 55%, transparent);
+}
+
+@keyframes hitStreakOut {
+  0% {
+    transform: translateX(6px) scaleX(0.2);
+    opacity: 1;
+  }
+  45% {
+    transform: translateX(22px) scaleX(1);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(62px) scaleX(0.35);
+    opacity: 0;
+  }
+}
+
+.w_heavy .impactCore {
+  width: 96px;
+  height: 96px;
+}
+
+.w_huge .impactCore {
+  width: 124px;
+  height: 124px;
+  background: radial-gradient(closest-side, var(--paper), var(--brass) 42%, color-mix(in srgb, var(--oxblood-lit) 65%, transparent) 72%, transparent);
 }
 
 .drop {
@@ -67,25 +153,66 @@
   }
 }
 
-/* the number is thrown up off the card */
+.w_heavy .ring {
+  width: 210px;
+  height: 210px;
+}
+
+.w_huge .ring {
+  width: 260px;
+  height: 260px;
+}
+
+/* the number is thrown up off the card along its own scatter arc */
 .number {
   position: absolute;
   left: 0;
   top: 0;
-  translate: -50% -50%;
+  translate: calc(-50% + var(--ox, 0px)) calc(-50% + var(--oy, -6px));
   font-family: var(--font-print);
-  font-size: 84px;
-  font-weight: 700;
+  font-size: 78px;
+  font-weight: 800;
   line-height: 1;
   white-space: nowrap;
-  -webkit-text-stroke: 3px rgb(var(--mat-rgb) / 0.9);
+  -webkit-text-stroke: 3.5px rgb(var(--mat-rgb) / 0.92);
   paint-order: stroke fill;
-  text-shadow: 0 6px 18px rgb(var(--shade-rgb) / 0.6);
-  animation: rise 1250ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  text-shadow: 0 6px 18px rgb(var(--shade-rgb) / 0.65);
+  animation: rise 1280ms cubic-bezier(0.18, 1.35, 0.32, 1) forwards;
+  animation-timing-function: linear(0, 0.28, 0.72, 1.06, 1.02, 0.99, 1);
+}
+
+.w_light .number {
+  font-size: 60px;
+  -webkit-text-stroke: 3px rgb(var(--mat-rgb) / 0.9);
+}
+
+.w_medium .number {
+  font-size: 78px;
+}
+
+.w_heavy .number {
+  font-size: 98px;
+  -webkit-text-stroke: 4px rgb(var(--mat-rgb) / 0.94);
+  color: color-mix(in srgb, var(--oxblood-ink) 74%, var(--brass-ink));
+}
+
+.w_huge .number {
+  font-size: 118px;
+  -webkit-text-stroke: 5px rgb(var(--mat-rgb) / 0.96);
+  color: var(--brass-ink);
+  text-shadow: 0 8px 24px rgb(var(--oxblood-rgb) / 0.75), 0 4px 12px rgb(var(--shade-rgb) / 0.8);
 }
 
 .damage .number {
   color: var(--oxblood-ink);
+}
+
+.damage.w_heavy .number {
+  color: color-mix(in srgb, var(--oxblood-ink) 68%, var(--brass-ink));
+}
+
+.damage.w_huge .number {
+  color: var(--brass-ink);
 }
 
 .heal .number {
@@ -94,19 +221,133 @@
 
 @keyframes rise {
   0% {
-    transform: translateY(10px) scale(0.4);
+    transform: translate(0, calc(var(--rise-dir, -1) * -14px)) scale(0.32) rotate(calc(var(--tilt, 0deg) * 1.4));
     opacity: 0;
   }
-  18% {
-    transform: translateY(-30px) scale(1.25);
+  16% {
+    transform: translate(calc(var(--arc-x, 0px) * 0.35), calc(var(--rise-dir, -1) * 26px)) scale(1.28) rotate(var(--tilt, 0deg));
     opacity: 1;
   }
-  70% {
-    transform: translateY(-70px) scale(1);
+  30% {
+    transform: translate(calc(var(--arc-x, 0px) * 0.55), calc(var(--rise-dir, -1) * 38px)) scale(1.02) rotate(calc(var(--tilt, 0deg) * 0.6));
+    opacity: 1;
+  }
+  72% {
+    transform: translate(calc(var(--arc-x, 0px) * 0.85), calc(var(--rise-dir, -1) * 74px)) scale(0.98) rotate(0deg);
     opacity: 1;
   }
   100% {
-    transform: translateY(-110px) scale(0.95);
+    transform: translate(var(--arc-x, 0px), calc(var(--rise-dir, -1) * 114px)) scale(0.92) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+/* cumulative combat damage callout for multi-attacker swings */
+.totalWrap {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.totalBadge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: calc(-50% + var(--total-ox, 0px)) calc(-50% + var(--total-oy, -62px));
+  padding: 5px 14px;
+  border-radius: 999px;
+  border: 2px solid var(--brass);
+  background: rgb(var(--mat-rgb) / 0.92);
+  color: var(--brass-ink);
+  font-family: var(--font-print);
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.1;
+  white-space: nowrap;
+  box-shadow: 0 8px 22px rgb(var(--shade-rgb) / 0.65);
+  animation: totalPop 1350ms cubic-bezier(0.18, 1.35, 0.32, 1) forwards;
+}
+
+.infect .totalBadge {
+  border-color: var(--sage);
+  color: var(--sage);
+}
+
+@keyframes totalPop {
+  0% {
+    transform: translateY(calc(var(--rise-dir, -1) * -10px)) scale(0.5);
+    opacity: 0;
+  }
+  16% {
+    transform: translateY(calc(var(--rise-dir, -1) * 6px)) scale(1.16);
+    opacity: 1;
+  }
+  30% {
+    transform: translateY(calc(var(--rise-dir, -1) * 10px)) scale(1);
+    opacity: 1;
+  }
+  75% {
+    transform: translateY(calc(var(--rise-dir, -1) * 28px)) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(calc(var(--rise-dir, -1) * 48px)) scale(0.95);
+    opacity: 0;
+  }
+}
+
+/* crossed impact spark at attacker/blocker collision seam */
+.clash {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.clashBarA,
+.clashBarB {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 92px;
+  height: 5px;
+  border-radius: 999px;
+  translate: -50% -50%;
+  background: linear-gradient(90deg, transparent, var(--brass-ink) 35%, var(--paper) 50%, var(--brass-ink) 65%, transparent);
+  animation: clashSlash 320ms cubic-bezier(0.15, 0.85, 0.25, 1) forwards;
+}
+
+.clashBarA {
+  rotate: 38deg;
+}
+
+.clashBarB {
+  rotate: -38deg;
+}
+
+.clashCore {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--paper), var(--brass) 58%, transparent);
+  animation: impactFlash 220ms ease-out forwards;
+}
+
+@keyframes clashSlash {
+  0% {
+    transform: scaleX(0.2);
+    opacity: 1;
+  }
+  45% {
+    transform: scaleX(1.05);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1.3);
     opacity: 0;
   }
 }
@@ -165,13 +406,82 @@
   position: absolute;
   left: 0;
   top: 0;
-  width: 10px;
-  height: 10px;
-  border-radius: 50%;
-  background: var(--ink-strong);
-  box-shadow: 0 0 10px rgb(var(--ink-rgb) / 0.8);
+  width: 11px;
+  height: 11px;
+  clip-path: polygon(50% 0, 68% 32%, 100% 50%, 68% 68%, 50% 100%, 32% 68%, 0 50%, 32% 32%);
+  background: var(--brass-ink);
+  box-shadow: 0 0 8px rgb(var(--brass-rgb) / 0.8);
   translate: -50% -50%;
-  animation: splash 700ms cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  animation: splash 680ms cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+.resolveSvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 140px;
+  height: 140px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px rgb(var(--brass-rgb) / 0.55));
+  animation: resolveSpin 760ms cubic-bezier(0.16, 0.85, 0.24, 1) forwards;
+}
+
+.resolveOuter {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 3.5;
+  stroke-dasharray: 10 7;
+}
+
+.resolveInner {
+  fill: rgb(var(--ink-strong-rgb) / 0.12);
+  stroke: var(--ink-strong);
+  stroke-width: 2;
+}
+
+.resolveStar {
+  fill: var(--ink-strong);
+  stroke: var(--brass);
+  stroke-width: 1.5;
+}
+
+@keyframes resolveSpin {
+  0% { transform: scale(0.35) rotate(-32deg); opacity: 0; }
+  26% { transform: scale(1.05) rotate(0deg); opacity: 1; }
+  100% { transform: scale(1.38) rotate(42deg); opacity: 0; }
+}
+
+.healCore {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  background: radial-gradient(closest-side, var(--paper), color-mix(in srgb, var(--sage) 70%, transparent) 48%, transparent);
+  animation: impactFlash 520ms ease-out forwards;
+}
+
+.healGlint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  translate: -50% -50%;
+  clip-path: polygon(38% 0, 62% 0, 62% 38%, 100% 38%, 100% 62%, 62% 62%, 62% 100%, 38% 100%, 38% 62%, 0 62%, 0 38%, 38% 38%);
+  background: var(--sage);
+  box-shadow: 0 0 8px var(--sage);
+  opacity: 0;
+  animation: healFloat 820ms cubic-bezier(0.16, 0.82, 0.28, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes healFloat {
+  0% { transform: translate(0, 14px) scale(0.5); opacity: 0; }
+  24% { opacity: 1; }
+  100% { transform: translate(var(--dx), -110px) scale(0.35); opacity: 0; }
 }
 
 /* --- hit sparks: a player's earned color where their combat damage lands (B300) --- */
@@ -232,35 +542,78 @@
 
 .charge {
   position: absolute;
-  width: 220px;
-  height: 220px;
+  width: 210px;
+  height: 210px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--oxblood) 55%, transparent), transparent);
-  animation: charge 560ms ease-out forwards;
+  border: 4px solid var(--brass);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--oxblood) 52%, transparent), transparent);
+  box-shadow: 0 0 22px rgb(var(--oxblood-rgb) / 0.55);
+  animation: charge 540ms ease-out forwards;
+}
+
+.chargeSvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 120px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px var(--oxblood-lit));
+}
+
+.chargeChevron,
+.chargeChevronLate {
+  fill: none;
+  stroke: var(--brass-ink);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  animation: chargeUp 500ms cubic-bezier(0.18, 0.9, 0.25, 1) forwards;
+}
+
+.chargeChevronLate {
+  stroke: var(--oxblood-lit);
+  animation-delay: 80ms;
+}
+
+@keyframes chargeUp {
+  0% { transform: translateY(20px) scale(0.7); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translateY(-28px) scale(1.08); opacity: 0; }
 }
 
 @keyframes charge {
   from {
-    transform: scale(0.4);
+    transform: scale(0.42);
     opacity: 1;
   }
   to {
-    transform: scale(1.4);
+    transform: scale(1.36);
     opacity: 0;
   }
 }
 
-/* --- noncombat damage flying to its target ------------------------------ */
+/* --- noncombat damage dart flying to its target ------------------------- */
 
 .bolt {
   position: absolute;
-  width: 26px;
-  height: 26px;
-  margin: -13px 0 0 -13px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--paper), color-mix(in srgb, var(--oxblood-lit) 80%, transparent) 55%, transparent);
-  box-shadow: 0 0 18px 6px color-mix(in srgb, var(--oxblood-lit) 45%, transparent);
+  width: 58px;
+  height: 20px;
+  margin: -10px 0 0 -46px;
+  transform-origin: 46px 10px;
+  clip-path: polygon(0 50%, 62% 10%, 100% 50%, 62% 90%);
+  background: linear-gradient(90deg, transparent, var(--oxblood-lit) 58%, var(--paper));
+  filter: drop-shadow(0 0 8px var(--oxblood-lit));
+}
+
+.boltCore {
+  position: absolute;
+  inset: 4px 8px 4px 20px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--brass), var(--paper));
 }
 
 /* --- combat (#413) ------------------------------------------------------- */
@@ -380,28 +733,55 @@
   }
 }
 
-/* deathtouch: a dark mark spreading where it touches */
+/* deathtouch: an obsidian-venom fang sigil with toxic emerald rim */
 .voidMark {
   position: absolute;
-  width: 150px;
-  height: 150px;
+  width: 156px;
+  height: 156px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(var(--void-rgb) / 0.95), rgb(var(--void-rgb) / 0.6) 55%, transparent);
-  box-shadow: 0 0 40px 6px rgb(var(--void-rgb) / 0.7);
+  border: 3px solid color-mix(in srgb, var(--sage) 75%, transparent);
+  background: radial-gradient(closest-side, rgb(var(--void-rgb) / 0.94), rgb(var(--void-rgb) / 0.6) 55%, transparent);
+  box-shadow: 0 0 34px 4px color-mix(in srgb, var(--sage) 45%, rgb(var(--void-rgb)));
   animation: void 780ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.voidSvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 128px;
+  height: 128px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px var(--sage));
+  animation: void 760ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.voidRing {
+  fill: none;
+  stroke: var(--sage);
+  stroke-width: 3;
+  stroke-dasharray: 10 8;
+}
+
+.voidSigil {
+  fill: rgb(var(--void-rgb));
+  stroke: var(--sage);
+  stroke-width: 3;
+  stroke-linejoin: round;
 }
 
 @keyframes void {
   from {
-    transform: scale(0.2);
+    transform: scale(0.25);
     opacity: 1;
   }
-  60% {
-    opacity: 0.9;
+  58% {
+    opacity: 0.95;
   }
   to {
-    transform: scale(1.35);
+    transform: scale(1.32);
     opacity: 0;
   }
 }
@@ -410,31 +790,68 @@
 .voidDeath {
   background:
     radial-gradient(closest-side, rgb(var(--void-rgb) / 0.95), rgb(var(--void-rgb) / 0.55) 60%, transparent),
-    radial-gradient(closest-side at 40% 60%, rgb(var(--void-rgb) / 0.7), transparent 70%);
+    radial-gradient(closest-side at 40% 60%, color-mix(in srgb, var(--sage) 45%, rgb(var(--void-rgb))), transparent 70%);
 }
 
-/* indestructible: a killing blow glints off a shield of brass */
-.shield {
+.deathWisp {
   position: absolute;
-  width: 170px;
-  height: 200px;
+  left: 0;
+  top: 0;
+  width: 14px;
+  height: 22px;
   translate: -50% -50%;
-  border-radius: 46% 46% 50% 50% / 38% 38% 62% 62%;
-  box-shadow: inset 0 0 0 4px var(--brass), 0 0 34px rgb(var(--brass-rgb) / 0.7), inset 0 0 30px rgb(var(--brass-rgb) / 0.45);
-  animation: shield 620ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  clip-path: polygon(50% 0, 100% 60%, 50% 100%, 0 60%);
+  background: linear-gradient(var(--oxblood-lit), rgb(var(--mat-rgb)));
+  opacity: 0;
+  animation: healFloat 780ms ease-out var(--delay, 0ms) forwards;
+}
+
+.deathWispVoid {
+  background: linear-gradient(var(--sage), rgb(var(--void-rgb)));
+}
+
+/* indestructible: an authored brass kite shield glinting with impact flash */
+.shieldSvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 144px;
+  height: 168px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 14px rgb(var(--brass-rgb) / 0.72));
+  animation: shield 660ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.shieldPlate {
+  fill: rgb(var(--brass-rgb) / 0.16);
+  stroke: var(--brass);
+  stroke-width: 5;
+  stroke-linejoin: round;
+}
+
+.shieldInner {
+  fill: none;
+  stroke: var(--brass-ink);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.shieldGleam {
+  fill: rgb(var(--ink-strong-rgb) / 0.65);
 }
 
 @keyframes shield {
-  from {
-    transform: scale(0.8);
+  0% {
+    transform: scale(0.75);
     opacity: 0;
   }
-  30% {
-    transform: scale(1.05);
+  28% {
+    transform: scale(1.06);
     opacity: 1;
   }
-  to {
-    transform: scale(1.12);
+  100% {
+    transform: scale(1.16);
     opacity: 0;
   }
 }
@@ -538,14 +955,69 @@
   }
 }
 
-/* exiled: a white fade lifting away */
+.shatterSvg {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 160px;
+  height: 160px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px var(--oxblood-lit));
+  animation: impactFlash 460ms ease-out forwards;
+}
+
+.shatterCrack {
+  fill: none;
+  stroke: var(--paper);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.shatterCore {
+  fill: var(--paper);
+}
+
+/* exiled: a vertical luminous rift slice lifting away with diamond dust */
 .exile {
   position: absolute;
   translate: -50% -50%;
   border-radius: 14px;
-  background: radial-gradient(closest-side, rgb(var(--ink-strong-rgb) / 0.85), rgb(var(--ink-strong-rgb) / 0.35) 60%, transparent);
+  background: radial-gradient(closest-side, rgb(var(--ink-strong-rgb) / 0.85), rgb(var(--brass-rgb) / 0.32) 60%, transparent);
   box-shadow: 0 0 40px rgb(var(--ink-strong-rgb) / 0.5);
   animation: exile 900ms ease-out forwards;
+}
+
+.exileRift {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  translate: -50% -50%;
+  border-radius: 999px;
+  background: linear-gradient(to bottom, transparent, var(--paper) 35%, var(--brass-ink) 65%, transparent);
+  box-shadow: 0 0 22px 6px rgb(var(--ink-strong-rgb) / 0.6);
+  animation: exileRift 780ms cubic-bezier(0.16, 0.85, 0.25, 1) forwards;
+}
+
+@keyframes exileRift {
+  0% { transform: scaleY(0.1) scaleX(0.4); opacity: 0; }
+  25% { transform: scaleY(1.05) scaleX(1.3); opacity: 1; }
+  100% { transform: scaleY(1.25) scaleX(0.15) translateY(-48px); opacity: 0; }
+}
+
+.exileGlint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  background: var(--paper);
+  box-shadow: 0 0 8px var(--brass-ink);
+  opacity: 0;
+  animation: healFloat 820ms ease-out var(--delay, 0ms) forwards;
 }
 
 /* the blur is fixed (see .dissolve); spread over the rise, the fade does what the growing blur did */
@@ -569,7 +1041,18 @@
   animation-delay: 0ms;
 }
 
-/* a token appearing in a puff of smoke */
+/* a token appearing in a puff of smoke with a crisp conjuration ring */
+.puffRing {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 3px solid var(--brass-ink);
+  box-shadow: 0 0 18px rgb(var(--brass-rgb) / 0.45);
+  animation: ring 620ms cubic-bezier(0.12, 0.78, 0.24, 1) forwards;
+}
+
 .puff {
   position: absolute;
   left: 0;
@@ -677,13 +1160,116 @@
   box-shadow: 0 0 0 3px var(--oxblood-lit), 0 0 24px rgb(var(--oxblood-rgb) / 0.6);
 }
 
-/* an aura or equipment clicking onto its host */
+/* an aura or equipment clicking onto its host: interlocking brass rings + lock glints */
 .attach {
   position: absolute;
-  width: 90px;
-  height: 90px;
+  width: 106px;
+  height: 106px;
   translate: -50% -50%;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 3px var(--brass), 0 0 18px rgb(var(--brass-rgb) / 0.6);
+  border: 4px solid var(--brass);
+  box-shadow: 0 0 22px rgb(var(--brass-rgb) / 0.65);
   animation: ring 560ms cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+.attachInner {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 72px;
+  height: 72px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 2.5px dashed var(--brass-ink);
+  animation: resolveSpin 560ms cubic-bezier(0.16, 0.85, 0.24, 1) forwards;
+}
+
+.lockGlint {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 12px;
+  height: 12px;
+  translate: -50% -50%;
+  clip-path: polygon(50% 0, 68% 32%, 100% 50%, 68% 68%, 50% 100%, 32% 68%, 0 50%, 32% 32%);
+  background: var(--brass-ink);
+  filter: drop-shadow(0 0 6px var(--brass));
+  animation: splash 480ms cubic-bezier(0.12, 0.8, 0.24, 1) forwards;
+}
+
+/* a commander landing on the battlefield: gilded dual shockwave + soft radiant rays */
+.commanderLand {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.commanderRingA,
+.commanderRingB {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--cmd-size, 220px);
+  height: var(--cmd-size, 220px);
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 3px solid var(--cmd-land, var(--brass));
+  opacity: 0;
+  animation: cmdLandRing 880ms cubic-bezier(0.12, 0.8, 0.24, 1) forwards;
+}
+
+.commanderRingB {
+  border-width: 2px;
+  animation-delay: 110ms;
+  animation-duration: 940ms;
+}
+
+.commanderRay {
+  position: absolute;
+  left: -5px;
+  top: 0;
+  width: 10px;
+  height: calc(var(--cmd-size, 220px) * 0.72);
+  border-radius: 999px;
+  transform-origin: 50% 0;
+  rotate: var(--turn);
+  background: linear-gradient(180deg, var(--cmd-land, var(--brass)), transparent);
+  opacity: 0;
+  animation: cmdLandRay 760ms cubic-bezier(0.14, 0.8, 0.28, 1) forwards;
+}
+
+@keyframes cmdLandRing {
+  0% {
+    transform: scale(0.32);
+    opacity: 0.95;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+@keyframes cmdLandRay {
+  0% {
+    transform: scaleY(0.15);
+    opacity: 0;
+  }
+  25% {
+    transform: scaleY(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scaleY(1.25);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .commanderLand,
+  .clash,
+  .impactCore,
+  .hitStreak {
+    display: none;
+  }
 }

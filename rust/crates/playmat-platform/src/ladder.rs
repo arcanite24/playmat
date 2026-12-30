@@ -2305,6 +2305,24 @@ impl LadderManager {
             20
         };
         let table_name = format!("Ranked {} ({}): {} vs {}", format, queue, user, primary_name);
+        let pod_names: Vec<String> = pod_opponents_val
+            .as_ref()
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| item.get("name").and_then(Value::as_str))
+                    .map(str::trim)
+                    .filter(|name| !name.is_empty())
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default();
+        let career_opponent = ladder_career_opponent_label(
+            &primary_name,
+            primary_opp_json.get("deckName").and_then(Value::as_str),
+            &pod_names,
+        );
         let mut options = json!({
             "rated": true,
             "ladder": true,
@@ -2319,7 +2337,7 @@ impl LadderManager {
             "career": {
                 "user": user,
                 "kind": if queue == "league" { "league" } else { "ladder" },
-                "opponent": primary_id,
+                "opponent": career_opponent,
                 "tier": 2,
             },
         });
@@ -3342,6 +3360,24 @@ fn display_bot_name(bot_id: &str) -> String {
         .join(" ")
 }
 
+fn ladder_career_opponent_label(primary_name: &str, deck_name: Option<&str>, pod_names: &[String]) -> String {
+    if pod_names.len() >= 2 {
+        let head = &pod_names[..pod_names.len() - 1];
+        let last = &pod_names[pod_names.len() - 1];
+        return format!("{} & {last}", head.join(", "));
+    }
+    let name = primary_name.trim();
+    let deck = deck_name.map(str::trim).unwrap_or("");
+    if !name.is_empty() && !deck.is_empty() && !name.eq_ignore_ascii_case(deck) {
+        return format!("{name} ({deck})");
+    }
+    if !name.is_empty() {
+        name.to_string()
+    } else {
+        deck.to_string()
+    }
+}
+
 fn rank_info(step: i64) -> (&'static str, i64, i64, String) {
     if step >= MYTHIC_STEP {
         return ("mythic", 0, 0, "Mythic".into());
@@ -4335,5 +4371,32 @@ mod tests {
             ladder.call(&alice, &req("ladderState", vec![json!("standard"), json!("open")]), None).await,
             Outcome::Result(_)
         ));
+    }
+
+    #[test]
+    fn career_opponent_label_formats_persona_deck_and_pods() {
+        assert_eq!(
+            ladder_career_opponent_label("Lord Cassian", Some("The Queen's Court"), &[]),
+            "Lord Cassian (The Queen's Court)"
+        );
+        assert_eq!(ladder_career_opponent_label("Kira", Some("Kira"), &[]), "Kira");
+        assert_eq!(ladder_career_opponent_label("Kira", Some("  "), &[]), "Kira");
+        assert_eq!(ladder_career_opponent_label("Kira", None, &[]), "Kira");
+        assert_eq!(
+            ladder_career_opponent_label(
+                "Lord Cassian",
+                Some("The Queen's Court"),
+                &["Lord Cassian".into(), "Sera".into()]
+            ),
+            "Lord Cassian & Sera"
+        );
+        assert_eq!(
+            ladder_career_opponent_label(
+                "Lord Cassian",
+                Some("The Queen's Court"),
+                &["Lord Cassian".into(), "Sera".into(), "Vex".into()]
+            ),
+            "Lord Cassian, Sera & Vex"
+        );
     }
 }

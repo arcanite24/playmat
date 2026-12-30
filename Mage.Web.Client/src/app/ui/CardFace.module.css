@@ -28,6 +28,7 @@
   border-radius: var(--card-radius) / calc(var(--card-radius) * 63 / 88);
   background: var(--card-void);
   contain: layout style paint;
+  container-type: inline-size;
 }
 
 .image {

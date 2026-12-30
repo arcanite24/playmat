@@ -48,3 +48,13 @@ test.each([true, false])('targets are confirmed by default where the main pointe
     vi.unstubAllGlobals();
   }
 });
+
+test('fastResolveStack defaults to on and full control disables it', async () => {
+  const { DEFAULT_SETTINGS, FULL_CONTROL, STREAMLINED, toUserData } = await import('./settings');
+  expect(DEFAULT_SETTINGS.fastResolveStack).toBe(true);
+  expect(STREAMLINED.fastResolveStack).toBe(true);
+  expect(FULL_CONTROL.fastResolveStack).toBe(false);
+  expect(toUserData(DEFAULT_SETTINGS).fastResolveStack).toBe(true);
+  expect(toUserData(DEFAULT_SETTINGS, true).fastResolveStack).toBe(false);
+  expect(toUserData({ ...DEFAULT_SETTINGS, fastResolveStack: false }).fastResolveStack).toBe(false);
+});

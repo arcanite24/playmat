@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Library, Search } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams, Link } from 'react-router-dom';
 import type { CareerProfile } from '../../protocol/generated/views';
 import { api } from '../connection';
 import { registerMessages, useT, type MessageKey } from '../i18n';
@@ -95,6 +95,7 @@ export function CareerCollectionScreen() {
       <div className={styles.tabs} role="group" aria-label={t('career.nav.collection')}>
         <button type="button" className={styles.tab} aria-pressed={view === 'binder'} onClick={() => setParams({}, { replace: true })} data-nav>{t('career.binder')}</button>
         <button type="button" className={styles.tab} aria-pressed={view === 'search'} onClick={() => setParams({ view: 'search' }, { replace: true })} data-nav>{t('career.binder.search')}</button>
+        <Link to="/collection" className={styles.tab} data-nav>{t('collection.cosmeticsTab')}</Link>
         <p className={styles.tabsNote}>
           {t('career.collection.count', { count: total })} · {t('career.collection.playsets', { count: playsetCount })}
         </p>

@@ -266,6 +266,8 @@ function Queue({ format, state }: { format: string; state: LadderState }) {
             name: isCommander && pod ? t('career.ranked.podTableTitle', { lead: them.name ?? '' }) : (them.name ?? ''),
             avatar: them.avatar,
             tagline: them.title ? titleWords(them.title) : undefined,
+            deckHidden: !!them.deckHidden,
+            record: them.vsWon || them.vsLost ? { won: them.vsWon ?? 0, lost: them.vsLost ?? 0 } : undefined,
           }}
           deck={{ name: deck.name ?? '' }}
           stakes={[t(isCommander && pod ? 'career.ranked.stakePod' : 'career.ranked.stakeWin'), t('league.stakeTier')]}

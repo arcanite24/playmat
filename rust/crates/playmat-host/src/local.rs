@@ -415,6 +415,11 @@ impl LocalSoloSession {
             other => {
                 let game = self.replay_to_current(db);
                 if let Some(ans) = self.decode_call(&game, &other) {
+                    if matches!(self.open_kind, Some(OpenKind::Engine(Query::Priority { .. })))
+                        && matches!(ans, Answer::Bool(false))
+                    {
+                        self.passing.arm_same_effect_run(&game, &self.settings);
+                    }
                     self.human_answers.push(ans);
                     self.open_kind = None;
                     self.open_prompt = None;

@@ -146,7 +146,7 @@
   display: grid;
   place-items: center;
   gap: 10px;
-  min-height: 140px;
+  min-height: 156px;
   padding: 16px;
   border-radius: var(--radius-zone);
   background: rgb(var(--ink-rgb) / 0.04);

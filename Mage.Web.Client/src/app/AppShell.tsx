@@ -31,6 +31,7 @@ const NAV: { to: string; label: MessageKey; end?: boolean }[] = [
   { to: '/events', label: 'shell.nav.events' },
   { to: '/tables', label: 'shell.nav.tables' },
   { to: '/career', label: 'shell.nav.career' },
+  { to: '/collection', label: 'shell.nav.collection' },
   { to: '/train', label: 'shell.nav.train' },
   { to: '/history', label: 'shell.nav.history' },
 ];
@@ -161,7 +162,7 @@ export function AppShell() {
             <span>{APP_NAME}</span>
           </NavLink>
           <nav className={styles.nav} aria-label={t('shell.nav')}>
-            {NAV.filter((item) => career || item.to !== '/career').map((item) => (
+            {NAV.filter((item) => (career || item.to !== '/career') && (career || support || item.to !== '/collection')).map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}

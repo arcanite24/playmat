@@ -77,11 +77,11 @@
   box-shadow: 0 0 0 3px var(--decision), 0 0 22px 4px var(--decision-glow);
 }
 
-/* commander tax: what the next cast costs on top of the card's own cost */
+/* commander tax: what the next cast costs on top of the card's own cost (top-left so the top-right holds the computed cost) */
 .tax {
   position: absolute;
   top: 6px;
-  right: 2px;
+  left: 2px;
   padding: 1px 8px;
   border-radius: 999px;
   background: rgb(var(--mat-rgb) / 0.9);

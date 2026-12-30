@@ -72,6 +72,7 @@ pub struct Settings {
     stop_on_blockers_zero: bool,
     pub pass_after_cast: bool,
     pub pass_after_activation: bool,
+    pub fast_resolve_stack: bool,
     pub confirm_empty_mana_pool: bool,
     /// `manaPoolAutomatic`: the pool pays by itself
     pub pool_automatic: bool,
@@ -111,12 +112,42 @@ impl Settings {
             stop_on_blockers_zero: b(skips, "stopOnDeclareBlockersWithZeroPermanents", false),
             pass_after_cast: b(Some(&u), "passPriorityCast", false),
             pass_after_activation: b(Some(&u), "passPriorityActivation", false),
+            fast_resolve_stack: b(Some(&u), "fastResolveStack", true),
             confirm_empty_mana_pool: b(Some(&u), "confirmEmptyManaPool", true),
             pool_automatic: b(Some(&u), "manaPoolAutomatic", true),
             pool_restricted: b(Some(&u), "manaPoolAutomaticRestricted", true),
             use_first_mana_ability: b(Some(&u), "useFirstManaAbility", false),
             auto_target_level: u.get("autoTargetLevel").and_then(Value::as_u64).unwrap_or(1).min(2) as u8,
         }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct StackEffectKey {
+    controller: Seat,
+    name: String,
+    ability_idx: Option<usize>,
+    from_delayed: bool,
+    delayed_rule: Option<String>,
+    targets: Vec<Vec<playmat_engine::state::Target>>,
+}
+
+#[derive(Clone, Debug)]
+struct SameEffectRun {
+    key: StackEffectKey,
+    seen_len: usize,
+    run_bottom: usize,
+}
+
+fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackItem) -> StackEffectKey {
+    let from_delayed = item.delayed.is_some() || item.from_delayed.is_some();
+    StackEffectKey {
+        controller: item.controller,
+        name: game.obj(item.card).def.name.clone(),
+        ability_idx: item.ability.map(|(i, _)| i),
+        from_delayed,
+        delayed_rule: from_delayed.then(|| playmat_engine::view::item_rule(game, item)),
+        targets: item.targets.clone(),
     }
 }
 
@@ -142,9 +173,48 @@ pub struct Passing {
     end_of_turn_pressed: u32,
     /// HOLD_PRIORITY: no pass after casting
     pub holding: bool,
+    /// armed after passing priority on a contiguous top-of-stack run of identical effects
+    same_effect_run: Option<SameEffectRun>,
 }
 
 impl Passing {
+    /// Arms automatic passing for the remaining contiguous identical copies on top of the stack.
+    pub fn arm_same_effect_run(&mut self, game: &Game, settings: &Settings) {
+        if !settings.fast_resolve_stack || self.holding || game.stack.len() < 2 {
+            return;
+        }
+        let Some(top) = game.stack.last() else { return };
+        let key = stack_effect_key(game, top);
+        let run_len = game.stack.iter().rev().take_while(|item| stack_effect_key(game, item) == key).count();
+        if run_len >= 2 {
+            let len = game.stack.len();
+            self.same_effect_run = Some(SameEffectRun { key, seen_len: len, run_bottom: len - run_len });
+        }
+    }
+
+    fn take_same_effect_pass(&mut self, game: &Game, settings: &Settings) -> bool {
+        if game.stack.is_empty() || !settings.fast_resolve_stack {
+            self.same_effect_run = None;
+            return false;
+        }
+        let Some(run) = self.same_effect_run.as_mut() else { return false };
+        let len = game.stack.len();
+        if len > run.seen_len || len <= run.run_bottom {
+            self.same_effect_run = None;
+            return false;
+        }
+        let matches_top = game.stack.last().is_some_and(|top| stack_effect_key(game, top) == run.key);
+        if !matches_top {
+            self.same_effect_run = None;
+            return false;
+        }
+        if len < run.seen_len {
+            run.seen_len = len;
+            return true;
+        }
+        false
+    }
+
     /// A `PASS_PRIORITY_*` action; true when it also passes the priority now (`skip()`)
     pub fn press(&mut self, action: &str, game: &Game) -> bool {
         self.skipped_at_least_once = false;
@@ -174,6 +244,7 @@ impl Passing {
             }
             "HOLD_PRIORITY" => {
                 self.holding = true;
+                self.same_effect_run = None;
                 return false;
             }
             "UNHOLD_PRIORITY" => {
@@ -208,8 +279,12 @@ impl Passing {
             self.until_stack_resolved = false;
             just_resolved_stack = true;
         }
+        let fast_pass = self.take_same_effect_pass(game, settings);
         // attacked: stop before blocks (`quickStop`), but don't block an explicit "resolve the stack" while items remain (#460)
-        if step == Step::DeclareAttackers && !active && !(self.until_stack_resolved && !game.stack.is_empty()) {
+        if step == Step::DeclareAttackers
+            && !active
+            && !((self.until_stack_resolved || fast_pass) && !game.stack.is_empty())
+        {
             let blockers = game
                 .battlefield
                 .iter()
@@ -262,7 +337,7 @@ impl Passing {
             if self.until_stack_resolved && new_objects && settings.stop_on_stack_new_objects {
                 self.until_stack_resolved = false;
             }
-            self.until_stack_resolved
+            self.until_stack_resolved || fast_pass
         }
     }
 }
@@ -421,5 +496,62 @@ mod tests {
         assert!(passing.passes(&own_turn, 0, &settings));
         assert!(!passing.passes(&duel_at(6, 0, Step::PrecombatMain), 0, &settings));
         assert!(!passing.all_turns);
+    }
+
+    #[test]
+    fn fast_resolve_stack_passes_contiguous_identical_run_and_stops_at_bottom() {
+        let (mut game, attacker) = setup_attackers_game();
+        let mut settings = Settings::parse(None);
+        assert!(settings.fast_resolve_stack, "fast_resolve_stack defaults to true");
+
+        // Bottom item is a spell, then 4 identical triggered abilities on top.
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(attacker, 0));
+        for _ in 0..4 {
+            Arc::make_mut(&mut game.stack).push(StackItem { ability: Some((0, 0)), ..StackItem::spell(attacker, 0) });
+        }
+
+        let mut passing = Passing::default();
+        passing.arm_same_effect_run(&game, &settings);
+
+        // First trigger resolves -> remaining 3 auto-pass one by one.
+        Arc::make_mut(&mut game.stack).pop();
+        assert!(passing.passes(&game, 1, &settings));
+        Arc::make_mut(&mut game.stack).pop();
+        assert!(passing.passes(&game, 1, &settings));
+        Arc::make_mut(&mut game.stack).pop();
+        assert!(passing.passes(&game, 1, &settings));
+
+        // After the 4th trigger resolves, only the different spell remains -> stops and disarms.
+        Arc::make_mut(&mut game.stack).pop();
+        assert!(!passing.passes(&game, 1, &settings));
+        assert!(passing.same_effect_run.is_none());
+
+        // Disabled setting or holding priority never arms.
+        Arc::make_mut(&mut game.stack).push(StackItem { ability: Some((0, 0)), ..StackItem::spell(attacker, 0) });
+        Arc::make_mut(&mut game.stack).push(StackItem { ability: Some((0, 0)), ..StackItem::spell(attacker, 0) });
+        settings.fast_resolve_stack = false;
+        passing.arm_same_effect_run(&game, &settings);
+        assert!(passing.same_effect_run.is_none());
+
+        settings.fast_resolve_stack = true;
+        passing.holding = true;
+        passing.arm_same_effect_run(&game, &settings);
+        assert!(passing.same_effect_run.is_none());
+    }
+
+    #[test]
+    fn fast_resolve_stack_disarms_when_new_item_added_on_top() {
+        let (mut game, attacker) = setup_attackers_game();
+        let settings = Settings::parse(None);
+        for _ in 0..3 {
+            Arc::make_mut(&mut game.stack).push(StackItem { ability: Some((0, 0)), ..StackItem::spell(attacker, 0) });
+        }
+
+        let mut passing = Passing::default();
+        passing.arm_same_effect_run(&game, &settings);
+        // Something new goes on top before resolving -> disarm and ask the player.
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(attacker, 0));
+        assert!(!passing.passes(&game, 1, &settings));
+        assert!(passing.same_effect_run.is_none());
     }
 }

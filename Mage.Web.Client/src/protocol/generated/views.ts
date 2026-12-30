@@ -315,9 +315,11 @@ export interface CardView extends SimpleCardView {
     leftSplitTypeLine?: string;
     loyalty?: string;
     mageObjectType?: MageObjectType;
+    costChange?: 'reduced' | 'increased' | 'changed';
     manaCostLeftStr?: string[];
     manaCostRightStr?: string[];
     manaValue?: number;
+    modifiedManaCostStr?: string[];
     name?: string;
     originalColorIdentity?: string;
     originalIsCopy?: boolean;
@@ -2960,6 +2962,7 @@ export interface UserData extends Serializable {
     avatarId?: number;
     confirmEmptyManaPool?: boolean;
     constructedRating?: number;
+    fastResolveStack?: boolean;
     flagName?: string;
     generalRating?: number;
     groupId?: number;

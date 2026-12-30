@@ -206,10 +206,30 @@ import { gzipSync } from 'node:zlib';
 // CapsuleShopScreen and PullSequence chunks). Measured entry 96.8 kB, initial 233.9 kB, app 1076.3 kB
 // app raised 2026-12-29 from 1080 kB for floating-pool auto-pay, Cabal Coffers rejection, and clarified Academy
 // shop lock copy (measured app 1080.0 kB).
+// app raised 2026-12-30 from 1084 kB for the lazy Cosmetic Collection catalogue (/collection), its filter/sort model,
+// EN/ES copy, and the dramatic Commander Cast overlay, battlefield slam, and audio fanfare (entry 97.8 kB and initial
+// 234.9 kB unchanged; measured app 1098.1 kB).
+// app raised 2026-12-30 from 1102 kB for combat feel and desync fixes (scattered weight-scaled damage numbers, total
+// combat badge, directional hit streaks and clash sparks, lingering departed combat/spell cards, step-by-step life
+// updates, and delayed lethal OUT; entry 97.9 kB and initial 234.9 kB unchanged; measured app 1103.6 kB).
+// app raised 2026-12-30 from 1106 kB for fast-resolve repeated stack effects (stackBatch.ts, Settings toggle + EN/ES
+// copy, accelerated burst VFX/bolts, auto-pass batching, and compact stack grouping; entry 97.9 kB and initial 235.0 kB
+// unchanged; measured app 1106.8 kB).
+// app raised 2026-12-30 from 1108 kB for the Arena-style ESC match pause menu (dialog layout, quick sound toggle,
+// EN/ES strings, and shortcuts entry; entry 97.9 kB and initial 235.0 kB unchanged; measured app 1108.6 kB).
+// app raised 2026-12-30 from 1110 kB for the lazy DeckInspectView workspace shared by Ranked opponent decks and
+// Campaign deck lists (Commander spotlight, visual grid / list toggle, mana curve, card preview, DFC flip, filter,
+// clipboard copy, and EN/ES copy; entry 98.0 kB and initial 235.0 kB ok; measured app 1114.8 kB).
+// app raised 2026-12-30 from 1116 kB for the signature & everyday board VFX overhaul (authored SVG silhouettes,
+// curved Bezier siphon/psychic tethers, directional flame comet, cataclysm sweep, and board feedback upgrades in the
+// lazy MatchStage chunk; entry 98.0 kB and initial 235.0 kB unchanged; measured app 1120.2 kB).
+// app raised 2026-12-30 from 1122 kB for grouped drag-and-drop card & trigger ordering (cardOrder.ts, useBatchOrder.ts,
+// CardOrderPicker with pointer/keyboard reordering, shortcut sorts, and batch submission in the lazy MatchStage chunk;
+// entry 98.0 kB and initial 235.0 kB unchanged; measured app 1125.6 kB).
 const BUDGET_KB = {
   entry: 98,
   initial: 236,
-  app: 1084,
+  app: 1127,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

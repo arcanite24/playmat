@@ -1,3 +1,5 @@
+import { isStackAbility } from '../../core/game/cards';
+import { commandersByPlayer } from '../../core/game/commander';
 import type { GameSessionState } from '../../core/game/gameSession';
 import { stackTriggers } from './triggerSignal';
 
@@ -6,7 +8,9 @@ export type Cue =
   | 'turn' | 'decide' | 'cast' | 'resolve' | 'land' | 'attack' | 'block' | 'damage' | 'lifeGain' | 'draw'
   | 'victory' | 'defeat' | 'timer'
   // a triggered ability went on the stack (triggerSignal.ts)
-  | 'trigger';
+  | 'trigger'
+  // a commander spell was cast onto the stack
+  | 'commanderCast';
 
 /** The cues that still play with "Only important cues": your turn, a decision, combat against you, the clock, the result. */
 export const IMPORTANT_CUES: ReadonlySet<Cue> = new Set<Cue>(['turn', 'decide', 'timer', 'victory', 'defeat']);
@@ -21,6 +25,8 @@ export interface CueSnapshot {
   stack: number;
   /** stack ids of the triggered abilities on the stack */
   triggers?: readonly string[];
+  /** stack ids of commander spells currently on the stack */
+  commanderStack?: readonly string[];
   hand: number;
   life: Map<string, number>;
   /** the view's events deal damage (a creature hit, not only a player losing life) */
@@ -38,12 +44,23 @@ export interface CueSnapshot {
 export function cueSnapshot(state: GameSessionState, myId: string | null): CueSnapshot {
   const view = state.view;
   const me = view?.players?.find((player) => player.playerId === myId);
+  const commanders = commandersByPlayer(view);
+  const commanderStack: string[] = [];
+  for (const [id, item] of Object.entries(view?.stack ?? {})) {
+    if (isStackAbility(item)) continue;
+    const ownerId = item.ownerId ?? item.controllerId ?? '';
+    const list = commanders.get(ownerId) ?? [];
+    if (list.some((cmd) => cmd.name === item.name || cmd.card.cardId === item.cardId || cmd.id === item.id)) {
+      commanderStack.push(id);
+    }
+  }
   return {
     turn: view?.turn ?? 0,
     active: view?.activePlayerId ?? null,
     deciding: state.mode === 'play' && state.interaction.mode !== 'waiting' && !state.awaitingServer,
     stack: Object.keys(view?.stack ?? {}).length,
     triggers: [...stackTriggers(view).keys()],
+    commanderStack,
     hand: Object.keys(view?.myHand ?? {}).length,
     life: new Map((view?.players ?? []).map((player) => [player.playerId ?? '', player.life ?? 0])),
     damaged: (view?.events ?? []).some((event) => event.kind === 'DAMAGE' && (event.amount ?? 0) > 0),
@@ -70,6 +87,8 @@ export function pickCue(before: CueSnapshot | null, now: CueSnapshot, myId: stri
   if (now.attackers > 0 && before.attackers === 0) return 'attack';
   if (now.blockers > before.blockers) return 'block';
   if (now.stack > before.stack) {
+    const newCommander = (now.commanderStack ?? []).some((id) => !(before.commanderStack ?? []).includes(id));
+    if (newCommander) return 'commanderCast';
     // a new triggered ability chimes instead of the spell cue
     const triggered = (now.triggers ?? []).some((id) => !(before.triggers ?? []).includes(id));
     return triggered ? 'trigger' : 'cast';

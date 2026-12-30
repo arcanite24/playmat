@@ -180,6 +180,87 @@ impl ManaCost {
         self.mana_value() == 0 && self.x == 0
     }
 
+    /// Whether two mana costs require the same payment (ignoring original printed text).
+    pub fn same_cost(&self, other: &ManaCost) -> bool {
+        self.generic == other.generic
+            && self.colored == other.colored
+            && self.colorless == other.colorless
+            && self.x == other.x
+            && self.phyrexian == other.phyrexian
+            && self.hybrid == other.hybrid
+            && self.hybrid_phyrexian == other.hybrid_phyrexian
+            && self.mono == other.mono
+            && self.colorless_hybrid == other.colorless_hybrid
+            && self.mono_half == other.mono_half
+            && self.snow == other.snow
+            && self.unpayable == other.unpayable
+    }
+
+    /// Formats this mana cost as canonical `{SYMBOL}` tokens for client rendering.
+    pub fn to_symbols(&self) -> Vec<String> {
+        if self.unpayable {
+            return Vec::new();
+        }
+        const LETTERS: [&str; 5] = ["W", "U", "B", "R", "G"];
+        let mut out = Vec::new();
+        for _ in 0..self.x {
+            out.push("{X}".to_string());
+        }
+        if self.generic > 0 {
+            out.push(format!("{{{}}}", self.generic));
+        }
+        for _ in 0..self.colorless {
+            out.push("{C}".to_string());
+        }
+        for _ in 0..self.snow {
+            out.push("{S}".to_string());
+        }
+        for &c in &self.mono {
+            if let Some(letter) = LETTERS.get(c) {
+                out.push(format!("{{2/{letter}}}"));
+            }
+        }
+        for &c in &self.mono_half {
+            if let Some(letter) = LETTERS.get(c) {
+                out.push(format!("{{1/{letter}}}"));
+            }
+        }
+        for &c in &self.colorless_hybrid {
+            if let Some(letter) = LETTERS.get(c) {
+                out.push(format!("{{C/{letter}}}"));
+            }
+        }
+        let mut remaining_hp = self.hybrid_phyrexian.clone();
+        let mut hybrid_regular = Vec::new();
+        let mut hybrid_phyrex = Vec::new();
+        for &(a, b) in &self.hybrid {
+            if let (Some(la), Some(lb)) = (LETTERS.get(a), LETTERS.get(b)) {
+                if let Some(pos) = remaining_hp.iter().position(|pair| *pair == (a, b)) {
+                    remaining_hp.swap_remove(pos);
+                    hybrid_phyrex.push(format!("{{{la}/{lb}/P}}"));
+                } else {
+                    hybrid_regular.push(format!("{{{la}/{lb}}}"));
+                }
+            }
+        }
+        out.extend(hybrid_regular);
+        out.extend(hybrid_phyrex);
+        for i in 0..5 {
+            let letter = LETTERS[i];
+            let regular = self.colored[i].saturating_sub(self.phyrexian[i]);
+            for _ in 0..regular {
+                out.push(format!("{{{letter}}}"));
+            }
+            for _ in 0..self.phyrexian[i] {
+                out.push(format!("{{{letter}/P}}"));
+            }
+        }
+        if out.is_empty() {
+            out.push("{0}".to_string());
+        }
+        out
+    }
+
     /// this cost and another, as one (an additional cost added to a spell's)
     pub fn plus(&self, other: &ManaCost) -> ManaCost {
         let mut c = self.clone();

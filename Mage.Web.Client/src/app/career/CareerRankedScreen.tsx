@@ -13,6 +13,7 @@ import { Dialog } from '../ui/Dialog';
 import { deckPictures, warmCards } from '../ui/imageCache';
 import { useCareerState } from './careerData';
 import { CareerAvatar } from './CareerScreen';
+import { DeckInspectView } from './DeckInspectView';
 import { Pips } from './Portraits';
 import { climb, formatKey, movement, pickFormat, pipRow, rankAt, rankKey, record, titleWords, type PipState } from './rankedModel';
 import {
@@ -115,65 +116,67 @@ export function CareerRankedScreen() {
     : isLimited || isBrawl
       ? []
       : ['open', 'bo3'];
-  const kickerKey: MessageKey = isLimited
-    ? 'career.ranked.kickerLimited'
-    : queue === 'bo3'
-      ? 'career.ranked.kickerBo3'
-      : queue === 'pod'
-        ? 'career.ranked.kickerPod'
-        : 'career.ranked.kicker';
+  const refreshing = state.isPlaceholderData;
+  const fixedQueueLabel = isLimited
+    ? t('career.ranked.queue.limited')
+    : t('career.ranked.queue.bo1');
   return (
     <div className={modes.page}>
       <div className={`${modes.scroll} ${modes.capped}`}>
-        <header className={modes.modeHead}>
-          <div>
-            <p className={modes.kicker}><Trophy size={16} aria-hidden="true" /> {t(kickerKey)}</p>
-            <h1 className={modes.modeTitle}>{t('career.ranked.title')}</h1>
-            <p className={modes.lead}>
-              {t('career.ranked.lead')}{' '}
-              <button type="button" className={styles.howLink} onClick={() => setIntro(true)} data-nav>{t('career.ranked.howItWorks')}</button>
-            </p>
+        <header className={styles.header}>
+          <div className={styles.headerTop}>
+            <div className={styles.headerTitles}>
+              <h1 className={modes.modeTitle}>{t('career.ranked.title')}</h1>
+              <p className={modes.lead}>{t('career.ranked.lead')}</p>
+            </div>
+            <button type="button" className={styles.howLink} onClick={() => setIntro(true)} data-nav>
+              {t('career.ranked.howItWorks')}
+            </button>
           </div>
-          <div className={styles.switches}>
-            {queueTabs.length > 1 && (
-              <div className={styles.formats} role="tablist" aria-label={t('career.ranked.queues')}>
-                {queueTabs.map((item) => (
-                  <button
-                    key={item}
-                    type="button"
-                    role="tab"
-                    aria-selected={item === queue}
-                    className={[styles.format, item === queue ? styles.formatOn : ''].join(' ')}
-                    onClick={() => go({ queue: item })}
-                    data-nav
-                  >
-                    {t(
-                      item === 'bo3'
-                        ? 'career.ranked.queue.bo3'
-                        : item === 'pod'
-                          ? 'career.ranked.queue.pod'
-                          : isCommander
-                            ? 'career.ranked.queue.duel'
-                            : 'career.ranked.queue.bo1',
-                    )}
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className={styles.formats} role="tablist" aria-label={t('career.ranked.formats')}>
+          <div className={styles.controlsBar}>
+            <div className={`${styles.formats} ${styles.formatTabs}`} role="tablist" aria-label={t('career.ranked.formats')}>
               {formats.map((item) => (
                 <button
                   key={item}
                   type="button"
                   role="tab"
                   aria-selected={item === format}
-                  className={[styles.format, item === format ? styles.formatOn : ''].join(' ')}
+                  className={styles.format}
                   onClick={() => go({ format: item })}
                   data-nav
                 >
                   {t(formatKey(item))}
                 </button>
               ))}
+            </div>
+            <div className={styles.queueSlot}>
+              {queueTabs.length > 1 ? (
+                <div className={`${styles.formats} ${styles.queueTabs}`} role="tablist" aria-label={t('career.ranked.queues')}>
+                  {queueTabs.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      role="tab"
+                      aria-selected={item === queue}
+                      className={styles.format}
+                      onClick={() => go({ queue: item })}
+                      data-nav
+                    >
+                      {t(
+                        item === 'bo3'
+                          ? 'career.ranked.queue.bo3'
+                          : item === 'pod'
+                            ? 'career.ranked.queue.pod'
+                            : isCommander
+                              ? 'career.ranked.queue.duel'
+                              : 'career.ranked.queue.bo1',
+                      )}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className={styles.queueFixed}>{fixedQueueLabel}</span>
+              )}
             </div>
           </div>
         </header>
@@ -185,10 +188,10 @@ export function CareerRankedScreen() {
             onNextMatch={() => setVersus(true)}
           />
         )}
-        {state.isPending && <p className={modes.note}>{t('career.loading')}</p>}
-        {state.isError && <p className={modes.error} role="alert">{t('career.failed')}</p>}
+        {!state.data && state.isPending && <p className={modes.note}>{t('career.loading')}</p>}
+        {!state.data && state.isError && <p className={modes.error} role="alert">{t('career.failed')}</p>}
         {state.data && (
-          <div className={modes.split}>
+          <div className={modes.split} data-refreshing={refreshing ? '' : undefined}>
             <div className={styles.main}>
               <Standing state={state.data} />
               <Analytics state={state.data} />
@@ -215,7 +218,7 @@ export function CareerRankedScreen() {
                     <Button variant="decision" size="lg" icon={<Swords size={18} />}>{t('career.ranked.limitedStart')}</Button>
                   </Link>
                 </div>
-                <ul className={modes.lines} aria-label={t('career.ranked.rules')}>
+                <ul className={styles.rulesFoot} aria-label={t('career.ranked.rules')}>
                   <li>{t('career.ranked.limitedRule1')}</li>
                   <li>{t('career.ranked.limitedRule2')}</li>
                   <li>{t('career.ranked.limitedRule3')}</li>
@@ -223,10 +226,10 @@ export function CareerRankedScreen() {
               </aside>
             ) : (
               <Queue
-                key={`${format}-${queue}`}
                 format={format}
                 queue={queue}
                 state={state.data}
+                refreshing={refreshing}
                 versus={versus}
                 setVersus={setVersus}
               />
@@ -338,10 +341,11 @@ export function OpponentCard({ opponent }: { opponent: LadderOpponent }) {
   );
 }
 
-function Queue({ format, queue, state, versus, setVersus }: {
+function Queue({ format, queue, state, refreshing, versus, setVersus }: {
   format: string;
   queue: 'open' | 'bo3' | 'pod';
   state: LadderState;
+  refreshing: boolean;
   versus: boolean;
   setVersus: (open: boolean) => void;
 }) {
@@ -353,7 +357,8 @@ function Queue({ format, queue, state, versus, setVersus }: {
   const loadList = useDecks((decks) => decks.loadList);
   const busy = usePlay((play) => play.phase !== 'idle');
   const deckKey = `playmat.rankedDeck.${format}`;
-  const [deckId, setDeckId] = useState<string | null>(() => read(deckKey));
+  const [pickedDeck, setPickedDeck] = useState<{ format: string; id: string | null }>(() => ({ format, id: read(deckKey) }));
+  const deckId = pickedDeck.format === format ? pickedDeck.id : read(deckKey);
 
   useEffect(() => {
     if (!loaded) void refresh();
@@ -388,7 +393,7 @@ function Queue({ format, queue, state, versus, setVersus }: {
   }, [selectedDeckId, loadList]);
 
   function choose(id: string) {
-    setDeckId(id);
+    setPickedDeck({ format, id });
     write(deckKey, id);
   }
 
@@ -424,7 +429,7 @@ function Queue({ format, queue, state, versus, setVersus }: {
         />
       ) : (
         <div className={modes.actions}>
-          <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!deck || !them || busy} onClick={() => setVersus(true)} data-nav>
+          <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!deck || !them || busy || refreshing} onClick={() => setVersus(true)} data-nav>
             {t('career.ranked.play')}
           </Button>
         </div>
@@ -451,7 +456,7 @@ function Queue({ format, queue, state, versus, setVersus }: {
         </div>
       )}
 
-      <ul className={modes.lines} aria-label={t('career.ranked.rules')}>
+      <ul className={styles.rulesFoot} aria-label={t('career.ranked.rules')}>
         <li>{t(queue === 'bo3' ? 'career.ranked.ruleBo3' : queue === 'pod' ? 'career.ranked.rulePod' : 'career.ranked.ruleBo1')}</li>
         {bracketProtected && <li>{t('career.ranked.ruleBracketProtected')}</li>}
         <li>{t('career.ranked.ruleNoAssists')}</li>
@@ -464,6 +469,8 @@ function Queue({ format, queue, state, versus, setVersus }: {
             name: isPod ? t('career.ranked.podTableTitle', { lead: them.name ?? '' }) : (them.name ?? ''),
             avatar: them.avatar,
             tagline: them.title ? titleWords(them.title) : undefined,
+            deckHidden: !!them.deckHidden,
+            record: them.vsWon || them.vsLost ? { won: them.vsWon ?? 0, lost: them.vsLost ?? 0 } : undefined,
           }}
           deck={{ name: deck.name, art: deck.cover, colors: deck.colors.join('') }}
           stakes={stakes}
@@ -720,9 +727,10 @@ export function Recent({ state, onInspect, onContinue }: {
               </b>
               <span className={styles.recentOpp}>
                 <span>{game.opponent?.name ?? ''}</span>
+                {game.botArchetype && <span className={styles.archTag}>{t(archetypeKey(game.botArchetype))}</span>}
                 {game.turns ? <small className={modes.small}>{t('career.ranked.turns', { count: game.turns })}</small> : null}
               </span>
-              <small className={modes.small}>{game.deck}</small>
+              <small className={`${modes.small} ${styles.recentDeck}`}>{game.deck}</small>
               {isPlaying && onContinue && activeGameId ? (
                 <button type="button" className={styles.inspectBtn} onClick={onContinue}>
                   {t('career.ranked.continueShort')}
@@ -743,48 +751,37 @@ export function Recent({ state, onInspect, onContinue }: {
 function OpponentDeckDialog({ gameId, onClose }: { gameId: string | null; onClose(): void }) {
   const t = useT();
   const deck = useRankedGameDeck(gameId);
+  const main = useMemo(
+    () => (deck.data?.main ?? []).map((c) => ({ cardName: c.name ?? '', setCode: '', cardNumber: '', amount: c.amount ?? 1 })),
+    [deck.data?.main],
+  );
+  const sideboard = useMemo(
+    () => (deck.data?.sideboard ?? []).map((c) => ({ cardName: c.name ?? '', setCode: '', cardNumber: '', amount: c.amount ?? 1 })),
+    [deck.data?.sideboard],
+  );
   if (!gameId) return null;
-  const mainCount = (deck.data?.main ?? []).reduce((sum, c) => sum + (c.amount ?? 0), 0);
-  const sbCount = (deck.data?.sideboard ?? []).reduce((sum, c) => sum + (c.amount ?? 0), 0);
+  const title = deck.data
+    ? (deck.data.deckName || deck.data.opponentName || t('career.ranked.inspectDeck'))
+    : t('career.ranked.inspectDeck');
   return (
     <Dialog
       open
       onOpenChange={(open) => !open && onClose()}
-      title={deck.data
-        ? t('career.ranked.deckModalTitle', { opponent: deck.data.opponentName ?? '', deck: deck.data.deckName ?? '' })
-        : t('career.ranked.inspectDeck')}
-      width="md"
+      title={title}
+      width="xl"
     >
       {deck.isPending && <p className={modes.note}>{t('career.loading')}</p>}
       {deck.isError && <p className={modes.error}>{t('career.failed')}</p>}
       {deck.data && (
-        <>
-          <p className={modes.small}>
-            {deck.data.archetype && <span className={styles.badge}>{t(archetypeKey(deck.data.archetype))}</span>}{' '}
-            {deck.data.colors && <Pips colors={deck.data.colors} size="sm" />}{' '}
-            {deck.data.tagline}
-          </p>
-          <div className={styles.deckColumns}>
-            <div>
-              <h3 className={modes.subhead}>{t('career.ranked.mainboard', { count: mainCount })}</h3>
-              <ul className={styles.cardLines}>
-                {(deck.data.main ?? []).map((c) => (
-                  <li key={c.name}><span className={styles.cardQty}>{c.amount}</span><span>{c.name}</span></li>
-                ))}
-              </ul>
-            </div>
-            {sbCount > 0 && (
-              <div>
-                <h3 className={modes.subhead}>{t('career.ranked.sideboard', { count: sbCount })}</h3>
-                <ul className={styles.cardLines}>
-                  {(deck.data.sideboard ?? []).map((c) => (
-                    <li key={c.name}><span className={styles.cardQty}>{c.amount}</span><span>{c.name}</span></li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </>
+        <DeckInspectView
+          deckName={deck.data.deckName ?? title}
+          opponentName={deck.data.opponentName}
+          archetype={deck.data.archetype ? t(archetypeKey(deck.data.archetype)) : undefined}
+          colors={deck.data.colors}
+          tagline={deck.data.tagline}
+          main={main}
+          sideboard={sideboard}
+        />
       )}
     </Dialog>
   );

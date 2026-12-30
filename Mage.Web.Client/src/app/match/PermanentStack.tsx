@@ -3,6 +3,7 @@ import {
   ShieldHalf, Skull, Sword, Swords, Users, Zap, type LucideIcon,
 } from 'lucide-react';
 import { memo, useEffect, useMemo, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { computedStats, type ComputedStats } from '../../core/game/cardStats';
 import { roomDoors } from '../../core/game/rooms';
 import { keywordEffects, keywordMarks, type KeywordEffect, type MarkedKeyword } from '../../core/game/keywords';
 import type { PermanentView } from '../../protocol/generated/views';
@@ -306,8 +307,8 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
     if (attacker) onBlockDrop?.(id, attacker);
   }
 
-  const damage = permanent.damage ?? 0;
   const isCreature = (permanent.cardTypes ?? []).includes('CREATURE');
+  const stats = isCreature ? computedStats(permanent) : null;
   const loyalty = permanent.loyalty || permanent.defense;
   const doors = roomDoors(permanent);
   // summoning sick: it can't attack or tap yet, so it dozes (the server's flag ignores haste; a hasty creature is awake)
@@ -458,10 +459,22 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
         </ul>
       )}
 
-      {isCreature && permanent.power !== undefined && (
-        <span className={[styles.pt, ptTone(permanent)].join(' ')}>
-          {permanent.power}/{permanent.toughness}
-          {damage > 0 && <span className={styles.damage}>−{damage}</span>}
+      {isCreature && stats && (
+        <span
+          className={[
+            styles.pt,
+            stats.damaged || stats.powerTone === 'down' || stats.toughnessTone === 'down'
+              ? styles.ptDown
+              : stats.powerTone === 'up' || stats.toughnessTone === 'up'
+                ? styles.ptUp
+                : '',
+          ].join(' ')}
+          title={ptTitle(stats)}
+          data-pt-plaque=""
+        >
+          <span className={styles[`stat_${stats.powerTone}`]}>{stats.power}</span>
+          <span className={styles.statSep}>/</span>
+          <span className={styles[`stat_${stats.toughnessTone}`]}>{stats.effectiveToughness}</span>
         </span>
       )}
       {!isCreature && loyalty && <span className={[styles.pt, styles.loyalty].join(' ')}>{loyalty}</span>}
@@ -471,21 +484,25 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
   );
 }
 
-function ptTone(permanent: PermanentView): string {
-  const base = permanent.original;
-  const power = Number(permanent.power);
-  const toughness = Number(permanent.toughness);
-  const basePower = Number(base?.power ?? permanent.power);
-  const baseToughness = Number(base?.toughness ?? permanent.toughness);
-  if (Number.isNaN(power) || Number.isNaN(basePower)) return '';
-  if (power > basePower || toughness > baseToughness) return styles.up;
-  if (power < basePower || toughness < baseToughness) return styles.down;
-  return '';
+function ptTitle(stats: ComputedStats): string | undefined {
+  if (!stats.modified) return undefined;
+  const parts: string[] = [];
+  if (stats.printedPower !== undefined && stats.printedToughness !== undefined) {
+    parts.push(`Printed ${stats.printedPower}/${stats.printedToughness}`);
+  }
+  if (stats.damage > 0) parts.push(`${stats.damage} damage`);
+  return parts.length > 0 ? parts.join(', ') : undefined;
 }
 
 function describe(permanent: PermanentView, state: { tapped: boolean; asleep: boolean; isAttacking: boolean; isBlocking: boolean; isSelected: boolean; keywords: string[] }): string {
   const parts = [permanent.name ?? 'Permanent'];
-  if (permanent.power !== undefined && (permanent.cardTypes ?? []).includes('CREATURE')) parts.push(`${permanent.power}/${permanent.toughness}`);
+  if ((permanent.cardTypes ?? []).includes('CREATURE')) {
+    const stats = computedStats(permanent);
+    if (stats) {
+      const note = ptTitle(stats);
+      parts.push(note ? `${stats.power}/${stats.effectiveToughness} (${note.toLowerCase()})` : `${stats.power}/${stats.effectiveToughness}`);
+    }
+  }
   parts.push(...state.keywords);
   for (const door of roomDoors(permanent) ?? []) parts.push(`${door.name} ${door.unlocked ? 'unlocked' : 'locked'}`);
   if (state.tapped) parts.push('tapped');

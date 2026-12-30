@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GameView } from '../../protocol/generated/views';
-import { changeIn, createTablePlayback, isAiActionBeat, noteBeats, tablePlayback } from './beats';
+import { changeIn, createTablePlayback, isAiActionBeat, lifeStepsIn, noteBeats, tablePlayback } from './beats';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
@@ -71,6 +71,30 @@ describe('changeIn', () => {
     expect(changeIn('alice')).toBe(0);
     expect(changeIn(null)).toBe(0);
   });
+
+  it('tracks remaining lifeStepsIn and clears expired entries', () => {
+    noteBeats(
+      { turn: 7 },
+      {
+        impact: 200,
+        land: 0,
+        settle: 600,
+        lifeSteps: new Map([['bob', [{ at: 200, delta: -2 }, { at: 420, delta: -5 }]]]),
+      },
+    );
+    expect(lifeStepsIn('bob')).toEqual([
+      { at: 200, delta: -2 },
+      { at: 420, delta: -5 },
+    ]);
+    vi.advanceTimersByTime(250);
+    expect(lifeStepsIn('bob')).toEqual([
+      { at: 0, delta: -2 },
+      { at: 170, delta: -5 },
+    ]);
+    vi.advanceTimersByTime(200);
+    noteBeats({ turn: 8 }, { impact: 0, land: 0, settle: 0 });
+    expect(lifeStepsIn('bob')).toEqual([]);
+  });
 });
 
 describe('AI action pacing', () => {
@@ -131,5 +155,45 @@ describe('AI action pacing', () => {
     expect(ready).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(ready).toHaveBeenCalledTimes(1);
+  });
+
+  it('caps AI delay for repeated identical stack resolutions when fastResolveStack is on', () => {
+    const stage = createTablePlayback({ aiDelayMs: 2000, fastResolveStack: true });
+    const trig = (id: string) => ({
+      id,
+      name: 'Ability',
+      mageObjectType: 'ABILITY_STACK_FROM_CARD' as const,
+      isAbility: true,
+      controllerId: 'ai1',
+      rules: ['Deal 2 damage to each opponent.'],
+      sourceCard: { name: 'Purphoros, God of the Forge' },
+    });
+    const before: GameView = { turn: 5, players, stack: { t1: trig('t1'), t2: trig('t2'), t3: trig('t3') } };
+    const afterOne: GameView = { turn: 5, players, stack: { t2: trig('t2'), t3: trig('t3') } };
+    const empty: GameView = { turn: 5, players, stack: {} };
+
+    noteBeats(before, { impact: 0, land: 0, settle: 0 });
+    stage.present(before, vi.fn());
+
+    // Repeated AI trigger resolves quickly (capped to 120ms)
+    noteBeats(afterOne, { impact: 0, land: 0, settle: 0 });
+    const burstReady = vi.fn();
+    stage.present(afterOne, burstReady);
+    vi.advanceTimersByTime(119);
+    expect(burstReady).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(burstReady).toHaveBeenCalledTimes(1);
+
+    // Distinct single AI resolution (no matching item left on stack) keeps the full 2000ms delay
+    const singleBefore: GameView = { turn: 5, players, stack: { s1: { id: 's1', name: 'Murder', controllerId: 'ai1' } } };
+    noteBeats(singleBefore, { impact: 0, land: 0, settle: 0 });
+    stage.present(singleBefore, vi.fn());
+    noteBeats(empty, { impact: 0, land: 0, settle: 0 });
+    const singleReady = vi.fn();
+    stage.present(empty, singleReady);
+    vi.advanceTimersByTime(1999);
+    expect(singleReady).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(singleReady).toHaveBeenCalledTimes(1);
   });
 });

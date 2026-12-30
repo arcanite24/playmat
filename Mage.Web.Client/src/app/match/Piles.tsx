@@ -1,11 +1,13 @@
 import { BookOpen, Castle, Crown, Skull, Sparkles, Ban } from 'lucide-react';
-import { useRef, type ReactNode } from 'react';
+import { useMemo, useRef, type ReactNode } from 'react';
+import { effectiveManaCost } from '../../core/game/cardStats';
 import type { CommanderStatus } from '../../core/game/commander';
 import { playerDungeon, type Dungeon } from '../../core/game/dungeon';
 import type { CardView, PlayerView } from '../../protocol/generated/views';
 import { useT } from '../i18n';
 import './matchMessages';
 import { CardFace } from '../ui/CardFace';
+import { CardOverlayBadges } from './CardOverlayBadges';
 import { cardKey } from './boardModel';
 import { shuffledLibrary } from '../../core/game/libraryList';
 import { useFlip, useFlipOrigin } from './flip';
@@ -138,6 +140,7 @@ function CommanderPile({ commander, sleeve, castable, onCast, owner, commandFram
 }) {
   const setZoom = useMatchUi((state) => state.setZoom);
   const openViewer = useMatchUi((state) => state.openViewer);
+  const modCost = useMemo(() => effectiveManaCost(commander.card, commander.tax), [commander.card, commander.tax]);
   const label = `${owner} commander, ${commander.name}${commander.tax > 0 ? `, costs ${commander.tax} more` : ''}${castable ? '. Cast it' : ''}`;
   return (
     <button
@@ -151,7 +154,7 @@ function CommanderPile({ commander, sleeve, castable, onCast, owner, commandFram
       onPointerLeave={() => setZoom(null)}
     >
       <div className={styles.stack}>
-        <CardFace card={commander.card} sleeve={sleeve} size="small" />
+        <CardFace card={commander.card} sleeve={sleeve} size="small" overlay={modCost ? <CardOverlayBadges cost={modCost} /> : undefined} />
       </div>
       {commander.tax > 0 && <span className={styles.tax} title={`Cast ${commander.casts} ${commander.casts === 1 ? 'time' : 'times'} from the command zone`}>+{commander.tax}</span>}
       <span className={styles.label}><Crown size={16} aria-hidden="true" /> Commander</span>

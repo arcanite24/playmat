@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
 import { ChevronLeft, ChevronRight, Eye } from 'lucide-react';
+import { effectiveManaCost } from '../../core/game/cardStats';
 import type { PlayableZone } from '../../core/game/offZonePlayables';
 import type { CardView } from '../../protocol/generated/views';
 import { useT } from '../i18n';
 import './matchMessages';
 import { CardFace } from '../ui/CardFace';
+import { CardOverlayBadges } from './CardOverlayBadges';
 import { useResolvedCardStyle } from '../ui/cardStyles';
 import { useCardStyleFxMode } from '../ui/cardTreatments/TableLightContext';
 import { zoneKeys } from './boardModel';
@@ -309,6 +311,7 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
   const fxMode = useCardStyleFxMode();
   const resolvedStyle = useResolvedCardStyle(faceDown ? undefined : card);
   const canTiltInHand = !faceDown && fxMode !== 'still' && Boolean(resolvedStyle && (resolvedStyle.finish !== 'matte' || resolvedStyle.layers.fg));
+  const modCost = useMemo(() => (faceDown ? null : effectiveManaCost(card)), [card, faceDown]);
   const setZoom = useMatchUi((state) => state.setZoom);
   const setDragging = useMatchUi((state) => state.setDragging);
   const [drag, setDrag] = useState<{ dx: number; dy: number; moved: boolean } | null>(null);
@@ -444,11 +447,11 @@ function HandCard({ card, choosing, index, hints, left, rotate, drop, lifted, cl
       {canTiltInHand ? (
         <div ref={handTiltRef} className={styles.handTilt}>
           <div className={styles.handTiltInner}>
-            <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
+            <CardFace card={card} sleeve={sleeve} hidden={faceDown} overlay={modCost ? <CardOverlayBadges cost={modCost} /> : undefined} />
           </div>
         </div>
       ) : (
-        <CardFace card={card} sleeve={sleeve} hidden={faceDown} />
+        <CardFace card={card} sleeve={sleeve} hidden={faceDown} overlay={modCost ? <CardOverlayBadges cost={modCost} /> : undefined} />
       )}
       {!faceDown && clickable && index < 10 && <kbd className={[styles.keyHint, hints ? styles.keyHintShown : ''].join(' ')} aria-hidden="true">{(index + 1) % 10}</kbd>}
       {fromZone && <span className={styles.fromZone} aria-hidden="true">{ZONE_TAG[fromZone]}</span>}

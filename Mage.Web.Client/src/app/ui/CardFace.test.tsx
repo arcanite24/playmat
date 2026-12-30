@@ -2,6 +2,7 @@ import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { CardFace as Face, CardImageRef, ImageSize } from '../../core/images/imageLinks';
 import { CardFace } from './CardFace';
+import { CardOverlayBadges } from '../match/CardOverlayBadges';
 import { markDecoded } from './imageCache';
 
 const urlFor = (card: CardImageRef, _face: Face, size: ImageSize) => `https://cards.scryfall.io/${size}/front/a/b/${(card.name ?? 'card').toLowerCase()}.jpg?1`;
@@ -103,5 +104,28 @@ describe('zero-flash card picture fallbacks and priorities', () => {
     const img = container.querySelector('img');
     expect(img?.getAttribute('loading')).toBe('eager');
     expect(img?.getAttribute('fetchpriority')).toBe('high');
+  });
+
+  it('renders modified mana cost and stat overlay badges via overlay slot', () => {
+    const bolt = { name: 'Bolt', expansionSetCode: 'M10', cardNumber: '146', manaCostLeftStr: ['{3}', '{R}'] };
+    const { container } = render(
+      <CardFace
+        card={bolt}
+        overlay={(
+          <CardOverlayBadges
+            cost={{ symbols: ['{2}', '{R}'], baseSymbols: ['{3}', '{R}'], change: 'reduced' }}
+            stats={{ power: '5', toughness: '4', powerTone: 'up', toughnessTone: 'down', damaged: true }}
+          />
+        )}
+      />,
+    );
+    const badge = container.querySelector('[data-modified-cost="reduced"]');
+    expect(badge).not.toBeNull();
+    expect(badge?.getAttribute('data-cost')).toBe('reduced');
+    expect(badge?.querySelector('.ms-2')).not.toBeNull();
+    expect(badge?.querySelector('.ms-r')).not.toBeNull();
+
+    const statBadge = container.querySelector('[data-tone="down"]');
+    expect(statBadge?.textContent).toBe('5/4');
   });
 });

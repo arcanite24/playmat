@@ -41,6 +41,26 @@ onCatalog((items) => {
 
 export const DEFAULT_CLOTH = MAT_CLOTHS[0];
 
+export type PlaymatFit = 'emblem' | 'scene';
+
+/** The 20 square circular screen-print medallions (`640x640` RGBA) that must stay centered and uncropped. */
+const EMBLEM_PLAYMATS = new Set([
+  'amber', 'ash', 'aurora', 'dusk', 'ember', 'frost', 'grove', 'indigo', 'ink', 'jade',
+  'midnight', 'moss', 'pine', 'rose', 'rust', 'sand', 'slate', 'storm', 'tide', 'wine',
+]);
+
+/**
+ * Picks `'emblem'` (centered, uncropped `object-fit: contain`) for square circular screen-print medallions
+ * and `'scene'` (full-bleed `object-fit: cover`) for 16:9 painted playmats. Uses natural dimensions when
+ * available so any newly added playmat classifies automatically.
+ */
+export function playmatFit(id: string | null | undefined, naturalWidth?: number, naturalHeight?: number): PlaymatFit {
+  if (naturalWidth && naturalHeight && naturalWidth > 0 && naturalHeight > 0) {
+    return naturalWidth <= naturalHeight * 1.15 ? 'emblem' : 'scene';
+  }
+  return id && EMBLEM_PLAYMATS.has(id) ? 'emblem' : 'scene';
+}
+
 export function clothOf(id: string | null | undefined): MatCloth {
   return MAT_CLOTHS.find((cloth) => cloth.id === id) ?? DEFAULT_CLOTH;
 }

@@ -23,6 +23,8 @@ export interface PlaySettings {
   confirmEmptyManaPool: boolean;
   /** order simultaneous triggers automatically when it doesn't matter */
   autoOrderTriggers: boolean;
+  /** resolve repeated copies of the same spell or ability on the stack faster (sent to the server) */
+  fastResolveStack: boolean;
   /** tap the creatures that crew a Vehicle when only one group of them makes sense (local only) */
   autoCrew: boolean;
   /** auto-pay also covers hybrid, two-or-color, snow and Phyrexian symbols (Phyrexian with mana only; local only) */
@@ -149,13 +151,13 @@ const SETTINGS_KEY = 'playmat.settings';
 
 /** Arena-like: the game moves on by itself whenever the player has no real decision. */
 export const STREAMLINED: Partial<PlaySettings> = {
-  autoPass: true, autoSkipCombat: true, abilitiesOnTheirTurn: false, passAfterCasting: true, autoPayMana: true, autoTargetLevel: 1, autoOrderTriggers: true,
+  autoPass: true, autoSkipCombat: true, abilitiesOnTheirTurn: false, passAfterCasting: true, autoPayMana: true, autoTargetLevel: 1, autoOrderTriggers: true, fastResolveStack: true,
   autoCrew: true, autoPayHybrid: true, autoPayAnyColor: true, autoPayX: true, xDefaultsToMax: true, skipSingleChoice: true, pickIdentical: true, smartPreselect: true, attackPlayerByDefault: true, autoTargetPlayer: true, autoAssignDamage: true,
 };
 
 /** Classic XMage: every stop and every choice is the player's. */
 export const FULL_CONTROL: Partial<PlaySettings> = {
-  autoPass: false, autoSkipCombat: false, abilitiesOnTheirTurn: true, passAfterCasting: false, autoPayMana: false, autoPayRestricted: true, autoTargetLevel: 0, autoOrderTriggers: false,
+  autoPass: false, autoSkipCombat: false, abilitiesOnTheirTurn: true, passAfterCasting: false, autoPayMana: false, autoPayRestricted: true, autoTargetLevel: 0, autoOrderTriggers: false, fastResolveStack: false,
   autoCrew: false, autoPayHybrid: false, autoPayAnyColor: false, autoPayPainful: false, autoPayX: false, xDefaultsToMax: false, skipSingleChoice: false, pickIdentical: false, smartPreselect: false, attackPlayerByDefault: false, autoTargetPlayer: false, autoAssignDamage: false, autoAssignTrample: false,
 };
 
@@ -165,6 +167,7 @@ export const DEFAULT_SETTINGS: PlaySettings = {
   autoPayRestricted: true,
   confirmEmptyManaPool: true,
   autoOrderTriggers: true,
+  fastResolveStack: true,
   autoCrew: true,
   autoPayHybrid: true,
   autoPayAnyColor: true,
@@ -261,6 +264,7 @@ export function toUserData(settings: PlaySettings, fullControl = false): UserDat
     passPriorityCast: settings.passAfterCasting && !fullControl,
     passPriorityActivation: settings.passAfterCasting && !fullControl,
     autoOrderTrigger: settings.autoOrderTriggers,
+    fastResolveStack: settings.fastResolveStack && !fullControl,
     autoTargetLevel: settings.autoTargetLevel,
     useSameSettingsForReplacementEffects: true,
     useFirstManaAbility: false,

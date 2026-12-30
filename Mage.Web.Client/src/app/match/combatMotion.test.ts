@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flightOffset, gapBetween, shake, travel, undo } from './combatMotion';
+import { flightOffset, gapBetween, shake, swing, swingTiming, travel, undo } from './combatMotion';
 
 const box = (left: number, top: number, width: number, height: number) => ({ left, top, right: left + width, bottom: top + height });
 
@@ -104,5 +104,38 @@ describe('shake', () => {
     shake(stage, 8);
     expect(land.animate).toHaveBeenCalledOnce();
     expect(stage.animate).not.toHaveBeenCalled();
+  });
+});
+
+describe('swingTiming and explicit stage boxes', () => {
+  it('computes consistent contact and end timings scaled by hit weight', () => {
+    const light = swingTiming('light', true, 100);
+    const huge = swingTiming('huge', true, 100);
+    expect(light.contact).toBeGreaterThan(100);
+    expect(light.end).toBeGreaterThan(light.contact);
+    expect(huge.contact).toBeGreaterThan(light.contact);
+    expect(huge.end).toBeGreaterThan(light.end);
+  });
+
+  it('uses explicit fromBox/toBox coordinates for lunge distance', () => {
+    const attacker = document.createElement('div');
+    const animate = vi.fn();
+    Object.assign(attacker, { animate, getAnimations: () => [] });
+    const timing = swing(attacker, { x: 200, y: 500 }, { x: 200, y: 100 }, {
+      weight: 'heavy',
+      fancy: true,
+      delay: 70,
+      scale: 1,
+      target: null,
+      role: 'attack',
+      fromBox: box(150, 430, 100, 140),
+      toBox: box(150, 30, 100, 140),
+    });
+    expect(timing).toEqual(swingTiming('heavy', true, 70));
+    expect(animate).toHaveBeenCalledOnce();
+    const frames = animate.mock.calls[0][0] as Keyframe[];
+    // 260px gap between facing edges + 15px heavy press = 275px upward lunge
+    const contactFrame = frames[2];
+    expect(contactFrame.translate).toBe('0px -275px');
   });
 });

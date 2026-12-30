@@ -75,6 +75,8 @@ export default {
   'settings.emptyPool.detail': 'Ask before passing with mana left in your pool.',
   'settings.orderTriggers': 'Order triggers for me',
   'settings.orderTriggers.detail': "Orders simultaneous triggers when the order doesn't matter.",
+  'settings.fastResolveStack': 'Fast-resolve repeated stack effects',
+  'settings.fastResolveStack.detail': 'Resolves multiple copies of the same spell or ability on the stack faster with shorter animations and automatic priority passing for the rest of the batch.',
   'settings.autoCrew': 'Crew automatically',
   'settings.autoCrew.detail': 'Taps the creatures that crew a Vehicle when only one choice makes sense.',
   'settings.automation': "Automation",

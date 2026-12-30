@@ -1,16 +1,17 @@
 /*
  * Signature effects (cardVfx.ts, SignatureVfx.tsx). Every primitive is positioned at a point (left/top) with a zero
- * box and draws around it; colors come from the ink classes. Transform, opacity and filter only.
+ * box and draws around it; colors come from the ink classes. Compositor-friendly: transform, opacity, and localized
+ * SVG stroke-dashoffset only.
  */
 
-.ink-red { --fx: #ff6a2b; --fx-hot: #ffe6b0; --fx-deep: #8a1c0c; }
-.ink-blue { --fx: #4fb6ff; --fx-hot: #e4f6ff; --fx-deep: #123a7a; }
-.ink-black { --fx: #7a3b8f; --fx-hot: #e2c7f0; --fx-deep: #120814; }
-.ink-white { --fx: #ffe7a3; --fx-hot: #fffdf2; --fx-deep: #b08a3a; }
-.ink-green { --fx: #6fd65a; --fx-hot: #eaffd8; --fx-deep: #1d5a1a; }
-.ink-gold { --fx: #ffc54a; --fx-hot: #fff6d6; --fx-deep: #8a5a10; }
-.ink-void { --fx: #9b6bff; --fx-hot: #efe6ff; --fx-deep: #1c0d40; }
-.ink-mana { --fx: #c48bff; --fx-hot: #fff0ff; --fx-deep: #3a145a; }
+.ink-red { --fx: #ff6a2b; --fx-hot: #ffe6b0; --fx-deep: #6d1208; }
+.ink-blue { --fx: #4fb6ff; --fx-hot: #e4f6ff; --fx-deep: #0e2d62; }
+.ink-black { --fx: #a855c9; --fx-hot: #f0d7fb; --fx-deep: #14071a; }
+.ink-white { --fx: #ffe7a3; --fx-hot: #fffdf2; --fx-deep: #8f6b24; }
+.ink-green { --fx: #6fd65a; --fx-hot: #eaffd8; --fx-deep: #144412; }
+.ink-gold { --fx: #ffc54a; --fx-hot: #fff6d6; --fx-deep: #7a4c0b; }
+.ink-void { --fx: #9b6bff; --fx-hot: #efe6ff; --fx-deep: #160934; }
+.ink-mana { --fx: #c48bff; --fx-hot: #fff0ff; --fx-deep: #32104e; }
 
 .svg {
   position: absolute;
@@ -19,79 +20,253 @@
   overflow: visible;
 }
 
+.anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
 .bigger {
-  scale: 1.35;
+  scale: 1.32;
+}
+
+/* --- shared geometric particles ------------------------------------------- */
+
+.needle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 24px;
+  height: 6px;
+  translate: -50% -50%;
+  clip-path: polygon(0 50%, 35% 0, 100% 50%, 35% 100%);
+  background: linear-gradient(90deg, var(--fx), var(--fx-hot));
+  opacity: 0;
+  animation: needleOut 500ms cubic-bezier(0.12, 0.85, 0.22, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes needleOut {
+  0% { transform: rotate(var(--deg, 0deg)) translateX(0) scaleX(0.4); opacity: 1; }
+  40% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--deg, 0deg)) scaleX(1.1); opacity: 0; }
+}
+
+.diamondRise {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 11px;
+  height: 11px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  background: var(--fx-hot);
+  box-shadow: 0 0 0 2px var(--fx-deep), 0 0 10px var(--fx);
+  opacity: 0;
+  animation: diamondRise 880ms cubic-bezier(0.16, 0.8, 0.28, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes diamondRise {
+  0% { transform: translate(0, 18px) scale(0.4); opacity: 0; }
+  20% { opacity: 1; }
+  100% { transform: translate(var(--dx), -176px) scale(0.25); opacity: 0; }
+}
+
+.glint {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  translate: -50% -50%;
+  clip-path: polygon(50% 0, 66% 34%, 100% 50%, 66% 66%, 50% 100%, 34% 66%, 0 50%, 34% 34%);
+  background: var(--fx-hot);
+  filter: drop-shadow(0 0 6px var(--fx));
+  opacity: 0;
+  animation: throw 700ms ease-out var(--delay, 0ms) forwards;
+}
+
+@keyframes throw {
+  from { transform: translate(0, 0) scale(1.25); opacity: 1; }
+  to { transform: translate(var(--dx), var(--dy)) scale(0.25); opacity: 0; }
+}
+
+@keyframes pop {
+  0% { transform: scale(0.22); opacity: 1; }
+  28% { transform: scale(1); opacity: 0.95; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+
+@keyframes drawIn {
+  0% { stroke-dashoffset: 1; opacity: 1; }
+  65% { stroke-dashoffset: 0; opacity: 1; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
 }
 
 /* --- lightning ------------------------------------------------------------ */
 
-.bolt {
-  animation: flicker 620ms steps(1, end) forwards;
+.boltGroup {
+  animation: boltLife 700ms ease-out forwards;
+}
+
+.boltRim,
+.boltGlow,
+.boltTwin,
+.boltCore,
+.boltBranch,
+.boltBranchLate {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.boltRim {
+  stroke: var(--fx-deep);
+  stroke-width: 16;
+  opacity: 0.72;
+  animation: drawArc 110ms cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
 }
 
 .boltGlow {
-  fill: none;
   stroke: var(--fx);
-  stroke-width: 18;
-  stroke-linejoin: round;
-  stroke-linecap: round;
-  opacity: 0.55;
-  filter: blur(6px);
+  stroke-width: 11;
+  opacity: 0.9;
+  filter: blur(2.5px);
+  animation: drawArc 110ms cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+}
+
+.boltTwin {
+  stroke: var(--fx);
+  stroke-width: 3;
+  opacity: 0.75;
+  animation: drawArc 140ms cubic-bezier(0.2, 0.9, 0.25, 1) 45ms forwards;
 }
 
 .boltCore {
-  fill: none;
   stroke: var(--fx-hot);
-  stroke-width: 5;
-  stroke-linejoin: round;
-  stroke-linecap: round;
+  stroke-width: 4.5;
+  animation: drawArc 100ms cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
 }
 
 .boltBranch {
-  fill: none;
   stroke: var(--fx-hot);
-  stroke-width: 2.5;
-  opacity: 0.8;
+  stroke-width: 2.8;
+  opacity: 0.9;
+  animation: drawArc 120ms ease-out 40ms forwards;
 }
 
-@keyframes flicker {
+.boltBranchLate {
+  stroke: var(--fx-hot);
+  stroke-width: 2.2;
+  opacity: 0.85;
+  animation: drawArc 120ms ease-out 75ms forwards;
+}
+
+@keyframes drawArc {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes boltLife {
   0% { opacity: 1; }
-  12% { opacity: 0.25; }
-  20% { opacity: 1; }
-  38% { opacity: 0.4; }
-  46% { opacity: 1; }
-  80% { opacity: 0.7; }
+  35% { opacity: 0.82; }
+  58% { opacity: 1; }
   100% { opacity: 0; }
 }
 
-.flash {
+.lightningImpact {
   position: absolute;
-  width: 260px;
-  height: 260px;
+  width: 0;
+  height: 0;
+}
+
+.lightningFlash {
+  position: absolute;
+  width: 240px;
+  height: 240px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 70%, transparent) 40%, transparent);
-  mix-blend-mode: screen;
-  animation: pop 700ms ease-out forwards;
+  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 75%, transparent) 38%, color-mix(in srgb, var(--fx-deep) 35%, transparent) 66%, transparent);
+  opacity: 0;
+  animation: pop 640ms ease-out 55ms forwards;
 }
 
-@keyframes pop {
-  0% { transform: scale(0.2); opacity: 1; }
-  30% { transform: scale(1); opacity: 0.95; }
-  100% { transform: scale(1.4); opacity: 0; }
-}
-
-/* --- fire ----------------------------------------------------------------- */
-
-.fireball {
+.lightningBurstSvg {
   position: absolute;
-  width: 46px;
-  height: 46px;
-  margin: -23px 0 0 -23px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--fx-hot), var(--fx) 55%, transparent);
-  box-shadow: 0 0 28px 10px color-mix(in srgb, var(--fx) 55%, transparent);
-  animation: ballFade 1ms linear 440ms forwards;
+  width: 180px;
+  height: 180px;
+  translate: -50% -50%;
+  overflow: visible;
+  opacity: 0;
+  animation: boltBurst 560ms cubic-bezier(0.14, 0.85, 0.25, 1) 55ms forwards;
+}
+
+.lightningRing {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 5;
+  stroke-dasharray: 12 8;
+}
+
+.lightningStar {
+  fill: var(--fx-hot);
+  stroke: var(--fx);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+@keyframes boltBurst {
+  0% { transform: scale(0.28) rotate(-25deg); opacity: 1; }
+  35% { transform: scale(1.06) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1.42) rotate(36deg); opacity: 0; }
+}
+
+/* --- fire comet ----------------------------------------------------------- */
+
+.cometWrap {
+  position: absolute;
+  width: 0;
+  height: 0;
+  animation: ballFade 1ms linear 435ms forwards;
+}
+
+.cometSvg {
+  position: absolute;
+  width: 160px;
+  height: 72px;
+  left: -120px;
+  top: -36px;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px var(--fx));
+}
+
+.cometRim {
+  fill: var(--fx-deep);
+  opacity: 0.85;
+}
+
+.cometBody {
+  fill: var(--fx);
+}
+
+.cometCore {
+  fill: var(--fx-hot);
+}
+
+.cometTailSpark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 8px;
+  height: 8px;
+  translate: -50% -50%;
+  rotate: 45deg;
+  background: var(--fx-hot);
+  box-shadow: 0 0 8px var(--fx);
+  animation: tailDrift 360ms ease-out var(--delay, 0ms) infinite;
+}
+
+@keyframes tailDrift {
+  0% { transform: translate(0, 0) scale(1); opacity: 0.95; }
+  100% { transform: translate(var(--tx), var(--ty)) scale(0.2); opacity: 0; }
 }
 
 @keyframes ballFade {
@@ -104,87 +279,170 @@
   height: 0;
 }
 
-.explosion::before {
-  content: '';
+.scorchRing {
   position: absolute;
-  width: 240px;
-  height: 240px;
+  width: 220px;
+  height: 220px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, var(--fx-hot), var(--fx) 45%, color-mix(in srgb, var(--fx-deep) 60%, transparent) 70%, transparent);
-  mix-blend-mode: screen;
+  border: 6px solid var(--fx-deep);
+  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 72%, transparent) 42%, color-mix(in srgb, var(--fx-deep) 55%, transparent) 72%, transparent);
   opacity: 0;
-  animation: pop 640ms ease-out 400ms forwards;
+  animation: pop 640ms cubic-bezier(0.12, 0.8, 0.25, 1) 405ms forwards;
+}
+
+.flameCrownSvg {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  translate: -50% -50%;
+  overflow: visible;
+  opacity: 0;
+  animation: crownPop 620ms cubic-bezier(0.14, 0.85, 0.24, 1) 415ms forwards;
+}
+
+.flameShockOuter {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 5;
+  stroke-dasharray: 18 10;
+}
+
+.flameCrown {
+  fill: var(--fx);
+  stroke: var(--fx-deep);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.flameHotCore {
+  fill: var(--fx-hot);
+}
+
+@keyframes crownPop {
+  0% { transform: scale(0.2) rotate(-20deg); opacity: 1; }
+  30% { transform: scale(1.08) rotate(12deg); opacity: 1; }
+  100% { transform: scale(1.5) rotate(32deg); opacity: 0; }
 }
 
 .ember {
   position: absolute;
-  width: 9px;
+  width: 14px;
   height: 9px;
   translate: -50% -50%;
-  border-radius: 50%;
-  background: var(--fx-hot);
-  box-shadow: 0 0 10px var(--fx);
+  clip-path: polygon(0 50%, 40% 0, 100% 50%, 40% 100%);
+  background: linear-gradient(90deg, var(--fx), var(--fx-hot));
   opacity: 0;
-  animation: throw 620ms cubic-bezier(0.1, 0.7, 0.2, 1) 420ms forwards;
+  animation: needleOut 620ms cubic-bezier(0.1, 0.72, 0.2, 1) 420ms forwards;
 }
 
-@keyframes throw {
-  from { transform: translate(0, 0) scale(1.2); opacity: 1; }
-  to { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
-}
+/* --- judgement light lance (beam) ----------------------------------------- */
 
-/* --- a pillar of light ------------------------------------------------------ */
-
-.beam {
+.beamGroup {
   position: absolute;
-  width: 120px;
+  width: 0;
+  height: 0;
+}
+
+.beamShaft {
+  position: absolute;
+  width: 132px;
   translate: -50% -100%;
-  margin-top: 60px;
+  margin-top: 24px;
   transform-origin: 50% 100%;
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--fx) 55%, transparent) 40%, var(--fx-hot));
-  mask-image: linear-gradient(to right, transparent, #000 30%, #000 70%, transparent);
-  mix-blend-mode: screen;
-  animation: beam 1000ms ease-out forwards;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--fx) 55%, transparent) 35%, color-mix(in srgb, var(--fx) 85%, transparent));
+  mask-image: linear-gradient(to right, transparent, #000 28%, #000 72%, transparent);
+  animation: beamLance 1020ms cubic-bezier(0.16, 0.85, 0.25, 1) forwards;
 }
 
-@keyframes beam {
-  0% { transform: scaleX(0.1); opacity: 0; }
-  18% { transform: scaleX(1.15); opacity: 1; }
-  60% { transform: scaleX(0.9); opacity: 0.9; }
-  100% { transform: scaleX(0.05); opacity: 0; }
-}
-
-.beamFoot {
+.beamMid {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 280px;
-  height: 120px;
-  translate: -50% 50%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 50%, transparent) 50%, transparent);
+  inset: 0 28%;
+  background: linear-gradient(to bottom, transparent, var(--fx) 32%, var(--fx-hot));
 }
 
-.rise {
+.beamCore {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 8px;
-  height: 8px;
+  inset: 0 43%;
+  background: linear-gradient(to bottom, transparent, var(--fx-hot) 25%, #fff);
+}
+
+@keyframes beamLance {
+  0% { transform: scaleX(0.08) scaleY(0.2); opacity: 0; }
+  16% { transform: scaleX(1.22) scaleY(1); opacity: 1; }
+  58% { transform: scaleX(0.88) scaleY(1); opacity: 0.95; }
+  100% { transform: scaleX(0.06) scaleY(1); opacity: 0; }
+}
+
+.sanctuarySvg {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px var(--fx));
+  animation: sanctuarySpin 1100ms cubic-bezier(0.18, 0.85, 0.25, 1) forwards;
+}
+
+.sanctuaryOuter {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 4;
+  stroke-dasharray: 14 8;
+}
+
+.sanctuaryInner {
+  fill: color-mix(in srgb, var(--fx-deep) 24%, transparent);
+  stroke: var(--fx-hot);
+  stroke-width: 2.5;
+}
+
+.sanctuaryGem {
+  fill: var(--fx-hot);
+  stroke: var(--fx-deep);
+  stroke-width: 2;
+}
+
+@keyframes sanctuarySpin {
+  0% { transform: scale(1.6) rotate(-35deg); opacity: 0; }
+  22% { transform: scale(1) rotate(0deg); opacity: 1; }
+  72% { transform: scale(1.04) rotate(22deg); opacity: 0.9; }
+  100% { transform: scale(1.2) rotate(40deg); opacity: 0; }
+}
+
+.crossStarSvg {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  translate: -50% -50%;
+  overflow: visible;
+  animation: pop 760ms ease-out forwards;
+}
+
+.crossStar {
+  fill: var(--fx-hot);
+  stroke: var(--fx-deep);
+  stroke-width: 2.5;
+}
+
+.beamWaveA,
+.beamWaveB {
+  position: absolute;
+  width: 190px;
+  height: 190px;
+  translate: -50% -50%;
   border-radius: 50%;
-  background: var(--fx-hot);
-  box-shadow: 0 0 10px var(--fx);
+  border: 4px solid var(--fx-hot);
   opacity: 0;
-  animation: rise 900ms ease-out var(--delay, 0ms) forwards;
+  animation: pop 760ms cubic-bezier(0.12, 0.78, 0.24, 1) forwards;
 }
 
-@keyframes rise {
-  from { transform: translate(0, 0); opacity: 1; }
-  to { transform: translate(var(--dx), -180px) scale(0.3); opacity: 0; }
+.beamWaveB {
+  border-color: var(--fx);
+  animation-delay: 140ms;
 }
 
-/* --- counter glyph ---------------------------------------------------------- */
+/* --- counter glyph (benchmark, preserved intact) -------------------------- */
 
 .glyph {
   position: absolute;
@@ -245,45 +503,131 @@
   to { transform: translate(var(--dx), var(--dy)) rotate(var(--turn)); opacity: 0; }
 }
 
-/* --- a sweep across the battlefield ------------------------------------------ */
-
-.sweep {
-  position: absolute;
-  left: 0;
-  top: 0;
-  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--fx) 45%, transparent) 30%, var(--fx-hot) 50%, color-mix(in srgb, var(--fx) 45%, transparent) 70%, transparent);
-  box-shadow: 0 0 80px 20px color-mix(in srgb, var(--fx) 25%, transparent);
-  mix-blend-mode: screen;
-  transform: translateY(-100%);
-  animation: sweep 1200ms cubic-bezier(0.45, 0, 0.3, 1) forwards;
-}
-
-.sweep.bigger {
-  scale: 1;
-  animation-duration: 1500ms;
-}
-
-@keyframes sweep {
-  from { transform: translateY(-100%); opacity: 1; }
-  85% { opacity: 1; }
-  to { transform: translateY(var(--travel)); opacity: 0; }
-}
+/* --- board-wide cataclysm (sweep) ----------------------------------------- */
 
 .sweepVeil {
   position: absolute;
   left: 0;
   top: 0;
-  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--fx) 30%, transparent), color-mix(in srgb, var(--fx-deep) 55%, transparent));
-  animation: veil 1300ms ease-out forwards;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--fx) 30%, transparent), color-mix(in srgb, var(--fx-deep) 60%, transparent));
+  animation: veil 1350ms ease-out forwards;
 }
 
 @keyframes veil {
   0% { opacity: 0; }
-  25% { opacity: 1; }
+  22% { opacity: 1; }
   100% { opacity: 0; }
 }
 
-/* --- tendrils ---------------------------------------------------------------- */
+.cataclysm {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.cataclysmSvg {
+  position: absolute;
+  width: 440px;
+  height: 440px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 14px var(--fx));
+  animation: cataclysmSpin 1280ms cubic-bezier(0.14, 0.85, 0.24, 1) forwards;
+}
+
+.cataclysmOuter {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 7;
+  stroke-dasharray: 22 14;
+}
+
+.cataclysmInner {
+  fill: color-mix(in srgb, var(--fx-deep) 28%, transparent);
+  stroke: var(--fx-hot);
+  stroke-width: 3.5;
+}
+
+.cataclysmStar {
+  fill: color-mix(in srgb, var(--fx-hot) 88%, transparent);
+  stroke: var(--fx-deep);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+@keyframes cataclysmSpin {
+  0% { transform: scale(0.2) rotate(-35deg); opacity: 0; }
+  20% { transform: scale(0.95) rotate(0deg); opacity: 1; }
+  75% { transform: scale(1.2) rotate(24deg); opacity: 0.78; }
+  100% { transform: scale(1.55) rotate(42deg); opacity: 0; }
+}
+
+.sweepWaveRingA,
+.sweepWaveRingB {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 6px solid var(--fx-hot);
+  opacity: 0;
+  animation: waveExpand 1200ms cubic-bezier(0.1, 0.78, 0.24, 1) forwards;
+}
+
+.sweepWaveRingB {
+  border-color: var(--fx);
+  border-width: 4px;
+  animation-delay: 140ms;
+}
+
+@keyframes waveExpand {
+  0% { transform: scale(0.15); opacity: 0.95; }
+  75% { opacity: 0.65; }
+  100% { transform: scale(1.7); opacity: 0; }
+}
+
+.sweepSpark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 28px;
+  height: 7px;
+  translate: -50% -50%;
+  clip-path: polygon(0 50%, 35% 0, 100% 50%, 35% 100%);
+  background: linear-gradient(90deg, var(--fx), var(--fx-hot));
+  opacity: 0;
+  animation: needleOut 980ms cubic-bezier(0.12, 0.8, 0.24, 1) var(--delay, 0ms) forwards;
+}
+
+.sweepBar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--fx) 48%, transparent) 38%, color-mix(in srgb, var(--fx-hot) 92%, transparent) 78%, transparent);
+  transform: translateY(-100%);
+  animation: sweep 1200ms cubic-bezier(0.45, 0, 0.3, 1) forwards;
+}
+
+.sweepEdge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 22%;
+  height: 6px;
+  background: var(--fx-hot);
+  box-shadow: 0 0 24px 6px var(--fx);
+}
+
+.sweepBar.bigger {
+  scale: 1;
+  animation-duration: 1420ms;
+}
+
+@keyframes sweep {
+  from { transform: translateY(-100%); opacity: 1; }
+  85% { opacity: 0.95; }
+  to { transform: translateY(var(--travel)); opacity: 0; }
+}
+
+/* --- shadow-thorn tendrils ------------------------------------------------ */
 
 .tendrils {
   position: absolute;
@@ -293,27 +637,46 @@
 
 .tendrilSvg {
   position: absolute;
-  width: 280px;
-  height: 280px;
+  width: 260px;
+  height: 260px;
   translate: -50% -50%;
   overflow: visible;
-  filter: drop-shadow(0 0 8px var(--fx));
+  filter: drop-shadow(0 0 10px var(--fx));
 }
 
-.tendril {
+.tendrilRim,
+.tendrilVein {
   fill: none;
-  stroke: var(--fx-deep);
-  stroke-width: 9;
   stroke-linecap: round;
-  stroke-dasharray: 200;
-  stroke-dashoffset: 200;
-  animation: grasp 900ms cubic-bezier(0.4, 0, 0.2, 1) var(--delay, 0ms) forwards;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawIn 920ms cubic-bezier(0.35, 0, 0.2, 1) var(--delay, 0ms) forwards;
 }
 
-@keyframes grasp {
-  0% { stroke-dashoffset: 200; opacity: 1; }
-  55% { stroke-dashoffset: 0; opacity: 1; }
-  100% { stroke-dashoffset: 0; opacity: 0; }
+.tendrilRim {
+  stroke: var(--fx-deep);
+  stroke-width: 14;
+}
+
+.tendrilVein {
+  stroke: var(--fx);
+  stroke-width: 4.5;
+}
+
+.doomSeal {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: doomClamp 560ms cubic-bezier(0.2, 0.9, 0.25, 1) 190ms forwards;
+}
+
+@keyframes doomClamp {
+  0% { transform: scale(1.85) rotate(-30deg); opacity: 0; }
+  52% { transform: scale(0.84) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0.42) rotate(16deg); opacity: 0; }
 }
 
 .crush {
@@ -322,18 +685,30 @@
   height: 200px;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-deep) 90%, transparent), color-mix(in srgb, var(--fx) 40%, transparent) 60%, transparent);
+  border: 5px solid var(--fx);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-deep) 92%, transparent), color-mix(in srgb, var(--fx) 55%, transparent) 60%, transparent);
   opacity: 0;
-  animation: crush 700ms ease-in 450ms forwards;
+  animation: crush 580ms ease-out 440ms forwards;
 }
 
 @keyframes crush {
-  0% { transform: scale(1.3); opacity: 0; }
-  40% { transform: scale(0.6); opacity: 1; }
-  100% { transform: scale(0.2); opacity: 0; }
+  0% { transform: scale(1.25); opacity: 0; }
+  35% { transform: scale(0.65); opacity: 1; }
+  100% { transform: scale(0.22); opacity: 0; }
 }
 
-/* --- growth ------------------------------------------------------------------ */
+.voidShard {
+  position: absolute;
+  width: 18px;
+  height: 8px;
+  translate: -50% -50%;
+  clip-path: polygon(0 50%, 35% 0, 100% 50%, 35% 100%);
+  background: linear-gradient(90deg, var(--fx-deep), var(--fx), var(--fx-hot));
+  opacity: 0;
+  animation: needleOut 540ms cubic-bezier(0.12, 0.8, 0.22, 1) 450ms forwards;
+}
+
+/* --- growth --------------------------------------------------------------- */
 
 .growth {
   position: absolute;
@@ -347,29 +722,92 @@
   height: 220px;
   translate: -50% -50%;
   border-radius: 50%;
-  box-shadow: inset 0 0 0 6px var(--fx), 0 0 30px color-mix(in srgb, var(--fx) 60%, transparent);
-  animation: grow 800ms cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+  border: 5px solid var(--fx);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--fx) 55%, transparent);
+  animation: grow 760ms cubic-bezier(0.12, 0.76, 0.22, 1) forwards;
 }
 
 .later {
-  animation-delay: 180ms;
+  border-color: var(--fx-hot);
+  animation-delay: 140ms;
   opacity: 0;
 }
 
 @keyframes grow {
-  from { transform: scale(0.2); opacity: 1; }
-  to { transform: scale(1.4); opacity: 0; }
+  from { transform: scale(0.24); opacity: 1; }
+  to { transform: scale(1.38); opacity: 0; }
+}
+
+.vineSvg {
+  position: absolute;
+  width: 200px;
+  height: 200px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px var(--fx));
+}
+
+.vineRim,
+.vineCore {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawIn 860ms cubic-bezier(0.2, 0.8, 0.24, 1) forwards;
+}
+
+.vineRim {
+  stroke: var(--fx-deep);
+  stroke-width: 11;
+}
+
+.vineCore {
+  stroke: var(--fx-hot);
+  stroke-width: 3.5;
+}
+
+.chevronSvg {
+  position: absolute;
+  width: 100px;
+  height: 120px;
+  translate: -50% -50%;
+  overflow: visible;
+  opacity: 0;
+  animation: chevronSurge 840ms cubic-bezier(0.18, 0.88, 0.25, 1) forwards;
+}
+
+.chevronRim {
+  fill: none;
+  stroke: var(--fx-deep);
+  stroke-width: 12;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chevronCore {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes chevronSurge {
+  0% { transform: translateY(36px) scale(0.65); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-76px) scale(1.1); opacity: 0; }
 }
 
 .leaf {
   position: absolute;
-  width: 16px;
-  height: 10px;
+  width: 18px;
+  height: 11px;
   translate: -50% -50%;
   border-radius: 0 100% 0 100%;
   background: linear-gradient(135deg, var(--fx-hot), var(--fx));
+  box-shadow: 0 0 0 1.5px var(--fx-deep);
   opacity: 0;
-  animation: leaf 900ms ease-out 100ms forwards;
+  animation: leaf 880ms ease-out 80ms forwards;
 }
 
 @keyframes leaf {
@@ -377,7 +815,7 @@
   to { transform: translate(var(--dx), var(--dy)) rotate(var(--turn)); opacity: 0; }
 }
 
-/* --- a halo over an enchanted creature -------------------------------------- */
+/* --- celestial halo ------------------------------------------------------- */
 
 .halo {
   position: absolute;
@@ -385,36 +823,61 @@
   height: 0;
 }
 
-.haloRing {
+.haloFrame {
   position: absolute;
-  width: 170px;
-  height: 46px;
+  width: 148px;
+  height: 196px;
   translate: -50% -50%;
-  border-radius: 50%;
-  box-shadow: 0 0 0 4px var(--fx-hot), 0 0 22px 6px var(--fx);
-  animation: halo 1100ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+  border-radius: 12px;
+  border: 3px solid var(--fx-hot);
+  box-shadow: 0 0 0 2px var(--fx-deep), 0 0 28px color-mix(in srgb, var(--fx) 72%, transparent);
+  opacity: 0;
+  animation: haloFrame 1080ms ease-out 180ms forwards;
+}
+
+@keyframes haloFrame {
+  0% { transform: scale(1.22); opacity: 0; }
+  28% { transform: scale(1); opacity: 0.95; }
+  100% { transform: scale(1.06); opacity: 0; }
+}
+
+.haloCrownSvg {
+  position: absolute;
+  width: 220px;
+  height: 100px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px var(--fx));
+  animation: halo 1140ms cubic-bezier(0.18, 0.85, 0.24, 1) forwards;
+}
+
+.haloFiligree {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 5;
+  stroke-dasharray: 8 7;
+}
+
+.haloInner {
+  fill: color-mix(in srgb, var(--fx-hot) 16%, transparent);
+  stroke: var(--fx-hot);
+  stroke-width: 3;
+}
+
+.haloStar {
+  fill: var(--fx-hot);
+  stroke: var(--fx-deep);
+  stroke-width: 2;
 }
 
 @keyframes halo {
-  0% { transform: translateY(-140px) scale(0.6); opacity: 0; }
-  40% { transform: translateY(-80px) scale(1); opacity: 1; }
-  75% { transform: translateY(-80px) scale(1.05); opacity: 1; }
-  100% { transform: translateY(0) scale(1.6, 3); opacity: 0; }
+  0% { transform: translateY(-136px) scale(0.55); opacity: 0; }
+  36% { transform: translateY(-82px) scale(1.06); opacity: 1; }
+  74% { transform: translateY(-82px) scale(1); opacity: 1; }
+  100% { transform: translateY(-16px) scale(1.38); opacity: 0; }
 }
 
-.glint {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  translate: -50% -50%;
-  rotate: 45deg;
-  background: var(--fx-hot);
-  box-shadow: 0 0 8px var(--fx);
-  opacity: 0;
-  animation: throw 700ms ease-out var(--delay, 0ms) forwards;
-}
-
-/* --- a whirl taking a card away ---------------------------------------------- */
+/* --- aether cyclone (bounce) ---------------------------------------------- */
 
 .whirl {
   position: absolute;
@@ -422,27 +885,80 @@
   height: 0;
 }
 
-.whirlRing {
+.splashBase {
   position: absolute;
-  width: var(--size);
-  height: calc(var(--size) * 0.45);
+  width: 190px;
+  height: 82px;
   translate: -50% -50%;
   border-radius: 50%;
-  border: 7px solid var(--fx);
-  border-top-color: var(--fx-hot);
-  border-bottom-color: transparent;
-  filter: drop-shadow(0 0 10px var(--fx));
+  border: 5px solid var(--fx);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--fx) 65%, transparent);
+  animation: pop 760ms ease-out forwards;
+}
+
+.cycloneSvg {
+  position: absolute;
+  width: 220px;
+  height: 200px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px var(--fx));
+  animation: cycloneLift 960ms cubic-bezier(0.28, 0, 0.2, 1) forwards;
+}
+
+.cycloneArcA,
+.cycloneArcB,
+.cycloneArcC {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.cycloneArcA {
+  stroke: var(--fx);
+  stroke-width: 10;
+  animation: drawArc 320ms ease-out forwards;
+}
+
+.cycloneArcB {
+  stroke: var(--fx-hot);
+  stroke-width: 6.5;
+  animation: drawArc 320ms ease-out 70ms forwards;
+}
+
+.cycloneArcC {
+  stroke: var(--fx);
+  stroke-width: 5;
+  animation: drawArc 320ms ease-out 130ms forwards;
+}
+
+.bounceChevron {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@keyframes cycloneLift {
+  0% { transform: translateY(34px) scale(0.6); opacity: 0; }
+  22% { opacity: 1; }
+  100% { transform: translateY(-136px) scale(1.16); opacity: 0; }
+}
+
+.dropSpin {
+  position: absolute;
+  width: 10px;
+  height: 14px;
+  translate: -50% -50%;
+  border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%;
+  background: linear-gradient(var(--fx-hot), var(--fx));
   opacity: 0;
-  animation: whirl 900ms ease-in var(--delay, 0ms) forwards;
+  animation: throw 820ms ease-in var(--delay, 0ms) forwards;
 }
 
-@keyframes whirl {
-  0% { transform: translateY(40px) rotate(0) scale(0.5); opacity: 0; }
-  30% { opacity: 1; }
-  100% { transform: translateY(-160px) rotate(540deg) scale(1.1); opacity: 0; }
-}
-
-/* --- runes circling the caster ----------------------------------------------- */
+/* --- arcane astrolabe (insight) ------------------------------------------- */
 
 .orbit {
   position: absolute;
@@ -450,38 +966,73 @@
   height: 0;
 }
 
-.orbit::before {
-  content: '';
+.astrolabeSvg {
   position: absolute;
-  width: 200px;
-  height: 200px;
+  width: 230px;
+  height: 230px;
   translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx) 40%, transparent), transparent);
-  animation: veil 1200ms ease-out forwards;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px var(--fx));
+  animation: astroSpin 1220ms cubic-bezier(0.16, 0.85, 0.25, 1) forwards;
 }
 
-.rune {
+.astroOuter {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 5;
+  stroke-dasharray: 10 8;
+}
+
+.astroMid {
+  fill: color-mix(in srgb, var(--fx-deep) 40%, transparent);
+  stroke: var(--fx-hot);
+  stroke-width: 2.5;
+}
+
+.astroStar {
+  fill: color-mix(in srgb, var(--fx) 32%, transparent);
+  stroke: var(--fx-hot);
+  stroke-width: 2.5;
+}
+
+.astroEye {
+  fill: var(--fx-deep);
+  stroke: var(--fx-hot);
+  stroke-width: 3;
+}
+
+.astroPupil {
+  fill: var(--fx-hot);
+}
+
+@keyframes astroSpin {
+  0% { transform: scale(0.35) rotate(-45deg); opacity: 0; }
+  22% { transform: scale(1) rotate(0deg); opacity: 1; }
+  78% { transform: scale(1.06) rotate(48deg); opacity: 0.92; }
+  100% { transform: scale(1.24) rotate(72deg); opacity: 0; }
+}
+
+.runeCard {
   position: absolute;
-  width: 22px;
-  height: 30px;
-  margin: -15px 0 0 -11px;
-  border-radius: 3px;
+  width: 24px;
+  height: 34px;
+  margin: -17px 0 0 -12px;
+  border-radius: 4px;
   border: 2px solid var(--fx-hot);
-  background: color-mix(in srgb, var(--fx-deep) 60%, transparent);
+  background: linear-gradient(145deg, color-mix(in srgb, var(--fx) 55%, transparent), var(--fx-deep));
   box-shadow: 0 0 12px var(--fx);
   opacity: 0;
-  animation: orbit 1150ms cubic-bezier(0.4, 0, 0.3, 1) var(--delay, 0ms) forwards;
+  animation: orbit 1160ms cubic-bezier(0.35, 0, 0.25, 1) var(--delay, 0ms) forwards;
 }
 
 @keyframes orbit {
-  0% { transform: rotate(var(--start)) translateX(20px) rotate(calc(-1 * var(--start))); opacity: 0; }
+  0% { transform: rotate(var(--start)) translateX(22px) rotate(calc(-1 * var(--start))) scale(0.6); opacity: 0; }
   20% { opacity: 1; }
   80% { opacity: 1; }
-  100% { transform: rotate(calc(var(--start) + 300deg)) translateX(95px) translateY(-40px) rotate(calc(-1 * var(--start))); opacity: 0; }
+  100% { transform: rotate(calc(var(--start) + 270deg)) translateX(108px) translateY(-38px) rotate(calc(-1 * var(--start))) scale(0.95); opacity: 0; }
 }
 
-/* --- cards spilling into the graveyard --------------------------------------- */
+/* --- psychic rift mill ---------------------------------------------------- */
 
 .spill {
   position: absolute;
@@ -489,57 +1040,292 @@
   height: 0;
 }
 
-.sheet {
-  position: absolute;
-  width: 52px;
-  height: 72px;
-  margin: -36px 0 0 -26px;
-  border-radius: 5px;
-  background: linear-gradient(135deg, #6a4a2c, #2b1d12);
-  box-shadow: inset 0 0 0 3px #d8b070, 0 0 18px 4px color-mix(in srgb, var(--fx) 70%, transparent);
-  opacity: 0;
-  animation: spill 900ms cubic-bezier(0.3, 0.6, 0.4, 1) var(--delay, 0ms) forwards;
-}
-
-@keyframes spill {
-  0% { transform: translate(0, 0) rotate(0) scale(0.6); opacity: 0; }
-  15% { opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--turn)) scale(1); opacity: 0; }
-}
-
-/* --- streams of motes: discard, drain, rituals -------------------------------- */
-
-.stream {
-  position: absolute;
-  width: 22px;
-  height: 22px;
-  margin: -11px 0 0 -11px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--fx-hot), var(--fx));
-  box-shadow: 0 0 22px 8px color-mix(in srgb, var(--fx) 70%, transparent);
-  opacity: 0;
-  animation: stream 800ms cubic-bezier(0.5, 0, 0.6, 1) var(--delay, 0ms) forwards;
-}
-
-@keyframes stream {
-  0% { transform: translate(0, 0) scale(0.6); opacity: 0; }
-  20% { opacity: 1; }
-  100% { transform: translate(var(--dx), var(--dy)) scale(0.3); opacity: 0.2; }
-}
-
-.gather {
+.riftSvg {
   position: absolute;
   width: 180px;
   height: 180px;
   translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 50%, transparent) 50%, transparent);
-  mix-blend-mode: screen;
-  opacity: 0;
-  animation: pop 600ms ease-out 650ms forwards;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px var(--fx));
+  animation: riftSpin 1260ms cubic-bezier(0.18, 0.85, 0.25, 1) forwards;
 }
 
-/* --- creatures called in ----------------------------------------------------- */
+.riftCore {
+  fill: var(--fx-deep);
+  stroke: var(--fx);
+  stroke-width: 3;
+}
+
+.riftArcA {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+
+.riftArcB {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+@keyframes riftSpin {
+  0% { transform: scale(0.2) rotate(0deg); opacity: 0; }
+  20% { transform: scale(1) rotate(50deg); opacity: 1; }
+  80% { transform: scale(1.06) rotate(210deg); opacity: 0.9; }
+  100% { transform: scale(0.4) rotate(280deg); opacity: 0; }
+}
+
+.sheet {
+  position: absolute;
+  width: 50px;
+  height: 70px;
+  margin: -35px 0 0 -25px;
+  border-radius: 5px;
+  border: 2.5px solid var(--fx-hot);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--fx) 48%, transparent), var(--fx-deep));
+  box-shadow: 0 0 16px var(--fx);
+  opacity: 0;
+  animation: spill 980ms cubic-bezier(0.28, 0.58, 0.36, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes spill {
+  0% { transform: translate(0, 0) rotate(0) scale(0.5); opacity: 0; }
+  15% { opacity: 0.95; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--turn)) scale(0.88); opacity: 0; }
+}
+
+/* --- psychic mind shatter ------------------------------------------------- */
+
+.mindNode {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.mindSvg {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 10px var(--fx));
+  animation: mindFlash 920ms ease-out forwards;
+}
+
+.mindEye {
+  fill: var(--fx-deep);
+  stroke: var(--fx-hot);
+  stroke-width: 3.5;
+}
+
+.mindPupil {
+  fill: var(--fx-hot);
+  stroke: var(--fx);
+  stroke-width: 2;
+}
+
+.mindCrack {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawArc 260ms ease-out 80ms forwards;
+}
+
+@keyframes mindFlash {
+  0% { transform: scale(0.45); opacity: 0; }
+  18% { transform: scale(1.08); opacity: 1; }
+  75% { transform: scale(1); opacity: 0.92; }
+  100% { transform: scale(1.22); opacity: 0; }
+}
+
+.tetherRim,
+.tetherCore {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawIn 860ms cubic-bezier(0.3, 0, 0.25, 1) forwards;
+}
+
+.tetherRim {
+  stroke: var(--fx-deep);
+  stroke-width: 12;
+  opacity: 0.8;
+}
+
+.tetherCore {
+  stroke: var(--fx-hot);
+  stroke-width: 3.5;
+}
+
+.thoughtShard {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  clip-path: polygon(50% 0, 90% 35%, 65% 100%, 10% 70%);
+  background: linear-gradient(135deg, var(--fx-hot), var(--fx));
+  box-shadow: 0 0 12px var(--fx);
+  opacity: 0;
+}
+
+.mindGather {
+  position: absolute;
+  width: 170px;
+  height: 170px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 4px solid var(--fx);
+  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 55%, transparent) 48%, transparent);
+  opacity: 0;
+  animation: pop 600ms ease-out 580ms forwards;
+}
+
+/* --- curved siphon drain -------------------------------------------------- */
+
+.siphonRim {
+  fill: none;
+  stroke: var(--fx-deep);
+  stroke-width: 14;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0.72;
+  animation: drawIn 980ms ease-out forwards;
+}
+
+.siphonFlow {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 16 14;
+  animation: siphonDash 860ms linear forwards;
+}
+
+@keyframes siphonDash {
+  from { stroke-dashoffset: 0; opacity: 1; }
+  80% { opacity: 0.95; }
+  to { stroke-dashoffset: -120; opacity: 0; }
+}
+
+.harvestRing {
+  position: absolute;
+  width: 160px;
+  height: 160px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 4px solid var(--fx);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-deep) 65%, transparent), transparent);
+  animation: doomClamp 580ms ease-in forwards;
+}
+
+.siphonOrb {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--fx-hot), var(--fx));
+  box-shadow: 0 0 0 2px var(--fx-deep), 0 0 14px var(--fx);
+  opacity: 0;
+}
+
+.drainGather {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.drainBloomRing {
+  position: absolute;
+  width: 185px;
+  height: 185px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 5px solid var(--fx-hot);
+  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 55%, transparent) 46%, transparent);
+  opacity: 0;
+  animation: pop 640ms ease-out 560ms forwards;
+}
+
+/* --- transmutation ritual ------------------------------------------------- */
+
+.ritual {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.ritualSvg {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 12px var(--fx));
+  animation: ritualSpin 1040ms cubic-bezier(0.16, 0.85, 0.25, 1) forwards;
+}
+
+.ritualOuter {
+  fill: color-mix(in srgb, var(--fx-deep) 35%, transparent);
+  stroke: var(--fx);
+  stroke-width: 6;
+  stroke-dasharray: 20 10;
+}
+
+.ritualStar {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+}
+
+.ritualSpiral {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawIn 640ms cubic-bezier(0.3, 0, 0.2, 1) var(--delay, 0ms) forwards;
+}
+
+@keyframes ritualSpin {
+  0% { transform: scale(0.3) rotate(-40deg); opacity: 0; }
+  25% { transform: scale(1) rotate(0deg); opacity: 1; }
+  75% { transform: scale(1.08) rotate(36deg); opacity: 0.95; }
+  100% { transform: scale(1.38) rotate(64deg); opacity: 0; }
+}
+
+.ritualSurge {
+  position: absolute;
+  width: 220px;
+  height: 220px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  border: 6px solid var(--fx-hot);
+  opacity: 0;
+  animation: pop 600ms ease-out 360ms forwards;
+}
+
+.ritualSpark {
+  position: absolute;
+  width: 20px;
+  height: 7px;
+  translate: -50% -50%;
+  clip-path: polygon(0 50%, 35% 0, 100% 50%, 35% 100%);
+  background: linear-gradient(90deg, var(--fx), var(--fx-hot));
+  opacity: 0;
+  animation: needleOut 560ms cubic-bezier(0.12, 0.85, 0.24, 1) 360ms forwards;
+}
+
+/* --- conjuration gate (summon) -------------------------------------------- */
 
 .summon {
   position: absolute;
@@ -547,62 +1333,154 @@
   height: 0;
 }
 
-.summon::before {
-  content: '';
+.gateSvg {
   position: absolute;
-  width: 300px;
-  height: 300px;
+  width: 280px;
+  height: 280px;
   translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 60%, transparent) 45%, transparent);
-  mix-blend-mode: screen;
-  animation: pop 900ms ease-out forwards;
+  overflow: visible;
+  filter: drop-shadow(0 0 12px var(--fx));
+  animation: gateOpen 1140ms cubic-bezier(0.16, 0.88, 0.25, 1) forwards;
 }
 
-.ray {
+.gateOuter {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 6;
+  stroke-dasharray: 16 10;
+}
+
+.gatePortal {
+  fill: color-mix(in srgb, var(--fx-deep) 45%, transparent);
+  stroke: var(--fx-hot);
+  stroke-width: 3;
+}
+
+.gateStar {
+  fill: color-mix(in srgb, var(--fx-hot) 78%, transparent);
+  stroke: var(--fx-deep);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+@keyframes gateOpen {
+  0% { transform: scale(0.2) rotate(-32deg); opacity: 0; }
+  22% { transform: scale(1.06) rotate(0deg); opacity: 1; }
+  74% { transform: scale(1) rotate(26deg); opacity: 0.92; }
+  100% { transform: scale(1.36) rotate(48deg); opacity: 0; }
+}
+
+.taperRay {
   position: absolute;
-  width: 18px;
-  height: 260px;
-  margin-left: -9px;
-  border-radius: 9px;
+  width: 22px;
+  height: 240px;
+  margin-left: -11px;
   transform-origin: 50% 0;
   rotate: var(--turn);
-  background: linear-gradient(var(--fx-hot), color-mix(in srgb, var(--fx) 60%, transparent), transparent);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+  background: linear-gradient(var(--fx-hot), color-mix(in srgb, var(--fx) 55%, transparent), transparent);
   opacity: 0;
-  animation: ray 1000ms ease-out forwards;
+  animation: ray 980ms ease-out forwards;
 }
 
 @keyframes ray {
   0% { transform: scaleY(0.1); opacity: 0; }
-  30% { transform: scaleY(1); opacity: 0.9; }
-  100% { transform: scaleY(1.2); opacity: 0; }
+  28% { transform: scaleY(1); opacity: 0.88; }
+  100% { transform: scaleY(1.22); opacity: 0; }
 }
 
-/* --- claws ------------------------------------------------------------------- */
+/* --- crescent claws ------------------------------------------------------- */
 
 .claws {
   position: absolute;
   width: 0;
   height: 0;
-  rotate: -28deg;
+  rotate: -26deg;
 }
 
-.slash {
+.clawSvg {
   position: absolute;
-  width: 220px;
-  height: 9px;
-  margin: -4px 0 0 -110px;
-  translate: 0 var(--offset);
-  border-radius: 50%;
-  background: linear-gradient(to right, transparent, var(--fx-hot) 40%, var(--fx) 70%, transparent);
-  box-shadow: 0 0 12px var(--fx);
-  transform-origin: 0 50%;
-  opacity: 0;
-  animation: slash 500ms cubic-bezier(0.2, 0.9, 0.3, 1) var(--delay, 0ms) forwards;
+  width: 250px;
+  height: 190px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px var(--fx));
 }
 
-@keyframes slash {
-  0% { transform: scaleX(0); opacity: 1; }
-  45% { transform: scaleX(1); opacity: 1; }
-  100% { transform: scaleX(1); opacity: 0; }
+.clawMark {
+  transform-origin: -100px 0;
+  opacity: 0;
+  animation: clawRake 560ms cubic-bezier(0.18, 0.92, 0.25, 1) var(--delay, 0ms) forwards;
+}
+
+.clawRim {
+  fill: var(--fx-deep);
+  stroke: var(--fx-deep);
+  stroke-width: 6;
+  stroke-linejoin: round;
+}
+
+.clawCore {
+  fill: var(--fx-hot);
+  stroke: var(--fx);
+  stroke-width: 2;
+}
+
+@keyframes clawRake {
+  0% { transform: scaleX(0.08); opacity: 1; }
+  36% { transform: scaleX(1.04); opacity: 1; }
+  100% { transform: scaleX(1.14); opacity: 0; }
+}
+
+.clawFlash {
+  position: absolute;
+  width: 180px;
+  height: 180px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 60%, transparent) 46%, transparent);
+  opacity: 0;
+  animation: pop 420ms ease-out 105ms forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boltGroup,
+  .cometWrap,
+  .explosion,
+  .beamShaft,
+  .sanctuarySvg,
+  .crossStarSvg,
+  .beamWaveA,
+  .beamWaveB,
+  .cataclysmSvg,
+  .sweepWaveRingA,
+  .sweepWaveRingB,
+  .sweepBar,
+  .sweepSpark,
+  .tendrilSvg,
+  .vineSvg,
+  .chevronSvg,
+  .haloCrownSvg,
+  .cycloneSvg,
+  .astrolabeSvg,
+  .riftSvg,
+  .mindSvg,
+  .ritualSvg,
+  .gateSvg,
+  .clawSvg,
+  .needle,
+  .diamondRise,
+  .glint,
+  .ember,
+  .voidShard,
+  .leaf,
+  .dropSpin,
+  .runeCard,
+  .sheet,
+  .ritualSpark,
+  .taperRay,
+  .clawFlash {
+    animation-duration: 180ms;
+    animation-delay: 0ms;
+  }
 }
