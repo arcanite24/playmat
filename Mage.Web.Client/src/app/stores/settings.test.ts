@@ -34,3 +34,17 @@ test('full control pauses floating mana payments and the preset disables them', 
   expect(toUserData(settings).manaPoolAutomatic).toBe(true);
   expect(toUserData({ ...settings, ...FULL_CONTROL })).toMatchObject({ manaPoolAutomatic: false, manaPoolAutomaticRestricted: true });
 });
+
+test.each([true, false])('targets are confirmed by default where the main pointer is a finger (%s)', async (touch) => {
+  vi.stubGlobal('matchMedia', (query: string) => ({ matches: touch && query === '(pointer: coarse)', addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+  try {
+    const { useSettings } = await import('./settings');
+    expect(useSettings.getState().settings.confirmTargets).toBe(touch);
+    // the player's own choice stays
+    localStorage.setItem('playmat.settings', JSON.stringify({ confirmTargets: !touch }));
+    vi.resetModules();
+    expect((await import('./settings')).useSettings.getState().settings.confirmTargets).toBe(!touch);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

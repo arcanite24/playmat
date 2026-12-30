@@ -87,6 +87,8 @@ export default {
   'settings.autoPayPainful.detail': "Auto-pay may also tap sources that cost life or deal damage, when nothing else can pay.",
   'settings.autoPayX': "Pay X costs",
   'settings.autoPayX.detail': "Once you announce X, auto-pay pays the cost like any other.",
+  'settings.confirmTargets': 'Confirm targets',
+  'settings.confirmTargets.detail': "Tapping a target picks it, and you confirm it before it's locked in. Tap another to change it.",
   'settings.xDefaultsToMax': "Start X at the most you can pay",
   'settings.xDefaultsToMax.detail': "The X chooser starts at your maximum. You still confirm it.",
   'settings.skipSingleChoice': "Skip one-option menus",

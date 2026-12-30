@@ -181,6 +181,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               </span>
             </div>
           </Row>
+          <Row label={t('settings.confirmTargets')} detail={t('settings.confirmTargets.detail')}>{toggle('confirmTargets')}</Row>
           <h3 className={styles.groupHeading}>{t('settings.automation')}</h3>
           <p className={styles.intro}>{t('settings.automation.intro')}</p>
           <Row label={t('settings.autoPayHybrid')} detail={t('settings.autoPayHybrid.detail')}>{toggle('autoPayHybrid')}</Row>

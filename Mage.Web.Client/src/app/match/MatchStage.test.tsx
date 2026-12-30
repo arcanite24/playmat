@@ -255,3 +255,76 @@ test('mixed battlefield and exile targeting offers both an Exile / graveyard pic
   session.dispose();
   bus.dispose();
 });
+
+function targetStage() {
+  const listeners = new Set<(event: ServerEvent) => void>();
+  const bus = new EventBus({
+    onEvent: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    onSessionStart: () => () => undefined,
+    onStatus: () => () => undefined,
+  });
+  const sendPlayerUUID = vi.fn(async () => undefined);
+  const session = new GameSession({ sendPlayerUUID } as unknown as Api, bus, { gameId: 'g-pick', playerId: 'me', mode: 'play' });
+  let messageId = 0;
+  function LiveStage() {
+    const state = useSyncExternalStore(session.store.subscribe, session.store.getState);
+    return <MatchStage session={session} state={state} />;
+  }
+  const rendered = render(<QueryClientProvider client={queryClient}><MemoryRouter><LiveStage /></MemoryRouter></QueryClientProvider>);
+  const ask = (message: string) => act(() => listeners.forEach((listener) => listener({
+    method: 'GAME_TARGET',
+    objectId: 'g-pick',
+    messageId: ++messageId,
+    data: {
+      message, flag: true, targets: ['bear', 'elf', 'them'], options: { queryType: 'PICK_TARGET' },
+      gameView: {
+        myPlayerId: 'me', activePlayerId: 'me', turn: 5, step: 'PRECOMBAT_MAIN',
+        players: [
+          { playerId: 'me', name: 'Alice', life: 20, handCount: 0, battlefield: { elf: { id: 'elf', name: 'Arbor Elf', cardTypes: ['CREATURE'] } } },
+          { playerId: 'them', name: 'Bob', life: 20, handCount: 0, battlefield: { bear: { id: 'bear', name: 'Grizzly Bears', cardTypes: ['CREATURE'] } } },
+        ],
+      },
+    },
+  } as unknown as ServerEvent)));
+  const tap = (id: string) => fireEvent.click(rendered.container.querySelector(`[data-object-id="${id}"]`)!);
+  return { ask, tap, sendPlayerUUID, dispose: () => { rendered.unmount(); session.dispose(); bus.dispose(); } };
+}
+
+test('with Confirm targets on, a tapped target can be changed or let go before it is sent', () => {
+  useSettings.getState().update({ confirmTargets: true });
+  const { ask, tap, sendPlayerUUID, dispose } = targetStage();
+  const confirm = () => screen.queryByRole('button', { name: /confirm target/i });
+  ask('Select target creature (Flametongue Kavu)');
+  expect(confirm()).toBeNull();
+  tap('elf');
+  expect(screen.getByText('Target Arbor Elf?')).toBeTruthy();
+  tap('elf');
+  expect(confirm()).toBeNull();
+  tap('elf');
+  tap('bear');
+  expect(screen.getByText('Target Grizzly Bears?')).toBeTruthy();
+  expect(sendPlayerUUID).not.toHaveBeenCalled();
+
+  // another question starts with nothing picked, even over the same targets
+  ask('Select another target creature');
+  expect(confirm()).toBeNull();
+  tap('bear');
+  fireEvent.click(confirm()!);
+  expect(sendPlayerUUID).toHaveBeenCalledTimes(1);
+  expect(sendPlayerUUID).toHaveBeenCalledWith('g-pick', 'bear');
+  // still shown as picked until the server answers
+  expect(screen.getByText('Target Grizzly Bears?')).toBeTruthy();
+  dispose();
+});
+
+test('with Confirm targets off, a tapped target is sent at once', () => {
+  useSettings.getState().update({ confirmTargets: false });
+  const { ask, tap, sendPlayerUUID, dispose } = targetStage();
+  ask('Select target creature (Flametongue Kavu)');
+  tap('bear');
+  expect(sendPlayerUUID).toHaveBeenCalledWith('g-pick', 'bear');
+  dispose();
+});

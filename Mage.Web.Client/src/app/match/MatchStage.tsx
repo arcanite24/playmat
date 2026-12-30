@@ -15,6 +15,7 @@ import {
 import { askedAttacker, defenderChoice, inRange } from '../../core/game/multiplayer';
 import { playerDungeon } from '../../core/game/dungeon';
 import { keepDefenders } from '../../core/game/combatStrikes';
+import { confirmsTarget, withPickedTarget } from '../../core/game/confirmTarget';
 import { parsePayment } from '../../core/game/payment';
 import { xLimit } from '../../core/game/announceX';
 import { applyHandOrder, reorderHandIds, sortHand } from '../../core/game/handOrder';
@@ -185,7 +186,14 @@ export interface MatchStageProps {
 }
 
 export function MatchStage({ session, state, replayLog, onLeave }: MatchStageProps) {
-  const { view, interaction, playerId, mode, awaitingServer, prediction } = state;
+  const { view, playerId, mode, awaitingServer, prediction } = state;
+  // a target tapped but not confirmed yet, for the question it answers
+  const [picked, setPicked] = useState<{ prompt: unknown; id: string } | null>(null);
+  const pickedId = picked && picked.prompt === state.interaction.prompt ? picked.id : null;
+  const interaction = useMemo(
+    () => (pickedId ? withPickedTarget(state.interaction, view, pickedId) : state.interaction),
+    [state.interaction, view, pickedId],
+  );
   const revealedHands = useRevealedHands(view, mode !== 'replay');
   const reveals = useReveals(view, mode !== 'replay');
   const t = useT();
@@ -657,6 +665,21 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const showMixedPicker = mixedPromptKey !== null && mixedPickerKey === mixedPromptKey && mixedOffBoard.length > 0 && !awaitingServer;
   const activePickerCards = pickerCards ?? (showMixedPicker ? mixedOffBoard : null);
   const canAct = mode === 'play' && !state.gameOver;
+  const confirmTargets = useSettings((settings) => settings.settings.confirmTargets) && canAct && !activePickerCards && !pregamePick;
+  // a tap on the table: a target waits for Confirm, and a second tap lets it go
+  const onTableClick = useCallback((id: string) => {
+    const { interaction: asked, view: current, awaitingServer: busy } = session.getState();
+    if (!confirmTargets || busy || !confirmsTarget(asked, current, id)) {
+      onClick(id);
+      return;
+    }
+    setPicked((now) => (now?.prompt === asked.prompt && now.id === id ? null : { prompt: asked.prompt, id }));
+  }, [session, confirmTargets, onClick]);
+  // one more from a stack of identical permanents is a tap like any other; several at once are meant
+  const onStackSelect = useCallback(
+    (ids: readonly string[]) => (ids.length === 1 ? onTableClick(ids[0]) : onBatchSelect(ids)),
+    [onTableClick, onBatchSelect],
+  );
   // several opponents: the server asks what each attacker attacks
   const defenders = useMemo(() => (canAct && !awaitingServer ? defenderChoice(prompt, view) : null), [canAct, awaitingServer, prompt, view]);
   const attackerName = useMemo(() => {
@@ -835,8 +858,8 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 targeting={targeting}
                 blocking={blocking}
                 spreadStacks={mappingBlockers}
-                onClick={onClick}
-                onBatchSelect={onBatchSelect}
+                onClick={onTableClick}
+                onBatchSelect={onStackSelect}
                 pending={pending}
                 deciding={!!opponent.player.hasPriority && interaction.mode === 'waiting'}
                 layout={layout}
@@ -849,7 +872,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
             {board.me && (
               <>
-                <Battlefield board={board.me} sleeve={sleeves.mine} clickable={clickable} selected={chosen} attacking={attacking} blocking={blocking} targeting={targeting} spreadStacks={mappingBlockers} onClick={onClick} onBatchSelect={onBatchSelect} pending={pending} onBlockDrop={interaction.mode === 'declareBlockers' && canAct ? onBlockDrop : interaction.mode === 'declareAttackers' && canAct ? attackDrop.onDrop : undefined} dropTargets={interaction.mode === 'declareAttackers' ? attackDrop.targets : undefined} place={layout.me} />
+                <Battlefield board={board.me} sleeve={sleeves.mine} clickable={clickable} selected={chosen} attacking={attacking} blocking={blocking} targeting={targeting} spreadStacks={mappingBlockers} onClick={onTableClick} onBatchSelect={onStackSelect} pending={pending} onBlockDrop={interaction.mode === 'declareBlockers' && canAct ? onBlockDrop : interaction.mode === 'declareAttackers' && canAct ? attackDrop.onDrop : undefined} dropTargets={interaction.mode === 'declareAttackers' ? attackDrop.targets : undefined} place={layout.me} />
                 <div ref={plateRef} className={styles.myPlate} style={layout.myPlate}>
                   <PlayerPlate
                     player={board.me.player}
@@ -859,7 +882,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                     targetable={clickable.has(board.me.player.playerId!)}
                     selected={interaction.selected.has(board.me.player.playerId!)}
                     deciding={canAct && interaction.mode !== 'waiting'}
-                    onClick={() => onClick(board.me!.player.playerId!)}
+                    onClick={() => onTableClick(board.me!.player.playerId!)}
                     toPay={canAct && !awaitingServer ? payment?.cost : null}
                     payable={canAct ? clickable : undefined}
                     onPay={onClick}
@@ -887,7 +910,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                     isMe={board.me.isMe}
                     commanders={myId ? commanders.get(myId) : undefined}
                     clickable={canAct ? clickable : undefined}
-                    onCast={onClick}
+                    onCast={onTableClick}
                     inHand={offZoneInHand}
                     commandFrame={myLook?.commandFrame}
                   />
@@ -896,7 +919,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
             )}
 
             <Reveals groups={reveals} myPlayerId={myId} opponentIds={opponentIds} autoDismiss={autoDismissReveals} />
-            <StackZone items={stack} view={view} clickable={clickable} selected={interaction.selected} sleeveOf={sleeveOf} onClick={onClick} originOf={originOf} />
+            <StackZone items={stack} view={view} clickable={clickable} selected={interaction.selected} sleeveOf={sleeveOf} onClick={onTableClick} originOf={originOf} />
             <PhaseLadder
               step={view?.step}
               myTurn={!spectating && !!myId && view?.activePlayerId === myId}
@@ -938,7 +961,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 selected={interaction.selected}
                 pending={pending}
                 sleeve={sleeves.mine}
-                onPlay={onClick}
+                onPlay={onTableClick}
                 onReorder={showingControlledHand ? undefined : onReorderHand}
                 reorderCount={hand.length}
                 playLine={layout.playLine}

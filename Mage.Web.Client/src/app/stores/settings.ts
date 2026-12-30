@@ -35,6 +35,8 @@ export interface PlaySettings {
   autoPayX: boolean;
   /** the X chooser starts at the most the player can pay (local only) */
   xDefaultsToMax: boolean;
+  /** a tapped target is confirmed before it's sent; starts on where the main pointer is a finger (local only) */
+  confirmTargets: boolean;
   /** a menu with a single option picks it (local only) */
   skipSingleChoice: boolean;
   /** a choice among interchangeable cards or permanents (identical tokens) is made for the player (local only) */
@@ -169,6 +171,7 @@ export const DEFAULT_SETTINGS: PlaySettings = {
   autoPayPainful: false,
   autoPayX: true,
   xDefaultsToMax: true,
+  confirmTargets: typeof window !== 'undefined' && !!window.matchMedia?.('(pointer: coarse)').matches,
   skipSingleChoice: true,
   pickIdentical: true,
   smartPreselect: true,

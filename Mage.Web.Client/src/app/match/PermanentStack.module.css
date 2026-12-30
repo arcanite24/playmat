@@ -141,7 +141,9 @@
   pointer-events: none;
 }
 
-.selected::after {
+/* also under the pointer: on a touch screen the card just tapped keeps :hover */
+.selected::after,
+.selected:hover::after {
   content: '';
   position: absolute;
   inset: 0;
