@@ -90,6 +90,13 @@ jobs:
       CARGO_HOME: /runner-toolcache/cargo
     steps:
       - uses: actions/checkout@v5
+      - name: Ensure full checkout (clear sticky sparse-checkout)
+        working-directory: .
+        run: |
+          if git config --get core.sparseCheckout >/dev/null 2>&1; then
+            git sparse-checkout disable || true
+            git checkout --force HEAD
+          fi
       - name: Select linker and toolchain
         run: |
           rustup default stable
