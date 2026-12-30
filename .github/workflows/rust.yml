@@ -31,12 +31,9 @@ env:
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
   CARGO_BUILD_JOBS: "2"
-  CARGO_PROFILE_DEV_CODEGEN_UNITS: "16"
-  CARGO_PROFILE_TEST_CODEGEN_UNITS: "16"
   RUSTFLAGS: "-C link-arg=-fuse-ld=lld"
-  # file and line in backtraces, without the full debug info: smaller objects, faster links and a smaller cache
-  CARGO_PROFILE_TEST_DEBUG: line-tables-only
-  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: "0"
+  CARGO_PROFILE_DEV_DEBUG: "0"
 
 jobs:
   lint:
@@ -49,9 +46,9 @@ jobs:
       - uses: actions/checkout@v5
       - name: Add swap and install lld
         run: |
-          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 16 ]; then
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 22 ]; then
             SWAPFILE=/mnt/swapfile-rust
-            SWAPSIZE=12G
+            SWAPSIZE=16G
           else
             SWAPFILE=/swapfile-rust
             SWAPSIZE=8G
@@ -73,7 +70,10 @@ jobs:
           shared-key: lint
           cache-on-failure: true
       - name: Lints
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: |
+          cargo clippy -p playmat-engine --lib --locked -j 1 -- -D warnings
+          cargo clippy -p playmat-engine --tests --locked -j 1 -- -D warnings
+          cargo clippy --workspace --all-targets --locked -- -D warnings
 
   test:
     runs-on: ubuntu-latest
@@ -85,9 +85,9 @@ jobs:
       - uses: actions/checkout@v5
       - name: Add swap and install lld
         run: |
-          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 16 ]; then
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 22 ]; then
             SWAPFILE=/mnt/swapfile-rust
-            SWAPSIZE=12G
+            SWAPSIZE=16G
           else
             SWAPFILE=/swapfile-rust
             SWAPSIZE=8G
@@ -110,7 +110,10 @@ jobs:
           tool: nextest
       # playmat-worker ships strict only: its tests run in the strict job
       - name: Tests
-        run: cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast
+        run: |
+          cargo build -p playmat-engine --lib --profile test --locked -j 1
+          cargo nextest run -p playmat-engine --locked -j 1 --no-fail-fast
+          cargo nextest run --workspace --exclude playmat-worker --exclude playmat-engine --locked --no-fail-fast
 
   strict:
     runs-on: ubuntu-latest
@@ -122,9 +125,9 @@ jobs:
       - uses: actions/checkout@v5
       - name: Add swap and install lld
         run: |
-          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 16 ]; then
+          if [ -d /mnt ] && [ "$(df -BG --output=avail /mnt | tail -n1 | tr -dc '0-9')" -ge 22 ]; then
             SWAPFILE=/mnt/swapfile-rust
-            SWAPSIZE=12G
+            SWAPSIZE=16G
           else
             SWAPFILE=/swapfile-rust
             SWAPSIZE=8G
@@ -148,6 +151,7 @@ jobs:
       # the Mana@Home worker ships strict (docs/swarm/S0.md) and a workspace build never turns the feature on: the
       # worker's own tests, the AI's unit tests and strict_bits (the recorded float bits), with the feature on
       - name: Strict build
-        run: >
-          cargo nextest run -p playmat-ai -p playmat-worker -p playmat-swarm-proto
-          --lib --bins --test strict_bits --features playmat-ai/strict --locked --no-fail-fast
+        run: |
+          cargo build -p playmat-engine --lib --profile test --locked -j 1
+          cargo nextest run -p playmat-ai -p playmat-worker -p playmat-swarm-proto \
+            --lib --bins --test strict_bits --features playmat-ai/strict --locked --no-fail-fast
