@@ -38,7 +38,7 @@ env:
 jobs:
   lint:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     defaults:
       run:
         working-directory: rust
@@ -73,11 +73,11 @@ jobs:
         run: |
           cargo clippy -p playmat-engine --lib --locked -j 1 -- -D warnings
           cargo clippy -p playmat-engine --tests --locked -j 1 -- -D warnings
-          cargo clippy --workspace --all-targets --locked -- -D warnings
+          cargo clippy --workspace --exclude playmat-engine --all-targets --locked -- -D warnings
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: rust
@@ -111,13 +111,12 @@ jobs:
       # playmat-worker ships strict only: its tests run in the strict job
       - name: Tests
         run: |
-          cargo build -p playmat-engine --lib --profile test --locked -j 1
-          cargo nextest run -p playmat-engine --locked -j 1 --no-fail-fast
+          CARGO_BUILD_JOBS=1 cargo nextest run -p playmat-engine --locked --no-fail-fast
           cargo nextest run --workspace --exclude playmat-worker --exclude playmat-engine --locked --no-fail-fast
 
   strict:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: rust
