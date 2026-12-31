@@ -26,6 +26,8 @@ export default {
   'shell.account': 'Account: {name}',
   'shell.profile': 'Profile',
   'shell.admin': 'Admin',
+  'shell.admin.openCount': '{count} open reports',
+  'tables.closeFailed': 'Could not close table',
   'shell.feedback': 'Send feedback',
   'shell.about': 'About and credits',
   'legal.privacyLink': 'Privacy policy',

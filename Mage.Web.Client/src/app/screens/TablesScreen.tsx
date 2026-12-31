@@ -224,7 +224,13 @@ function MyTable({ table }: { table: TableView }) {
         <IconButton label={chatOpen ? 'Hide table chat' : 'Table chat'} icon={<MessageSquare size={16} />} pressed={chatOpen} onClick={() => setChatOpen(!chatOpen)} />
         {isOwner && table.tableState !== 'DUELING' && (
           <>
-            <Button size="sm" variant="quiet" onClick={() => roomId && table.tableId && void api.tableRemove(roomId, table.tableId).finally(refreshTables)}>Close</Button>
+            <Button
+              size="sm"
+              variant="quiet"
+              onClick={() => roomId && table.tableId && void api.tableRemove(roomId, table.tableId)
+                .catch((caught) => notify('Could not close table', caught instanceof Error ? caught.message : String(caught), 'error'))
+                .finally(refreshTables)}
+            >Close</Button>
             <Button size="sm" variant={ready ? 'decision' : 'print'} disabled={!ready} onClick={() => roomId && table.tableId && void api.matchStart(roomId, table.tableId)}>
               Start
             </Button>

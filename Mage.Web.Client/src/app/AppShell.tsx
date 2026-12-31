@@ -148,8 +148,25 @@ export function AppShell() {
   const serverInfo = useServerInfo().data;
   const career = serverInfo?.career === true;
   const t = useT();
-  // staff get Admin in the account menu; the role is checked again on every admin action
+  // staff get Admin in the main navbar and account menu; the role is checked again on every admin action
   const staff = useQuery({ queryKey: ['staffMe', userName], queryFn: () => api.staffMe(), enabled: connection === 'open', staleTime: 5 * 60_000 });
+  const isStaff = Boolean(staff.data?.role);
+  const navFeedback = useQuery({
+    queryKey: ['admin', 'navFeedback'],
+    queryFn: () => api.adminFeedback('new'),
+    enabled: connection === 'open' && isStaff,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const navReports = useQuery({
+    queryKey: ['admin', 'navReports'],
+    queryFn: () => api.adminGetReports(true),
+    enabled: connection === 'open' && isStaff,
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  });
+  const openAdminCount = (navFeedback.data?.length ?? 0) + (navReports.data?.length ?? 0);
+  const openAdminLabel = openAdminCount > 99 ? '99+' : String(openAdminCount);
   const support = serverInfo?.support === true;
 
   return (
@@ -172,6 +189,20 @@ export function AppShell() {
                 {t(item.label)}
               </NavLink>
             ))}
+            {isStaff && (
+              <NavLink
+                to="/admin#feedback"
+                className={({ isActive }) => [styles.navItem, styles.navAdmin, isActive ? styles.active : ''].join(' ')}
+                title={openAdminCount > 0 ? t('shell.admin.openCount', { count: openAdminCount }) : t('shell.admin')}
+              >
+                {t('shell.admin')}
+                {openAdminCount > 0 && (
+                  <span className={styles.navBadge} aria-label={t('shell.admin.openCount', { count: openAdminCount })}>
+                    {openAdminLabel}
+                  </span>
+                )}
+              </NavLink>
+            )}
           </nav>
           <div className={styles.tools}>
             {connection !== 'open' && (
@@ -210,9 +241,11 @@ export function AppShell() {
                   <DropdownMenu.Item className={styles.menuItem} onSelect={() => setSettingsOpen(true)}>
                     <Settings size={16} aria-hidden="true" /> {t('shell.settings')}
                   </DropdownMenu.Item>
-                  {staff.data?.role && (
-                    <DropdownMenu.Item className={styles.menuItem} onSelect={() => navigate('/admin')}>
-                      <ShieldCheck size={16} aria-hidden="true" /> {t('shell.admin')}
+                  {isStaff && (
+                    <DropdownMenu.Item className={styles.menuItem} onSelect={() => navigate('/admin#feedback')}>
+                      <ShieldCheck size={16} aria-hidden="true" />
+                      <span>{t('shell.admin')}</span>
+                      {openAdminCount > 0 && <span className={styles.menuBadge}>{openAdminLabel}</span>}
                     </DropdownMenu.Item>
                   )}
                   <DropdownMenu.Item className={styles.menuItem} onSelect={() => useShellUi.getState().setFeedbackOpen(true)}>

@@ -82,6 +82,8 @@ const es: Catalog = {
   'updates.backTo': 'Volver a {app}',
   'shell.profile': 'Perfil',
   'shell.admin': 'Administración',
+  'shell.admin.openCount': '{count} reportes abiertos',
+  'tables.closeFailed': 'No se pudo cerrar la mesa',
   'shell.feedback': 'Enviar comentarios',
   'shell.about': 'Acerca de y créditos',
   'legal.privacyLink': 'Política de privacidad',

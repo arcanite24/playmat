@@ -228,10 +228,13 @@ import { gzipSync } from 'node:zlib';
 // entry 98.0 kB and initial 235.0 kB unchanged; measured app 1125.6 kB).
 // entry raised 2026-12-30 from 98 kB and app from 1127 kB for the standalone /challenges hub, /challenges/:mode route,
 // free-deck Weekly Challenge selector, and EN/ES copy (measured entry 98.3 kB, initial 235.3 kB, app 1131.5 kB).
+// app raised 2026-12-30 from 1134 kB for the Admin UI overhaul (grouped sidebar, inbox quick-jump header,
+// live badges, and FeedbackPage filters/search/triage cards in the lazy AdminScreen chunk; entry 98.6 kB and
+// initial 235.7 kB stay within budget; measured app 1137.6 kB).
 const BUDGET_KB = {
   entry: 99,
   initial: 236,
-  app: 1134,
+  app: 1138,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;
