@@ -2,6 +2,8 @@
 //! against the Rust AI, speaking the client's game protocol (Java's callbacks and answers).
 
 #[cfg(not(target_arch = "wasm32"))]
+mod ai_runs;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod game;
 pub mod ids;
 pub mod local;

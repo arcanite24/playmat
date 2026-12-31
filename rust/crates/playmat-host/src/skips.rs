@@ -123,7 +123,7 @@ impl Settings {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct StackEffectKey {
+pub(crate) struct StackEffectKey {
     controller: Seat,
     name: String,
     ability_idx: Option<usize>,
@@ -137,9 +137,10 @@ struct SameEffectRun {
     key: StackEffectKey,
     seen_len: usize,
     run_bottom: usize,
+    turn: u32,
 }
 
-fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackItem) -> StackEffectKey {
+pub(crate) fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackItem) -> StackEffectKey {
     let from_delayed = item.delayed.is_some() || item.from_delayed.is_some();
     StackEffectKey {
         controller: item.controller,
@@ -188,8 +189,19 @@ impl Passing {
         let run_len = game.stack.iter().rev().take_while(|item| stack_effect_key(game, item) == key).count();
         if run_len >= 2 {
             let len = game.stack.len();
-            self.same_effect_run = Some(SameEffectRun { key, seen_len: len, run_bottom: len - run_len });
+            self.same_effect_run =
+                Some(SameEffectRun { key, seen_len: len, run_bottom: len - run_len, turn: game.turn });
         }
+    }
+
+    /// Whether the next copy of a run the player passed on is on top of the stack (it will be passed for them)
+    pub fn resolving_run(&self, game: &Game, seat: Seat) -> bool {
+        !game.player(seat).lost
+            && self.same_effect_run.as_ref().is_some_and(|run| {
+                game.turn == run.turn
+                    && game.stack.len() > run.run_bottom
+                    && game.stack.last().is_some_and(|top| stack_effect_key(game, top) == run.key)
+            })
     }
 
     fn take_same_effect_pass(&mut self, game: &Game, settings: &Settings) -> bool {
@@ -511,7 +523,16 @@ mod tests {
         }
 
         let mut passing = Passing::default();
+        assert!(!passing.resolving_run(&game, 1));
         passing.arm_same_effect_run(&game, &settings);
+        assert!(passing.resolving_run(&game, 1));
+        // not with something else on top, nor for a player who's out
+        let mut other = game.clone();
+        Arc::make_mut(&mut other.stack).push(StackItem::spell(attacker, 0));
+        assert!(!passing.resolving_run(&other, 1));
+        let mut out = game.clone();
+        out.player_mut(1).lost = true;
+        assert!(!passing.resolving_run(&out, 1));
 
         // First trigger resolves -> remaining 3 auto-pass one by one.
         Arc::make_mut(&mut game.stack).pop();
@@ -523,6 +544,7 @@ mod tests {
 
         // After the 4th trigger resolves, only the different spell remains -> stops and disarms.
         Arc::make_mut(&mut game.stack).pop();
+        assert!(!passing.resolving_run(&game, 1), "the board shows at once when the run is over");
         assert!(!passing.passes(&game, 1, &settings));
         assert!(passing.same_effect_run.is_none());
 

@@ -1442,6 +1442,10 @@ fn live_ai_max_turn_ms(n_seats: usize) -> u64 {
     default_ms.min(live_ai_max_stretch_ms())
 }
 
+/// While a run of identical triggers resolves by itself the board is sent at most this often, not several times a copy:
+/// each is the whole board, which grows with every token the run makes.
+const RUN_UPDATE_GAP: Duration = Duration::from_millis(150);
+
 /// A prelude being played: its calls left, and the turn the game goes live at
 struct Replaying {
     calls: std::collections::VecDeque<(Seat, Call)>,
@@ -1516,6 +1520,11 @@ struct Host {
     ai_stretch_started: Option<Instant>,
     ai_turn_started: Option<(u32, Instant)>,
     ai_last_update: Option<Instant>,
+    /// runs of identical triggers the live AI has thought about and passed on
+    ai_runs: crate::ai_runs::AiRuns,
+    /// when the board was last sent, and whether it has changed since (`RUN_UPDATE_GAP`)
+    updated_at: Option<Instant>,
+    update_due: bool,
     /// the AI's personality: the seed of its dice (the first game's, so a carried-on game rolls them again the same),
     /// the turn it last leaned on, and the answers it gives in the AI's place
     lean_seed: i64,
@@ -1786,6 +1795,9 @@ impl Host {
             ai_stretch_started: None,
             ai_turn_started: None,
             ai_last_update: None,
+            ai_runs: Default::default(),
+            updated_at: None,
+            update_due: false,
             lean_seed: first.seed,
             leaned_turn: 0,
             lean_queue: std::collections::VecDeque::new(),
@@ -2027,6 +2039,16 @@ impl Host {
     /// `GAME_UPDATE` to each player whose board is out of date
     fn update(&mut self) {
         self.update_except(None);
+        self.updated_at = Some(Instant::now());
+        self.update_due = false;
+    }
+
+    /// Whether the board can wait for the next update: a run of identical triggers is resolving by itself
+    fn update_can_wait(&self) -> bool {
+        self.drop_stale
+            && !self.game.over
+            && self.updated_at.is_some_and(|t| t.elapsed() < RUN_UPDATE_GAP)
+            && self.seats.iter().enumerate().any(|(s, p)| p.human && p.passing.resolving_run(&self.game, s))
     }
 
     /// The same, but for the seat about to be asked (its question carries its board)
@@ -3045,6 +3067,7 @@ impl Host {
             // the turn gone back to leans again
             self.leaned_turn = 0;
             self.lean_queue.clear();
+            self.ai_runs = Default::default();
             let practice = std::mem::take(&mut self.practice);
             if !practice.is_empty() {
                 let mut d = HostDecider { host: self };
@@ -3178,6 +3201,18 @@ impl Host {
             self.table.turn_deadline = None;
             return self.table.answer(game, seat, q);
         }
+        if let Query::Priority { playable } = q {
+            if self.ai_runs.passes(game, seat, playable) {
+                let pass = Answer::Bool(false);
+                self.table.record(game, q, &pass);
+                return pass;
+            }
+        }
+        // the players see the board it thinks about
+        if self.update_due {
+            self.game = game.clone();
+            self.update();
+        }
         let now = Instant::now();
         let stretch_start = *self.ai_stretch_started.get_or_insert(now);
         let turn_start = match self.ai_turn_started {
@@ -3193,6 +3228,9 @@ impl Host {
         self.table.turn_deadline = Some(deadline);
         let ans =
             if now >= deadline { self.table.answer_quick(game, seat, q) } else { self.table.answer(game, seat, q) };
+        if let (Query::Priority { playable }, Answer::Bool(false)) = (q, &ans) {
+            self.ai_runs.arm(game, seat, playable);
+        }
         if self.ai_last_update.is_none_or(|t| t.elapsed() >= Duration::from_secs(2)) {
             self.ai_last_update = Some(Instant::now());
             self.game = game.clone();
@@ -3206,6 +3244,10 @@ impl Host {
         // a game that ended in its prelude (the saved game was over): its players see the end
         if self.replaying.is_some() {
             self.go_live();
+        }
+        // the last hits of a run that ended the game, before the board that ends it
+        if self.update_due {
+            self.update();
         }
         let summary = self.summary();
         self.log();
@@ -3919,7 +3961,13 @@ impl Decider for HostDecider<'_> {
         // the AI's plays and what resolves show as they happen
         let h = &mut *self.host;
         h.game = game.clone();
-        h.update();
+        if h.update_can_wait() {
+            h.update_due = true;
+            // (its lines point at cards by where they are now)
+            h.log();
+        } else {
+            h.update();
+        }
     }
 
     fn stopped(&self) -> bool {
@@ -4053,6 +4101,121 @@ mod tests {
         host.trigger_order(0, "TRIGGER_AUTO_ORDER_RESET_ALL", None);
         assert!(host.seats[0].order_first.is_empty());
         assert!(host.seats[0].order_last.is_empty());
+    }
+
+    /// A live (or not) host against a quick AI, and a game with `n` identical triggers of the human's on the stack
+    fn run_of_triggers(live: bool, n: usize) -> (super::Host, Game) {
+        use super::{Host, SeatStart, Start};
+        use playmat_ai::duel::{new_duel, Deck};
+        use playmat_engine::state::{StackItem, Step};
+        let seat = |human: bool| SeatStart {
+            player_id: format!("00000000-0000-0000-0000-00000000000{}", u8::from(!human)),
+            name: if human { "Me" } else { "Computer" }.into(),
+            human,
+            deck: vec!["Forest".to_string(); 20],
+            ..SeatStart::default()
+        };
+        let start = Start {
+            game_id: "7r1663r0-0000-0000-0000-000000000001".into(),
+            seed: 5,
+            seats: vec![seat(true), seat(false)],
+            rules: TableRules { ai_skill: Some(0), ..TableRules::default() },
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: live,
+            prelude: None,
+            lines: false,
+            allow_unverified: false,
+        };
+        let db = playmat_engine::cards();
+        let (_, calls) = std::sync::mpsc::channel();
+        let (events, _) = std::sync::mpsc::channel();
+        let host = Host::new(start, &db, "chat".into(), calls, events, Default::default());
+        let deck = Deck::parse("d", "20 Forest\n40 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        (game.turn, game.step, game.active) = (3, Some(Step::PrecombatMain), Some(0));
+        let elves = *game.players[0].library.iter().find(|id| game.obj(**id).name() == "Llanowar Elves").unwrap();
+        game.move_to(elves, Zone::Battlefield);
+        for _ in 0..n {
+            Arc::make_mut(&mut game.stack).push(StackItem { ability: Some((0, 0)), ..StackItem::spell(elves, 0) });
+        }
+        (host, game)
+    }
+
+    #[test]
+    fn the_live_ai_passes_a_run_without_a_think_for_each_copy() {
+        use playmat_engine::decide::Answer;
+        for (live, thinks) in [(true, 5), (false, 24)] {
+            let (mut host, mut game) = run_of_triggers(live, 24);
+            let priority = Query::Priority { playable: Vec::new() };
+            let before = host.table.answers;
+            while !game.stack.is_empty() {
+                assert_eq!(host.ai_answer(&game, 1, &priority), Answer::Bool(false));
+                Arc::make_mut(&mut game.stack).pop();
+            }
+            // (`Table::answer` counts; a copy passed without it doesn't)
+            assert_eq!(host.table.answers - before, thinks, "live: {live}");
+        }
+    }
+
+    /// each copy may ask the AI the same thing ("you may draw a card"): it's a new question each time, not one it
+    /// answered in vain (`Repeats`)
+    #[test]
+    fn the_ai_answers_every_copy_of_a_run_the_same() {
+        let (mut host, mut game) = run_of_triggers(true, 24);
+        let priority = Query::Priority { playable: Vec::new() };
+        let draw = Query::YesNo { message: "Draw a card?".into() };
+        let mut answers = Vec::new();
+        while !game.stack.is_empty() {
+            host.ai_answer(&game, 1, &priority);
+            Arc::make_mut(&mut game.stack).pop();
+            answers.push(host.ai_answer(&game, 1, &draw));
+        }
+        assert!(answers.iter().all(|a| *a == answers[0]), "{answers:?}");
+    }
+
+    #[test]
+    fn the_board_waits_only_while_a_run_resolves() {
+        use playmat_engine::decide::Decider;
+        use std::time::Instant;
+        let run = |live: bool| {
+            let (mut host, game) = run_of_triggers(live, 4);
+            let p = &mut host.seats[0];
+            p.passing.arm_same_effect_run(&game, &p.settings);
+            host.game = game.clone();
+            host.update();
+            (host, game)
+        };
+        let traced = |host: &mut super::Host, game: &Game| {
+            // (the test may be slow)
+            host.updated_at = host.updated_at.map(|_| Instant::now());
+            super::HostDecider { host }.traced(game);
+            host.update_due
+        };
+        let (mut host, mut game) = run(true);
+        Arc::make_mut(&mut game.stack).pop();
+        assert!(traced(&mut host, &game), "the next copy's board waits");
+        // the AI thinks about the board the players see
+        // (not only because it's a while since its last progress update)
+        host.ai_last_update = Some(Instant::now());
+        host.ai_answer(&game, 1, &Query::Priority { playable: Vec::new() });
+        assert!(!host.update_due);
+        // long enough after the last one
+        host.updated_at = Instant::now().checked_sub(super::RUN_UPDATE_GAP);
+        super::HostDecider { host: &mut host }.traced(&game);
+        assert!(!host.update_due);
+        // the game or the run over
+        let mut over = game.clone();
+        over.over = true;
+        assert!(!traced(&mut host, &over));
+        Arc::make_mut(&mut game.stack).clear();
+        assert!(!traced(&mut host, &game));
+        // a record's replay sends every one
+        let (mut host, game) = run(false);
+        assert!(!traced(&mut host, &game));
     }
 
     #[test]

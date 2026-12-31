@@ -1414,10 +1414,15 @@ impl Repeats {
         self.asked.iter().any(|(s, l, _)| *s == seat && l == q)
     }
 
+    /// A priority question: the ones after it are asked for the first time
+    pub fn clear(&mut self) {
+        self.asked.clear();
+    }
+
     pub fn guard(&mut self, seat: Seat, q: &Query, proposed: Answer, options: &[Answer]) -> Answer {
         // a priority question coming back is normal (each play comes back to it): the policy's own check handles it
         if matches!(q, Query::Priority { .. }) {
-            self.asked.clear();
+            self.clear();
             return proposed;
         }
         let Some(i) = self.asked.iter().position(|(s, l, _)| *s == seat && l == q) else {
