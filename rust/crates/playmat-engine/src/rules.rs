@@ -5615,12 +5615,9 @@ fn free_cast_playable(game: &Game, seat: Seat, id: ObjId, face: &CardDef, from: 
 
 /// `AlternativeCostSourceAbility`: the costs paid instead of the mana cost, if its condition holds and they can be
 /// paid
-fn alternative_cost(
-    game: &Game,
-    seat: Seat,
-    id: ObjId,
-    def: &CardDef,
-) -> Option<(Vec<CostDef>, String, Option<(ObjId, u32)>)> {
+type AltCost = (Vec<CostDef>, String, Option<(ObjId, u32)>);
+
+fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option<AltCost> {
     if let Some(own) = def.abilities.iter().chain(game.spell_grants(id).iter()).find_map(|a| match a {
         AbilityDef::AlternativeCostSourceAbility { costs, condition, rule }
         | AbilityDef::AlternativeCostFlashAbility { costs, condition, rule, .. } => {
@@ -5633,7 +5630,7 @@ fn alternative_cost(
     }) {
         return Some(own);
     }
-    let mut found: Option<(Vec<CostDef>, String, Option<(ObjId, u32)>)> = None;
+    let mut found: Option<AltCost> = None;
     let o = game.obj(id);
     // `cast()` moves the spell to the stack before asking for alternative costs, so inspect its origin zone
     let obj_zone = if o.zone == Zone::Stack { o.cast_from.unwrap_or(Zone::Stack) } else { o.zone };
