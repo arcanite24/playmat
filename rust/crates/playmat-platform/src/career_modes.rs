@@ -6437,6 +6437,29 @@ mod tests {
         assert_eq!(cm_after_revoke["profile"]["xp"], c_after_revoke["xp"]);
         assert_eq!(c_after_revoke["xp"], 260);
 
+        // Duplicate call for the same event key must return Some(false) even with another pending event queued.
+        let mut ev_other = ev.clone();
+        ev_other.key = "match-unified-other-pending".into();
+        let other_json = serde_json::to_string(&ev_other).unwrap();
+        sqlx::query("INSERT INTO payout_events (key, at, event, state) VALUES (?, ?, ?, 'pending')")
+            .bind(&ev_other.key)
+            .bind(ev_other.at + 1)
+            .bind(other_json)
+            .execute(cm.pool())
+            .await
+            .unwrap();
+        assert_eq!(stores.record_and_pay_standalone_event(&ev).await, Some(false));
+
+        // Concurrent payouts_pass + record_and_pay_standalone_event must still report Some(true) for the inserter.
+        let mut ev_race = ev.clone();
+        ev_race.key = "match-unified-race".into();
+        ev_race.at = ev.at + 2;
+        let (_pass, paid_race) = tokio::join!(
+            stores.payouts_pass(crate::payouts::PayoutRoute::Rust, None),
+            stores.record_and_pay_standalone_event(&ev_race),
+        );
+        assert_eq!(paid_race, Some(true));
+
         let _ = std::fs::remove_dir_all(&dir);
     }
 

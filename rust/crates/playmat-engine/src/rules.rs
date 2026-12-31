@@ -23817,6 +23817,7 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                     game.obj_mut(id).attached_to = Some((to, zcc));
                 }
             }
+            game.obj_mut(id).cast_x = item.x;
             game.obj_mut(id).kicked_costs = item.kicked_costs.clone();
             game.entering_attach = legal.first().and_then(|t| t.first()).copied();
             enter_battlefield(game, d, id, item.controller, item.kicked);
@@ -55683,8 +55684,9 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                 // the All button leaves out what has a cost to attack (`checkIfThereArePayCostToAttackBlockEffects`),
                 // and re-checks `can_attack` as attackers are added (Silent Arbiter / Dueling Grounds)
                 for id in creatures {
-                    let cant_pw = pw.is_some()
-                        && game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == id && tz == game.obj(id).zcc);
+                    let cant_pw = pw.is_some_and(|(pw_id, _)| {
+                        game.has_type(pw_id, CardType::Planeswalker) && cant_attack_pw(game, seat, Some(id), pw_id)
+                    });
                     if !cant_pw
                         && can_attack(game, seat, id)
                         && !cant_attack_defender(game, id, defender)
@@ -56509,6 +56511,13 @@ fn choose_attack_defender(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> O
     choose_attack_defender_for(game, d, seat, None)
 }
 
+fn cant_attack_pw(game: &Game, attacking_seat: Seat, attacker: Option<ObjId>, pw: ObjId) -> bool {
+    if attacker.is_some_and(|a| game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == a && tz == game.obj(a).zcc)) {
+        return true;
+    }
+    game.jace_cant_attack_eot.contains(&(attacking_seat, game.obj(pw).controller)) && game.has_subtype(pw, "Jace")
+}
+
 fn choose_attack_defender_for(
     game: &mut Game,
     d: &mut dyn Decider,
@@ -56519,6 +56528,7 @@ fn choose_attack_defender_for(
     if attackable.is_empty() {
         return None;
     }
+    let attacking_seat = attacker.map(|a| game.obj(a).controller).unwrap_or_else(|| game.active.unwrap_or(seat));
     // CR 701.38b: a goaded creature must attack a player other than each player who goaded it, if able.
     let mut goad_forced_player = false;
     if let Some(a) = attacker {
@@ -56535,19 +56545,18 @@ fn choose_attack_defender_for(
             }
         }
     }
-    let cant_attack_pw = goad_forced_player
-        || attacker.is_some_and(|a| {
-            let az = game.obj(a).zcc;
-            game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == a && tz == az)
-        });
-    let pws: Vec<ObjId> = if cant_attack_pw {
+    let pws: Vec<ObjId> = if goad_forced_player {
         Vec::new()
     } else {
         let mut out: Vec<ObjId> = game
             .battlefield
             .iter()
             .copied()
-            .filter(|p| attackable.contains(&game.obj(*p).controller) && game.has_type(*p, CardType::Planeswalker))
+            .filter(|p| {
+                attackable.contains(&game.obj(*p).controller)
+                    && game.has_type(*p, CardType::Planeswalker)
+                    && !cant_attack_pw(game, attacking_seat, attacker, *p)
+            })
             .collect();
         // battles an attackable opponent protects (`Combat.setDefenders`: after the players and planeswalkers)
         out.extend(game.battlefield.iter().copied().filter(|b| {
@@ -65848,5 +65857,103 @@ mod tests {
 
         assert_eq!(game.obj(bear).counter("+1/+1"), 2, "Germination Practicum must add two +1/+1 counters");
         assert_eq!(game.obj(spell).zone, Zone::Exile, "Paradigm must exile Germination Practicum on resolution");
+    }
+
+    #[test]
+    fn jace_multiverse_architect_prevents_attacks_when_tax_unpaid() {
+        struct CaptureDefender {
+            pay_tax: bool,
+            seen_objs: Vec<ObjId>,
+        }
+        impl Decider for CaptureDefender {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::YesNo { .. } => Answer::Bool(self.pay_tax),
+                    Query::Target { players, objs, .. } => {
+                        self.seen_objs = objs.clone();
+                        Answer::Player(players[0])
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = Game::new(2, 19);
+        game.turn = 2;
+        game.active = Some(1);
+        game.step = Some(Step::DeclareAttackers);
+        let jace = game.create_obj(db.get("Jace, Multiverse Architect").unwrap().clone(), 0, Zone::Battlefield);
+        let chandra = game.create_obj(db.get("Chandra, Torch of Defiance").unwrap().clone(), 0, Zone::Battlefield);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 1, Zone::Battlefield);
+        {
+            let bf = Arc::make_mut(&mut game.battlefield);
+            bf.push(jace);
+            bf.push(chandra);
+            bf.push(bear);
+        }
+        let item = StackItem::spell(jace, 0);
+        let mut d = CaptureDefender { pay_tax: true, seen_objs: Vec::new() };
+
+        // Unpaid because opponent has insufficient mana (1 colorless < {2}).
+        Arc::make_mut(&mut game.players)[1].mana_pool.colorless = 1;
+        apply_effects(&mut game, &mut d, &item, &[EffectDef::JaceCombatTaxEffect], &[], (jace, 0));
+        assert!(game.jace_cant_attack_eot.contains(&(1, 0)));
+        let _ = choose_attack_defender_for(&mut game, &mut d, 1, Some(bear)).expect("defender");
+        assert!(!d.seen_objs.contains(&jace), "Jace must not be attackable when tax was unpaid");
+        assert!(d.seen_objs.contains(&chandra), "non-Jace planeswalker must remain attackable");
+
+        // End-of-turn cleanup clears the restriction.
+        cleanup(&mut game, &mut d, 1);
+        assert!(game.jace_cant_attack_eot.is_empty());
+
+        // Paid tax ({2}) keeps Jace attackable.
+        Arc::make_mut(&mut game.players)[1].mana_pool.colorless = 2;
+        d.seen_objs.clear();
+        apply_effects(&mut game, &mut d, &item, &[EffectDef::JaceCombatTaxEffect], &[], (jace, 0));
+        assert!(game.jace_cant_attack_eot.is_empty());
+        let _ = choose_attack_defender_for(&mut game, &mut d, 1, Some(bear)).expect("defender");
+        assert!(d.seen_objs.contains(&jace), "Jace must be attackable when opponent paid the tax");
+    }
+
+    #[test]
+    fn nyxborn_hydra_bestow_enters_with_x_counters_and_boosts_enchanted_creature() {
+        struct NoOp;
+        impl Decider for NoOp {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+
+        let db = crate::cards();
+        let full = db.get("Nyxborn Hydra").unwrap().clone();
+        let (_, bestow_def) = full.bestow().expect("Nyxborn Hydra must have bestow");
+        let mut game = Game::new(2, 23);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bear);
+
+        let hydra = game.create_obj(Arc::new(bestow_def), 0, Zone::Stack);
+        game.obj_mut(hydra).adventurer = Some(full);
+        let mut item = StackItem::spell(hydra, 0);
+        item.x = 4;
+        item.targets = vec![vec![Target::Obj(bear)]];
+        Arc::make_mut(&mut game.stack).push(item);
+
+        let mut d = NoOp;
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.obj(hydra).zone, Zone::Battlefield);
+        assert_eq!(game.attached(hydra), Some(bear));
+        assert!(game.has_subtype(hydra, "Aura"));
+        assert!(!game.has_type(hydra, CardType::Creature), "bestowed Aura must not be a creature while attached");
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 4, "bestowed Nyxborn Hydra must enter with X +1/+1 counters");
+        assert_eq!(game.power_toughness(bear), (6, 6), "enchanted 2/2 creature must get +4/+4");
+        assert!(game.has_ability(bear, &AbilityDef::ReachAbility));
+        assert!(game.has_ability(bear, &AbilityDef::TrampleAbility));
     }
 }
