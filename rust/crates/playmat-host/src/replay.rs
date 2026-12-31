@@ -41,7 +41,10 @@ impl ReplayWriter {
         }
         event["t"] = json!(self.started.elapsed().as_millis() as u64);
         let Some(out) = self.out.as_mut() else { return };
-        if writeln!(out, "{event}").is_err() {
+        // (in one piece: written straight to the encoder, every key and comma is a call of its own to the compressor)
+        let mut line = event.to_string();
+        line.push('\n');
+        if out.write_all(line.as_bytes()).is_err() {
             // nothing more can be written; what was is kept
             self.out = None;
             return;

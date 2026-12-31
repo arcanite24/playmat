@@ -60896,6 +60896,27 @@ mod tests {
         assert!(playable_abilities(&game, 0).is_empty(), "and only during it");
     }
 
+    /// Blood Sun: lands have only their mana abilities, other permanents keep theirs, and none of it once Blood Sun
+    /// itself has lost its abilities
+    #[test]
+    fn blood_sun_takes_only_lands_other_abilities() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        let mut put = |name: &str| {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            game.move_to(id, Zone::Battlefield);
+            id
+        };
+        let (land, elves, sun) = (put("Fabled Passage"), put("Llanowar Elves"), put("Blood Sun"));
+        assert!(game.land_loses_non_mana_abilities(land));
+        assert!(!game.land_loses_non_mana_abilities(elves));
+        game.obj_mut(sun).lost_all_at = 1;
+        assert!(!game.land_loses_non_mana_abilities(land));
+        game.obj_mut(sun).lost_all_at = 0;
+        game.move_to(sun, Zone::Graveyard);
+        assert!(!game.land_loses_non_mana_abilities(land));
+    }
+
     /// Says yes to every yes/no question and keeps what it was asked.
     struct SaysYes(Vec<String>);
 
