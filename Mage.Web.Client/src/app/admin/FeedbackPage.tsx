@@ -124,12 +124,14 @@ export function FeedbackPage({ api }: { api: AdminApi }) {
             ))}
           </div>
         </div>
-        <Field
-          label="Search reports"
-          value={search}
-          placeholder="Card, player, route, note"
-          onChange={(event) => setSearch(event.target.value)}
-        />
+        <div className={styles.searchField}>
+          <Field
+            label="Search reports"
+            value={search}
+            placeholder="Card, player, route, note"
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </div>
       </div>
 
       {feedback.error && <p className={styles.error}>{String(feedback.error)}</p>}

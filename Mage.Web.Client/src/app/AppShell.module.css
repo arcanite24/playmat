@@ -27,9 +27,10 @@
   position: relative;
   z-index: var(--z-rail);
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-6);
+  max-width: 100%;
   padding: 0 calc(var(--stitch-inset) + var(--space-5));
   padding-top: var(--stitch-inset);
 }
@@ -38,6 +39,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   color: var(--ink-strong);
   text-decoration: none;
   font-family: var(--font-print);
@@ -45,11 +47,16 @@
   font-weight: 700;
   letter-spacing: var(--tracking-print);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .nav {
   display: flex;
+  align-items: center;
   gap: var(--space-2);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 /* printed labels; the current one is underlined in heavy ink */
@@ -138,6 +145,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.secondaryTool,
+.tertiaryTool {
+  display: inline-flex;
+  align-items: center;
 }
 
 .toolLink {
@@ -266,69 +280,35 @@
   }
 }
 
-/* a laptop: eight labels and the progress chip don't fit beside the name, so the labels pull closer, the account
-   shows its avatar only, and the labels scroll rather than push the tools off the edge */
-@media (max-width: 1400px) {
+/* progressive navbar tiers: keep all links including Admin visible across 27" monitors and 13" laptops */
+@media (max-width: 1760px) {
   .rail {
-    grid-template-columns: auto minmax(0, 1fr) auto;
     gap: var(--space-4);
+    padding: 0 calc(var(--stitch-inset) + var(--space-3));
+    padding-top: var(--stitch-inset);
   }
 
   .nav {
-    gap: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .navItem {
-    padding: 8px 9px;
-  }
-
-  .navItem::after {
-    left: 9px;
-    right: 9px;
-  }
-
-  .user {
-    padding: 0 4px;
-  }
-
-  .user > span:last-child {
-    display: none;
-  }
-}
-
-@media (max-width: 1180px) {
-  .brand > span {
-    display: none;
-  }
-}
-
-/* a portrait tablet: the labels pull closer still */
-@media (max-width: 860px) {
-  .rail {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: var(--space-3);
-  }
-
-  .brand > span {
-    display: none;
-  }
-
-  .nav {
-    gap: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
+    gap: 2px;
   }
 
   .navItem {
     padding: 8px 10px;
+    font-size: var(--text-md);
+    letter-spacing: var(--tracking-print);
   }
 
   .navItem::after {
     left: 10px;
     right: 10px;
   }
+}
+
+/* Updates, Discord, and Guide remain available in the account dropdown */
+@media (max-width: 1520px) {
+  .secondaryTool {
+    display: none;
+  }
 
   .user {
     padding: 0 4px;
@@ -336,6 +316,52 @@
 
   .user > span:last-child {
     display: none;
+  }
+}
+
+@media (max-width: 1260px) {
+  .brand > span {
+    display: none;
+  }
+
+  .rail {
+    gap: var(--space-3);
+  }
+
+  .tools {
+    gap: 4px;
+  }
+
+  .nav {
+    gap: 0;
+  }
+
+  .navItem {
+    padding: 8px 7px;
+    font-size: 0.875rem;
+    letter-spacing: 0.04em;
+  }
+
+  .navItem::after {
+    left: 7px;
+    right: 7px;
+  }
+}
+
+/* Settings remains available in the account dropdown */
+@media (max-width: 980px) {
+  .tertiaryTool {
+    display: none;
+  }
+
+  .navItem {
+    padding: 8px 6px;
+    font-size: var(--text-sm);
+  }
+
+  .navItem::after {
+    left: 6px;
+    right: 6px;
   }
 }
 
