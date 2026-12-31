@@ -215,9 +215,11 @@ export function AppShell() {
             {career && connection === 'open' && <Suspense fallback={null}><ProgressChip /></Suspense>}
             {connection === 'open' && <Suspense fallback={null}><InboxButton /></Suspense>}
             <LobbyButton />
-            <IconButton label={t('shell.updates')} icon={<Megaphone size={18} />} onClick={() => navigate('/updates')} />
+            <span className={styles.secondaryTool}>
+              <IconButton label={t('shell.updates')} icon={<Megaphone size={18} />} onClick={() => navigate('/updates')} />
+            </span>
             <a
-              className={styles.toolLink}
+              className={[styles.toolLink, styles.secondaryTool].join(' ')}
               href={DISCORD_URL}
               target="_blank"
               rel="noreferrer"
@@ -226,8 +228,12 @@ export function AppShell() {
             >
               <DiscordMark size={18} />
             </a>
-            <IconButton label={t('shell.guide')} icon={<BookOpen size={18} />} onClick={() => navigate('/guide')} />
-            <IconButton label={t('shell.settings')} icon={<Settings size={18} />} onClick={() => setSettingsOpen(true)} />
+            <span className={styles.secondaryTool}>
+              <IconButton label={t('shell.guide')} icon={<BookOpen size={18} />} onClick={() => navigate('/guide')} />
+            </span>
+            <span className={styles.tertiaryTool}>
+              <IconButton label={t('shell.settings')} icon={<Settings size={18} />} onClick={() => setSettingsOpen(true)} />
+            </span>
             <DropdownMenu.Root>
               <DropdownMenu.Trigger className={styles.user} aria-label={t('shell.account', { name: userName })}>
                 <Avatar name={userName} avatarId={avatarId} size="sm" />

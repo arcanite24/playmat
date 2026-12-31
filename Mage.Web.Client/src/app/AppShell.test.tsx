@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
@@ -144,5 +146,13 @@ describe('AppShell staff navbar link', () => {
     const adminLink = await screen.findByRole('link', { name: /Admin/i });
     expect(adminLink.getAttribute('href')).toBe('/admin#feedback');
     expect(await screen.findByLabelText('5 open reports')).toBeTruthy();
+  });
+
+  test('bounds rail grid track and nav overflow while keeping progressive toolbar disclosure in CSS', async () => {
+    const css = readFileSync(resolve(__dirname, 'AppShell.module.css'), 'utf8');
+    expect(css).toMatch(/\.rail\s*\{[^}]*grid-template-columns:\s*auto minmax\(0,\s*1fr\) auto;/s);
+    expect(css).toMatch(/\.nav\s*\{[^}]*min-width:\s*0;/s);
+    expect(css).toMatch(/\.secondaryTool\s*\{[^}]*display:\s*none;/s);
+    expect(css).toMatch(/\.tertiaryTool\s*\{[^}]*display:\s*none;/s);
   });
 });
