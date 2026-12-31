@@ -65942,6 +65942,7 @@ mod tests {
         let mut item = StackItem::spell(hydra, 0);
         item.x = 4;
         item.targets = vec![vec![Target::Obj(bear)]];
+        item.target_zcc = vec![vec![game.obj(bear).zcc]];
         Arc::make_mut(&mut game.stack).push(item);
 
         let mut d = NoOp;
