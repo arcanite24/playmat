@@ -13,7 +13,7 @@ vi.mock('./careerSound', () => ({
 }));
 
 vi.mock('./Portraits', () => ({
-  CardArt: ({ name }: { name: string }) => <div data-testid="card-art">{name}</div>,
+  CardArt: ({ name, className }: { name: string; className?: string }) => <div data-testid="card-art" className={className}>{name}</div>,
   Pips: ({ colors }: { colors?: string }) => (colors ? <span data-testid="pips">{colors}</span> : null),
 }));
 
@@ -86,6 +86,7 @@ describe('Versus', () => {
     expect(queryAllByTestId('card-art')).toHaveLength(1);
     expect(document.body.querySelector('[data-medallion="you"]')).not.toBeNull();
     expect(getByText('Bring your best hand.')).toBeTruthy();
+    expect(document.body.querySelector('[class*="them"] [class*="sideArt"]')).not.toBeNull();
 
     fireEvent.click(getByRole('button', { name: 'Fight' }));
     expect(onFight).toHaveBeenCalledTimes(1);

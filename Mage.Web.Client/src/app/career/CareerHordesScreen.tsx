@@ -1,6 +1,6 @@
 import { Check, Crown, Infinity as InfinityIcon, Swords } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import type { CareerHorde } from '../../protocol/generated/views';
 import { isCommanderFormat } from '../../core/decks/formats';
 import { api } from '../connection';
@@ -37,14 +37,14 @@ function difficultyKey(difficulty: string | undefined): MessageKey {
 export function CareerHordesScreen() {
   const t = useT();
   const state = useCareerState();
-  const profile = state.data?.profile;
-  const hordes = useHordes(!!profile);
+  const enabled = state.data?.enabled === true;
+  const hordes = useHordes(enabled);
   const [chosen, setChosen] = useState<string | null>(null);
   const list = hordes.data ?? [];
   const horde = list.find((item) => item.id === chosen) ?? list.find((item) => !item.beaten) ?? list[0];
 
   if (state.isPending) return <p className={styles.note}>{t('career.loading')}</p>;
-  if (!profile) return <Navigate to="/career" replace />;
+  if (!enabled) return <Navigate to="/" replace />;
   return (
     <div className={styles.page}>
       <div className={styles.scroll}>
@@ -96,6 +96,7 @@ export function CareerHordesScreen() {
 /** One horde: its rules, your best, any deck to bring (personal, Commander, or meta), Endless toggle, and the fight. */
 function HordeDetail({ horde }: { horde: CareerHorde }) {
   const t = useT();
+  const location = useLocation();
   const playing = usePlay((play) => play.phase !== 'idle');
   const meta = useMetaLibrary(true);
   const roster = useDeckRoster();
@@ -208,7 +209,7 @@ function HordeDetail({ horde }: { horde: CareerHorde }) {
               return api.careerHordePlay(horde.id ?? '', null, toWire(list) as never, endless);
             }
             return api.careerHordePlay(horde.id ?? '', pickedMeta?.file ?? '', null, endless);
-          })}
+          }, null, { back: location.pathname })}
           onClose={() => setVersus(false)}
         />
       )}

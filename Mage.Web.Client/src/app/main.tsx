@@ -188,6 +188,8 @@ const router = createBrowserRouter([
           },
           { path: '/train', lazy: () => import('./train/TrainScreen').then((m) => ({ Component: m.TrainScreen })) },
           { path: '/train/:tool', lazy: () => import('./train/TrainScreen').then((m) => ({ Component: m.TrainScreen })) },
+          { path: '/challenges', lazy: () => import('./screens/ChallengesScreen').then((m) => ({ Component: m.ChallengesScreen })) },
+          { path: '/challenges/:mode', lazy: () => import('./screens/ChallengesRoute').then((m) => ({ Component: m.ChallengesRoute })) },
           { path: '/collection', lazy: () => import('./career/CosmeticCollectionScreen').then((m) => ({ Component: m.CosmeticCollectionScreen })) },
           { path: '/guide', lazy: () => import('./screens/GuideScreen').then((m) => ({ Component: m.GuideScreen })) },
           { path: '/history', lazy: () => import('./history/HistoryScreen').then((m) => ({ Component: m.HistoryScreen })) },

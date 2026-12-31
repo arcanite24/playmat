@@ -437,6 +437,10 @@
   white-space: nowrap;
 }
 
+.queues > :last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
 .freeModes {
   display: flex;
   flex-wrap: wrap;

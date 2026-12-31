@@ -5513,7 +5513,7 @@ fn castable(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> bool {
             // and one that isn't mana while its condition holds (Force of Negation)
             // (with a mana part, that mana: Sephara's {W})
             let alternative = def.printed_cost.is_none()
-                && alternative_cost(game, seat, id, def).is_some_and(|(costs, _)| {
+                && alternative_cost(game, seat, id, def).is_some_and(|(costs, _, _)| {
                     costs.iter().all(|c| match c {
                         CostDef::ManaCost { cost } => ManaCost::parse(cost).is_ok_and(pays),
                         _ => true,
@@ -5615,21 +5615,25 @@ fn free_cast_playable(game: &Game, seat: Seat, id: ObjId, face: &CardDef, from: 
 
 /// `AlternativeCostSourceAbility`: the costs paid instead of the mana cost, if its condition holds and they can be
 /// paid
-fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option<(Vec<CostDef>, String)> {
+type AltCost = (Vec<CostDef>, String, Option<(ObjId, u32)>);
+
+fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option<AltCost> {
     if let Some(own) = def.abilities.iter().chain(game.spell_grants(id).iter()).find_map(|a| match a {
         AbilityDef::AlternativeCostSourceAbility { costs, condition, rule }
         | AbilityDef::AlternativeCostFlashAbility { costs, condition, rule, .. } => {
             // (a mana cost can always be paid, `ManaCostImpl.canPay`)
             (game.condition_holds(condition.as_ref(), seat, id)
                 && costs.iter().all(|c| matches!(c, CostDef::ManaCost { .. }) || can_pay_cost(game, seat, id, c)))
-            .then(|| (costs.clone(), rule.clone()))
+            .then(|| (costs.clone(), rule.clone(), None))
         }
         _ => None,
     }) {
         return Some(own);
     }
-    let mut found: Option<(Vec<CostDef>, String)> = None;
-    let obj_zone = game.obj(id).zone;
+    let mut found: Option<AltCost> = None;
+    let o = game.obj(id);
+    // `cast()` moves the spell to the stack before asking for alternative costs, so inspect its origin zone
+    let obj_zone = if o.zone == Zone::Stack { o.cast_from.unwrap_or(Zone::Stack) } else { o.zone };
     game.any_static(|g, src, e| {
         if let EffectDef::StaticAlternativeCostEffect {
             filter,
@@ -5643,6 +5647,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
         } = e
         {
             let ctrl = g.obj(src).controller;
+            let sz = g.obj(src).zcc;
             let player_ok = if *active_first_spell_only {
                 g.active == Some(seat) && g.player(seat).spells_cast == 0
             } else {
@@ -5653,7 +5658,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                 "EXILE" => obj_zone == Zone::Exile,
                 _ => true,
             };
-            let once_ok = !*once_each_turn || !g.watch.used_alt_cost_sources.contains(&(src, g.obj(src).zcc));
+            let once_ok = !*once_each_turn || !g.watch.used_alt_cost_sources.contains(&(src, sz));
             let mv_ok = mv_le_source_counters.is_empty()
                 || (def.mana_value() as i32) <= g.obj(src).counter(mv_le_source_counters);
             if player_ok
@@ -5663,7 +5668,8 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                 && face_matches(g, filter, ctrl, src, id, def)
                 && costs.iter().all(|c| matches!(c, CostDef::ManaCost { .. }) || can_pay_cost(g, seat, id, c))
             {
-                found = Some((costs.clone(), rule.clone()));
+                let once_src = once_each_turn.then_some((src, sz));
+                found = Some((costs.clone(), rule.clone(), once_src));
                 return true;
             }
         }
@@ -5680,6 +5686,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                     found = Some((
                         vec![life_cost],
                         "Pay life equal to its mana value rather than paying its mana cost".into(),
+                        Some((src, sz)),
                     ));
                     return true;
                 }
@@ -5698,20 +5705,23 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                     found = Some((
                         vec![life_cost],
                         "Pay life equal to its mana value rather than paying its mana cost".into(),
+                        Some((src, sz)),
                     ));
                     return true;
                 }
             }
         }
         if let EffectDef::TlincalliFreeFromExileEffect = e {
+            let sz = g.obj(src).zcc;
             if g.obj(src).controller == seat
-                && g.obj(id).zone == Zone::Exile
+                && obj_zone == Zone::Exile
                 && def.is(CardType::Creature)
-                && !g.watch.used_alt_cost_sources.contains(&(src, g.obj(src).zcc))
+                && !g.watch.used_alt_cost_sources.contains(&(src, sz))
             {
                 found = Some((
                     Vec::new(),
                     "Pay {0} rather than pay the mana cost for a creature spell cast from exile".into(),
+                    Some((src, sz)),
                 ));
                 return true;
             }
@@ -5733,6 +5743,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                     found = Some((
                         vec![disc_cost],
                         "Rather than pay the mana cost for a spell, its controller may discard a card that shares a color with that spell.".into(),
+                        None,
                     ));
                     return true;
                 }
@@ -5744,6 +5755,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
                 found = Some((
                     vec![CostDef::ManaCost { cost: format!("{{{mv}}}") }],
                     "You may pay {X} rather than pay the mana cost for Samurai spells you cast, where X is that spell's mana value.".into(),
+                    None,
                 ));
                 return true;
             }
@@ -5756,6 +5768,7 @@ fn alternative_cost(game: &Game, seat: Seat, id: ObjId, def: &CardDef) -> Option
             found = Some((
                 vec![CostDef::PayLifeCost { amount: mv }],
                 "Rather than pay the mana cost of the next spell you cast this turn, you may pay life equal to that spell's mana value.".into(),
+                None,
             ));
         }
     }
@@ -6090,14 +6103,22 @@ fn top_of_library_permits(game: &Game, seat: Seat, id: ObjId, face: &CardDef) ->
     }
     let mut out = Vec::new();
     game.any_static(|g, src, e| {
-        let (inner, condition) = match e {
-            EffectDef::ConditionalAsThoughEffect { effect, condition }
-            | EffectDef::ConditionalContinuousEffect { effect, condition } => (&**effect, Some(condition)),
-            e => (e, None),
-        };
+        let mut inner = e;
+        let mut cond_ok = true;
+        while let EffectDef::ConditionalAsThoughEffect { effect, condition }
+        | EffectDef::ConditionalContinuousEffect { effect, condition } = inner
+        {
+            if !g.condition_holds(Some(condition), seat, src) {
+                cond_ok = false;
+                break;
+            }
+            inner = &**effect;
+        }
+        if !cond_ok {
+            return false;
+        }
         if let EffectDef::PlayFromTopOfLibraryEffect { filter, pay_life, .. } = inner {
             if g.obj(src).controller == seat
-                && condition.is_none_or(|c| g.condition_holds(Some(c), seat, src))
                 && face_matches(g, filter, seat, src, id, face)
                 && !out.iter().any(|(s, _)| *s == src)
             {
@@ -10398,8 +10419,9 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         }
     }
     // `AlternativeCostSourceAbility`: offered the same way, its costs paid with the others
+    let mut chosen_alt_source: Option<(ObjId, u32)> = None;
     if !free && def.printed_cost.is_none() && !game.obj(id).evoked && !game.obj(id).dashed && !game.obj(id).impending {
-        if let Some((costs, rule)) = alternative_cost(game, seat, id, &def) {
+        if let Some((costs, rule, alt_src)) = alternative_cost(game, seat, id, &def) {
             // the costs' text (Force of Negation's "exile a blue card from your hand")
             let text =
                 rule.split(", you may ").nth(1).and_then(|r| r.split(" rather than").next()).unwrap_or("").to_string();
@@ -10417,6 +10439,7 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
                 }
             };
             if pick {
+                chosen_alt_source = alt_src;
                 game.obj_mut(id).alternative_paid = true;
                 if rule.starts_with("Prowl ") {
                     game.obj_mut(id).prowled = true;
@@ -12389,23 +12412,10 @@ fn cast_paying(game: &mut Game, d: &mut dyn Decider, seat: Seat, id: ObjId, free
         });
         game.pending.extend(cv_fired);
     }
-    // `StaticAlternativeCostEffect { once_each_turn: true }`: record source used if alternative cost was paid
-    if !free && game.obj(spell).def.printed_cost.is_none() {
-        let mut used_src = None;
-        game.any_static(|g, src, e| {
-            if let EffectDef::StaticAlternativeCostEffect { once_each_turn: true, .. } = e {
-                let sz = g.obj(src).zcc;
-                if g.obj(src).controller == seat && !g.watch.used_alt_cost_sources.contains(&(src, sz)) {
-                    used_src = Some((src, sz));
-                    return true;
-                }
-            }
-            false
-        });
-        if let Some(pair) = used_src {
-            if game.spent_tally.iter().sum::<u32>() == 0 {
-                game.watch.used_alt_cost_sources.push(pair);
-            }
+    // Record the actual once-each-turn static alternative cost source chosen by the player
+    if let Some(pair) = chosen_alt_source {
+        if !game.watch.used_alt_cost_sources.contains(&pair) {
+            game.watch.used_alt_cost_sources.push(pair);
         }
     }
     // `Imodane, the Pyrohammer`: record when an instant or sorcery spell targets only a single creature
@@ -19873,12 +19883,14 @@ fn owns_target(game: &Game, seat: Seat, id: ObjId) -> bool {
 /// Underworld Cerberus)
 pub fn possible_targets(game: &Game, seat: Seat, def: &TargetDef, src: Option<ObjId>) -> (Vec<Seat>, Vec<ObjId>) {
     let (players, mut objs) = possible_targets_all(game, seat, def, src);
-    if objs.iter().any(|o| game.obj(*o).zone == Zone::Graveyard)
+    if !game.choosing_aura_attach
+        && objs.iter().any(|o| game.obj(*o).zone == Zone::Graveyard)
         && game.any_static(|_, _, e| matches!(e, EffectDef::CantBeTargetedCardsGraveyardsEffect))
     {
         objs.retain(|o| game.obj(*o).zone != Zone::Graveyard);
     }
     if !game.choosing_player
+        && !game.choosing_aura_attach
         && objs.iter().any(|o| {
             matches!(game.obj(*o).zone, Zone::Battlefield | Zone::Graveyard) && game.has_type(*o, CardType::Land)
         })
@@ -19891,6 +19903,7 @@ pub fn possible_targets(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
         });
     }
     if !game.choosing_player
+        && !game.choosing_aura_attach
         && !objs.is_empty()
         && target_counts(def) == (1, 1)
         && game.any_static(|g, src, e| {
@@ -19912,20 +19925,35 @@ pub fn possible_targets(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
 fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<ObjId>) -> (Vec<Seat>, Vec<ObjId>) {
     // a player with hexproof can't be the target of their opponents' spells and abilities, nor one with protection
     // from the source (`PlayerImpl.canBeTargetedBy`'s `hasProtectionFrom`); a player chosen, not targeted, can
-    // (`TargetPlayer.canTarget` with `isNotTarget()`)
+    // (`TargetPlayer.canTarget` with `isNotTarget()`). Non-cast Aura attachment (CR 303.4f/g) skips shroud and
+    // hexproof, while still enforcing protection from the Aura (CR 702.16c/d).
     let players: Vec<Seat> = (0..game.seats())
         .filter(|s| {
             !game.player(*s).lost
                 && (game.choosing_player
+                    || game.choosing_aura_attach
                     || *s == seat
                     || !game.player_has(*s, &AbilityDef::HexproofAbility)
                     || cards::ignore_hexproof(game, seat, Target::Player(*s)))
-                && (game.choosing_player || !game.player_has(*s, &AbilityDef::ShroudAbility))
+                && (game.choosing_player
+                    || game.choosing_aura_attach
+                    || !game.player_has(*s, &AbilityDef::ShroudAbility))
                 && (game.choosing_player || !src.is_some_and(|o| game.player_protected_from(*s, o)))
         })
         .collect();
     let permanents = |f: &dyn Fn(ObjId) -> bool| -> Vec<ObjId> {
-        game.battlefield.iter().copied().filter(|id| f(*id) && targetable(game, seat, *id, src)).collect()
+        game.battlefield
+            .iter()
+            .copied()
+            .filter(|id| {
+                f(*id)
+                    && if game.choosing_aura_attach {
+                        aura_attachable(game, seat, *id, src)
+                    } else {
+                        targetable(game, seat, *id, src)
+                    }
+            })
+            .collect()
     };
     match def {
         TargetDef::TargetAnyTarget { another, .. } => (
@@ -20252,6 +20280,15 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
             (Vec::new(), game.exile.iter().copied().filter(|c| game.filter_matches(filter, seat, src, *c)).collect())
         }
     }
+}
+
+/// Whether an Aura entering the battlefield without being cast may attach to `id` (CR 303.4f / CR 303.4g).
+/// Targeting-only restrictions (shroud, hexproof, cant_be_targeted) are skipped, while protection and attachment
+/// restrictions are still enforced.
+fn aura_attachable(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
+    src != Some(id)
+        && !src.is_some_and(|s| game.protected_from(id, s))
+        && src.is_none_or(|s| can_attach_to_as(game, s, seat, id))
 }
 
 /// Whether `seat` may target a permanent with a spell or ability of `src`: not an opponent's with hexproof, nor one
@@ -23780,6 +23817,7 @@ fn resolve_popped(game: &mut Game, d: &mut dyn Decider) {
                     game.obj_mut(id).attached_to = Some((to, zcc));
                 }
             }
+            game.obj_mut(id).cast_x = item.x;
             game.obj_mut(id).kicked_costs = item.kicked_costs.clone();
             game.entering_attach = legal.first().and_then(|t| t.first()).copied();
             enter_battlefield(game, d, id, item.controller, item.kicked);
@@ -49887,7 +49925,10 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         && !game.attach_entering.is_some_and(|(a, _, _)| a == id)
     {
         if let Some(target) = game.obj(id).def.spell.targets.first().cloned() {
+            let prev = game.choosing_aura_attach;
+            game.choosing_aura_attach = true;
             let (players, objs) = possible_targets(game, controller, &target, Some(id));
+            game.choosing_aura_attach = prev;
             if players.is_empty() && !objs.iter().any(|&o| o != id) {
                 return;
             }
@@ -49986,7 +50027,12 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
     let mut more_counters = more_counters;
     // Giadas whose replacement effect applies (`GiadaFontOfHopeEntersBattlefieldEffect.applies`), counters or not
     let mut giada_effects = 0;
-    if game.obj(id).def.subtypes.iter().any(|t| t == "Angel") {
+    let entering_as_angel = game
+        .enters_as
+        .as_ref()
+        .filter(|(o, _)| *o == id)
+        .is_some_and(|(_, def)| def.subtypes.iter().any(|t| t == "Angel") || def.all_creature_types);
+    if game.has_subtype(id, "Angel") || entering_as_angel {
         let together = |o: &ObjId| game.entering_together.contains(o);
         let mine = game.entering_together.iter().position(|o| *o == id);
         let before: Vec<ObjId> = match mine {
@@ -50792,7 +50838,11 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 Some(item) => crate::view::item_rule(game, &item),
                 None => format!("attach {} to", def.name),
             };
-            if let Some(chosen) = choose_target(game, d, controller, t, Some(id), &rule, false) {
+            let prev = game.choosing_aura_attach;
+            game.choosing_aura_attach = true;
+            let chosen = choose_target(game, d, controller, t, Some(id), &rule, false);
+            game.choosing_aura_attach = prev;
+            if let Some(chosen) = chosen {
                 match chosen.first().copied() {
                     Some(Target::Obj(to)) => {
                         let zcc = game.obj(to).zcc;
@@ -55387,13 +55437,17 @@ fn first_strike_in_combat(game: &Game) -> bool {
 }
 
 fn can_attach_to(game: &Game, attachment: ObjId, target: ObjId) -> bool {
-    let ctrl = game.obj(attachment).controller;
+    can_attach_to_as(game, attachment, game.obj(attachment).controller, target)
+}
+
+fn can_attach_to_as(game: &Game, attachment: ObjId, ctrl: Seat, target: ObjId) -> bool {
     if game.has_subtype(attachment, "Equipment")
         && has_static(game, target, |e| matches!(e, EffectDef::CantBeEquippedSourceEffect))
     {
         return false;
     }
-    if game.has_subtype(attachment, "Aura")
+    let is_aura = game.has_subtype(attachment, "Aura") || game.obj(attachment).def.has_subtype("Aura");
+    if is_aura
         && (guardian_beast_protects(game, target)
             || has_static(game, target, |e| matches!(e, EffectDef::CantBeEnchantedSourceEffect))
             || game.any_static(|g, src, e| {
@@ -55630,8 +55684,9 @@ fn declare_attackers(game: &mut Game, d: &mut dyn Decider, seat: Seat) {
                 // the All button leaves out what has a cost to attack (`checkIfThereArePayCostToAttackBlockEffects`),
                 // and re-checks `can_attack` as attackers are added (Silent Arbiter / Dueling Grounds)
                 for id in creatures {
-                    let cant_pw = pw.is_some()
-                        && game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == id && tz == game.obj(id).zcc);
+                    let cant_pw = pw.is_some_and(|(pw_id, _)| {
+                        game.has_type(pw_id, CardType::Planeswalker) && cant_attack_pw(game, seat, Some(id), pw_id)
+                    });
                     if !cant_pw
                         && can_attack(game, seat, id)
                         && !cant_attack_defender(game, id, defender)
@@ -56456,6 +56511,13 @@ fn choose_attack_defender(game: &mut Game, d: &mut dyn Decider, seat: Seat) -> O
     choose_attack_defender_for(game, d, seat, None)
 }
 
+fn cant_attack_pw(game: &Game, attacking_seat: Seat, attacker: Option<ObjId>, pw: ObjId) -> bool {
+    if attacker.is_some_and(|a| game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == a && tz == game.obj(a).zcc)) {
+        return true;
+    }
+    game.jace_cant_attack_eot.contains(&(attacking_seat, game.obj(pw).controller)) && game.has_subtype(pw, "Jace")
+}
+
 fn choose_attack_defender_for(
     game: &mut Game,
     d: &mut dyn Decider,
@@ -56466,6 +56528,7 @@ fn choose_attack_defender_for(
     if attackable.is_empty() {
         return None;
     }
+    let attacking_seat = attacker.map(|a| game.obj(a).controller).unwrap_or_else(|| game.active.unwrap_or(seat));
     // CR 701.38b: a goaded creature must attack a player other than each player who goaded it, if able.
     let mut goad_forced_player = false;
     if let Some(a) = attacker {
@@ -56482,19 +56545,18 @@ fn choose_attack_defender_for(
             }
         }
     }
-    let cant_attack_pw = goad_forced_player
-        || attacker.is_some_and(|a| {
-            let az = game.obj(a).zcc;
-            game.nahiri_cant_attack_pw.iter().any(|&(t, tz, _)| t == a && tz == az)
-        });
-    let pws: Vec<ObjId> = if cant_attack_pw {
+    let pws: Vec<ObjId> = if goad_forced_player {
         Vec::new()
     } else {
         let mut out: Vec<ObjId> = game
             .battlefield
             .iter()
             .copied()
-            .filter(|p| attackable.contains(&game.obj(*p).controller) && game.has_type(*p, CardType::Planeswalker))
+            .filter(|p| {
+                attackable.contains(&game.obj(*p).controller)
+                    && game.has_type(*p, CardType::Planeswalker)
+                    && !cant_attack_pw(game, attacking_seat, attacker, *p)
+            })
             .collect();
         // battles an attackable opponent protects (`Combat.setDefenders`: after the players and planeswalkers)
         out.extend(game.battlefield.iter().copied().filter(|b| {
@@ -65370,5 +65432,529 @@ mod tests {
         assert!(db.get("Nazgul").is_some());
         assert_eq!(db.get("Nazgûl").map(|c| c.name.clone()), Some("Nazgul".to_string()));
         assert_eq!(db.get("Séance").map(|c| c.name.clone()), Some("Seance".to_string()));
+    }
+
+    #[test]
+    fn non_cast_aura_can_attach_to_creature_with_shroud_but_not_protection_or_cast() {
+        struct PickFirstOrNamed {
+            prefer: Option<ObjId>,
+            seen_objs: Vec<ObjId>,
+        }
+        impl Decider for PickFirstOrNamed {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } => {
+                        self.seen_objs = objs.clone();
+                        let picked = self.prefer.filter(|id| objs.contains(id)).unwrap_or(objs[0]);
+                        Answer::Obj(picked)
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+
+        // 1. Zur alone with Diplomatic Immunity (shroud): Steel of the Godhead entering without being cast attaches to Zur.
+        let mut game = Game::new(2, 17);
+        let zur = game.create_obj(db.get("Zur the Enchanter").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(zur);
+        let di = game.create_obj(db.get("Diplomatic Immunity").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(di);
+        let zur_zcc = game.obj(zur).zcc;
+        game.attach_to(di, zur, zur_zcc);
+        assert!(game.has_ability(zur, &AbilityDef::ShroudAbility), "Diplomatic Immunity gives Zur shroud");
+
+        let steel = game.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
+        std::sync::Arc::make_mut(&mut game.players)[0].library.push(steel);
+
+        // Normal casting target check must still exclude shrouded Zur.
+        let enchant_target = game.obj(steel).def.spell.targets[0].clone();
+        let (_, cast_targets) = possible_targets(&game, 0, &enchant_target, Some(steel));
+        assert!(!cast_targets.contains(&zur), "cast Aura must not target creature with shroud");
+
+        let mut d = PickFirstOrNamed { prefer: Some(zur), seen_objs: Vec::new() };
+        enter_battlefield_now(&mut game, &mut d, steel, 0, false);
+        assert_eq!(game.obj(steel).zone, Zone::Battlefield, "non-cast Aura must enter when shrouded Zur is legal");
+        assert_eq!(game.attached(steel), Some(zur), "non-cast Aura must attach to shrouded Zur");
+        assert!(!game.choosing_aura_attach, "choosing_aura_attach flag must be reset");
+
+        // 2. When another legal creature exists, shrouded Zur is still offered as a choice and can be picked.
+        let mut game2 = Game::new(2, 17);
+        let zur2 = game2.create_obj(db.get("Zur the Enchanter").unwrap().clone(), 0, Zone::Battlefield);
+        let bears = game2.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        let di2 = game2.create_obj(db.get("Diplomatic Immunity").unwrap().clone(), 0, Zone::Battlefield);
+        {
+            let bf = std::sync::Arc::make_mut(&mut game2.battlefield);
+            bf.push(zur2);
+            bf.push(bears);
+            bf.push(di2);
+        }
+        let zur2_zcc = game2.obj(zur2).zcc;
+        game2.attach_to(di2, zur2, zur2_zcc);
+        let steel2 = game2.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
+        std::sync::Arc::make_mut(&mut game2.players)[0].library.push(steel2);
+
+        let mut d2 = PickFirstOrNamed { prefer: Some(zur2), seen_objs: Vec::new() };
+        enter_battlefield_now(&mut game2, &mut d2, steel2, 0, false);
+        assert!(d2.seen_objs.contains(&zur2), "shrouded Zur must be offered alongside other creatures");
+        assert!(d2.seen_objs.contains(&bears), "other legal creature must also be offered");
+        assert_eq!(game2.attached(steel2), Some(zur2));
+        assert!(!game2.choosing_aura_attach);
+
+        // 3. Protection from white still blocks Steel of the Godhead (W/U): Aura stays in library (CR 303.4g).
+        let mut game3 = Game::new(2, 17);
+        let bk = game3.create_obj(db.get("Black Knight").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game3.battlefield).push(bk);
+        let steel3 = game3.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
+        std::sync::Arc::make_mut(&mut game3.players)[0].library.push(steel3);
+
+        let mut d3 = PickFirstOrNamed { prefer: None, seen_objs: Vec::new() };
+        enter_battlefield_now(&mut game3, &mut d3, steel3, 0, false);
+        assert_eq!(
+            game3.obj(steel3).zone,
+            Zone::Library,
+            "CR 303.4g: Aura stays in library if only protected creature"
+        );
+        assert_eq!(game3.attached(steel3), None);
+        assert!(!game3.choosing_aura_attach);
+    }
+
+    #[test]
+    fn commanders_plate_can_equip_commander_for_three_mana() {
+        struct FirstTarget;
+        impl Decider for FirstTarget {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } => Answer::Obj(objs[0]),
+                    Query::YesNo { .. } => Answer::Bool(true),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = Game::new(2, 19);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        game.commander_rules = crate::state::CommanderRules::from_game_type("Commander Free For All");
+
+        let cmd = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        game.obj_mut(cmd).is_commander = true;
+        game.obj_mut(cmd).owner = 0;
+        let regular = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        let plate = game.create_obj(db.get("Commander's Plate").unwrap().clone(), 0, Zone::Battlefield);
+        {
+            let bf = Arc::make_mut(&mut game.battlefield);
+            bf.push(cmd);
+            bf.push(regular);
+            bf.push(plate);
+        }
+
+        // Only {3} mana available: Equip commander {3} is activatable, Equip {5} is not.
+        game.player_mut(0).mana_pool.colorless = 3;
+        let acts = activatable(&game, 0, plate);
+        assert!(!acts.is_empty(), "Commander's Plate must expose Equip commander {{3}} with 3 mana");
+        let equip_cmd_idx = game
+            .obj(plate)
+            .def
+            .abilities
+            .iter()
+            .position(|a| matches!(a, AbilityDef::EquipAbility { rule, .. } if rule.contains("Equip commander")))
+            .expect("Equip commander ability");
+        assert!(acts.contains(&equip_cmd_idx), "Equip commander {{3}} must be activatable");
+
+        let equip_targets = game.obj(plate).def.abilities[equip_cmd_idx].activated().unwrap().2;
+        let (_, legal) = possible_targets(&game, 0, &equip_targets[0], Some(plate));
+        assert!(legal.contains(&cmd), "commander must be a legal target for Equip commander");
+        assert!(!legal.contains(&regular), "non-commander must not be a legal target for Equip commander");
+
+        // Confirm Equip {3} attaches to commander without forcing Equip {5}.
+        let mut d = FirstTarget;
+        activate(&mut game, &mut d, 0, plate, equip_cmd_idx);
+        assert_eq!(game.player(0).mana_pool.colorless, 0);
+        resolve_top(&mut game, &mut d);
+        assert_eq!(game.attached(plate), Some(cmd));
+    }
+
+    #[test]
+    fn tome_of_legends_and_jocasta_trigger_for_commander() {
+        struct AutoYes;
+        impl Decider for AutoYes {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::YesNo { .. } => Answer::Bool(true),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = Game::new(2, 23);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        game.commander_rules = crate::state::CommanderRules::from_game_type("Commander Free For All");
+
+        let tome = game.create_obj(db.get("Tome of Legends").unwrap().clone(), 0, Zone::Battlefield);
+        let jocasta = game.create_obj(db.get("Jocasta, Automaton Avenger").unwrap().clone(), 0, Zone::Battlefield);
+        {
+            let bf = Arc::make_mut(&mut game.battlefield);
+            bf.push(tome);
+            bf.push(jocasta);
+        }
+
+        // Commander entering triggers Tome of Legends.
+        let cmd = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Command);
+        game.obj_mut(cmd).is_commander = true;
+        game.obj_mut(cmd).owner = 0;
+        Arc::make_mut(&mut game.players)[0].commanders.push(cmd);
+        let mut d = AutoYes;
+        enter_battlefield_now(&mut game, &mut d, cmd, 0, false);
+        check_state_and_triggered(&mut game, &mut d);
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d);
+        }
+        assert_eq!(game.obj(tome).counter("page"), 1, "Tome of Legends must trigger when commander enters");
+
+        // Commander attacking triggers Tome of Legends again.
+        let fired_atk = game.triggers([tome], |g, src, you, t| match t {
+            Trigger::AttacksAll { filter, .. } => g.filter_matches(filter, you, Some(src), cmd),
+            _ => false,
+        });
+        assert_eq!(fired_atk.len(), 1, "Tome of Legends must trigger when commander attacks");
+
+        // Commander dealing combat damage to a player triggers Jocasta, Automaton Avenger.
+        deal_damage(&mut game, cmd, Target::Player(1), 2, true);
+        check_state_and_triggered(&mut game, &mut d);
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d);
+        }
+        assert_eq!(
+            game.obj(jocasta).counter("+1/+1"),
+            1,
+            "Jocasta must get a +1/+1 counter when commander deals combat damage to a player"
+        );
+    }
+
+    #[test]
+    fn darksteel_monolith_casts_one_colorless_spell_free_per_turn() {
+        struct ChooseAltCost {
+            picked_alt: bool,
+        }
+        impl Decider for ChooseAltCost {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Choice { choices, .. } => {
+                        if let Some(c) = choices.iter().find(|c| c.starts_with("Cast with alternative cost")) {
+                            self.picked_alt = true;
+                            Answer::Text(c.clone())
+                        } else {
+                            Answer::Text(choices[0].clone())
+                        }
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = Game::new(2, 29);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let monolith = game.create_obj(db.get("Darksteel Monolith").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(monolith);
+
+        let first = game.create_obj(db.get("Universal Automaton").unwrap().clone(), 0, Zone::Hand);
+        let second = game.create_obj(db.get("Universal Automaton").unwrap().clone(), 0, Zone::Hand);
+        {
+            let hand = &mut Arc::make_mut(&mut game.players)[0].hand;
+            hand.push(first);
+            hand.push(second);
+        }
+
+        // With 0 mana, Darksteel Monolith makes the first colorless spell castable for {0}.
+        assert!(castable(&game, 0, first, &game.obj(first).def), "first colorless spell must be castable via Monolith");
+        let mut d = ChooseAltCost { picked_alt: false };
+        assert!(cast(&mut game, &mut d, 0, first), "first colorless spell must cast for {{0}}");
+        assert!(d.picked_alt, "alternative cost choice must be offered and selected");
+        assert_eq!(game.obj(first).zone, Zone::Stack);
+        assert!(
+            game.watch.used_alt_cost_sources.contains(&(monolith, game.obj(monolith).zcc)),
+            "Monolith must be marked used for the turn"
+        );
+
+        // Second colorless spell in hand the same turn cannot be cast for {0} with 0 mana.
+        assert!(
+            alternative_cost(&game, 0, second, &game.obj(second).def).is_none(),
+            "Monolith once-each-turn must prevent a second free cast this turn"
+        );
+        assert!(!castable(&game, 0, second, &game.obj(second).def));
+    }
+
+    #[test]
+    fn giada_gives_counters_to_entering_changeling() {
+        struct NoOp;
+        impl Decider for NoOp {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = Game::new(2, 31);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let giada = game.create_obj(db.get("Giada, Font of Hope").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(giada);
+
+        let c1 = game.create_obj(db.get("Universal Automaton").unwrap().clone(), 0, Zone::Hand);
+        let c2 = game.create_obj(db.get("Universal Automaton").unwrap().clone(), 0, Zone::Hand);
+        let mut d = NoOp;
+        enter_battlefield_now(&mut game, &mut d, c1, 0, false);
+        assert_eq!(game.obj(c1).counter("+1/+1"), 1, "first changeling enters with 1 +1/+1 counter from Giada");
+
+        enter_battlefield_now(&mut game, &mut d, c2, 0, false);
+        assert_eq!(
+            game.obj(c2).counter("+1/+1"),
+            2,
+            "second changeling enters with 2 +1/+1 counters (Giada + first changeling)"
+        );
+    }
+
+    #[test]
+    fn woe_strider_cannot_activate_from_exile() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 37);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bear);
+        let woe = game.create_obj(db.get("Woe Strider").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(woe);
+        assert!(!activatable(&game, 0, woe).is_empty(), "Woe Strider on battlefield can sacrifice another creature");
+
+        game.move_to(woe, Zone::Exile);
+        assert!(activatable(&game, 0, woe).is_empty(), "exiled Woe Strider must not expose sacrifice ability");
+    }
+
+    #[test]
+    fn anikthea_exiles_graveyard_enchantment_and_creates_zombie_token_copy() {
+        struct PickFirst;
+        impl Decider for PickFirst {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } => Answer::Obj(objs[0]),
+                    Query::YesNo { .. } => Answer::Bool(true),
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = Game::new(2, 41);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let arena = game.create_obj(db.get("Phyrexian Arena").unwrap().clone(), 0, Zone::Graveyard);
+        Arc::make_mut(&mut game.players)[0].graveyard.push(arena);
+
+        let anikthea = game.create_obj(db.get("Anikthea, Hand of Erebos").unwrap().clone(), 0, Zone::Hand);
+        let mut d = PickFirst;
+        enter_battlefield_now(&mut game, &mut d, anikthea, 0, false);
+        check_state_and_triggered(&mut game, &mut d);
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut d);
+        }
+
+        assert_eq!(game.obj(arena).zone, Zone::Exile, "targeted enchantment must be exiled from graveyard");
+        let token = game
+            .battlefield
+            .iter()
+            .copied()
+            .find(|&id| game.obj(id).token && game.obj(id).def.name == "Phyrexian Arena")
+            .expect("Zombie token copy of Phyrexian Arena must be on the battlefield");
+        assert!(game.has_type(token, CardType::Creature), "token copy must be a creature");
+        assert!(game.has_type(token, CardType::Enchantment), "token copy must stay an enchantment");
+        assert!(game.has_subtype(token, "Zombie"), "token copy must be a Zombie");
+        assert_eq!(game.power_toughness(token), (3, 3), "token copy must be a 3/3");
+    }
+
+    #[test]
+    fn extra_land_drops_and_nested_top_of_library_play() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 43);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let exploration = game.create_obj(db.get("Exploration").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(exploration);
+        assert_eq!(lands_per_turn(&game, 0), 2);
+
+        // Nested conditional static (Fortune Teller's Talent level 2 + spell cast this turn).
+        let talent = game.create_obj(db.get("Fortune Teller's Talent").unwrap().clone(), 0, Zone::Battlefield);
+        game.obj_mut(talent).class_level = 2;
+        Arc::make_mut(&mut game.battlefield).push(talent);
+        let top = game.create_obj(db.get("Forest").unwrap().clone(), 0, Zone::Library);
+        Arc::make_mut(&mut game.players)[0].library.push(top);
+
+        assert!(top_of_library_permits(&game, 0, top, &game.obj(top).def).is_empty());
+        game.watch.spells.push(crate::state::SpellSeen {
+            caster: 0,
+            card: talent,
+            card_zcc: 1,
+            from: Some(Zone::Hand),
+            creature: false,
+            historic: false,
+            mv: 1,
+        });
+        assert!(
+            !top_of_library_permits(&game, 0, top, &game.obj(top).def).is_empty(),
+            "nested conditional PlayFromTopOfLibraryEffect must permit playing the top card"
+        );
+    }
+
+    #[test]
+    fn germination_practicum_loads_and_resolves_with_paradigm() {
+        struct NoOp;
+        impl Decider for NoOp {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+
+        let db = crate::cards();
+        let def = db.get("Germination Practicum").expect("Germination Practicum must exist in CardDb");
+        let mut game = Game::new(2, 47);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bear);
+
+        let spell = game.create_obj(def, 0, Zone::Stack);
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(spell, 0));
+        let mut d = NoOp;
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.obj(bear).counter("+1/+1"), 2, "Germination Practicum must add two +1/+1 counters");
+        assert_eq!(game.obj(spell).zone, Zone::Exile, "Paradigm must exile Germination Practicum on resolution");
+    }
+
+    #[test]
+    fn jace_multiverse_architect_prevents_attacks_when_tax_unpaid() {
+        struct CaptureDefender {
+            pay_tax: bool,
+            seen_objs: Vec<ObjId>,
+        }
+        impl Decider for CaptureDefender {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::YesNo { .. } => Answer::Bool(self.pay_tax),
+                    Query::Target { players, objs, .. } => {
+                        self.seen_objs = objs.clone();
+                        Answer::Player(players[0])
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = Game::new(2, 19);
+        game.turn = 2;
+        game.active = Some(1);
+        game.step = Some(Step::DeclareAttackers);
+        let jace = game.create_obj(db.get("Jace, Multiverse Architect").unwrap().clone(), 0, Zone::Battlefield);
+        let chandra = game.create_obj(db.get("Chandra, Torch of Defiance").unwrap().clone(), 0, Zone::Battlefield);
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 1, Zone::Battlefield);
+        {
+            let bf = Arc::make_mut(&mut game.battlefield);
+            bf.push(jace);
+            bf.push(chandra);
+            bf.push(bear);
+        }
+        let item = StackItem::spell(jace, 0);
+        let mut d = CaptureDefender { pay_tax: true, seen_objs: Vec::new() };
+
+        // Unpaid because opponent has insufficient mana (1 colorless < {2}).
+        Arc::make_mut(&mut game.players)[1].mana_pool.colorless = 1;
+        apply_effects(&mut game, &mut d, &item, &[EffectDef::JaceCombatTaxEffect], &[], (jace, 0));
+        assert!(game.jace_cant_attack_eot.contains(&(1, 0)));
+        let _ = choose_attack_defender_for(&mut game, &mut d, 1, Some(bear)).expect("defender");
+        assert!(!d.seen_objs.contains(&jace), "Jace must not be attackable when tax was unpaid");
+        assert!(d.seen_objs.contains(&chandra), "non-Jace planeswalker must remain attackable");
+
+        // End-of-turn cleanup clears the restriction.
+        cleanup(&mut game, &mut d, 1);
+        assert!(game.jace_cant_attack_eot.is_empty());
+
+        // Paid tax ({2}) keeps Jace attackable.
+        Arc::make_mut(&mut game.players)[1].mana_pool.colorless = 2;
+        d.seen_objs.clear();
+        apply_effects(&mut game, &mut d, &item, &[EffectDef::JaceCombatTaxEffect], &[], (jace, 0));
+        assert!(game.jace_cant_attack_eot.is_empty());
+        let _ = choose_attack_defender_for(&mut game, &mut d, 1, Some(bear)).expect("defender");
+        assert!(d.seen_objs.contains(&jace), "Jace must be attackable when opponent paid the tax");
+    }
+
+    #[test]
+    fn nyxborn_hydra_bestow_enters_with_x_counters_and_boosts_enchanted_creature() {
+        struct NoOp;
+        impl Decider for NoOp {
+            fn answer(&mut self, _: &Game, _: Seat, _: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+        }
+
+        let db = crate::cards();
+        let full = db.get("Nyxborn Hydra").unwrap().clone();
+        let (_, bestow_def) = full.bestow().expect("Nyxborn Hydra must have bestow");
+        let mut game = Game::new(2, 23);
+        game.turn = 1;
+        game.active = Some(0);
+        game.priority = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        Arc::make_mut(&mut game.battlefield).push(bear);
+
+        let hydra = game.create_obj(Arc::new(bestow_def), 0, Zone::Stack);
+        game.obj_mut(hydra).adventurer = Some(full);
+        let mut item = StackItem::spell(hydra, 0);
+        item.x = 4;
+        item.targets = vec![vec![Target::Obj(bear)]];
+        item.target_zcc = vec![vec![game.obj(bear).zcc]];
+        Arc::make_mut(&mut game.stack).push(item);
+
+        let mut d = NoOp;
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.obj(hydra).zone, Zone::Battlefield);
+        assert_eq!(game.attached(hydra), Some(bear));
+        assert!(game.has_subtype(hydra, "Aura"));
+        assert!(!game.has_type(hydra, CardType::Creature), "bestowed Aura must not be a creature while attached");
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 4, "bestowed Nyxborn Hydra must enter with X +1/+1 counters");
+        assert_eq!(game.power_toughness(bear), (6, 6), "enchanted 2/2 creature must get +4/+4");
+        assert!(game.has_ability(bear, &AbilityDef::ReachAbility));
+        assert!(game.has_ability(bear, &AbilityDef::TrampleAbility));
     }
 }

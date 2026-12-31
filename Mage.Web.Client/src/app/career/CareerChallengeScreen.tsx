@@ -1,16 +1,19 @@
 import { CalendarDays, Swords } from 'lucide-react';
-import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 import type { CareerChallenge } from '../../protocol/generated/views';
 import { api } from '../connection';
+import { toWire } from '../decks/deckModel';
 import { registerMessages, useT } from '../i18n';
 import messages from '../i18n/en/career';
+import { useDecks } from '../stores/decks';
 import { usePlay } from '../stores/play';
+import { useDeckRoster } from '../stores/useDeckRoster';
 import { Button } from '../ui/Button';
 import { useCareerState } from './careerData';
-import { playMode, useChallenge } from './careerModesData';
+import { playMode, useChallenge, useMetaLibrary } from './careerModesData';
 import { twistLines } from './careerModesModel';
-import { challengeBoardMode, challengeRuleKey } from './ladderModel';
+import { challengeBoardMode, challengeRuleKey, constructedFormats } from './ladderModel';
 import { ScoreBoard } from './ScoreBoard';
 import { useSceneArt } from './careerScene';
 import { PortraitCard } from './Portraits';
@@ -20,15 +23,15 @@ import styles from './CareerModes.module.css';
 
 registerMessages(messages);
 
-/** The weekly challenge: the same fixed decks for everyone this week, and a board of who won it fastest. */
+/** The weekly challenge: play the fixed deck for the leaderboard, or bring any personal or meta deck unranked. */
 export function CareerChallengeScreen() {
   const t = useT();
   const state = useCareerState();
-  const profile = state.data?.profile;
-  const challenge = useChallenge(!!profile);
+  const enabled = state.data?.enabled === true;
+  const challenge = useChallenge(enabled);
 
   if (state.isPending) return <p className={styles.note}>{t('career.loading')}</p>;
-  if (!profile) return <Navigate to="/career" replace />;
+  if (!enabled) return <Navigate to="/" replace />;
   return (
     <div className={styles.page}>
       <div className={styles.scroll}>
@@ -43,8 +46,43 @@ export function CareerChallengeScreen() {
 
 function Challenge({ challenge }: { challenge: CareerChallenge }) {
   const t = useT();
+  const location = useLocation();
   const playing = usePlay((play) => play.phase !== 'idle');
+  const meta = useMetaLibrary(true);
+  const roster = useDeckRoster();
+  const loaded = useDecks((d) => d.loaded);
+  const refresh = useDecks((d) => d.refresh);
+  const loadList = useDecks((d) => d.loadList);
+  const [selection, setSelection] = useState('fixed');
   const [versus, setVersus] = useState(false);
+
+  useEffect(() => {
+    if (!loaded) void refresh();
+  }, [loaded, refresh]);
+
+  const formats = useMemo(() => {
+    const base = constructedFormats(meta.data);
+    const cmdr = (meta.data ?? []).find((f) => f.id === 'commander');
+    if (cmdr && cmdr.decks && cmdr.decks.length > 0 && !base.some((f) => f.id === 'commander')) {
+      return [...base, { id: cmdr.id ?? 'commander', name: cmdr.name ?? 'Commander', decks: cmdr.decks }];
+    }
+    return base;
+  }, [meta.data]);
+  const personalDecks = useMemo(() => roster.filter((d) => d.cardCount >= 40), [roster]);
+  const isFixed = selection === 'fixed';
+  const pickedPersonal = selection.startsWith('deck:') ? personalDecks.find((d) => `deck:${d.id}` === selection) : null;
+  const pickedMeta = selection.startsWith('meta:')
+    ? formats.flatMap((format) => format.decks).find((deck) => `meta:${deck.file}` === selection)
+    : null;
+  const chosenDeckName = isFixed
+    ? (challenge.name ?? '')
+    : (pickedPersonal?.name ?? pickedMeta?.name ?? '');
+  const chosenDeckColors = isFixed
+    ? undefined
+    : pickedPersonal
+      ? pickedPersonal.colors.join('')
+      : pickedMeta?.colors;
+
   const twists = twistLines(challenge.twists);
   const rule = t(challengeRuleKey(challenge.rule));
   useSceneArt(challenge.cover);
@@ -68,7 +106,7 @@ function Challenge({ challenge }: { challenge: CareerChallenge }) {
               <h2 id="challenge-opponent">{challenge.opponentName}</h2>
             </header>
             <p className={styles.small}>
-              {t('career.node.skill', { skill: challenge.skill ?? 1 })} · {t('career.challenge.fixed')}
+              {t('career.node.skill', { skill: challenge.skill ?? 1 })} · {t(isFixed ? 'career.challenge.fixed' : 'career.challenge.freeDeckNote')}
               {challenge.format ? ` · ${t('career.challenge.format', { format: challenge.format })}` : ''}
               {challenge.planeChase ? ` · ${t('career.planechase.active')}` : ''}
             </p>
@@ -79,6 +117,22 @@ function Challenge({ challenge }: { challenge: CareerChallenge }) {
                 <LineList lines={twists} className={styles.twists} />
               </>
             )}
+            <label className={styles.field}>
+              <span>{t('career.horde.deck')}</span>
+              <select value={selection} onChange={(event) => setSelection(event.target.value)}>
+                <option value="fixed">{t('career.challenge.fixedDeckOption')}</option>
+                {personalDecks.length > 0 && (
+                  <optgroup label={t('career.horde.yourDecks')}>
+                    {personalDecks.map((deck) => <option key={deck.id} value={`deck:${deck.id}`}>{deck.name}</option>)}
+                  </optgroup>
+                )}
+                {formats.map((format) => (
+                  <optgroup key={format.id} label={format.name}>
+                    {format.decks.map((deck) => <option key={deck.file} value={`meta:${deck.file}`}>{deck.name}</option>)}
+                  </optgroup>
+                ))}
+              </select>
+            </label>
             <h3 className={styles.subhead}>{t('career.challenge.yours')}</h3>
             <p className={styles.small}>
               {(challenge.attempts ?? 0) === 0
@@ -100,14 +154,21 @@ function Challenge({ challenge }: { challenge: CareerChallenge }) {
         <Versus
           kicker={t('career.challenge.week', { week: challenge.week ?? '' })}
           opponent={{ name: challenge.opponentName ?? '', cover: challenge.cover, boss: true }}
-          deck={{ name: challenge.name ?? '' }}
+          deck={{ name: chosenDeckName, colors: chosenDeckColors }}
           stakes={[
-            t('career.challenge.fixed'),
+            t(isFixed ? 'career.challenge.fixed' : 'career.challenge.freeDeckNote'),
             ...(challenge.planeChase ? [t('career.planechase.active')] : []),
             ...twists.map((line) => t(line.key, line.vars)),
             rule,
           ]}
-          onFight={() => playMode('challenge', () => api.careerChallengePlay())}
+          onFight={() => playMode('challenge', async () => {
+            if (isFixed) return api.careerChallengePlay();
+            if (pickedPersonal) {
+              const list = await loadList(pickedPersonal.id);
+              return api.careerChallengePlay(null, toWire(list) as never);
+            }
+            return api.careerChallengePlay(pickedMeta?.file ?? '', null);
+          }, null, { back: location.pathname })}
           onClose={() => setVersus(false)}
         />
       )}

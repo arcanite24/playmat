@@ -62,7 +62,12 @@ describe('CosmeticCollectionScreen', () => {
   test('displays catalogue progress, filters missing items, opens unlock details, and equips unlocked pieces', async () => {
     renderScreen();
 
-    expect(await screen.findByText('Cosmetic Collection')).toBeTruthy();
+    // Ensure the outer scroll container wraps the page so vertical scrolling works inside AppShell.main (overflow: hidden)
+    const heading = await screen.findByText('Cosmetic Collection');
+    const pageEl = heading.closest('[class*="page"]');
+    const scrollEl = pageEl?.parentElement;
+    expect(scrollEl?.className).toContain('scroll');
+
     // 3 catalog items + 6 supporter thank-you items = 9 total, 1 unlocked
     expect(await screen.findByText('1 of 9 unlocked')).toBeTruthy();
 

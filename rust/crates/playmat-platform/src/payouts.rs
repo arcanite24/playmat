@@ -1793,15 +1793,40 @@ impl crate::admin::AdminStores {
         .execute(&mut *db)
         .await;
         let Ok(json_text) = serde_json::to_string(event) else { return Some(false) };
-        let _ = sqlx::query("INSERT OR IGNORE INTO payout_events (key, at, event, state) VALUES (?, ?, ?, 'pending')")
-            .bind(&event.key)
-            .bind(event.at)
-            .bind(json_text)
-            .execute(&mut *db)
-            .await;
+        let inserted =
+            sqlx::query("INSERT OR IGNORE INTO payout_events (key, at, event, state) VALUES (?, ?, ?, 'pending')")
+                .bind(&event.key)
+                .bind(event.at)
+                .bind(json_text)
+                .execute(&mut *db)
+                .await
+                .map(|r| r.rows_affected() == 1)
+                .unwrap_or(false);
         drop(db);
+        if !inserted {
+            let _ = self.payouts_pass(PayoutRoute::Rust, None).await;
+            return Some(false);
+        }
         let pass = self.payouts_pass(PayoutRoute::Rust, None).await;
-        Some(pass.paid > 0)
+        if pass.paid > 0 {
+            return Some(true);
+        }
+        let mut state: Option<String> = sqlx::query_scalar("SELECT state FROM payout_events WHERE key = ?")
+            .bind(&event.key)
+            .fetch_optional(pool)
+            .await
+            .ok()
+            .flatten();
+        if state.as_deref() == Some("pending") {
+            let _ = self.payouts_pass(PayoutRoute::Rust, None).await;
+            state = sqlx::query_scalar("SELECT state FROM payout_events WHERE key = ?")
+                .bind(&event.key)
+                .fetch_optional(pool)
+                .await
+                .ok()
+                .flatten();
+        }
+        Some(state.as_deref() == Some("paid"))
     }
 }
 

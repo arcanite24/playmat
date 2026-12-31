@@ -274,7 +274,7 @@ export interface RpcMethods {
   careerThgPlay: { params: [pairId: string, partnerId: string, deckFile?: string | null, deck?: DeckCardLists | null, planeChase?: boolean | null]; result: CareerMatch };
   metaLibrary: { params: []; result: MetaFormat[] };
   careerChallenge: { params: []; result: CareerChallenge };
-  careerChallengePlay: { params: []; result: CareerMatch };
+  careerChallengePlay: { params: [deckFile?: string | null, deck?: DeckCardLists | null]; result: CareerMatch };
   careerGauntlet: { params: []; result: CareerGauntletState };
   careerGauntletStart: { params: [options?: StartOptions | null]; result: CareerRun };
   careerGauntletMove: { params: [nodeId: string]; result: CareerRun };

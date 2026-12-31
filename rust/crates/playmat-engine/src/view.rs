@@ -729,15 +729,15 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
 fn can_see_top_card(game: &Game, owner: Seat, viewer: Seat) -> bool {
     use crate::card::EffectDef;
     game.any_static(|g, src, e| {
-        let (inner, cond) = match e {
-            EffectDef::ConditionalContinuousEffect { effect, condition } => (effect.as_ref(), Some(condition)),
-            other => (other, None),
-        };
         let ctrl = g.obj(src).controller;
-        if let Some(c) = cond {
-            if !g.condition_holds(Some(c), ctrl, src) {
+        let mut inner = e;
+        while let EffectDef::ConditionalContinuousEffect { effect, condition }
+        | EffectDef::ConditionalAsThoughEffect { effect, condition } = inner
+        {
+            if !g.condition_holds(Some(condition), ctrl, src) {
                 return false;
             }
+            inner = effect.as_ref();
         }
         match inner {
             EffectDef::PlayWithTheTopCardRevealedEffect { all } => *all || ctrl == owner,

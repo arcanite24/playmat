@@ -182,7 +182,13 @@ export function EventsScreen() {
                   : table.tableStateText;
                 const action = owner ? (
                   <div className={styles.rowActions}>
-                    <Button size="sm" variant="quiet" onClick={() => roomId && table.tableId && void api.tableRemove(roomId, table.tableId).finally(refreshTables)}>
+                    <Button
+                      size="sm"
+                      variant="quiet"
+                      onClick={() => roomId && table.tableId && void api.tableRemove(roomId, table.tableId)
+                        .catch((caught) => notify(t('tables.closeFailed'), caught instanceof Error ? caught.message : String(caught), 'error'))
+                        .finally(refreshTables)}
+                    >
                       {t('events.close')}
                     </Button>
                     <Button

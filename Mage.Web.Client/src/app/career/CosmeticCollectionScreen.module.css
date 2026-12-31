@@ -3,6 +3,14 @@
  * brass/copper metal palette. Respects prefers-reduced-motion and defers off-screen card layout.
  */
 
+.scroll {
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+}
+
 .page {
   display: grid;
   gap: var(--space-5);

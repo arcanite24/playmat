@@ -704,7 +704,7 @@ impl CareerModesManager {
             "careerHordePlay" => self.rpc_horde_play(user, p).await,
             "careerArchenemyPlay" => self.rpc_archenemy_play(user, p).await,
             "careerThgPlay" => self.rpc_thg_play(user, p).await,
-            "careerChallengePlay" => self.rpc_challenge_play(user).await,
+            "careerChallengePlay" => self.rpc_challenge_play(user, p).await,
 
             // Gauntlet (6)
             "careerGauntlet" => {
@@ -4360,6 +4360,23 @@ impl CareerModesManager {
         false
     }
 
+    async fn resolve_free_or_player_deck(
+        &self,
+        user: &str,
+        custom_deck: Option<&Value>,
+        deck_file: Option<&str>,
+    ) -> Result<Value, Outcome> {
+        if let Some(deck) = custom_deck.filter(|v| deck_has_cards(v)) {
+            return Ok(deck.clone());
+        }
+        if let Some(f) = deck_file {
+            if let Some(d) = self.content().resolve_deck(f) {
+                return Ok(d);
+            }
+        }
+        self.resolve_player_deck(user, None, false).await
+    }
+
     async fn resolve_player_deck(
         &self,
         user: &str,
@@ -5061,18 +5078,9 @@ impl CareerModesManager {
         let deck_file = params.get(1).and_then(Value::as_str).filter(|s| !s.trim().is_empty());
         let custom_deck = params.get(2);
         let endless = params.get(3).and_then(Value::as_bool).unwrap_or(false);
-        let player_deck = match (custom_deck.filter(|v| v.is_object()), deck_file) {
-            (None, Some(f)) => match data.resolve_deck(f) {
-                Some(d) => d,
-                None => match self.resolve_player_deck(user, custom_deck, false).await {
-                    Ok(d) => d,
-                    Err(err) => return err,
-                },
-            },
-            _ => match self.resolve_player_deck(user, custom_deck, false).await {
-                Ok(d) => d,
-                Err(err) => return err,
-            },
+        let player_deck = match self.resolve_free_or_player_deck(user, custom_deck, deck_file).await {
+            Ok(d) => d,
+            Err(err) => return err,
         };
         let commander = deck_has_commanders(&player_deck);
         let (horde_name, survive, flip, ramp_every, life, horde_deck) =
@@ -5150,18 +5158,9 @@ impl CareerModesManager {
         let deck_file = params.get(1).and_then(Value::as_str).filter(|s| !s.trim().is_empty());
         let custom_deck = params.get(2);
         let plane_chase = params.get(3).and_then(Value::as_bool).unwrap_or(false);
-        let player_deck = match (custom_deck.filter(|v| v.is_object()), deck_file) {
-            (None, Some(f)) => match data.resolve_deck(f) {
-                Some(d) => d,
-                None => match self.resolve_player_deck(user, custom_deck, false).await {
-                    Ok(d) => d,
-                    Err(err) => return err,
-                },
-            },
-            _ => match self.resolve_player_deck(user, custom_deck, false).await {
-                Ok(d) => d,
-                Err(err) => return err,
-            },
+        let player_deck = match self.resolve_free_or_player_deck(user, custom_deck, deck_file).await {
+            Ok(d) => d,
+            Err(err) => return err,
         };
         let enc = data.find_archenemy_encounter(encounter_id).or_else(|| data.archenemy_encounters.first());
         let commander = deck_has_commanders(&player_deck)
@@ -5275,18 +5274,9 @@ impl CareerModesManager {
         let deck_file = params.get(2).and_then(Value::as_str).filter(|s| !s.trim().is_empty());
         let custom_deck = params.get(3);
         let plane_chase = params.get(4).and_then(Value::as_bool).unwrap_or(false);
-        let player_deck = match (custom_deck.filter(|v| v.is_object()), deck_file) {
-            (None, Some(f)) => match data.resolve_deck(f) {
-                Some(d) => d,
-                None => match self.resolve_player_deck(user, custom_deck, false).await {
-                    Ok(d) => d,
-                    Err(err) => return err,
-                },
-            },
-            _ => match self.resolve_player_deck(user, custom_deck, false).await {
-                Ok(d) => d,
-                Err(err) => return err,
-            },
+        let player_deck = match self.resolve_free_or_player_deck(user, custom_deck, deck_file).await {
+            Ok(d) => d,
+            Err(err) => return err,
         };
         let pair = data.find_thg_pair(pair_id).or_else(|| data.thg_pairs.first());
         let partner = data.find_thg_partner(partner_id).or_else(|| data.thg_partners.first());
@@ -5364,25 +5354,17 @@ impl CareerModesManager {
         }
     }
 
-    async fn rpc_challenge_play(&self, user: &str) -> Outcome {
+    async fn rpc_challenge_play(&self, user: &str, params: &[Value]) -> Outcome {
         let key = user_key(user);
         self.ensure_profile(user).await;
         let data = self.content();
         let now = now_ms();
         let (_, week) = crate::career::utc_day_and_week(now);
-        let _ = sqlx::query(
-            "INSERT INTO `challenge_results` (`user`, `week`, `attempts`, `won`, `best_turns`, `best_life`, `at`) \
-             VALUES (?, ?, 1, 0, NULL, NULL, ?) \
-             ON CONFLICT(`user`, `week`) DO UPDATE SET `attempts` = `attempts` + 1, `at` = excluded.`at`",
-        )
-        .bind(&key)
-        .bind(&week)
-        .bind(now)
-        .execute(&self.pool)
-        .await;
-        self.bump_solo_attempt("weekly-challenge", &week, &key, now).await;
+        let deck_file = params.first().and_then(Value::as_str).filter(|s| !s.trim().is_empty());
+        let custom_deck = params.get(1).filter(|v| v.is_object());
+        let free_deck = deck_file.is_some() || custom_deck.is_some();
         let ch = data.weekly_challenge(&week);
-        let (ch_name, player_deck, opp_name, opp_skill, opp_deck, twists) = if let Some(c) = ch {
+        let (ch_name, default_player_deck, opp_name, opp_skill, opp_deck, twists) = if let Some(c) = ch {
             let name = c.get("name").and_then(Value::as_str).unwrap_or("Weekly Trial").to_string();
             let pdeck = c
                 .get("playerDeck")
@@ -5409,17 +5391,42 @@ impl CareerModesManager {
                 None,
             )
         };
+        let player_deck = if free_deck {
+            match self.resolve_free_or_player_deck(user, custom_deck, deck_file).await {
+                Ok(d) => d,
+                Err(err) => return err,
+            }
+        } else {
+            let _ = sqlx::query(
+                "INSERT INTO `challenge_results` (`user`, `week`, `attempts`, `won`, `best_turns`, `best_life`, `at`) \
+                 VALUES (?, ?, 1, 0, NULL, NULL, ?) \
+                 ON CONFLICT(`user`, `week`) DO UPDATE SET `attempts` = `attempts` + 1, `at` = excluded.`at`",
+            )
+            .bind(&key)
+            .bind(&week)
+            .bind(now)
+            .execute(&self.pool)
+            .await;
+            self.bump_solo_attempt("weekly-challenge", &week, &key, now).await;
+            default_player_deck
+        };
+        let commander = free_deck && deck_has_commanders(&player_deck);
+        let game_type = if commander { "Commander Two Player Duel" } else { "Two Player Duel" };
+        let deck_type = if commander { "Constructed - Commander" } else { "Constructed - Freeform" };
         let mut options = json!({
             "rollbackTurnsAllowed": false,
             "noPractice": true,
             "aiSkill": opp_skill,
             "career": {
                 "user": user,
-                "kind": "challenge",
+                "kind": if free_deck { "challenge-free" } else { "challenge" },
                 "opponent": format!("challenge:{week}"),
                 "tier": 2,
             },
         });
+        if commander {
+            options["startingLife"] = json!(40);
+        }
         if let Some(tw) = twists.filter(|v| v.is_object()) {
             options["setup"] = json!({ "opponent": tw });
         }
@@ -5427,8 +5434,8 @@ impl CareerModesManager {
         match self.launch_mode_match(
             user,
             &format!("Weekly Trial: {ch_name}"),
-            "Two Player Duel",
-            "Constructed - Freeform",
+            game_type,
+            deck_type,
             options,
             player_deck,
             vec![(opp_name, opp_skill, opp_deck)],
@@ -6429,6 +6436,29 @@ mod tests {
         assert_eq!(cm_after_revoke["profile"]["coins"], c_after_revoke["coins"]);
         assert_eq!(cm_after_revoke["profile"]["xp"], c_after_revoke["xp"]);
         assert_eq!(c_after_revoke["xp"], 260);
+
+        // Duplicate call for the same event key must return Some(false) even with another pending event queued.
+        let mut ev_other = ev.clone();
+        ev_other.key = "match-unified-other-pending".into();
+        let other_json = serde_json::to_string(&ev_other).unwrap();
+        sqlx::query("INSERT INTO payout_events (key, at, event, state) VALUES (?, ?, ?, 'pending')")
+            .bind(&ev_other.key)
+            .bind(ev_other.at + 1)
+            .bind(other_json)
+            .execute(cm.pool())
+            .await
+            .unwrap();
+        assert_eq!(stores.record_and_pay_standalone_event(&ev).await, Some(false));
+
+        // Concurrent payouts_pass + record_and_pay_standalone_event must still report Some(true) for the inserter.
+        let mut ev_race = ev.clone();
+        ev_race.key = "match-unified-race".into();
+        ev_race.at = ev.at + 2;
+        let (_pass, paid_race) = tokio::join!(
+            stores.payouts_pass(crate::payouts::PayoutRoute::Rust, None),
+            stores.record_and_pay_standalone_event(&ev_race),
+        );
+        assert_eq!(paid_race, Some(true));
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -7438,6 +7468,28 @@ mod tests {
             panic!("expected careerChallengePlay");
         };
         assert_eq!(lobby.table_for_game(ch["gameId"].as_str().unwrap()).unwrap().options["noPractice"], json!(true));
+
+        let attempts_before: i64 = sqlx::query_scalar("SELECT attempts FROM challenge_results WHERE user = 'alice'")
+            .fetch_one(&cm.pool)
+            .await
+            .unwrap();
+        let custom_ch_deck = json!({
+            "name": "Custom Freeform",
+            "cards": [{ "name": "Mountain", "amount": 20 }],
+            "sideboard": []
+        });
+        let Outcome::Result(ch_free) =
+            cm.call(&alice, &req("careerChallengePlay", vec![Value::Null, custom_ch_deck]), None).await
+        else {
+            panic!("expected free-deck careerChallengePlay");
+        };
+        let free_t = lobby.table_for_game(ch_free["gameId"].as_str().unwrap()).unwrap();
+        assert_eq!(free_t.options["career"]["kind"], json!("challenge-free"));
+        let attempts_after: i64 = sqlx::query_scalar("SELECT attempts FROM challenge_results WHERE user = 'alice'")
+            .fetch_one(&cm.pool)
+            .await
+            .unwrap();
+        assert_eq!(attempts_after, attempts_before, "free-deck challenge must not record to leaderboard");
 
         // #14: Custom puzzles omit career payout block and skip rewards in record_mode_outcome
         let Outcome::Result(custom_pz) = cm

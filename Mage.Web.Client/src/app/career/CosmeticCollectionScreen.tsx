@@ -253,7 +253,8 @@ export function CosmeticCollectionScreen() {
   const loading = career && catalog.length === 0 && levels.isLoading;
 
   return (
-    <div className={styles.page}>
+    <div className={styles.scroll}>
+      <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.headerTop}>
           <div className={styles.titleGroup}>
@@ -598,6 +599,7 @@ export function CosmeticCollectionScreen() {
           onClose={() => setInspecting(null)}
         />
       )}
+      </div>
     </div>
   );
 }
