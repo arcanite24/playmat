@@ -585,3 +585,95 @@
     transition: none;
   }
 }
+
+/* a phone: the counter and the shelf stack at their own heights and the page scrolls; squeezed into one screen they
+   were drawn over each other */
+@media (max-width: 640px), (max-height: 480px) and (max-width: 1000px) {
+  .shell,
+  .shop,
+  .boutique {
+    height: auto;
+  }
+
+  .shell,
+  .shop {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .shell {
+    padding-bottom: var(--space-5);
+  }
+
+  .tabs {
+    padding: 0;
+  }
+
+  .tab {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px 8px;
+    font-size: var(--text-xs);
+    letter-spacing: 0;
+    line-height: 1.15;
+  }
+
+  .counter {
+    gap: var(--space-2);
+    padding: 0;
+  }
+
+  .display {
+    justify-self: stretch;
+    height: 190px;
+  }
+
+  .pitch {
+    gap: var(--space-2);
+  }
+
+  /* what a pack holds reads after the price and the button, so both show without scrolling */
+  .facts {
+    order: 1;
+  }
+
+  .setName {
+    font-size: var(--text-2xl);
+  }
+
+  .buy {
+    justify-content: center;
+    gap: var(--space-2);
+    margin-top: 0;
+  }
+
+  .buy > button {
+    max-width: 100%;
+    padding-inline: var(--space-4);
+    font-size: var(--text-xl);
+    letter-spacing: var(--tracking-print);
+  }
+
+  .shelfHead {
+    flex-wrap: wrap;
+  }
+
+  .shelfHead > label {
+    flex: 1 1 100%;
+  }
+
+  .boutique {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: 0;
+    overflow: visible;
+  }
+}
+
+/* a phone held upright: one column that never outgrows the screen */
+@media (max-width: 640px) {
+  .counter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -33,7 +33,7 @@ export default function ProgressChip() {
 
   return (
     <>
-      <button type="button" className={styles.chip} onClick={() => setOpen(true)} aria-label={label} title={label}>
+      <button type="button" className={styles.chip} data-level-chip onClick={() => setOpen(true)} aria-label={label} title={label}>
         <span className={styles.level}>
           <svg viewBox="0 0 36 36" aria-hidden="true">
             <circle cx="18" cy="18" r="15" className={styles.track} />

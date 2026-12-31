@@ -399,6 +399,36 @@
   }
 }
 
+/* a phone with Career on: the level ring joins the tools and there is no room left for the brand (Play leads home), and
+   the bar holds eight labels, set closer so all of them show */
+@media (max-width: 480px) {
+  .rail:has([data-level-chip]) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rail:has([data-level-chip]) .brand {
+    display: none;
+  }
+
+  .rail:has([data-level-chip]) .tools {
+    justify-self: stretch;
+    justify-content: space-between;
+    gap: 0;
+  }
+
+  .nav:has(> :nth-child(7)) .navItem {
+    min-width: 0;
+    padding: 0 2px;
+    font-size: var(--text-xs);
+    letter-spacing: 0;
+  }
+
+  .nav:has(> :nth-child(7)) .navItem::after {
+    right: 2px;
+    left: 2px;
+  }
+}
+
 /* a phone on its side keeps the top rail (a bottom bar would eat the little height there): the labels get a little
    smaller and closer so more of them fit (the rest scroll sideways) */
 @media (max-height: 480px) and (min-width: 641px) and (max-width: 1000px) {

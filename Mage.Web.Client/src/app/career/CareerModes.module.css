@@ -142,6 +142,7 @@
 
 .panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
   border-radius: var(--radius-zone);
@@ -697,7 +698,7 @@
 
 .detailCols {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: var(--space-3);
 }
 
@@ -861,7 +862,7 @@
 
 .position {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: var(--space-3);
 }
 
@@ -924,7 +925,7 @@
 
 .offers {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: var(--space-3);
   margin: 0;
   padding: 0;
@@ -1082,7 +1083,7 @@
 
 .kinds {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
   gap: var(--space-3);
 }
 
@@ -1122,6 +1123,7 @@
 
 .field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   max-width: 420px;
   color: var(--ink-dim);
@@ -1382,7 +1384,7 @@
 @media (max-width: 900px) {
   .split,
   .builder {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .builderDeck {
@@ -1637,7 +1639,7 @@
 
 .pairs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
   gap: 12px;
   margin: 8px 0 0;
   padding: 0;
@@ -2058,4 +2060,13 @@
 .thgPartners {
   display: grid;
   gap: 8px;
+}
+
+/* the narrowest phones: a long decision label stays inside its panel */
+@media (max-width: 380px) {
+  .actions button {
+    max-width: 100%;
+    padding-inline: var(--space-3);
+    letter-spacing: 0;
+  }
 }
