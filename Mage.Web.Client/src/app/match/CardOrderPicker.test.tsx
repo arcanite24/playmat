@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { detectCardOrderPrompt } from '../../core/game/cardOrder';
@@ -146,6 +148,38 @@ describe('CardOrderPicker', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to choice' }));
     expect(screen.getAllByRole('listitem').map((li) => li.getAttribute('data-card-id'))).toEqual(['c3', 'c2', 'c1']);
+  });
+
+  it('bounds grid tracks and horizontal rail width when many triggers are queued', () => {
+    const many = Array.from({ length: 24 }, (_, i) => card(`t${i}`, `Trigger ${i + 1}`, 0, ['ENCHANTMENT']));
+    const triggerPrompt = parsePrompt('GAME_TARGET', {
+      message: 'Pick triggered ability (goes to the stack first)',
+      flag: true,
+      targets: many.map((c) => c.id!),
+      cardsView1: Object.fromEntries(many.map((c) => [c.id!, c])),
+      min: 0,
+      max: 0,
+      options: { queryType: 'PICK_ABILITY' },
+    } as unknown as GameClientMessage);
+    const triggerSpec = detectCardOrderPrompt(triggerPrompt, many);
+    expect(triggerSpec).not.toBeNull();
+
+    render(
+      <CardOrderPicker
+        spec={triggerSpec!}
+        cards={many}
+        sleeve="default"
+        headline={triggerPrompt.text}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(24);
+    const css = readFileSync(resolve(__dirname, 'CardOrderPicker.module.css'), 'utf8');
+    expect(css).toMatch(/\.scrim\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)/s);
+    expect(css).toMatch(/\.scrim\s*\{[^}]*grid-template-rows:\s*minmax\(0,\s*1fr\)/s);
+    expect(css).toMatch(/\.panel\s*\{[^}]*min-width:\s*0/s);
+    expect(css).toMatch(/\.rail\s*\{[^}]*min-width:\s*0/s);
   });
 });
 
