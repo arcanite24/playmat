@@ -1,17 +1,20 @@
-import { Check, Coins, Crown, Gift, Lock, Palette, Package, Search, Sparkles } from 'lucide-react';
+import { Check, Coins, Crown, Eye, Gift, Lock, Palette, Package, PawPrint, Search, Sparkles, Stamp } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import type { CareerCatalogItem, CareerShopSet, CareerStarter } from '../../protocol/generated/views';
 import { formatNumber, registerMessages, useI18n, useT, type MessageKey } from '../i18n';
 import messages from '../i18n/en/career';
 import { clothOf, clothSwatch, playmatFit } from '../match/playmats';
+import { useSession } from '../stores/session';
 import { notify } from '../stores/toasts';
 import { Button } from '../ui/Button';
 import { CardFace } from '../ui/CardFace';
+import { resolveCardStyle } from '../ui/cardStyles';
+import { Dialog } from '../ui/Dialog';
 import { catalogName, RARITY_COLORS, useCatalog } from '../ui/cosmeticsCatalog';
 import { Art } from './Art';
 import { BoosterPack } from './BoosterPack';
-import { acquirePrecon, buyCosmetic, buyPacks, useCareerLevels, useCareerSetProgress, useCareerShop, useCareerStarters, useCareerState, type OpenedPacks } from './careerData';
+import { acquirePrecon, buyCosmetic, buyPacks, useCareerLevels, useCareerLook, useCareerSetProgress, useCareerShop, useCareerStarters, useCareerState, type OpenedPacks } from './careerData';
 import { batchCost, batchHighlights, PACK_BATCHES, packsAffordable, PRECON_PRICE } from './careerModel';
 import { useSceneArt } from './careerScene';
 import { CareerAvatar, ProgressBar } from './CareerScreen';
@@ -464,14 +467,39 @@ function effectiveBoutiquePrice(item: CareerCatalogItem, featured: ReadonlySet<s
   return featured.has(`${item.kind}:${item.id}`) ? Math.floor((base * 4) / 5) : base;
 }
 
+const SPARK_SPECKS = [[12, 8], [52, 10], [14, 33], [50, 32]];
+
+function cosmeticCategoryKey(kind: string | undefined): MessageKey {
+  switch (kind) {
+    case 'playmat': return 'career.locker.tab.playmat';
+    case 'sleeve': return 'career.locker.tab.sleeve';
+    case 'frame': return 'career.locker.tab.frame';
+    case 'cmdframe': return 'career.locker.tab.cmdframe';
+    case 'avatar': return 'career.locker.tab.avatar';
+    case 'pet': return 'career.locker.tab.pet';
+    case 'emote': return 'career.locker.tab.emote';
+    case 'title': return 'career.locker.tab.title';
+    case 'cardstyle': return 'career.locker.tab.cardstyle';
+    case 'land': return 'career.locker.tab.land';
+    case 'arrow':
+    case 'spark':
+    case 'stamp':
+      return 'career.locker.tab.battlefield';
+    default: return 'career.shop.tabCosmetics';
+  }
+}
+
 function CosmeticsBoutique({ coins }: { coins: number }) {
   const t = useT();
   const locale = useI18n((state) => state.locale);
+  const user = useSession((state) => state.userName);
+  const look = useCareerLook((state) => state.looks[user.toLowerCase()]);
   const catalog = useCatalog();
   const levels = useCareerLevels(true);
   const unlocks = useMemo(() => levels.data?.unlocks ?? [], [levels.data?.unlocks]);
   const [filter, setFilter] = useState<BoutiqueFilter>('all');
   const [buying, setBuying] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<CareerCatalogItem | null>(null);
 
   const items = useMemo(
     () => catalog.filter((item) => (item.price ?? 0) > 0),
@@ -513,9 +541,18 @@ function CosmeticsBoutique({ coins }: { coins: number }) {
     return (
       <li key={highlight ? `feat-${key}` : key} className={[shop.boutiqueCard, owned ? shop.boutiqueOwned : '', highlight ? shop.boutiqueFeatured : ''].join(' ')}>
         {onSale && <span className={shop.saleTag}>{t('career.shop.saleBadge')}</span>}
-        <div className={shop.boutiqueArt}>
+        <button
+          type="button"
+          className={shop.boutiqueArtBtn}
+          onClick={() => setPreviewItem(item)}
+          aria-label={t('career.shop.cosmeticsPreviewLabel', { name })}
+          data-nav
+        >
           <BoutiquePreview item={item} locale={locale} />
-        </div>
+          <span className={shop.previewBadge} aria-hidden="true">
+            <Eye size={13} />
+          </span>
+        </button>
         <div className={shop.boutiqueInfo}>
           <span className={shop.boutiqueRarity} style={{ color: RARITY_COLORS[rarity] ?? undefined }}>
             {t(`career.rarity.${rarity}` as MessageKey)}
@@ -528,6 +565,15 @@ function CosmeticsBoutique({ coins }: { coins: number }) {
           )}
         </div>
         <div className={shop.boutiqueFoot}>
+          <Button
+            variant="quiet"
+            size="sm"
+            icon={<Eye size={14} />}
+            onClick={() => setPreviewItem(item)}
+            data-nav
+          >
+            {t('career.shop.cosmeticsPreview')}
+          </Button>
           {owned ? (
             <Link to="/career/progress?tab=look" className={shop.ownedLink} data-nav>
               <Check size={14} aria-hidden="true" /> {t('career.shop.cosmeticsOwned')} · {t('career.shop.cosmeticsEquip')}
@@ -556,6 +602,14 @@ function CosmeticsBoutique({ coins }: { coins: number }) {
       </li>
     );
   };
+
+  const previewKey = previewItem ? `${previewItem.kind}:${previewItem.id}` : '';
+  const previewOwned = previewItem ? ownsItem(unlocks, previewItem) : false;
+  const previewBasePrice = previewItem?.price ?? 0;
+  const previewPrice = previewItem ? effectiveBoutiquePrice(previewItem, featured) : 0;
+  const previewOnSale = previewPrice < previewBasePrice;
+  const previewShort = coins < previewPrice;
+  const previewRarity = ((previewItem?.rarity ?? 'common') as keyof typeof RARITY_COLORS);
 
   return (
     <section className={shop.boutique} aria-label={t('career.shop.tabCosmetics')}>
@@ -595,8 +649,212 @@ function CosmeticsBoutique({ coins }: { coins: number }) {
           {shown.map((item) => renderCard(item))}
         </ul>
       )}
+      <Dialog
+        open={previewItem !== null}
+        onOpenChange={(open) => !open && setPreviewItem(null)}
+        title={previewItem ? catalogName(previewItem, locale) : ''}
+        width={previewItem?.kind === 'playmat' ? 'lg' : 'md'}
+        footer={previewItem && (
+          <>
+            <Button variant="quiet" onClick={() => setPreviewItem(null)}>
+              {t('career.shop.cosmeticsClose')}
+            </Button>
+            {previewOwned ? (
+              <Link to="/career/progress?tab=look" className={shop.ownedLink} onClick={() => setPreviewItem(null)}>
+                <Check size={14} aria-hidden="true" /> {t('career.shop.cosmeticsOwned')} · {t('career.shop.cosmeticsEquip')}
+              </Link>
+            ) : (
+              <Button
+                variant="decision"
+                icon={<Coins size={14} />}
+                busy={buying === previewKey}
+                disabled={previewShort || buying !== null}
+                onClick={() => void purchase(previewItem)}
+              >
+                {previewOnSale ? (
+                  <>
+                    <s className={shop.oldPrice}>{formatNumber(previewBasePrice)}</s>{' '}
+                    {t('career.shop.cosmeticsBuy', { price: formatNumber(previewPrice) })}
+                  </>
+                ) : (
+                  t('career.shop.cosmeticsBuy', { price: formatNumber(previewPrice) })
+                )}
+              </Button>
+            )}
+          </>
+        )}
+      >
+        {previewItem && (
+          <div className={shop.previewBody}>
+            <div className={[shop.previewStage, previewItem.kind === 'playmat' ? shop.previewStagePlaymat : ''].join(' ')}>
+              <BoutiquePreviewModalStage
+                item={previewItem}
+                locale={locale}
+                user={user}
+                avatarId={look?.avatar ?? null}
+              />
+            </div>
+            <div className={shop.previewMeta}>
+              <span className={shop.previewPill} style={{ color: RARITY_COLORS[previewRarity] ?? undefined, borderColor: RARITY_COLORS[previewRarity] ?? undefined }}>
+                {t(`career.rarity.${previewRarity}` as MessageKey)}
+              </span>
+              <span className={shop.previewPill}>
+                {t(cosmeticCategoryKey(previewItem.kind))}
+              </span>
+              {previewOnSale && !previewOwned && (
+                <span className={shop.previewSalePill}>{t('career.shop.saleBadge')}</span>
+              )}
+              {previewOwned && (
+                <span className={shop.previewOwnedPill}>
+                  <Check size={12} aria-hidden="true" /> {t('career.shop.cosmeticsOwned')}
+                </span>
+              )}
+            </div>
+            {!previewOwned && previewShort && (
+              <p className={shop.previewShort}>
+                {t('career.shop.shortBy', { coins: formatNumber(previewPrice - coins) })}
+              </p>
+            )}
+          </div>
+        )}
+      </Dialog>
     </section>
   );
+}
+
+function BoutiquePreviewModalStage({ item, locale, user, avatarId }: {
+  item: CareerCatalogItem;
+  locale: string;
+  user: string;
+  avatarId: string | null;
+}) {
+  switch (item.kind) {
+    case 'playmat': {
+      const cloth = clothOf(item.id);
+      const fit = playmatFit(item.id);
+      return (
+        <span
+          className={shop.previewPlaymatLarge}
+          style={cloth ? clothSwatch(cloth) : { background: item.dye ?? '#2c4a3e' }}
+        >
+          {item.id && (
+            <Art
+              kind="playmat"
+              id={item.id}
+              size={520}
+              className={fit === 'emblem' ? shop.previewPlaymatEmblem : shop.previewPlaymatScene}
+            />
+          )}
+        </span>
+      );
+    }
+    case 'sleeve':
+      return (
+        <span className={shop.previewSleeveLarge}>
+          <CardFace card={{ name: '' }} hidden sleeve={item.color ?? '#3b6ea5'} size="normal" />
+        </span>
+      );
+    case 'avatar':
+      return <CareerAvatar id={item.id} name={user || catalogName(item, locale)} size={128} />;
+    case 'frame':
+      return (
+        <div className={shop.previewNameplate}>
+          <PlateFrame frame={item.id}>
+            <CareerAvatar id={avatarId} name={user || 'P'} size={96} />
+          </PlateFrame>
+          <strong className={shop.previewPlayerName}>{user || catalogName(item, locale)}</strong>
+        </div>
+      );
+    case 'cmdframe':
+      return (
+        <span
+          className={shop.previewCmdFrameLarge}
+          style={{
+            color: item.ring ?? '#e2c27a',
+            boxShadow: `0 0 0 3px ${item.ring ?? '#e2c27a'}, 0 0 0 7px ${item.accent ?? '#9e7328'}`,
+          }}
+          aria-hidden="true"
+        >
+          <Crown size={44} />
+        </span>
+      );
+    case 'pet':
+      return (
+        <Art
+          kind="companion"
+          id={item.id ?? ''}
+          size={168}
+          fallback={<PawPrint size={72} aria-hidden="true" />}
+        />
+      );
+    case 'title':
+      return (
+        <div className={shop.previewNameplate}>
+          <CareerAvatar id={avatarId} name={user || 'P'} size={72} />
+          <strong className={shop.previewPlayerName}>{user || catalogName(item, locale)}</strong>
+          <TitleText as="span" id={item.id ?? ''} />
+        </div>
+      );
+    case 'emote': {
+      const stickers = item.stickers ?? [];
+      if (stickers.length === 0) {
+        return <span className={shop.previewQuote}>{catalogName(item, locale)}</span>;
+      }
+      return (
+        <ul className={shop.previewEmoteGrid}>
+          {stickers.map((sticker, index) => {
+            const label = (locale.startsWith('es') && sticker.es ? sticker.es : sticker.phrase) || '';
+            return (
+              <li key={sticker.id ?? `${label}-${index}`} className={shop.previewSticker}>
+                {!item.free && sticker.id && (
+                  <Art kind="sticker" id={sticker.id} size={56} />
+                )}
+                <span>{label}</span>
+              </li>
+            );
+          })}
+        </ul>
+      );
+    }
+    case 'arrow':
+      return (
+        <svg className={shop.previewSvgLarge} viewBox="0 0 64 40" aria-hidden="true">
+          <path d="M6 34C18 10 38 6 54 10" fill="none" stroke={item.color ?? 'var(--ink-soft)'} strokeWidth="4" strokeLinecap="round" />
+          <path d="M46 3l12 7-11 9" fill="none" stroke={item.color ?? 'var(--ink-soft)'} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'spark':
+      return (
+        <svg className={shop.previewSvgLarge} viewBox="0 0 64 40" aria-hidden="true">
+          {Array.from({ length: 8 }, (_, index) => {
+            const angle = (index / 8) * Math.PI * 2;
+            const paint = item.color ?? 'var(--ink-soft)';
+            return <line key={index} x1={32 + 6 * Math.cos(angle)} y1={20 + 6 * Math.sin(angle)} x2={32 + 16 * Math.cos(angle)} y2={20 + 16 * Math.sin(angle)} stroke={paint} strokeWidth="2.5" strokeLinecap="round" />;
+          })}
+          {SPARK_SPECKS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2" fill={item.color ?? 'var(--ink-soft)'} />)}
+        </svg>
+      );
+    case 'stamp':
+      return (
+        <Art
+          kind="stamp"
+          id={item.id ?? ''}
+          size={136}
+          fallback={<Stamp size={64} aria-hidden="true" />}
+        />
+      );
+    case 'cardstyle': {
+      const card = item.card ?? item.name ?? '';
+      const resolved = resolveCardStyle(item.id ?? '', card);
+      return (
+        <span className={shop.previewSleeveLarge}>
+          <CardFace card={{ name: card }} size="normal" treatmentOverride={resolved} />
+        </span>
+      );
+    }
+    default:
+      return <Sparkles size={48} aria-hidden="true" />;
+  }
 }
 
 function BoutiquePreview({ item, locale }: { item: CareerCatalogItem; locale: string }) {
@@ -654,8 +912,25 @@ function BoutiquePreview({ item, locale }: { item: CareerCatalogItem; locale: st
     case 'title':
       return <TitleText as="span" id={item.id ?? ''} />;
     case 'arrow':
+      return (
+        <svg className={shop.previewSvgThumb} viewBox="0 0 64 40" aria-hidden="true">
+          <path d="M6 34C18 10 38 6 54 10" fill="none" stroke={item.color ?? '#d9a441'} strokeWidth="4" strokeLinecap="round" />
+          <path d="M46 3l12 7-11 9" fill="none" stroke={item.color ?? '#d9a441'} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
     case 'spark':
-      return <span className={shop.previewSwatch} style={{ background: item.color ?? '#d9a441' }} aria-hidden="true" />;
+      return (
+        <svg className={shop.previewSvgThumb} viewBox="0 0 64 40" aria-hidden="true">
+          {Array.from({ length: 8 }, (_, index) => {
+            const angle = (index / 8) * Math.PI * 2;
+            const paint = item.color ?? '#d9a441';
+            return <line key={index} x1={32 + 6 * Math.cos(angle)} y1={20 + 6 * Math.sin(angle)} x2={32 + 16 * Math.cos(angle)} y2={20 + 16 * Math.sin(angle)} stroke={paint} strokeWidth="2.5" strokeLinecap="round" />;
+          })}
+          {SPARK_SPECKS.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2" fill={item.color ?? '#d9a441'} />)}
+        </svg>
+      );
+    case 'stamp':
+      return <Art kind="stamp" id={item.id ?? ''} size={56} fallback={<Stamp size={28} aria-hidden="true" />} />;
     case 'emote':
       return (
         <span className={shop.previewQuote}>

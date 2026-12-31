@@ -1005,6 +1005,9 @@ const es: Catalog = {
   'career.shop.cosmeticsBought': 'Desbloqueaste {name}',
   'career.shop.cosmeticsFailed': 'No se pudo comprar el cosmético',
   'career.shop.cosmeticsEquip': 'Equipar en casillero',
+  'career.shop.cosmeticsPreview': 'Vista previa',
+  'career.shop.cosmeticsPreviewLabel': 'Ver vista previa de {name}',
+  'career.shop.cosmeticsClose': 'Cerrar',
   'career.shop.cosmeticsNone': 'No hay cosméticos en esta categoría.',
 
   'career.quests': 'Misiones diarias',

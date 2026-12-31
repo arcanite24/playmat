@@ -176,6 +176,9 @@ export default {
   'career.shop.cosmeticsBought': 'Unlocked {name}',
   'career.shop.cosmeticsFailed': "The cosmetic couldn't be bought",
   'career.shop.cosmeticsEquip': 'Equip in locker',
+  'career.shop.cosmeticsPreview': 'Preview',
+  'career.shop.cosmeticsPreviewLabel': 'Preview {name}',
+  'career.shop.cosmeticsClose': 'Close',
   'career.shop.cosmeticsNone': 'No cosmetics in this category.',
 
   'career.quests': 'Daily quests',
