@@ -65442,7 +65442,7 @@ mod tests {
         assert!(game.has_ability(zur, &AbilityDef::ShroudAbility), "Diplomatic Immunity gives Zur shroud");
 
         let steel = game.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
-        std::sync::Arc::make_mut(&mut game.players[0].library).push(steel);
+        game.players[0].library.push(steel);
 
         // Normal casting target check must still exclude shrouded Zur.
         let enchant_target = game.obj(steel).def.spell.targets[0].clone();
@@ -65469,7 +65469,7 @@ mod tests {
         let zur2_zcc = game2.obj(zur2).zcc;
         game2.attach_to(di2, zur2, zur2_zcc);
         let steel2 = game2.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
-        std::sync::Arc::make_mut(&mut game2.players[0].library).push(steel2);
+        game2.players[0].library.push(steel2);
 
         let mut d2 = PickFirstOrNamed { prefer: Some(zur2), seen_objs: Vec::new() };
         enter_battlefield_now(&mut game2, &mut d2, steel2, 0, false);
@@ -65483,7 +65483,7 @@ mod tests {
         let bk = game3.create_obj(db.get("Black Knight").unwrap().clone(), 0, Zone::Battlefield);
         std::sync::Arc::make_mut(&mut game3.battlefield).push(bk);
         let steel3 = game3.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
-        std::sync::Arc::make_mut(&mut game3.players[0].library).push(steel3);
+        game3.players[0].library.push(steel3);
 
         let mut d3 = PickFirstOrNamed { prefer: None, seen_objs: Vec::new() };
         enter_battlefield_now(&mut game3, &mut d3, steel3, 0, false);
