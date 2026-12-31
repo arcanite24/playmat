@@ -253,6 +253,12 @@ Built in `playmat-host` (the game) and `playmat-gateway` (`host.rs`, `connection
     tap" (`UNDO`, the game before the mana made since the last action); `ROLLBACK_TURNS` to a turn's first priority
     (the last five kept); the mana payment modes and `USE_FIRST_MANA_ABILITY_*` (a shared `pool_modes` the
     engine's game reads while paying).
+  - *Runs of identical triggers* (a big Scute Swarm landfall; live games only). Once the AI passes on the first copy,
+    it passes the next ones without a search (`ai_runs.rs`) and searches again each time the run has halved, at the
+    last copy, before a copy with other numbers (more damage), or as soon as the cards it can play, a player's life or
+    counters change, it loses a permanent or a creature of its own is worn down. While the human's fast resolve passes
+    the run, the board is sent at most every 150 ms (`RUN_UPDATE_GAP`), and always before the AI searches, before a
+    question and when the run ends. The log isn't held back.
   - *Calls.* Answers sent before a question is asked (a double click) are dropped, not given to the next question
     (`Start.drop_stale`; off for a record's replay). A host panic sends `GAME_ERROR` before the draw's `GAME_OVER`.
     Chat lines are echoed as Java's (`TALK`, escaped); `gameEmote` goes to Java, which checks the emote and sends
