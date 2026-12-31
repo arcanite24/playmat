@@ -1,6 +1,6 @@
 import { Check, Heart, Lightbulb, Lock, Puzzle } from 'lucide-react';
 import { useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import type { CareerPuzzle, CareerPuzzleSide } from '../../protocol/generated/views';
 import { api } from '../connection';
 import { registerMessages, useT, type MessageKey } from '../i18n';
@@ -21,12 +21,12 @@ registerMessages(messages);
 export function CareerPuzzlesScreen() {
   const t = useT();
   const state = useCareerState();
-  const profile = state.data?.profile;
-  const puzzles = usePuzzles(!!profile);
+  const enabled = state.data?.enabled === true;
+  const puzzles = usePuzzles(enabled);
   const [chosenId, setChosenId] = useState<string | null>(null);
 
   if (state.isPending) return <p className={styles.note}>{t('career.loading')}</p>;
-  if (!profile) return <Navigate to="/career" replace />;
+  if (!enabled) return <Navigate to="/" replace />;
   const list = puzzles.data ?? [];
   const chosen = list.find((puzzle) => puzzle.id === chosenId) ?? list.find((puzzle) => puzzle.open && !puzzle.solved) ?? list[0];
   const solved = list.filter((puzzle) => puzzle.solved).length;
@@ -97,6 +97,7 @@ export function CareerPuzzlesScreen() {
 
 function PuzzleDetail({ puzzle }: { puzzle: CareerPuzzle }) {
   const t = useT();
+  const location = useLocation();
   const [hint, setHint] = useState(false);
   const playing = usePlay((play) => play.phase !== 'idle');
   const [starting, setStarting] = useState(false);
@@ -106,7 +107,7 @@ function PuzzleDetail({ puzzle }: { puzzle: CareerPuzzle }) {
     setStarting(true);
     setError(null);
     try {
-      await playMode('puzzle', () => api.careerPuzzlePlay(puzzle.id!));
+      await playMode('puzzle', () => api.careerPuzzlePlay(puzzle.id!), null, { back: location.pathname });
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : String(reason));
       setStarting(false);

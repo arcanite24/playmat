@@ -2310,6 +2310,9 @@ pub struct Game {
     /// while a player is chosen, not targeted (`TargetPlayer.withNotTarget(true)`: `PromiseGiftCost`'s opponent):
     /// hexproof and protection don't leave a player out
     pub choosing_player: bool,
+    /// while an Aura enters the battlefield without being cast (CR 303.4f / CR 303.4g): skip targeting-only
+    /// restrictions (shroud, hexproof, Flagbearer, etc.), while keeping enchant filters, protection, and can_attach_to
+    pub choosing_aura_attach: bool,
     /// lands that are a basic land type (`TideShaperEffect` and `BecomesBasicLandTargetEffect`)
     pub land_becomes: Vec<LandBecomes>,
     /// `GiveManaAbilityAndCastSourceAbility`: (land, land_zcc, card, card_zcc, granted mana abilities)
@@ -3127,6 +3130,7 @@ impl Game {
             resolving_controller: None,
             chosen_before: Vec::new(),
             choosing_player: false,
+            choosing_aura_attach: false,
             land_becomes: Vec::new(),
             exile_mana_grants: Vec::new(),
             return_to_hand: Vec::new(),

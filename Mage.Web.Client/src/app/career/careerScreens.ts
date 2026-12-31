@@ -20,6 +20,8 @@ const SCREENS: { path: string; title: MessageKey; back: string }[] = [
   { path: '/career/limited', title: 'career.modes.limited', back: '/career' },
   { path: '/career/challenge', title: 'career.modes.challenge', back: '/career' },
   { path: '/career/hordes', title: 'career.modes.hordes', back: '/career' },
+  { path: '/career/archenemy', title: 'career.archenemy.title', back: '/career' },
+  { path: '/career/thg', title: 'career.thg.title', back: '/career' },
 ];
 
 export function screenOf(pathname: string): { title: MessageKey | null; back: string } {

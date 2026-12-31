@@ -226,10 +226,12 @@ import { gzipSync } from 'node:zlib';
 // app raised 2026-12-30 from 1122 kB for grouped drag-and-drop card & trigger ordering (cardOrder.ts, useBatchOrder.ts,
 // CardOrderPicker with pointer/keyboard reordering, shortcut sorts, and batch submission in the lazy MatchStage chunk;
 // entry 98.0 kB and initial 235.0 kB unchanged; measured app 1125.6 kB).
+// entry raised 2026-12-30 from 98 kB and app from 1127 kB for the standalone /challenges hub, /challenges/:mode route,
+// free-deck Weekly Challenge selector, and EN/ES copy (measured entry 98.3 kB, initial 235.3 kB, app 1131.5 kB).
 const BUDGET_KB = {
-  entry: 98,
+  entry: 99,
   initial: 236,
-  app: 1127,
+  app: 1134,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

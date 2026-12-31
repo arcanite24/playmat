@@ -543,8 +543,10 @@ export function createApi(rpc: RpcCaller) {
       rpc.call('metaLibrary'),
     careerChallenge: () =>
       rpc.call('careerChallenge'),
-    careerChallengePlay: () =>
-      rpc.call('careerChallengePlay'),
+    careerChallengePlay: (deckFile?: string | null, deck?: DeckCardLists | null) =>
+      deckFile !== undefined || deck !== undefined
+        ? rpc.call('careerChallengePlay', deckFile ?? null, deck ?? null)
+        : rpc.call('careerChallengePlay'),
     careerGauntlet: () =>
       rpc.call('careerGauntlet'),
     careerGauntletStart: (options?: StartOptions | null) =>

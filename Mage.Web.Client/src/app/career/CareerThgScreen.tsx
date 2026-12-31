@@ -1,6 +1,6 @@
 import { Check, Crown, Sparkles, Swords, Users } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import type { CareerThgPair, CareerThgPartner } from '../../protocol/generated/views';
 import { isCommanderFormat } from '../../core/decks/formats';
 import { api } from '../connection';
@@ -28,15 +28,15 @@ registerMessages(messages);
 export function CareerThgScreen() {
   const t = useT();
   const state = useCareerState();
-  const profile = state.data?.profile;
-  const thg = useThg(!!profile);
+  const enabled = state.data?.enabled === true;
+  const thg = useThg(enabled);
   const [chosen, setChosen] = useState<string | null>(null);
   const pairs = thg.data?.pairs ?? [];
   const partners = thg.data?.partners ?? [];
   const current = pairs.find((item) => item.id === chosen) ?? pairs.find((item) => !item.beaten) ?? pairs[0];
 
   if (state.isPending) return <p className={styles.note}>{t('career.loading')}</p>;
-  if (!profile) return <Navigate to="/career" replace />;
+  if (!enabled) return <Navigate to="/" replace />;
 
   return (
     <div className={styles.page}>
@@ -86,6 +86,7 @@ export function CareerThgScreen() {
 
 function PairDetail({ pair, partners }: { pair: CareerThgPair; partners: readonly CareerThgPartner[] }) {
   const t = useT();
+  const location = useLocation();
   const playing = usePlay((play) => play.phase !== 'idle');
   const meta = useMetaLibrary(true);
   const roster = useDeckRoster();
@@ -208,7 +209,7 @@ function PairDetail({ pair, partners }: { pair: CareerThgPair; partners: readonl
             }
             const file = activeSel.slice('meta:'.length);
             return api.careerThgPlay(pair.id ?? '', chosenPartner.id ?? '', file, null, planeChase);
-          })}
+          }, null, { back: location.pathname })}
           onClose={() => setVersus(false)}
         />
       )}

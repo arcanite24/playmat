@@ -1,6 +1,6 @@
 import { Check, Crown, ScrollText, Sparkles, Swords } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Navigate } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import type { CareerArchenemyEncounter } from '../../protocol/generated/views';
 import { isCommanderFormat } from '../../core/decks/formats';
 import { api } from '../connection';
@@ -28,15 +28,15 @@ registerMessages(messages);
 export function CareerArchenemyScreen() {
   const t = useT();
   const state = useCareerState();
-  const profile = state.data?.profile;
-  const archenemy = useArchenemy(!!profile);
+  const enabled = state.data?.enabled === true;
+  const archenemy = useArchenemy(enabled);
   const [chosen, setChosen] = useState<string | null>(null);
   const encounters = archenemy.data?.encounters ?? [];
   const schemes = archenemy.data?.schemes ?? [];
   const current = encounters.find((item) => item.id === chosen) ?? encounters.find((item) => !item.beaten) ?? encounters[0];
 
   if (state.isPending) return <p className={styles.note}>{t('career.loading')}</p>;
-  if (!profile) return <Navigate to="/career" replace />;
+  if (!enabled) return <Navigate to="/" replace />;
 
   return (
     <div className={styles.page}>
@@ -100,6 +100,7 @@ export function CareerArchenemyScreen() {
 
 function EncounterDetail({ encounter }: { encounter: CareerArchenemyEncounter }) {
   const t = useT();
+  const location = useLocation();
   const playing = usePlay((play) => play.phase !== 'idle');
   const meta = useMetaLibrary(true);
   const roster = useDeckRoster();
@@ -191,7 +192,7 @@ function EncounterDetail({ encounter }: { encounter: CareerArchenemyEncounter })
             }
             const file = activeSel.slice('meta:'.length);
             return api.careerArchenemyPlay(encounter.id ?? '', file, null, planeChase);
-          })}
+          }, null, { back: location.pathname })}
           onClose={() => setVersus(false)}
         />
       )}

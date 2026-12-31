@@ -89,6 +89,7 @@ function Intro() {
       </ul>
       <div className={styles.introActions}>
         <Button variant="quiet" onClick={() => navigate('/')}>{t('career.intro.notNow')}</Button>
+        <Button variant="print" onClick={() => navigate('/challenges')}>{t('career.intro.challenges')}</Button>
         <Button variant="decision" size="lg" onClick={() => useSettings.getState().update({ careerOptIn: true })}>{t('career.intro.start')}</Button>
       </div>
     </div>

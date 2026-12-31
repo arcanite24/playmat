@@ -4860,9 +4860,20 @@
       "group": "CareerModes",
       "access": "session",
       "sessionParam": -1,
-      "params": [],
+      "params": [
+        {
+          "name": "deckFile",
+          "tsType": "string",
+          "optional": true
+        },
+        {
+          "name": "deck",
+          "tsType": "DeckCardLists",
+          "optional": true
+        }
+      ],
       "result": "CareerMatch",
-      "description": "Play this week's challenge. A win counts on the board by fewest turns, then most life left."
+      "description": "Play this week's challenge. Without deck arguments, uses the fixed weekly deck and counts on the board by fewest turns, then most life left. With a meta deckFile or custom deck, runs an unranked free-deck match."
     },
     {
       "name": "careerGauntlet",

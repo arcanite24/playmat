@@ -19873,12 +19873,14 @@ fn owns_target(game: &Game, seat: Seat, id: ObjId) -> bool {
 /// Underworld Cerberus)
 pub fn possible_targets(game: &Game, seat: Seat, def: &TargetDef, src: Option<ObjId>) -> (Vec<Seat>, Vec<ObjId>) {
     let (players, mut objs) = possible_targets_all(game, seat, def, src);
-    if objs.iter().any(|o| game.obj(*o).zone == Zone::Graveyard)
+    if !game.choosing_aura_attach
+        && objs.iter().any(|o| game.obj(*o).zone == Zone::Graveyard)
         && game.any_static(|_, _, e| matches!(e, EffectDef::CantBeTargetedCardsGraveyardsEffect))
     {
         objs.retain(|o| game.obj(*o).zone != Zone::Graveyard);
     }
     if !game.choosing_player
+        && !game.choosing_aura_attach
         && objs.iter().any(|o| {
             matches!(game.obj(*o).zone, Zone::Battlefield | Zone::Graveyard) && game.has_type(*o, CardType::Land)
         })
@@ -19891,6 +19893,7 @@ pub fn possible_targets(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
         });
     }
     if !game.choosing_player
+        && !game.choosing_aura_attach
         && !objs.is_empty()
         && target_counts(def) == (1, 1)
         && game.any_static(|g, src, e| {
@@ -19912,20 +19915,35 @@ pub fn possible_targets(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
 fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<ObjId>) -> (Vec<Seat>, Vec<ObjId>) {
     // a player with hexproof can't be the target of their opponents' spells and abilities, nor one with protection
     // from the source (`PlayerImpl.canBeTargetedBy`'s `hasProtectionFrom`); a player chosen, not targeted, can
-    // (`TargetPlayer.canTarget` with `isNotTarget()`)
+    // (`TargetPlayer.canTarget` with `isNotTarget()`). Non-cast Aura attachment (CR 303.4f/g) skips shroud and
+    // hexproof, while still enforcing protection from the Aura (CR 702.16c/d).
     let players: Vec<Seat> = (0..game.seats())
         .filter(|s| {
             !game.player(*s).lost
                 && (game.choosing_player
+                    || game.choosing_aura_attach
                     || *s == seat
                     || !game.player_has(*s, &AbilityDef::HexproofAbility)
                     || cards::ignore_hexproof(game, seat, Target::Player(*s)))
-                && (game.choosing_player || !game.player_has(*s, &AbilityDef::ShroudAbility))
+                && (game.choosing_player
+                    || game.choosing_aura_attach
+                    || !game.player_has(*s, &AbilityDef::ShroudAbility))
                 && (game.choosing_player || !src.is_some_and(|o| game.player_protected_from(*s, o)))
         })
         .collect();
     let permanents = |f: &dyn Fn(ObjId) -> bool| -> Vec<ObjId> {
-        game.battlefield.iter().copied().filter(|id| f(*id) && targetable(game, seat, *id, src)).collect()
+        game.battlefield
+            .iter()
+            .copied()
+            .filter(|id| {
+                f(*id)
+                    && if game.choosing_aura_attach {
+                        aura_attachable(game, seat, *id, src)
+                    } else {
+                        targetable(game, seat, *id, src)
+                    }
+            })
+            .collect()
     };
     match def {
         TargetDef::TargetAnyTarget { another, .. } => (
@@ -20252,6 +20270,15 @@ fn possible_targets_all(game: &Game, seat: Seat, def: &TargetDef, src: Option<Ob
             (Vec::new(), game.exile.iter().copied().filter(|c| game.filter_matches(filter, seat, src, *c)).collect())
         }
     }
+}
+
+/// Whether an Aura entering the battlefield without being cast may attach to `id` (CR 303.4f / CR 303.4g).
+/// Targeting-only restrictions (shroud, hexproof, cant_be_targeted) are skipped, while protection and attachment
+/// restrictions are still enforced.
+fn aura_attachable(game: &Game, seat: Seat, id: ObjId, src: Option<ObjId>) -> bool {
+    src != Some(id)
+        && !src.is_some_and(|s| game.protected_from(id, s))
+        && src.is_none_or(|s| can_attach_to_as(game, s, seat, id))
 }
 
 /// Whether `seat` may target a permanent with a spell or ability of `src`: not an opponent's with hexproof, nor one
@@ -49887,7 +49914,10 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
         && !game.attach_entering.is_some_and(|(a, _, _)| a == id)
     {
         if let Some(target) = game.obj(id).def.spell.targets.first().cloned() {
+            let prev = game.choosing_aura_attach;
+            game.choosing_aura_attach = true;
             let (players, objs) = possible_targets(game, controller, &target, Some(id));
+            game.choosing_aura_attach = prev;
             if players.is_empty() && !objs.iter().any(|&o| o != id) {
                 return;
             }
@@ -50792,7 +50822,11 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 Some(item) => crate::view::item_rule(game, &item),
                 None => format!("attach {} to", def.name),
             };
-            if let Some(chosen) = choose_target(game, d, controller, t, Some(id), &rule, false) {
+            let prev = game.choosing_aura_attach;
+            game.choosing_aura_attach = true;
+            let chosen = choose_target(game, d, controller, t, Some(id), &rule, false);
+            game.choosing_aura_attach = prev;
+            if let Some(chosen) = chosen {
                 match chosen.first().copied() {
                     Some(Target::Obj(to)) => {
                         let zcc = game.obj(to).zcc;
@@ -55387,13 +55421,17 @@ fn first_strike_in_combat(game: &Game) -> bool {
 }
 
 fn can_attach_to(game: &Game, attachment: ObjId, target: ObjId) -> bool {
-    let ctrl = game.obj(attachment).controller;
+    can_attach_to_as(game, attachment, game.obj(attachment).controller, target)
+}
+
+fn can_attach_to_as(game: &Game, attachment: ObjId, ctrl: Seat, target: ObjId) -> bool {
     if game.has_subtype(attachment, "Equipment")
         && has_static(game, target, |e| matches!(e, EffectDef::CantBeEquippedSourceEffect))
     {
         return false;
     }
-    if game.has_subtype(attachment, "Aura")
+    let is_aura = game.has_subtype(attachment, "Aura") || game.obj(attachment).def.has_subtype("Aura");
+    if is_aura
         && (guardian_beast_protects(game, target)
             || has_static(game, target, |e| matches!(e, EffectDef::CantBeEnchantedSourceEffect))
             || game.any_static(|g, src, e| {
@@ -65370,5 +65408,91 @@ mod tests {
         assert!(db.get("Nazgul").is_some());
         assert_eq!(db.get("Nazgûl").map(|c| c.name.clone()), Some("Nazgul".to_string()));
         assert_eq!(db.get("Séance").map(|c| c.name.clone()), Some("Seance".to_string()));
+    }
+
+    #[test]
+    fn non_cast_aura_can_attach_to_creature_with_shroud_but_not_protection_or_cast() {
+        struct PickFirstOrNamed {
+            prefer: Option<ObjId>,
+            seen_objs: Vec<ObjId>,
+        }
+        impl Decider for PickFirstOrNamed {
+            fn answer(&mut self, _: &Game, _: Seat, q: &Query) -> Answer {
+                match q {
+                    Query::Target { objs, .. } => {
+                        self.seen_objs = objs.clone();
+                        let picked = self.prefer.filter(|id| objs.contains(id)).unwrap_or(objs[0]);
+                        Answer::Obj(picked)
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let db = crate::cards();
+
+        // 1. Zur alone with Diplomatic Immunity (shroud): Steel of the Godhead entering without being cast attaches to Zur.
+        let mut game = Game::new(2, 17);
+        let zur = game.create_obj(db.get("Zur the Enchanter").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(zur);
+        let di = game.create_obj(db.get("Diplomatic Immunity").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(di);
+        let zur_zcc = game.obj(zur).zcc;
+        game.attach_to(di, zur, zur_zcc);
+        assert!(game.has_ability(zur, &AbilityDef::ShroudAbility), "Diplomatic Immunity gives Zur shroud");
+
+        let steel = game.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
+        std::sync::Arc::make_mut(&mut game.players[0].library).push(steel);
+
+        // Normal casting target check must still exclude shrouded Zur.
+        let enchant_target = game.obj(steel).def.spell.targets[0].clone();
+        let (_, cast_targets) = possible_targets(&game, 0, &enchant_target, Some(steel));
+        assert!(!cast_targets.contains(&zur), "cast Aura must not target creature with shroud");
+
+        let mut d = PickFirstOrNamed { prefer: Some(zur), seen_objs: Vec::new() };
+        enter_battlefield_now(&mut game, &mut d, steel, 0, false);
+        assert_eq!(game.obj(steel).zone, Zone::Battlefield, "non-cast Aura must enter when shrouded Zur is legal");
+        assert_eq!(game.attached(steel), Some(zur), "non-cast Aura must attach to shrouded Zur");
+        assert!(!game.choosing_aura_attach, "choosing_aura_attach flag must be reset");
+
+        // 2. When another legal creature exists, shrouded Zur is still offered as a choice and can be picked.
+        let mut game2 = Game::new(2, 17);
+        let zur2 = game2.create_obj(db.get("Zur the Enchanter").unwrap().clone(), 0, Zone::Battlefield);
+        let bears = game2.create_obj(db.get("Grizzly Bears").unwrap().clone(), 0, Zone::Battlefield);
+        let di2 = game2.create_obj(db.get("Diplomatic Immunity").unwrap().clone(), 0, Zone::Battlefield);
+        {
+            let bf = std::sync::Arc::make_mut(&mut game2.battlefield);
+            bf.push(zur2);
+            bf.push(bears);
+            bf.push(di2);
+        }
+        let zur2_zcc = game2.obj(zur2).zcc;
+        game2.attach_to(di2, zur2, zur2_zcc);
+        let steel2 = game2.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
+        std::sync::Arc::make_mut(&mut game2.players[0].library).push(steel2);
+
+        let mut d2 = PickFirstOrNamed { prefer: Some(zur2), seen_objs: Vec::new() };
+        enter_battlefield_now(&mut game2, &mut d2, steel2, 0, false);
+        assert!(d2.seen_objs.contains(&zur2), "shrouded Zur must be offered alongside other creatures");
+        assert!(d2.seen_objs.contains(&bears), "other legal creature must also be offered");
+        assert_eq!(game2.attached(steel2), Some(zur2));
+        assert!(!game2.choosing_aura_attach);
+
+        // 3. Protection from white still blocks Steel of the Godhead (W/U): Aura stays in library (CR 303.4g).
+        let mut game3 = Game::new(2, 17);
+        let bk = game3.create_obj(db.get("Black Knight").unwrap().clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game3.battlefield).push(bk);
+        let steel3 = game3.create_obj(db.get("Steel of the Godhead").unwrap().clone(), 0, Zone::Library);
+        std::sync::Arc::make_mut(&mut game3.players[0].library).push(steel3);
+
+        let mut d3 = PickFirstOrNamed { prefer: None, seen_objs: Vec::new() };
+        enter_battlefield_now(&mut game3, &mut d3, steel3, 0, false);
+        assert_eq!(
+            game3.obj(steel3).zone,
+            Zone::Library,
+            "CR 303.4g: Aura stays in library if only protected creature"
+        );
+        assert_eq!(game3.attached(steel3), None);
+        assert!(!game3.choosing_aura_attach);
     }
 }

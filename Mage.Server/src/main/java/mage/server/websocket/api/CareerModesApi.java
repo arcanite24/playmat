@@ -289,8 +289,9 @@ final class CareerModesApi {
                             return CareerApi.store(() -> CareerChallenges.get().view(user));
                         }),
                 RpcMethod.named("careerChallengePlay")
+                        .params(optional("deckFile", STRING), optionalObject("deck", "DeckCardLists"))
                         .returns("CareerMatch")
-                        .doc("Play this week's challenge. A win counts on the board by fewest turns, then most life left.")
+                        .doc("Play this week's challenge. Without deck arguments, uses the fixed weekly deck and counts on the board by fewest turns, then most life left. With a meta deckFile or custom deck, runs an unranked free-deck match.")
                         .handler(call -> {
                             String user = profiled(ctx, call);
                             CareerChallenges.Plan plan = plan(() -> CareerChallenges.get().attempt(user));

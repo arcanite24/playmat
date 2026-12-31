@@ -846,12 +846,25 @@ jobs:
         name: Resolve image tags
         env:
           TAGS: ${{ needs.meta.outputs.tags }}
+          MULTIARCH: ${{ (needs.meta.outputs.release == 'true' || github.event_name == 'workflow_dispatch') && 'true' || 'false' }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ needs.meta.outputs.sha }}
+          DISPLAY_VERSION: ${{ needs.meta.outputs.display_version }}
         run: |
           {
             echo "tags<<EOF"
             for tag in $TAGS; do
               echo "${REGISTRY}/playmat:${tag}"
             done
+            echo "EOF"
+            # Index annotations are rejected by BuildKit on single-platform exports.
+            echo "annotations<<EOF"
+            if [ "$MULTIARCH" = "true" ]; then
+              echo "index:org.opencontainers.image.source=https://github.com/${REPO}"
+              echo "index:org.opencontainers.image.revision=${SHA}"
+              echo "index:org.opencontainers.image.version=${DISPLAY_VERSION}"
+              echo "index:org.opencontainers.image.licenses=MIT"
+            fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
       - uses: docker/setup-qemu-action@v3
@@ -883,11 +896,7 @@ jobs:
             org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.licenses=MIT
-          annotations: |
-            index:org.opencontainers.image.source=https://github.com/${{ github.repository }}
-            index:org.opencontainers.image.revision=${{ needs.meta.outputs.sha }}
-            index:org.opencontainers.image.version=${{ needs.meta.outputs.display_version }}
-            index:org.opencontainers.image.licenses=MIT
+          annotations: ${{ steps.tags.outputs.annotations }}
       - name: Summary
         env:
           TAGS: ${{ needs.meta.outputs.tags }}
