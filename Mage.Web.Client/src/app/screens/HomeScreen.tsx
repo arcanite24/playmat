@@ -5,7 +5,7 @@ import { META_PREFIX, RANDOM_META_PREFIX, sleeveFor, useDecks } from '../stores/
 import { useDeckRoster } from '../stores/useDeckRoster';
 import { formatRules } from '../../core/decks/formats';
 import { metaDecksFor } from '../../core/decks/metaDecks';
-import { readJson } from '../stores/persist';
+import { readJson, writeJson } from '../stores/persist';
 import { useCoach } from '../stores/coach';
 import { usePlay } from '../stores/play';
 import { useT, type MessageKey } from '../i18n';
@@ -44,6 +44,22 @@ const CHALLENGES_PATH = '/challenges';
 
 export const META_FORMAT_KEY = 'playmat.metaFormat';
 export const META_DECK_KEY = 'playmat.metaDeck';
+export const PLAY_MODE_KEY = 'playmat.playMode';
+export const PLAY_FREE_MODE_KEY = 'playmat.playFreeMode';
+
+const VALID_MODES: readonly Mode[] = ['ai', 'meta', 'practice', 'friend', 'ranked', 'league', 'challenges'];
+const VALID_FREE_MODES: readonly FreeMode[] = ['ai', 'meta', 'practice'];
+
+function readPlayMode(): Mode {
+  const saved = readJson<unknown>(PLAY_MODE_KEY, null);
+  return typeof saved === 'string' && (VALID_MODES as readonly string[]).includes(saved) ? (saved as Mode) : 'ai';
+}
+
+function readFreeMode(initialMode: Mode): FreeMode {
+  if ((VALID_FREE_MODES as readonly string[]).includes(initialMode)) return initialMode as FreeMode;
+  const saved = readJson<unknown>(PLAY_FREE_MODE_KEY, null);
+  return typeof saved === 'string' && (VALID_FREE_MODES as readonly string[]).includes(saved) ? (saved as FreeMode) : 'ai';
+}
 
 // open tables and events have their own pages in the rail; here the only question is who you play: Ranked (on
 // servers with Career), League, Solo Challenges, free play against the AI, or a friend
@@ -71,9 +87,9 @@ export function HomeScreen() {
   const t = useT();
   const decks = useDecks();
   const play = usePlay();
-  const [mode, setMode] = useState<Mode>('ai');
-  // the free-play choice comes back when the player returns to Free play
-  const [freeMode, setFreeMode] = useState<FreeMode>('ai');
+  const [mode, setMode] = useState<Mode>(readPlayMode);
+  // the free-play choice comes back when the player returns to Free play or reloads Home
+  const [freeMode, setFreeMode] = useState<FreeMode>(() => readFreeMode(mode));
   const [aiOpen, setAiOpen] = useState(false);
   // stays mounted once opened, so it can animate closed
   const [aiLoaded, setAiLoaded] = useState(false);
@@ -81,8 +97,13 @@ export function HomeScreen() {
   const emailStatus = useEmailStatus().data;
   const emailUnconfirmed = !!emailStatus?.email && !emailStatus.verified && !!emailStatus.mail;
   const roster = useDeckRoster();
+  // Career is offered by servers with accounts; it is opt-in, and its screen explains it first
+  const serverInfo = useServerInfo().data;
+  const career = serverInfo?.career === true;
+  // fall back to Free Play when a server does not offer Career queues without overwriting the saved preference
+  const activeMode: Mode = serverInfo && !career && CAREER_QUEUES.includes(queueOf(mode)) ? freeMode : mode;
   // a meta, ghost or mirror opponent, or adaptive skill, is described with the solo messages
-  const soloReady = useCareerMessages(mode === 'meta' || play.aiOptions.adaptive || opponentSource(play.aiOptions.opponentDeckId).kind !== 'roster');
+  const soloReady = useCareerMessages(activeMode === 'meta' || play.aiOptions.adaptive || opponentSource(play.aiOptions.opponentDeckId).kind !== 'roster');
   const selected = roster.find((deck) => deck.id === decks.selectedId) ?? roster[0] ?? null;
   const sleeve = sleeveFor(decks.sleeves, selected);
   const busy = play.phase !== 'idle';
@@ -92,15 +113,12 @@ export function HomeScreen() {
   const pickedFormat = metaFormat && metaFormats.includes(metaFormat) ? metaFormat : metaFormats[0] ?? null;
   const formatDecks = useMemo(() => (pickedFormat ? metaDecksFor(decks.metaDecks, pickedFormat) : []), [decks.metaDecks, pickedFormat]);
   const [metaDeckFile, setMetaDeckFile] = useState(() => readJson<string | null>(META_DECK_KEY, null));
-  const pickedMetaDeck = mode === 'meta' && metaDeckFile ? formatDecks.find((deck) => deck.file === metaDeckFile) ?? null : null;
-  const ready = mode === 'ranked' || mode === 'league' || mode === 'challenges' || (mode === 'meta' ? !!pickedFormat : !!selected);
+  const pickedMetaDeck = activeMode === 'meta' && metaDeckFile ? formatDecks.find((deck) => deck.file === metaDeckFile) ?? null : null;
+  const ready = activeMode === 'ranked' || activeMode === 'league' || activeMode === 'challenges' || (activeMode === 'meta' ? !!pickedFormat : !!selected);
   // the mat previews the picked deck, or the first list by recorded share while Random deck is chosen
-  const metaTop = mode === 'meta' ? (pickedMetaDeck ?? formatDecks[0]) : undefined;
+  const metaTop = activeMode === 'meta' ? (pickedMetaDeck ?? formatDecks[0]) : undefined;
   const firstGameDone = useCoach((state) => state.firstGameDone);
   const skipFirstGame = useCoach((state) => state.finish);
-  // Career is offered by servers with accounts; it is opt-in, and its screen explains it first
-  const serverInfo = useServerInfo().data;
-  const career = serverInfo?.career === true;
   // what staff want everyone to know, e.g. that a contributors server's data may be reset
   const notice = serverInfo?.notice?.trim();
   // a small server runs a few games at once; past that a new game waits for a free slot
@@ -127,7 +145,7 @@ export function HomeScreen() {
   }, [selectedId]);
 
   // if the player pinned a specific AI opponent deck, warm its normal art while idle too
-  const pinnedOpponentId = mode === 'ai' && play.aiOptions.opponentDeckId
+  const pinnedOpponentId = activeMode === 'ai' && play.aiOptions.opponentDeckId
     && opponentSource(play.aiOptions.opponentDeckId).kind === 'roster'
     ? play.aiOptions.opponentDeckId
     : null;
@@ -142,25 +160,29 @@ export function HomeScreen() {
   }, [pinnedOpponentId]);
 
   function chooseQueue(queue: Queue) {
-    setMode(queue === 'free' ? freeMode : queue);
+    const next: Mode = queue === 'free' ? freeMode : queue;
+    setMode(next);
+    writeJson(PLAY_MODE_KEY, next);
   }
 
   function chooseFree(next: FreeMode) {
     setFreeMode(next);
     setMode(next);
+    writeJson(PLAY_FREE_MODE_KEY, next);
+    writeJson(PLAY_MODE_KEY, next);
   }
 
   function start() {
-    if (mode === 'ranked' || mode === 'league' || mode === 'challenges') {
-      navigate(mode === 'ranked' ? RANKED_PATH : mode === 'league' ? LEAGUE_PATH : CHALLENGES_PATH);
+    if (activeMode === 'ranked' || activeMode === 'league' || activeMode === 'challenges') {
+      navigate(activeMode === 'ranked' ? RANKED_PATH : activeMode === 'league' ? LEAGUE_PATH : CHALLENGES_PATH);
       return;
     }
-    if (mode === 'meta') {
+    if (activeMode === 'meta') {
       if (pickedFormat) void play.playVsAi(pickedMetaDeck ? META_PREFIX + pickedMetaDeck.file : RANDOM_META_PREFIX + pickedFormat);
       return;
     }
     if (!selected) return;
-    switch (mode) {
+    switch (activeMode) {
       case 'ai':
         void play.playVsAi(selected.id);
         break;
@@ -193,8 +215,8 @@ export function HomeScreen() {
                 onSelect={() => decks.select(deck.id)}
                 onActivate={() => {
                   decks.select(deck.id);
-                  if (mode === 'ai') void play.playVsAi(deck.id);
-                  if (mode === 'practice') void play.playVsAi(deck.id, { practice: true });
+                  if (activeMode === 'ai') void play.playVsAi(deck.id);
+                  if (activeMode === 'practice') void play.playVsAi(deck.id, { practice: true });
                 }}
               />
             </div>
@@ -209,7 +231,7 @@ export function HomeScreen() {
         <MatPrint card={metaTop?.cover ?? selected?.cover ?? null} className={styles.matPrint} />
         {notice && <p className={styles.serverNotice} role="note" aria-label={t('home.notice')}>{notice}</p>}
         <div className={styles.deckTitle}>
-          {mode === 'meta' ? (
+          {activeMode === 'meta' ? (
             <>
               <h1 className={styles.deckName}>{pickedMetaDeck ? pickedMetaDeck.name : soloReady ? t('solo.metaDeck.title') : ' '}</h1>
               <p className={styles.deckNote}>{pickedFormat ? formatRules(pickedFormat).label : ' '}</p>
@@ -248,8 +270,8 @@ export function HomeScreen() {
                 key={item.id}
                 type="button"
                 role="radio"
-                aria-checked={queueOf(mode) === item.id}
-                className={[styles.mode, queueOf(mode) === item.id ? styles.modeOn : ''].join(' ')}
+                aria-checked={queueOf(activeMode) === item.id}
+                className={[styles.mode, queueOf(activeMode) === item.id ? styles.modeOn : ''].join(' ')}
                 onClick={() => chooseQueue(item.id)}
                 disabled={busy}
               >
@@ -257,15 +279,15 @@ export function HomeScreen() {
               </button>
             ))}
           </div>
-          {queueOf(mode) === 'free' && (
+          {queueOf(activeMode) === 'free' && (
             <div className={styles.freeModes} role="radiogroup" aria-label={t('home.queue.freeLabel')}>
               {FREE_MODES.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   role="radio"
-                  aria-checked={mode === item.id}
-                  className={[styles.freeMode, mode === item.id ? styles.freeModeOn : ''].join(' ')}
+                  aria-checked={activeMode === item.id}
+                  className={[styles.freeMode, activeMode === item.id ? styles.freeModeOn : ''].join(' ')}
                   onClick={() => chooseFree(item.id)}
                   disabled={busy}
                 >
@@ -274,7 +296,7 @@ export function HomeScreen() {
               ))}
             </div>
           )}
-          {mode === 'ai' && (
+          {activeMode === 'ai' && (
             <button type="button" className={styles.aiSetup} onClick={() => setAiOpen(true)} disabled={busy}>
               <SlidersHorizontal size={16} aria-hidden="true" />
               <span>{describeAi(
@@ -293,7 +315,7 @@ export function HomeScreen() {
               <span className={styles.aiSetupAction}>{t('home.change')}</span>
             </button>
           )}
-          {mode === 'meta' && (
+          {activeMode === 'meta' && (
             <button type="button" className={styles.aiSetup} onClick={() => setAiOpen(true)} disabled={busy}>
               <SlidersHorizontal size={16} aria-hidden="true" />
               {/* the format's pool deals the AI's deck and the format's rules apply: only its pod size follows the setting */}
@@ -306,7 +328,7 @@ export function HomeScreen() {
               <span className={styles.aiSetupAction}>{t('home.change')}</span>
             </button>
           )}
-          {mode === 'meta' && soloReady && (
+          {activeMode === 'meta' && soloReady && (
             <Suspense fallback={null}>
               <MetaFormatPicker
                 formats={metaFormats}
@@ -319,11 +341,11 @@ export function HomeScreen() {
               />
             </Suspense>
           )}
-          {mode === 'practice' && <p className={styles.modeNote}>{t('home.practiceNote')}</p>}
-          {mode === 'friend' && <p className={styles.modeNote}>{t('home.friendNote')}</p>}
-          {mode === 'ranked' && <p className={styles.modeNote}>{t('home.rankedNote')}</p>}
-          {mode === 'league' && <p className={styles.modeNote}>{t('home.leagueNote')}</p>}
-          {mode === 'challenges' && <p className={styles.modeNote}>{t('home.challengesNote')}</p>}
+          {activeMode === 'practice' && <p className={styles.modeNote}>{t('home.practiceNote')}</p>}
+          {activeMode === 'friend' && <p className={styles.modeNote}>{t('home.friendNote')}</p>}
+          {activeMode === 'ranked' && <p className={styles.modeNote}>{t('home.rankedNote')}</p>}
+          {activeMode === 'league' && <p className={styles.modeNote}>{t('home.leagueNote')}</p>}
+          {activeMode === 'challenges' && <p className={styles.modeNote}>{t('home.challengesNote')}</p>}
           {full && <p className={styles.modeNote} role="status">{t('home.serverFull')}</p>}
           {play.error && <p className={styles.error} role="alert">{play.error}</p>}
           <div className={styles.playRow}>
@@ -338,7 +360,7 @@ export function HomeScreen() {
               onClick={start}
               className={styles.playButton}
             >
-              {t(busy ? (play.phase === 'waitingForGame' ? 'home.shuffling' : 'home.settingUp') : mode === 'friend' || mode === 'ranked' || mode === 'league' || mode === 'challenges' ? 'home.continue' : 'home.play')}
+              {t(busy ? (play.phase === 'waitingForGame' ? 'home.shuffling' : 'home.settingUp') : activeMode === 'friend' || activeMode === 'ranked' || activeMode === 'league' || activeMode === 'challenges' ? 'home.continue' : 'home.play')}
             </Button>
           </div>
           {serverInfo?.support && <Suspense fallback={null}><SupportBar place="home" /></Suspense>}
@@ -350,7 +372,7 @@ export function HomeScreen() {
           </div>
         )}
       </section>
-      {aiLoaded && <Suspense fallback={null}><AiSettingsDialog open={aiOpen} onOpenChange={setAiOpen} formatDeck={mode === 'meta'} /></Suspense>}
+      {aiLoaded && <Suspense fallback={null}><AiSettingsDialog open={aiOpen} onOpenChange={setAiOpen} formatDeck={activeMode === 'meta'} /></Suspense>}
     </div>
   );
 }
