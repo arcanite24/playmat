@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import type { CardView, GameView } from '../../protocol/generated/views';
 import { isStackAbility } from '../../core/game/cards';
 import { stackSourceId } from '../../core/game/promptSource';
@@ -23,10 +23,12 @@ export interface StackZoneProps {
   onClick(id: string): void;
   /** opponents' spells fly in from their hidden hand */
   originOf(card: CardView): string | undefined;
+  /** where the stack makes room while you choose targets (matchLayout's `stackAside`), unless you choose on the stack itself */
+  aside?: { top: number; width: number } | null;
 }
 
 /** Spells and abilities waiting to resolve, stacked at the right of the table; the top one resolves first. */
-export function StackZone({ items, view, clickable, selected, sleeveOf, onClick, originOf }: StackZoneProps) {
+export function StackZone({ items, view, clickable, selected, sleeveOf, onClick, originOf, aside: room }: StackZoneProps) {
   // a spell keeps its card's identity (abilities have no card of their own): it is the card that left the hand
   const groups = useMemo(() => groupStackItems(items, clickable, selected), [items, clickable, selected]);
   const keys = useMemo(() => zoneKeys(groups.map((group) => (isStackAbility(group.lead) ? { id: group.lead.id } : group.lead))), [groups]);
@@ -34,9 +36,15 @@ export function StackZone({ items, view, clickable, selected, sleeveOf, onClick,
   const focused = (hoveredStackId ? items.find((item) => item.id === hoveredStackId) : null) ?? items[0] ?? null;
   const summary = useMemo(() => describeStackTargets(focused, view), [focused, view]);
   if (items.length === 0) return null;
-  const showTargets = summary.hasModes || summary.targetCount >= 2;
+  // a counterspell's targets keep the bigger cards, each peeking out below the one above it
+  const aside = items.some((item) => clickable.has(item.id!)) ? null : room;
+  const showTargets = !aside && (summary.hasModes || summary.targetCount >= 2);
   return (
-    <section className={styles.zone} aria-label={`Stack, ${items.length} ${items.length === 1 ? 'object' : 'objects'}`}>
+    <section
+      className={[styles.zone, aside ? styles.aside : ''].join(' ')}
+      style={aside ? ({ '--aside-top': `${aside.top}px`, '--aside-width': `${aside.width}px` } as CSSProperties) : undefined}
+      aria-label={`Stack, ${items.length} ${items.length === 1 ? 'object' : 'objects'}`}
+    >
       {showTargets && summary.lines.length > 0 && (
         <div className={styles.targetCard} aria-label="Chosen modes and targets">
           <ul className={styles.targetList}>

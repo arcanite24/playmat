@@ -174,3 +174,20 @@
 :global([data-layout='tall']) .item {
   width: 170px;
 }
+
+/* tall, while you choose targets: between the battlefields, over the turn, so every creature can be seen and tapped */
+:global([data-layout='tall']) .aside {
+  top: var(--aside-top);
+  width: var(--aside-width);
+}
+
+:global([data-layout='tall']) .aside .item {
+  top: 0;
+  left: calc(min(var(--i), 4) * 12px);
+  width: var(--aside-width);
+}
+
+.aside .label,
+.aside .next {
+  display: none;
+}
