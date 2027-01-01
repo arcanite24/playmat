@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useId, useRef, type CSSProperties } from 'react';
 import { angleDeg, curvePath, curveSample, lightningPath, seeded, starPolygon, type Point, type SignatureEffect } from './signatureShapes';
 import styles from './SignatureVfx.module.css';
 
@@ -21,23 +21,68 @@ const ring = (count: number, distance: number, wobble = 0.35) => Array.from({ le
 });
 
 const SHARDS = ring(10, 120, 0.5);
-const EMBERS = ring(14, 108, 0.32);
+const EMBERS = ring(16, 122, 0.34);
 const NEEDLES = ring(10, 118, 0.28);
 const MOTES = ring(10, 74, 0.2);
 const LEAVES = ring(12, 92, 0.48);
-const VOID_SHARDS = ring(10, 106, 0.42);
+const VOID_SHARDS = ring(14, 114, 0.36);
 const SWEEP_SPARKS = ring(18, 420, 0.25);
 const DROPLETS = ring(10, 88, 0.35);
 const RITUAL_SPARKS = ring(12, 116, 0.22);
 const CLAW_SPARKS = ring(10, 102, 0.3);
 
 const LIGHTNING_STAR = starPolygon(66, 20, 8);
-const FLAME_CROWN = starPolygon(76, 30, 8);
 const CROSS_STAR = starPolygon(78, 13, 4, 0);
 const SWEEP_STAR = starPolygon(190, 62, 8);
 const SUMMON_STAR = starPolygon(118, 46, 8);
 const RITUAL_STAR = starPolygon(82, 38, 6);
 const INSIGHT_STAR = starPolygon(68, 28, 8);
+
+const FIRE_ARC_PATH = 'M-64 -28 Q-12 -88 58 -36 Q-4 -68 -64 -28 Z';
+const VOID_WISP_BODY = 'M112 -8 Q74 -98 16 -6 Q62 -64 112 -8 Z';
+const VOID_WISP_EDGE = 'M112 -8 Q74 -98 16 -6';
+const sanitizeId = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '');
+
+type StopSpec = [offset: string, cls: string, opacity: number];
+
+function LinGrad({ id, coords, stops, userSpace }: {
+  id: string;
+  coords: [x1: number | string, y1: number | string, x2: number | string, y2: number | string];
+  stops: StopSpec[];
+  userSpace?: boolean;
+}) {
+  return (
+    <linearGradient
+      id={id}
+      gradientUnits={userSpace ? 'userSpaceOnUse' : undefined}
+      x1={coords[0]}
+      y1={coords[1]}
+      x2={coords[2]}
+      y2={coords[3]}
+    >
+      {stops.map(([offset, cls, opacity], i) => (
+        <stop key={i} offset={offset} className={cls} stopOpacity={opacity} />
+      ))}
+    </linearGradient>
+  );
+}
+
+const FLARE_STOPS: StopSpec[] = [
+  ['0%', styles.stopFx, 0],
+  ['32%', styles.stopHot, 0.9],
+  ['50%', styles.stopWhite, 1],
+  ['68%', styles.stopHot, 0.9],
+  ['100%', styles.stopFx, 0],
+];
+
+function FlareCrossDefs({ hId, vId }: { hId: string; vId: string }) {
+  return (
+    <>
+      <LinGrad id={hId} coords={['0%', '50%', '100%', '50%']} stops={FLARE_STOPS} />
+      <LinGrad id={vId} coords={['50%', '0%', '50%', '100%']} stops={FLARE_STOPS} />
+    </>
+  );
+}
 
 function Lightning({ effect }: { effect: SignatureEffect }) {
   const targets = effect.targets.length > 0 ? effect.targets : effect.caster ? [effect.caster] : [effect.from];
@@ -85,50 +130,245 @@ function Lightning({ effect }: { effect: SignatureEffect }) {
   );
 }
 
-/** A directional flame comet flying from the stack and detonating with a scorched shockwave and flame crown. */
-function Fireball({ from, to, big }: { from: Point; to: Point; big: boolean }) {
+/** A luminous flame comet with a glowing heat wake and optical detonation. */
+function Fireball({ from, to, big, width, height }: { from: Point; to: Point; big: boolean; width: number; height: number }) {
+  const uid = sanitizeId(useId());
   const ref = useRef<HTMLDivElement>(null);
   const deg = angleDeg(from, to);
+  const wakePath = `M${from.x.toFixed(1)} ${from.y.toFixed(1)} L${to.x.toFixed(1)} ${to.y.toFixed(1)}`;
+  const gx2 = Math.abs(to.x - from.x) < 1 && Math.abs(to.y - from.y) < 1 ? from.x + 1 : to.x;
+  const trailId = `fire-trail-${uid}`;
+  const plumeId = `fire-plume-${uid}`;
+  const tongueId = `fire-tongue-${uid}`;
+  const coreId = `fire-core-${uid}`;
+  const nucleusId = `fire-nucleus-${uid}`;
+  const coronaId = `fire-corona-${uid}`;
+  const flareHId = `fire-flare-h-${uid}`;
+  const flareVId = `fire-flare-v-${uid}`;
+
   useEffect(() => {
     ref.current?.animate?.(
       [
-        { translate: '0 0', scale: '0.55', opacity: 0.9 },
-        { translate: `${to.x - from.x}px ${to.y - from.y}px`, scale: big ? '1.35' : '1.05', opacity: 1 },
+        { translate: '0 0', scale: '0.6', opacity: 0.92, offset: 0 },
+        { translate: `${to.x - from.x}px ${to.y - from.y}px`, scale: big ? '1.35' : '1.08', opacity: 1, offset: 0.93 },
+        { translate: `${to.x - from.x}px ${to.y - from.y}px`, scale: big ? '1.15' : '0.92', opacity: 0, offset: 1 },
       ],
-      { duration: 420, easing: 'cubic-bezier(0.55, 0, 0.9, 0.5)', fill: 'forwards' },
+      { duration: 445, easing: 'cubic-bezier(0.5, 0, 0.85, 0.45)', fill: 'forwards' },
     );
   }, [from.x, from.y, to.x, to.y, big]);
+
   return (
     <>
+      <svg className={styles.svg} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+        <defs>
+          <LinGrad
+            id={trailId}
+            userSpace
+            coords={[from.x, from.y, gx2, to.y]}
+            stops={[
+              ['0%', styles.stopFx, 0],
+              ['35%', styles.stopFx, 0.42],
+              ['82%', styles.stopHot, 0.88],
+              ['100%', styles.stopWhite, 1],
+            ]}
+          />
+        </defs>
+        <path d={wakePath} pathLength={1} stroke={`url(#${trailId})`} className={styles.fireWakeGlow} />
+        <path d={wakePath} pathLength={1} stroke={`url(#${trailId})`} className={styles.fireWakeCore} />
+      </svg>
       <div ref={ref} className={styles.cometWrap} style={vars({ ...at(from), rotate: `${deg}deg` })}>
-        <svg viewBox="-120 -36 160 72" className={styles.cometSvg}>
-          <path d="M-112 0 Q-58 -22 6 -18 Q36 -12 36 0 Q36 12 6 18 Q-58 22 -112 0 Z" className={styles.cometRim} />
-          <path d="M-84 0 Q-42 -14 8 -12 Q28 -7 28 0 Q28 7 8 12 Q-42 14 -84 0 Z" className={styles.cometBody} />
-          <path d="M-42 0 Q-14 -7 12 -6 Q22 -3 22 0 Q22 3 12 6 Q-14 7 -42 0 Z" className={styles.cometCore} />
+        <span className={styles.cometHalo} />
+        <svg viewBox="-150 -44 196 88" className={styles.cometSvg}>
+          <defs>
+            <LinGrad
+              id={plumeId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopDeep, 0],
+                ['28%', styles.stopDeep, 0.38],
+                ['66%', styles.stopFx, 0.88],
+                ['93%', styles.stopHot, 0.98],
+                ['100%', styles.stopWhite, 1],
+              ]}
+            />
+            <LinGrad
+              id={tongueId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopFx, 0],
+                ['48%', styles.stopFx, 0.58],
+                ['88%', styles.stopHot, 0.88],
+                ['100%', styles.stopHot, 0],
+              ]}
+            />
+            <LinGrad
+              id={coreId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopFx, 0],
+                ['38%', styles.stopFx, 0.72],
+                ['78%', styles.stopHot, 0.96],
+                ['100%', styles.stopWhite, 1],
+              ]}
+            />
+            <radialGradient id={nucleusId} cx="50%" cy="50%" r="50%">
+              <stop offset="0%" className={styles.stopWhite} stopOpacity="1" />
+              <stop offset="38%" className={styles.stopHot} stopOpacity="0.92" />
+              <stop offset="72%" className={styles.stopFx} stopOpacity="0.48" />
+              <stop offset="100%" className={styles.stopFx} stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <path d="M-142 0 C-102 -8 -66 -26 -22 -24 C8 -22 28 -11 28 0 C28 11 8 22 -22 24 C-66 26 -102 8 -142 0 Z" fill={`url(#${plumeId})`} className={styles.cometPlume} />
+          <path d="M-126 -8 C-86 -28 -36 -30 4 -12 C-24 -18 -72 -16 -126 -8 Z" fill={`url(#${tongueId})`} className={styles.cometTongue} />
+          <path d="M-118 10 C-82 28 -34 28 6 11 C-22 17 -68 15 -118 10 Z" fill={`url(#${tongueId})`} className={styles.cometTongue} />
+          <path d="M-74 0 C-46 -9 -18 -13 6 -10 C18 -8 24 -4 24 0 C24 4 18 8 6 10 C-18 13 -46 9 -74 0 Z" fill={`url(#${coreId})`} className={styles.cometPlasma} />
+          <circle cx="10" cy="0" r="18" fill={`url(#${nucleusId})`} className={styles.cometNucleus} />
         </svg>
-        {[0, 1, 2, 3, 4, 5].map((i) => (
+        {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
           <span
             key={i}
             className={styles.cometTailSpark}
-            style={vars({ '--tx': `${-28 - i * 16}px`, '--ty': `${((i % 2) * 2 - 1) * (5 + i * 2)}px`, '--delay': `${i * 35}ms` })}
+            style={vars({
+              '--tx': `${-26 - i * 16}px`,
+              '--ty': `${((i % 2) * 2 - 1) * (4 + (i % 4) * 5)}px`,
+              '--spark-w': `${12 + (i % 3) * 4}px`,
+              '--delay': `${i * 30}ms`,
+            })}
           />
         ))}
       </div>
       <span className={[styles.explosion, big ? styles.bigger : ''].join(' ')} style={at(to)}>
-        <span className={styles.scorchRing} />
-        <svg viewBox="-100 -100 200 200" className={styles.flameCrownSvg}>
-          <circle r="68" className={styles.flameShockOuter} />
-          <polygon points={FLAME_CROWN} className={styles.flameCrown} />
-          <circle r="24" className={styles.flameHotCore} />
+        <span className={styles.fireScorch} />
+        <span className={styles.fireFlash} />
+        <svg viewBox="-120 -120 240 240" className={styles.fireCoronaSvg}>
+          <defs>
+            <LinGrad
+              id={coronaId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopFx, 0],
+                ['35%', styles.stopHot, 0.92],
+                ['68%', styles.stopFx, 0.82],
+                ['100%', styles.stopFx, 0],
+              ]}
+            />
+            <FlareCrossDefs hId={flareHId} vId={flareVId} />
+          </defs>
+          <circle r="76" className={styles.fireWaveHalo} />
+          <circle r="76" className={styles.fireWaveRing} />
+          <g className={styles.fireArcs}>
+            {[0, 90, 180, 270].map((rot) => (
+              <path key={rot} d={FIRE_ARC_PATH} transform={`rotate(${rot})`} fill={`url(#${coronaId})`} />
+            ))}
+          </g>
+          <g className={styles.fireGlint}>
+            <path d="M-88 0 Q0 -4.5 88 0 Q0 4.5 -88 0 Z" fill={`url(#${flareHId})`} />
+            <path d="M0 -72 Q4.5 0 0 72 Q-4.5 0 0 -72 Z" fill={`url(#${flareVId})`} />
+          </g>
         </svg>
         {EMBERS.map((ember, index) => (
           <span
             key={index}
             className={styles.ember}
-            style={vars({ '--dx': `${ember.dx}px`, '--dy': `${ember.dy}px`, '--deg': `${ember.deg}deg` })}
+            style={vars({
+              '--dx': `${ember.dx}px`,
+              '--dy': `${ember.dy}px`,
+              '--deg': `${ember.deg}deg`,
+              '--delay': `${410 + (index % 4) * 18}ms`,
+              '--scale': `${(0.75 + (index % 3) * 0.25).toFixed(2)}`,
+            })}
           />
         ))}
       </span>
+    </>
+  );
+}
+
+/** An obsidian rift and death-sigil collapse for black removal spells. */
+function Tendrils({ effect }: { effect: SignatureEffect }) {
+  const uid = sanitizeId(useId());
+  const big = effect.big ? styles.bigger : '';
+  const where = effect.targets.length > 0 ? effect.targets : effect.caster ? [effect.caster] : [effect.from];
+  return (
+    <>
+      {where.map((point, index) => {
+        const wispId = `void-wisp-${uid}-${index}`;
+        const edgeId = `void-edge-${uid}-${index}`;
+        const glintHId = `void-glint-h-${uid}-${index}`;
+        const glintVId = `void-glint-v-${uid}-${index}`;
+        return (
+          <span key={index} className={[styles.tendrils, big].join(' ')} style={at(point)}>
+            <span className={styles.voidWell} />
+            <svg viewBox="-130 -130 260 260" className={styles.riftWispSvg}>
+              <defs>
+                <LinGrad
+                  id={wispId}
+                  coords={['0%', '0%', '100%', '100%']}
+                  stops={[
+                    ['0%', styles.stopAbyss, 0.96],
+                    ['52%', styles.stopDeep, 0.92],
+                    ['86%', styles.stopFx, 0.62],
+                    ['100%', styles.stopFx, 0],
+                  ]}
+                />
+                <LinGrad
+                  id={edgeId}
+                  coords={['0%', '0%', '100%', '100%']}
+                  stops={[
+                    ['0%', styles.stopFx, 0],
+                    ['35%', styles.stopFx, 0.88],
+                    ['72%', styles.stopHot, 0.95],
+                    ['100%', styles.stopHot, 0],
+                  ]}
+                />
+              </defs>
+              <g className={styles.riftSpiral}>
+                {[0, 90, 180, 270].map((rot, wi) => (
+                  <g key={rot} transform={`rotate(${rot})`}>
+                    <path d={VOID_WISP_BODY} fill={`url(#${wispId})`} className={styles.riftWispBody} />
+                    <path
+                      d={VOID_WISP_EDGE}
+                      pathLength={1}
+                      stroke={`url(#${edgeId})`}
+                      className={styles.riftWispEdge}
+                      style={vars({ '--delay': `${wi * 35}ms` })}
+                    />
+                  </g>
+                ))}
+              </g>
+            </svg>
+            <svg viewBox="-115 -115 230 230" className={styles.deathSigilSvg}>
+              <circle r="86" className={styles.deathSigilOuter} />
+              <circle r="64" className={styles.deathSigilInner} />
+              <polygon points="0,-92 5,-86 0,-80 -5,-86" className={styles.deathSigilNotch} />
+              <polygon points="92,0 86,5 80,0 86,-5" className={styles.deathSigilNotch} />
+              <polygon points="0,92 -5,86 0,80 5,86" className={styles.deathSigilNotch} />
+              <polygon points="-92,0 -86,-5 -80,0 -86,5" className={styles.deathSigilNotch} />
+            </svg>
+            <span className={styles.voidFlash} />
+            <span className={styles.voidWave} />
+            <svg viewBox="-100 -100 200 200" className={styles.voidGlintSvg}>
+              <defs>
+                <FlareCrossDefs hId={glintHId} vId={glintVId} />
+              </defs>
+              <path d="M-68 0 Q0 -4 68 0 Q0 4 -68 0 Z" fill={`url(#${glintHId})`} />
+              <path d="M0 -84 Q5 0 0 84 Q-5 0 0 -84 Z" fill={`url(#${glintVId})`} />
+            </svg>
+            {VOID_SHARDS.map((shard, si) => (
+              <span
+                key={si}
+                className={si % 3 === 0 ? styles.voidMote : styles.voidShard}
+                style={vars({
+                  '--dx': `${shard.dx}px`,
+                  '--dy': `${shard.dy - (si % 3 === 0 ? 18 : 0)}px`,
+                  '--deg': `${shard.deg}deg`,
+                  '--delay': `${445 + (si % 4) * 20}ms`,
+                })}
+              />
+            ))}
+          </span>
+        );
+      })}
     </>
   );
 }
@@ -192,7 +432,7 @@ function Effect({ effect }: { effect: SignatureEffect }) {
     case 'lightning':
       return <div className={ink}><Lightning effect={effect} /></div>;
     case 'fire':
-      return <div className={ink}>{where.map((to, index) => <Fireball key={index} from={effect.from} to={to} big={effect.big} />)}</div>;
+      return <div className={ink}>{where.map((to, index) => <Fireball key={index} from={effect.from} to={to} big={effect.big} width={effect.width} height={effect.height} />)}</div>;
     case 'beam':
       return (
         <div className={ink}>
@@ -266,35 +506,7 @@ function Effect({ effect }: { effect: SignatureEffect }) {
       );
     }
     case 'tendrils':
-      return (
-        <div className={ink}>
-          {where.map((point, index) => (
-            <span key={index} className={[styles.tendrils, big].join(' ')} style={at(point)}>
-              <svg viewBox="-115 -115 230 230" className={styles.tendrilSvg}>
-                {[0, 1, 2, 3, 4, 5].map((i) => {
-                  const angle = (i / 6) * Math.PI * 2 + 0.35;
-                  const x = Math.cos(angle) * 104;
-                  const y = Math.sin(angle) * 104;
-                  const qx = x * 0.18 - y * 0.44;
-                  const qy = y * 0.18 + x * 0.44;
-                  const d = `M${x.toFixed(0)} ${y.toFixed(0)} Q${qx.toFixed(0)} ${qy.toFixed(0)} 0 0`;
-                  return (
-                    <g key={i}>
-                      <path d={d} pathLength={1} className={styles.tendrilRim} style={vars({ '--delay': `${i * 35}ms` })} />
-                      <path d={d} pathLength={1} className={styles.tendrilVein} style={vars({ '--delay': `${i * 35}ms` })} />
-                    </g>
-                  );
-                })}
-                <polygon points={starPolygon(88, 66, 6, 0)} className={styles.doomSeal} />
-              </svg>
-              <span className={styles.crush} />
-              {VOID_SHARDS.map((shard, si) => (
-                <span key={si} className={styles.voidShard} style={vars({ '--dx': `${shard.dx}px`, '--dy': `${shard.dy}px`, '--deg': `${shard.deg}deg` })} />
-              ))}
-            </span>
-          ))}
-        </div>
-      );
+      return <div className={ink}><Tendrils effect={effect} /></div>;
     case 'growth':
       return (
         <div className={ink}>

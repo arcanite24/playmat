@@ -74,4 +74,33 @@ describe('SignatureVfx', () => {
     rerender(<SignatureVfx effects={[{ ...base, key: 2, big: false, targets: [], spills: [] }]} />);
     expect(container.querySelectorAll('svg').length).toBeGreaterThan(0);
   });
+
+  it.each([
+    { fx: 'fire' as const, ink: 'red' as const },
+    { fx: 'tendrils' as const, ink: 'black' as const },
+  ])('renders unique SVG defs gradient IDs for concurrent %s effects', ({ fx, ink }) => {
+    const first: SignatureEffect = {
+      key: 10,
+      fx,
+      ink,
+      big: false,
+      from: { x: 900, y: 400 },
+      caster: { x: 500, y: 760 },
+      targets: [{ x: 500, y: 200 }],
+      spills: [],
+      width: 1600,
+      height: 900,
+    };
+    const second: SignatureEffect = {
+      ...first,
+      key: 11,
+      targets: [{ x: 700, y: 220 }],
+    };
+    const { container } = render(<SignatureVfx effects={[first, second]} />);
+    const gradients = Array.from(container.querySelectorAll('defs linearGradient, defs radialGradient'));
+    expect(gradients.length).toBeGreaterThanOrEqual(4);
+    const ids = gradients.map((el) => el.getAttribute('id'));
+    expect(ids.every((id) => !!id)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });
