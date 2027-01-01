@@ -240,6 +240,19 @@ export class ImageResolver {
     return keys.filter((key) => key.split('/')[1] === name).sort();
   }
 
+  /** Every picture key for `name` in `set` (e.g. `ELD/Food/1..4`), or null until the link lists have loaded. */
+  tokenPicturesInSet(name: string, set: string): string[] | null {
+    this.ensureLinks();
+    if (!this.links) return null;
+    const upperSet = set.trim().toUpperCase();
+    if (!upperSet || !name) return [];
+    const exact = `${upperSet}/${name}`;
+    const prefix = `${exact}/`;
+    return Object.keys(this.links.tokens)
+      .filter((key) => key === exact || key.startsWith(prefix))
+      .sort();
+  }
+
   /** Look up many cards ahead of time (deck lists, a new board). */
   prefetch(cards: Iterable<CardImageRef>): void {
     this.ensureLinks();

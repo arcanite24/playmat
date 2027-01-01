@@ -113,7 +113,7 @@ export function CardFace({
   // Identity of this card+face so a mounted CardFace changing sizes (e.g., permanent resizing across 140px, or
   // toggling a card style) retains its previous decoded image while the new one decodes, without ever keeping a
   // stale image from a different card.
-  const cardIdentity = `${card.expansionSetCode ?? card.setCode ?? ''}:${card.cardNumber ?? ''}:${card.name ?? ''}:${resolvedFace}`;
+  const cardIdentity = `${card.expansionSetCode ?? card.setCode ?? ''}:${card.cardNumber ?? ''}:${card.imageFileName ?? ''}:${card.imageNumber ?? ''}:${card.name ?? ''}:${resolvedFace}`;
 
   // Synchronous check for another already-decoded resolution of this exact card+face:
   // - equal/higher res (e.g. hand `normal` for battlefield `small`) satisfies immediately at zero network cost
