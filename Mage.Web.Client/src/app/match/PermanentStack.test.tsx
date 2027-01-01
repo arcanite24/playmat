@@ -129,3 +129,36 @@ it('renders Arena-style computed P/T plaques without a minus-damage suffix', () 
   const cards = [...container.querySelectorAll<HTMLElement>('[data-object-id]')];
   expect(cards[0].getAttribute('aria-label')).toContain('3/2 (printed 3/3, 1 damage)');
 });
+
+it('draws a pile as one stack with a number, the next one to pick on top, and keeps a place for every card', () => {
+  const members = Array.from({ length: 30 }, (_, i): PermanentView => ({ id: `e${i}`, name: 'Elemental', cardTypes: ['CREATURE'], isToken: true }));
+  const group: PermanentGroup = { key: 'pile', lead: members[0], members, attachments: [] };
+  const onClick = vi.fn();
+  const { container } = render(<PermanentStack group={group} width={80} sleeve="default" clickable={new Set(members.map((card) => card.id!))} selected={new Set(['e0'])} attacking={new Set()} blocking={new Set()} forward={1} onClick={onClick} />);
+  expect(container.querySelectorAll('[role="button"]')).toHaveLength(4);
+  expect(container.querySelectorAll('[data-object-id]')).toHaveLength(30);
+  // the chosen one is among them, to let go of
+  expect(container.querySelectorAll('[aria-pressed="true"][data-object-id="e0"]')).toHaveLength(1);
+  expect(container.textContent).toContain('×30');
+  const cards = [...container.querySelectorAll<HTMLElement>('[role="button"]')];
+  fireEvent.click(cards.sort((a, b) => Number(b.style.zIndex) - Number(a.style.zIndex))[0]);
+  expect(onClick).toHaveBeenCalledWith('e1');
+});
+
+it('moves the keyboard\'s focus on to a pile\'s next card, and says how many there are', () => {
+  const members = Array.from({ length: 30 }, (_, i): PermanentView => ({ id: `e${i}`, name: 'Elemental', cardTypes: ['CREATURE'], isToken: true }));
+  const pile = (from: number, selected: string[] = []) => {
+    const left = members.slice(from);
+    return <PermanentStack group={{ key: 'pile', lead: left[0], members: left, attachments: [] }} width={80} sleeve="default" clickable={new Set(left.map((card) => card.id!))} selected={new Set(selected)} attacking={new Set()} blocking={new Set()} forward={1} onClick={vi.fn()} />;
+  };
+  const { container, rerender } = render(pile(0));
+  const card = (id: string) => container.querySelector<HTMLElement>(`[data-object-id="${id}"]`)!;
+  expect(card('e0').getAttribute('aria-label')).toContain('one of 30');
+  card('e0').focus();
+  rerender(pile(1));
+  expect(document.activeElement).toBe(card('e1'));
+  // not once the player has left it
+  card('e1').blur();
+  rerender(pile(2));
+  expect(document.activeElement).toBe(document.body);
+});
