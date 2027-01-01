@@ -970,6 +970,79 @@ fn a_line_carries_the_game_on_from_a_turns_start() {
     assert_eq!((replayed.ended.winner, replayed.ended.turns), (ended.winner, ended.turns));
 }
 
+/// Stops set during the game hold in it, at a question and between them, and its line still carries it on to the same
+/// board
+#[test]
+fn stops_set_during_the_game_hold() {
+    let (company, zombies) = (deck("gw-company.txt"), deck("b-zombies.txt"));
+    let stops = |theirs: bool| {
+        let side = |on: bool| serde_json::json!({"upkeep": on, "main1": true, "main2": true, "endOfTurn": on});
+        let skips = serde_json::json!({"yourTurn": side(true), "opponentTurn": side(theirs)});
+        Call::Settings(serde_json::json!({"userSkipPrioritySteps": skips}), None)
+    };
+    let mut s = start(&company, &zombies, 4, None);
+    (s.lines, s.drop_stale) = (true, true);
+    let game = HostedGame::start(s, Arc::new(playmat_engine::cards())).unwrap();
+    game.call(Call::Join);
+    let mut b = bot(u64::MAX);
+    let (mut line, mut sent, mut asked) = (None, (false, false), Vec::new());
+    let saved = loop {
+        let e = game.events.recv_timeout(Duration::from_secs(60)).expect("the host answers");
+        assert_ne!(e.method, "GAME_OVER");
+        if e.method == "HOST_TURN" {
+            if e.data["turn"] == 7 {
+                line = Some(e.data["line"].clone());
+            }
+            continue;
+        }
+        let question = e.data["gameView"].is_object();
+        let view = if question { &e.data["gameView"] } else { &e.data };
+        if line.is_some() && view["players"].is_array() {
+            break board(view);
+        }
+        let mine = view["activePlayerId"] == HUMAN;
+        let turn = view["turn"].as_u64().unwrap_or(0);
+        if question && e.method == "GAME_SELECT" {
+            asked.push((turn, mine, view["step"].as_str().unwrap_or("").to_string()));
+            // at a question of theirs, the stops of their own turn
+            if turn >= 3 && mine && !sent.0 {
+                sent.0 = true;
+                game.call(stops(false));
+            }
+        } else if !question && view["activePlayerId"] == AI && sent.0 && !sent.1 {
+            // while the AI plays and nobody asks them, the other side's too
+            sent.1 = true;
+            game.call(stops(true));
+        }
+        if let Some(c) = b.answer(&e) {
+            game.call(c);
+        }
+    };
+    game.call(Call::Action("CONCEDE".into(), None));
+    let _ = game.join();
+    assert!(sent.0 && sent.1);
+    let at = |mine: bool, step: &str| asked.iter().filter(|a| a.1 == mine && a.2 == step).map(|a| a.0).min();
+    for (mine, step) in [(true, "UPKEEP"), (true, "END_TURN"), (false, "UPKEEP"), (false, "END_TURN")] {
+        assert!(at(mine, step).is_some_and(|turn| turn >= 3), "{mine} {step}: {asked:?}");
+    }
+
+    let mut s = start(&company, &zombies, 99, None);
+    s.game_id = "game-carried-on".into();
+    s.prelude = Some(playmat_host::record::prelude_of(&line.unwrap()).expect("the line reads back"));
+    let game = HostedGame::start(s, Arc::new(playmat_engine::cards())).unwrap();
+    game.call(Call::Join);
+    let init = loop {
+        let e = game.events.recv_timeout(Duration::from_secs(60)).expect("the carried-on game answers");
+        if e.method == "GAME_INIT" {
+            break e.data;
+        }
+    };
+    assert_eq!(init["turn"], 7);
+    assert_eq!(board(&init), saved, "the same board as at the turn's start");
+    game.call(Call::Action("CONCEDE".into(), None));
+    let _ = game.join();
+}
+
 /// Practice tools and advice against the AI: life set, a card into the hand, and the AI's pick at a question
 #[test]
 fn practice_tools_and_advice_against_the_ai() {
