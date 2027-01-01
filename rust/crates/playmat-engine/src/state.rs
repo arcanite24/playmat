@@ -5415,20 +5415,21 @@ impl Game {
 
     /// `BloodSunEffect`: all lands lose all abilities except mana abilities
     pub fn land_loses_non_mana_abilities(&self, id: ObjId) -> bool {
-        let o = self.obj(id);
-        o.zone == Zone::Battlefield
-            && self.has_type(id, CardType::Land)
+        // (the rare effect first: this is asked for every ability of every permanent, and `has_type` and
+        // `abilities_lost_at` each look through the whole battlefield)
+        self.obj(id).zone == Zone::Battlefield
             && self.battlefield.iter().any(|&src| {
                 let s = self.obj(src);
                 !s.phased_out
-                    && self.abilities_lost_at(src).is_none()
                     && s.def.abilities.iter().any(|a| match a {
                         AbilityDef::SimpleStaticAbility { effects, graveyard: false, .. } => {
                             effects.iter().any(|e| matches!(e, EffectDef::LandsLoseNonManaAbilitiesEffect))
                         }
                         _ => false,
                     })
+                    && self.abilities_lost_at(src).is_none()
             })
+            && self.has_type(id, CardType::Land)
     }
 
     pub fn has_ability(&self, id: ObjId, ability: &AbilityDef) -> bool {

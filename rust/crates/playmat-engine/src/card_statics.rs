@@ -773,9 +773,21 @@ fn visit(
     }
 }
 
+/// Whether a static gives permanents an ability (`each_static`'s second look)
+fn gives_ability(e: &EffectDef) -> bool {
+    matches!(
+        e,
+        EffectDef::GainAbilityControlledEffect { .. }
+            | EffectDef::GainAbilityAllEffect { .. }
+            | EffectDef::GainAbilityAttachedEffect { .. }
+    )
+}
+
 /// Every static handler's effect in play, in timestamp order: the static abilities of permanents (and emblems),
 /// those a resolved effect gave a permanent, then those that resolved for a while (`Game::card_statics`)
 pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticCx, &EffectDef)) {
+    // whether any of them gives an ability: most boards have none, and skip the second look through the battlefield
+    let mut gives = false;
     for src in game.battlefield.iter().chain(game.command.iter()) {
         let o = game.obj(*src);
         let zcc = o.zcc;
@@ -785,6 +797,7 @@ pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticC
             else {
                 continue;
             };
+            gives = gives || effects.iter().any(gives_ability);
             if o.zone == Zone::Command && o.is_commander && !a.static_works_in_command_zone() {
                 continue;
             }
@@ -802,7 +815,7 @@ pub(crate) fn each_static(game: &Game, f: &mut dyn FnMut(&'static Hook, &StaticC
     // target this permanent cost {1} more'": Callaphe), each permanent it's given to its source. Guard against
     // cross-layer re-entrancy (`static_gives -> pred_holds -> has_subtype/has_type -> each_static`).
     thread_local!(static IN_GIVEN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
-    if !IN_GIVEN.with(|x| x.replace(true)) {
+    if gives && !IN_GIVEN.with(|x| x.replace(true)) {
         for src in game.battlefield.iter() {
             let s = game.obj(*src);
             for a in &s.def.abilities {
