@@ -32,17 +32,42 @@ export function stackEffectKey(card: CardView): string {
   return `${ability ? 'A' : 'S'}|${card.controllerId ?? ''}|${name}|${rules}`;
 }
 
-/** Strict fingerprint including chosen targets, used for priority auto-passing and visual grouping. */
-export function stackStrictEffectKey(card: CardView): string {
-  const targets = (card.targets ?? []).join(',');
-  return `${stackEffectKey(card)}|t:${targets}`;
+/** What a trigger that doesn't target is about ("whenever another creature enters, its controller..."), as the server lists it. */
+const RELATED = /related objects: \[/;
+
+/** Each permanent as a player tells it from others; none for one with attachments, which isn't like any other. */
+export function permanentLooks(view: GameView | null | undefined): ReadonlyMap<string, string> {
+  const looks = new Map<string, string>();
+  for (const player of view?.players ?? []) {
+    for (const [id, permanent] of Object.entries(player.battlefield ?? {})) {
+      if ((permanent.attachments ?? []).length > 0) continue;
+      const counters = (permanent.counters ?? []).map((counter) => `${counter.name}:${counter.count}`).join(',');
+      looks.set(id, [player.playerId, permanent.name, permanent.isToken ? 'token' : '', permanent.power, permanent.toughness, permanent.damage ?? 0, permanent.tapped ? 'tapped' : '', counters].join('/'));
+    }
+  }
+  return looks;
+}
+
+/**
+ * Strict fingerprint including chosen targets, used for priority auto-passing and visual grouping. With `looks`, a
+ * trigger nobody chose targets for is the same as one about another permanent that looks the same, as the server
+ * counts them (`Game::target_looks`): a trigger for each of 100 tokens is 100 copies.
+ */
+export function stackStrictEffectKey(card: CardView, looks?: ReadonlyMap<string, string>): string {
+  const targets = card.targets ?? [];
+  const key = stackEffectKey(card);
+  if (looks && targets.length > 0 && RELATED.test(key) && targets.every((id) => looks.has(id))) {
+    return `${key.replace(/\|related objects: \[[^|]*/, '')}|t:${targets.map((id) => looks.get(id)).join(',')}`;
+  }
+  return `${key}|t:${targets.join(',')}`;
 }
 
 /** Contiguous run of matching items from the top of the stack (index 0 in `view.stack`). */
 export function topSameEffectRun(view: GameView | null | undefined, strict = true): StackEffectRun | null {
   const items = Object.values(view?.stack ?? {});
   if (items.length === 0) return null;
-  const keyOf = strict ? stackStrictEffectKey : stackEffectKey;
+  const looks = strict ? permanentLooks(view) : undefined;
+  const keyOf = (card: CardView) => (strict ? stackStrictEffectKey(card, looks) : stackEffectKey(card));
   const key = keyOf(items[0]);
   const ids: string[] = [];
   for (const item of items) {
@@ -71,6 +96,7 @@ export function groupStackItems(
   items: readonly CardView[],
   clickable: ReadonlySet<string>,
   selected: ReadonlySet<string>,
+  looks?: ReadonlyMap<string, string>,
 ): StackGroup[] {
   const groups: StackGroup[] = [];
   let current: StackGroup | null = null;
@@ -78,7 +104,7 @@ export function groupStackItems(
   for (const item of items) {
     const id = item.id ?? '';
     const locked = !id || (!clickable.has(id) && !selected.has(id));
-    const key = stackStrictEffectKey(item);
+    const key = stackStrictEffectKey(item, looks);
     if (current && locked && currentKey === key && current.items.every((other) => {
       const oid = other.id ?? '';
       return !oid || (!clickable.has(oid) && !selected.has(oid));

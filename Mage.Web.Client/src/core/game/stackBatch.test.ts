@@ -3,6 +3,7 @@ import type { CardView } from '../../protocol/generated/views';
 import {
   FAST_RESOLVE_THRESHOLD,
   groupStackItems,
+  permanentLooks,
   remainingSameEffectCount,
   stackEffectKey,
   stackStrictEffectKey,
@@ -61,6 +62,25 @@ describe('stackBatch', () => {
     const looseRun = topSameEffectRun(view, false);
     expect(looseRun?.count).toBe(3);
     expect(looseRun?.ids).toEqual(['t1', 't2', 't3']);
+  });
+
+  it('counts triggers about permanents that look the same as copies, but not chosen targets', () => {
+    const elemental = { name: 'Elemental', isToken: true, power: '1', toughness: '1' };
+    const battlefield = { e1: elemental, e2: elemental, e3: elemental, big: { ...elemental, power: '2' } };
+    const selvala = (id: string, about: string): CardView => ({
+      ...purphorosTrigger(id, 'p1', [about]),
+      rules: [
+        "Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+        `<i>Related objects: [<font color='red'>Elemental [P0.${about}]</font>]</i>`,
+      ],
+    });
+    const stack = { s1: selvala('s1', 'e1'), s2: selvala('s2', 'e2'), s3: selvala('s3', 'e3'), s4: selvala('s4', 'big'), s5: selvala('s5', 'gone') };
+    const view = { players: [{ playerId: 'p1', battlefield }], stack };
+    expect(topSameEffectRun(view, true)?.ids).toEqual(['s1', 's2', 's3']);
+    expect(groupStackItems(Object.values(stack), new Set(), new Set(), permanentLooks(view)).map((group) => group.count)).toEqual([3, 1, 1]);
+    // three bolts at three tokens were aimed, each at its own
+    const bolts = { b1: boltSpell('b1', 'p1', ['e1']), b2: boltSpell('b2', 'p1', ['e2']) };
+    expect(topSameEffectRun({ ...view, stack: bolts }, true)?.count).toBe(1);
   });
 
   it('counts remaining copies sharing the same effect key', () => {

@@ -52423,7 +52423,10 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                 // the player orders their triggers, unless they're all the same (auto-order)
                 let pick = if mine.len() > 1 && !mine.iter().all(|t| same_trigger(game, t, &mine[0])) {
                     let triggers = mine.iter().map(|t| (t.card, crate::view::item_rule(game, t))).collect();
-                    match ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers }) {
+                    game.picking_alike = alike_triggers(game, &mine);
+                    let answer = ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers });
+                    game.picking_alike = false;
+                    match answer {
                         Answer::Trigger(i) if i < mine.len() => i,
                         Answer::Stop => return happened,
                         _ => continue,
@@ -53089,6 +53092,20 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
         true
     });
     pending
+}
+
+/// Whether these triggers are one source's (or its copies') ability, each about a permanent that looks like the others'
+fn alike_triggers(game: &Game, triggers: &[StackItem]) -> bool {
+    let Some((first, rest)) = triggers.split_first() else { return false };
+    let (name, looks) = (game.stack_name(first), game.target_looks(first));
+    first.delayed.is_none()
+        && rest.iter().all(|t| {
+            t.delayed.is_none()
+                && t.ability.map(|a| a.0) == first.ability.map(|a| a.0)
+                && game.name(t.card) == game.name(first.card)
+                && game.stack_name(t) == name
+                && game.target_looks(t) == looks
+        })
 }
 
 fn same_trigger(game: &Game, a: &StackItem, b: &StackItem) -> bool {
@@ -64579,6 +64596,74 @@ mod tests {
         resolve_top(&mut game, &mut d);
         assert_eq!(game.obj(yuriko).zone, Zone::Battlefield, "Yuriko must enter the battlefield from command zone");
         assert_eq!(game.obj(yuriko).attacking, Some(1), "Yuriko must enter attacking");
+    }
+
+    /// A trigger for each of several creatures that look the same: one trigger many times, unless one stands out or
+    /// its targets are chosen
+    #[test]
+    fn triggers_about_lookalikes_are_alike() {
+        struct Asked(Vec<bool>);
+        impl Decider for Asked {
+            fn answer(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+                if let Query::PickTrigger { .. } = q {
+                    self.0.push(game.picking_alike);
+                    return Answer::Trigger(0);
+                }
+                Passer.answer(game, seat, q)
+            }
+        }
+        let db = crate::cards();
+        let setup = |source: &str| {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            (game.turn, game.active, game.priority) = (1, Some(0), Some(0));
+            game.step = Some(Step::PrecombatMain);
+            let source = on_battlefield(&mut game, &db, source, 0);
+            let bears: Vec<ObjId> = (0..3).map(|_| on_battlefield(&mut game, &db, "Grizzly Bears", 0)).collect();
+            game.pending.clear();
+            let i = game.obj(source).def.abilities.iter().position(|a| a.triggered().is_some()).expect("a trigger");
+            let about = |game: &Game, bear: ObjId| StackItem {
+                ability: Some((i, game.obj(source).zcc)),
+                targets: vec![vec![Target::Obj(bear)]],
+                target_zcc: vec![vec![game.obj(bear).zcc]],
+                ..StackItem::spell(source, 0)
+            };
+            let triggers: Vec<StackItem> = bears.iter().map(|b| about(&game, *b)).collect();
+            (game, bears, triggers)
+        };
+        let (game, bears, triggers) = setup("Selvala, Heart of the Wilds");
+        let alike = |game: &Game| game.target_looks(&triggers[0]) == game.target_looks(&triggers[1]);
+        assert!(alike(&game));
+        let changes: [fn(&mut Game, ObjId); 4] = [
+            |g, id| g.obj_mut(id).tapped = true,
+            |g, id| g.obj_mut(id).damage = 1,
+            |g, id| g.obj_mut(id).counters.push(("+1/+1".into(), 1)),
+            |g, id| g.move_to(id, Zone::Graveyard),
+        ];
+        for change in changes {
+            let mut game = game.clone();
+            change(&mut game, bears[1]);
+            assert!(!alike(&game));
+        }
+        // the player is asked as before, and the host told that it needn't
+        let ask = |mut game: Game, triggers: &[StackItem]| {
+            let mut d = Asked(Vec::new());
+            game.pending = triggers.to_vec();
+            check_state_and_triggered(&mut game, &mut d);
+            assert!(!game.picking_alike);
+            (d.0, game)
+        };
+        let (asked, on_stack) = ask(game.clone(), &triggers);
+        assert_eq!(asked, [true, true]);
+        // each has its source's whole view
+        let view = crate::view::game_view(&on_stack, 0, &["A", "B"]);
+        assert!(view["stack"]["S0"]["sourceCard"]["name"].is_string());
+        assert_eq!(view["stack"]["S0"]["sourceCard"], view["stack"]["S2"]["sourceCard"]);
+        let mut odd = game.clone();
+        odd.obj_mut(bears[2]).tapped = true;
+        assert_eq!(ask(odd, &triggers).0, [false, false]);
+        // a target that was chosen is that one
+        let (game, _, triggers) = setup("Flametongue Kavu");
+        assert_ne!(game.target_looks(&triggers[0]), game.target_looks(&triggers[1]));
     }
 
     #[test]

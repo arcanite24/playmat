@@ -1446,6 +1446,12 @@ fn live_ai_max_turn_ms(n_seats: usize) -> u64 {
 /// each is the whole board, which grows with every token the run makes.
 const RUN_UPDATE_GAP: Duration = Duration::from_millis(150);
 
+/// The gap after a board that took `cost` to make: with hundreds of permanents that alone takes longer than
+/// `RUN_UPDATE_GAP`, and the run would mostly wait for boards. A quarter of the time at most, and at least one a second.
+fn run_update_gap(cost: Duration) -> Duration {
+    (cost * 3).clamp(RUN_UPDATE_GAP, Duration::from_secs(1))
+}
+
 /// A prelude being played: its calls left, and the turn the game goes live at
 struct Replaying {
     calls: std::collections::VecDeque<(Seat, Call)>,
@@ -1524,6 +1530,7 @@ struct Host {
     ai_runs: crate::ai_runs::AiRuns,
     /// when the board was last sent, and whether it has changed since (`RUN_UPDATE_GAP`)
     updated_at: Option<Instant>,
+    update_gap: Duration,
     update_due: bool,
     /// the AI's personality: the seed of its dice (the first game's, so a carried-on game rolls them again the same),
     /// the turn it last leaned on, and the answers it gives in the AI's place
@@ -1797,6 +1804,7 @@ impl Host {
             ai_last_update: None,
             ai_runs: Default::default(),
             updated_at: None,
+            update_gap: RUN_UPDATE_GAP,
             update_due: false,
             lean_seed: first.seed,
             leaned_turn: 0,
@@ -2038,8 +2046,10 @@ impl Host {
 
     /// `GAME_UPDATE` to each player whose board is out of date
     fn update(&mut self) {
+        let started = Instant::now();
         self.update_except(None);
         self.updated_at = Some(Instant::now());
+        self.update_gap = run_update_gap(started.elapsed());
         self.update_due = false;
     }
 
@@ -2047,7 +2057,7 @@ impl Host {
     fn update_can_wait(&self) -> bool {
         self.drop_stale
             && !self.game.over
-            && self.updated_at.is_some_and(|t| t.elapsed() < RUN_UPDATE_GAP)
+            && self.updated_at.is_some_and(|t| t.elapsed() < self.update_gap)
             && self.seats.iter().enumerate().any(|(s, p)| p.human && p.passing.resolving_run(&self.game, s))
     }
 
@@ -3892,6 +3902,11 @@ impl Decider for HostDecider<'_> {
                         h.table.record(game, q, &a);
                         return a;
                     }
+                    Err(open) if game.picking_alike && h.seats[me].settings.auto_order_triggers => {
+                        let a = Answer::Trigger(open[0]);
+                        h.table.record(game, q, &a);
+                        return a;
+                    }
                     Err(open) => open,
                 };
                 // the question lists only the triggers with no order set
@@ -4177,6 +4192,25 @@ mod tests {
         assert!(answers.iter().all(|a| *a == answers[0]), "{answers:?}");
     }
 
+    /// Triggers the engine calls alike go on the stack without a question (`calls` is closed: one would never be
+    /// answered)
+    #[test]
+    fn alike_triggers_are_not_asked_about() {
+        use playmat_engine::decide::{Answer, Decider};
+        let (mut host, mut game) = run_of_triggers(true, 1);
+        let source = game.stack[0].card;
+        game.picking_alike = true;
+        let q = Query::PickTrigger { count: 2, triggers: vec![(source, "Rule A".into()), (source, "Rule A".into())] };
+        assert!(host.seats[0].settings.auto_order_triggers, "on by default");
+        assert_eq!(super::HostDecider { host: &mut host }.answer(&game, 0, &q), Answer::Trigger(0));
+        // an order the player set comes first
+        host.seats[0].order_last = s(&["Rule B"]);
+        let q = Query::PickTrigger { count: 2, triggers: vec![(source, "Rule B".into()), (source, "Rule A".into())] };
+        assert_eq!(super::HostDecider { host: &mut host }.answer(&game, 0, &q), Answer::Trigger(1));
+        let off = json!({"userSkipPrioritySteps": {}, "autoOrderTrigger": false});
+        assert!(!crate::skips::Settings::parse(Some(&off)).auto_order_triggers);
+    }
+
     #[test]
     fn the_board_waits_only_while_a_run_resolves() {
         use playmat_engine::decide::Decider;
@@ -4192,6 +4226,7 @@ mod tests {
         let traced = |host: &mut super::Host, game: &Game| {
             // (the test may be slow)
             host.updated_at = host.updated_at.map(|_| Instant::now());
+            host.update_gap = super::RUN_UPDATE_GAP;
             super::HostDecider { host }.traced(game);
             host.update_due
         };
@@ -4204,6 +4239,7 @@ mod tests {
         host.ai_answer(&game, 1, &Query::Priority { playable: Vec::new() });
         assert!(!host.update_due);
         // long enough after the last one
+        host.update_gap = super::RUN_UPDATE_GAP;
         host.updated_at = Instant::now().checked_sub(super::RUN_UPDATE_GAP);
         super::HostDecider { host: &mut host }.traced(&game);
         assert!(!host.update_due);
@@ -4216,6 +4252,9 @@ mod tests {
         // a record's replay sends every one
         let (mut host, game) = run(false);
         assert!(!traced(&mut host, &game));
+        // a board that takes long to make is sent less often, but every second still
+        let gap = |ms| super::run_update_gap(std::time::Duration::from_millis(ms)).as_millis();
+        assert_eq!([gap(5), gap(200), gap(900)], [150, 600, 1000]);
     }
 
     #[test]

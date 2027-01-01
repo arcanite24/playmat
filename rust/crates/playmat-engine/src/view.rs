@@ -1706,6 +1706,9 @@ fn combat_view(game: &Game, names: &[&str]) -> Value {
 /// `StackAbilityView`s with their source's view
 fn stack_view(game: &Game, names: &[&str]) -> Value {
     let mut out = Map::new();
+    // an ability's source, made once for all its abilities here: 100 triggers of one permanent are 100 copies of it
+    let mut sources: HashMap<(ObjId, String), Value> = HashMap::new();
+    let mut source_icons: HashMap<ObjId, Vec<Value>> = HashMap::new();
     for (i, (item, at)) in view_stack(game).into_iter().rev().enumerate() {
         let r = format!("S{}", i);
         // a step's trigger with no targets points at the step's player (`AtStepTriggeredAbility`)
@@ -1775,7 +1778,7 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
                 };
         if !spell && o.zone == Zone::Battlefield {
             // an ability's view shows its source's icons while it's a permanent
-            icons = permanent_icons(game, item.card);
+            icons = source_icons.entry(item.card).or_insert_with(|| permanent_icons(game, item.card)).clone();
         }
         if source_x {
             icons.push(x_icon(item.x));
@@ -1843,19 +1846,25 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
                 }
                 r => r,
             };
-            let mut source = card_view(game, item.card, &source_ref, true, names);
-            source["mageObjectType"] = json!(kind);
-            // (a permanent's card view: `CardView(Permanent)`)
-            // (a permanent's, or its last known one's: a token gone)
-            if o.zone == Zone::Battlefield || o.token && source_ref == "?" {
-                source["bandedCards"] = json!([]);
-                source["controlledByOwner"] = json!(o.owner == o.controller);
-                if o.zone == Zone::Battlefield {
-                    if let Value::Object(m) = &mut source {
-                        permanent_info(game, item.card, names, m);
+            let source = sources
+                .entry((item.card, source_ref))
+                .or_insert_with_key(|(_, source_ref)| {
+                    let mut source = card_view(game, item.card, source_ref, true, names);
+                    source["mageObjectType"] = json!(kind);
+                    // (a permanent's card view: `CardView(Permanent)`)
+                    // (a permanent's, or its last known one's: a token gone)
+                    if o.zone == Zone::Battlefield || o.token && source_ref == "?" {
+                        source["bandedCards"] = json!([]);
+                        source["controlledByOwner"] = json!(o.owner == o.controller);
+                        if o.zone == Zone::Battlefield {
+                            if let Value::Object(m) = &mut source {
+                                permanent_info(game, item.card, names, m);
+                            }
+                        }
                     }
-                }
-            }
+                    source
+                })
+                .clone();
             v["id"] = json!(r);
             let mut rules = vec![rule];
             // what its effects point at when it doesn't target (`StackAbilityView.updateTargets`)

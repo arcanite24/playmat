@@ -257,8 +257,11 @@ Built in `playmat-host` (the game) and `playmat-gateway` (`host.rs`, `connection
     it passes the next ones without a search (`ai_runs.rs`) and searches again each time the run has halved, at the
     last copy, before a copy with other numbers (more damage), or as soon as the cards it can play, a player's life or
     counters change, it loses a permanent or a creature of its own is worn down. While the human's fast resolve passes
-    the run, the board is sent at most every 150 ms (`RUN_UPDATE_GAP`), and always before the AI searches, before a
-    question and when the run ends. The log isn't held back.
+    the run, the board is sent at most every 150 ms (`RUN_UPDATE_GAP`; up to a second when a board takes long to
+    make), and always before the AI searches, before a question and when the run ends. The log isn't held back.
+    Triggers that are each about another permanent (Selvala and 40 new tokens) are identical while those permanents
+    look the same (`Game::target_looks`: name, controller, tapped, power and toughness, counters, nothing attached).
+    The player isn't asked to order such triggers (`autoOrderTrigger`), unless it's off.
   - *Calls.* Answers sent before a question is asked (a double click) are dropped, not given to the next question
     (`Start.drop_stale`; off for a record's replay). A host panic sends `GAME_ERROR` before the draw's `GAME_OVER`.
     Chat lines are echoed as Java's (`TALK`, escaped); `gameEmote` goes to Java, which checks the emote and sends
