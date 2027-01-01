@@ -13,6 +13,12 @@
 .ink-void { --fx: #9b6bff; --fx-hot: #efe6ff; --fx-deep: #160934; }
 .ink-mana { --fx: #c48bff; --fx-hot: #fff0ff; --fx-deep: #32104e; }
 
+.stopFx { stop-color: var(--fx); }
+.stopHot { stop-color: var(--fx-hot); }
+.stopDeep { stop-color: var(--fx-deep); }
+.stopWhite { stop-color: #fff; }
+.stopAbyss { stop-color: #08020e; }
+
 .svg {
   position: absolute;
   left: 0;
@@ -221,56 +227,104 @@
 
 /* --- fire comet ----------------------------------------------------------- */
 
+.fireWakeGlow,
+.fireWakeCore {
+  fill: none;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+}
+
+.fireWakeGlow {
+  stroke-width: 14;
+  opacity: 0;
+  filter: blur(4px);
+  mix-blend-mode: screen;
+  animation: wakeDrawGlow 720ms cubic-bezier(0.45, 0, 0.85, 0.45) forwards;
+}
+
+.fireWakeCore {
+  stroke-width: 3;
+  opacity: 0;
+  mix-blend-mode: screen;
+  animation: wakeDrawCore 600ms cubic-bezier(0.45, 0, 0.85, 0.45) forwards;
+}
+
+@keyframes wakeDrawGlow {
+  0% { stroke-dashoffset: 1; opacity: 0.2; }
+  58% { stroke-dashoffset: 0; opacity: 0.72; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
+@keyframes wakeDrawCore {
+  0% { stroke-dashoffset: 1; opacity: 0.5; }
+  66% { stroke-dashoffset: 0; opacity: 0.88; }
+  100% { stroke-dashoffset: 0; opacity: 0; }
+}
+
 .cometWrap {
   position: absolute;
   width: 0;
   height: 0;
-  animation: ballFade 1ms linear 435ms forwards;
+}
+
+.cometHalo {
+  position: absolute;
+  left: -70px;
+  top: -54px;
+  width: 148px;
+  height: 108px;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-hot) 58%, transparent) 0%, color-mix(in srgb, var(--fx) 32%, transparent) 44%, transparent 100%);
+  opacity: 0.9;
 }
 
 .cometSvg {
   position: absolute;
-  width: 160px;
-  height: 72px;
-  left: -120px;
-  top: -36px;
+  width: 196px;
+  height: 88px;
+  left: -150px;
+  top: -44px;
   overflow: visible;
-  filter: drop-shadow(0 0 10px var(--fx));
+  filter: drop-shadow(0 0 12px var(--fx));
 }
 
-.cometRim {
-  fill: var(--fx-deep);
-  opacity: 0.85;
+.cometPlume {
+  opacity: 0.94;
 }
 
-.cometBody {
-  fill: var(--fx);
+.cometTongue {
+  mix-blend-mode: screen;
+  opacity: 0.78;
 }
 
-.cometCore {
-  fill: var(--fx-hot);
+.cometPlasma {
+  mix-blend-mode: screen;
+  opacity: 0.96;
+}
+
+.cometNucleus {
+  mix-blend-mode: screen;
 }
 
 .cometTailSpark {
   position: absolute;
   left: 0;
   top: 0;
-  width: 8px;
-  height: 8px;
+  width: var(--spark-w, 14px);
+  height: 2.5px;
+  border-radius: 999px;
   translate: -50% -50%;
-  rotate: 45deg;
-  background: var(--fx-hot);
-  box-shadow: 0 0 8px var(--fx);
-  animation: tailDrift 360ms ease-out var(--delay, 0ms) infinite;
+  mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, var(--fx) 48%, var(--fx-hot));
+  box-shadow: 0 0 6px var(--fx);
+  animation: tailDrift 320ms ease-out var(--delay, 0ms) infinite;
 }
 
 @keyframes tailDrift {
-  0% { transform: translate(0, 0) scale(1); opacity: 0.95; }
-  100% { transform: translate(var(--tx), var(--ty)) scale(0.2); opacity: 0; }
-}
-
-@keyframes ballFade {
-  to { opacity: 0; }
+  0% { transform: translate(0, 0) scaleX(0.75); opacity: 0.95; }
+  100% { transform: translate(var(--tx), var(--ty)) scaleX(0.25); opacity: 0; }
 }
 
 .explosion {
@@ -279,61 +333,116 @@
   height: 0;
 }
 
-.scorchRing {
+.fireScorch {
   position: absolute;
-  width: 220px;
-  height: 220px;
+  width: 240px;
+  height: 240px;
   translate: -50% -50%;
   border-radius: 50%;
-  border: 6px solid var(--fx-deep);
-  background: radial-gradient(closest-side, var(--fx-hot), color-mix(in srgb, var(--fx) 72%, transparent) 42%, color-mix(in srgb, var(--fx-deep) 55%, transparent) 72%, transparent);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-deep) 78%, transparent), color-mix(in srgb, var(--fx) 28%, transparent) 48%, transparent 72%);
   opacity: 0;
-  animation: pop 640ms cubic-bezier(0.12, 0.8, 0.25, 1) 405ms forwards;
+  animation: fireScorchBloom 660ms cubic-bezier(0.14, 0.8, 0.25, 1) 405ms forwards;
 }
 
-.flameCrownSvg {
+@keyframes fireScorchBloom {
+  0% { transform: scale(0.32); opacity: 0.95; }
+  36% { transform: scale(1.02); opacity: 0.88; }
+  100% { transform: scale(1.38); opacity: 0; }
+}
+
+.fireFlash {
   position: absolute;
-  width: 210px;
-  height: 210px;
+  width: 204px;
+  height: 204px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, #fff 0%, color-mix(in srgb, var(--fx-hot) 92%, transparent) 24%, color-mix(in srgb, var(--fx) 62%, transparent) 52%, transparent 74%);
+  opacity: 0;
+  animation: fireFlashPop 350ms cubic-bezier(0.12, 0.85, 0.24, 1) 405ms forwards;
+}
+
+@keyframes fireFlashPop {
+  0% { transform: scale(0.28); opacity: 1; }
+  32% { transform: scale(1.05); opacity: 0.98; }
+  100% { transform: scale(1.42); opacity: 0; }
+}
+
+.fireCoronaSvg {
+  position: absolute;
+  width: 240px;
+  height: 240px;
   translate: -50% -50%;
   overflow: visible;
-  opacity: 0;
-  animation: crownPop 620ms cubic-bezier(0.14, 0.85, 0.24, 1) 415ms forwards;
+  mix-blend-mode: screen;
 }
 
-.flameShockOuter {
+.fireWaveHalo,
+.fireWaveRing {
   fill: none;
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: fireWaveExpand 560ms cubic-bezier(0.12, 0.8, 0.24, 1) 412ms forwards;
+}
+
+.fireWaveHalo {
   stroke: var(--fx);
-  stroke-width: 5;
-  stroke-dasharray: 18 10;
+  stroke-width: 9;
+  filter: blur(2.5px);
 }
 
-.flameCrown {
-  fill: var(--fx);
-  stroke: var(--fx-deep);
-  stroke-width: 3;
-  stroke-linejoin: round;
+.fireWaveRing {
+  stroke: var(--fx-hot);
+  stroke-width: 2.5;
 }
 
-.flameHotCore {
-  fill: var(--fx-hot);
+@keyframes fireWaveExpand {
+  0% { transform: scale(0.24); opacity: 0.92; }
+  38% { opacity: 0.72; }
+  100% { transform: scale(1.36); opacity: 0; }
 }
 
-@keyframes crownPop {
-  0% { transform: scale(0.2) rotate(-20deg); opacity: 1; }
-  30% { transform: scale(1.08) rotate(12deg); opacity: 1; }
-  100% { transform: scale(1.5) rotate(32deg); opacity: 0; }
+.fireArcs {
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: fireArcSpin 580ms cubic-bezier(0.14, 0.85, 0.24, 1) 408ms forwards;
+}
+
+@keyframes fireArcSpin {
+  0% { transform: scale(0.28) rotate(-26deg); opacity: 0.95; }
+  38% { transform: scale(0.96) rotate(8deg); opacity: 0.85; }
+  100% { transform: scale(1.38) rotate(42deg); opacity: 0; }
+}
+
+.fireGlint {
+  opacity: 0;
+  transform-origin: 0 0;
+  animation: fireGlintPop 280ms cubic-bezier(0.16, 0.9, 0.24, 1) 405ms forwards;
+}
+
+@keyframes fireGlintPop {
+  0% { transform: scale(0.2) rotate(-10deg); opacity: 1; }
+  35% { transform: scale(1.12) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0.65) rotate(8deg); opacity: 0; }
 }
 
 .ember {
   position: absolute;
   width: 14px;
-  height: 9px;
+  height: 3px;
+  border-radius: 999px;
   translate: -50% -50%;
-  clip-path: polygon(0 50%, 40% 0, 100% 50%, 40% 100%);
-  background: linear-gradient(90deg, var(--fx), var(--fx-hot));
+  mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, var(--fx) 38%, var(--fx-hot) 84%, #fff);
+  box-shadow: 0 0 8px var(--fx);
   opacity: 0;
-  animation: needleOut 620ms cubic-bezier(0.1, 0.72, 0.2, 1) 420ms forwards;
+  animation: emberBurst 620ms cubic-bezier(0.1, 0.75, 0.22, 1) var(--delay, 415ms) forwards;
+}
+
+@keyframes emberBurst {
+  0% { transform: rotate(var(--deg, 0deg)) translateX(0) scaleX(0.4) scaleY(var(--scale, 1)); opacity: 1; }
+  35% { opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--deg, 0deg)) scaleX(1.15) scaleY(0.45); opacity: 0; }
 }
 
 /* --- judgement light lance (beam) ----------------------------------------- */
@@ -627,7 +736,7 @@
   to { transform: translateY(var(--travel)); opacity: 0; }
 }
 
-/* --- shadow-thorn tendrils ------------------------------------------------ */
+/* --- obsidian rift & death sigil (tendrils) ------------------------------- */
 
 .tendrils {
   position: absolute;
@@ -635,77 +744,178 @@
   height: 0;
 }
 
-.tendrilSvg {
+.voidWell {
+  position: absolute;
+  width: 244px;
+  height: 244px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(8 2 14 / 0.92) 0%, color-mix(in srgb, var(--fx-deep) 74%, transparent) 44%, color-mix(in srgb, var(--fx) 24%, transparent) 66%, transparent 78%);
+  opacity: 0;
+  animation: voidWellCycle 820ms cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
+}
+
+@keyframes voidWellCycle {
+  0% { transform: scale(0.55); opacity: 0; }
+  48% { transform: scale(1.08); opacity: 0.96; }
+  58% { transform: scale(0.84); opacity: 1; }
+  100% { transform: scale(0.22); opacity: 0; }
+}
+
+.riftWispSvg {
   position: absolute;
   width: 260px;
   height: 260px;
   translate: -50% -50%;
   overflow: visible;
-  filter: drop-shadow(0 0 10px var(--fx));
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--fx) 65%, transparent));
 }
 
-.tendrilRim,
-.tendrilVein {
-  fill: none;
-  stroke-linecap: round;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: drawIn 920ms cubic-bezier(0.35, 0, 0.2, 1) var(--delay, 0ms) forwards;
-}
-
-.tendrilRim {
-  stroke: var(--fx-deep);
-  stroke-width: 14;
-}
-
-.tendrilVein {
-  stroke: var(--fx);
-  stroke-width: 4.5;
-}
-
-.doomSeal {
-  fill: none;
-  stroke: var(--fx-hot);
-  stroke-width: 3;
-  stroke-linejoin: round;
+.riftSpiral {
   opacity: 0;
   transform-origin: 0 0;
-  animation: doomClamp 560ms cubic-bezier(0.2, 0.9, 0.25, 1) 190ms forwards;
+  animation: riftSpiralIn 560ms cubic-bezier(0.32, 0, 0.2, 1) forwards;
 }
 
-@keyframes doomClamp {
-  0% { transform: scale(1.85) rotate(-30deg); opacity: 0; }
-  52% { transform: scale(0.84) rotate(0deg); opacity: 1; }
-  100% { transform: scale(0.42) rotate(16deg); opacity: 0; }
+@keyframes riftSpiralIn {
+  0% { transform: scale(1.38) rotate(-42deg); opacity: 0; }
+  26% { opacity: 0.96; }
+  78% { transform: scale(0.52) rotate(24deg); opacity: 0.94; }
+  100% { transform: scale(0.18) rotate(54deg); opacity: 0; }
 }
 
-.crush {
+.riftWispBody {
+  opacity: 0.94;
+}
+
+.riftWispEdge {
+  fill: none;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  mix-blend-mode: screen;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: drawIn 540ms cubic-bezier(0.35, 0, 0.2, 1) var(--delay, 0ms) forwards;
+}
+
+.deathSigilSvg {
+  position: absolute;
+  width: 230px;
+  height: 230px;
+  translate: -50% -50%;
+  overflow: visible;
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--fx) 72%, transparent));
+  opacity: 0;
+  animation: deathSigilClamp 680ms cubic-bezier(0.22, 0.85, 0.24, 1) forwards;
+}
+
+.deathSigilOuter {
+  fill: none;
+  stroke: var(--fx);
+  stroke-width: 1.6;
+}
+
+.deathSigilInner {
+  fill: none;
+  stroke: var(--fx-hot);
+  stroke-width: 1.2;
+  stroke-dasharray: 22 12 4 12;
+  opacity: 0.72;
+}
+
+.deathSigilNotch {
+  fill: var(--fx-hot);
+  opacity: 0.9;
+}
+
+@keyframes deathSigilClamp {
+  0% { transform: scale(1.5) rotate(-24deg); opacity: 0; }
+  36% { transform: scale(1.04) rotate(-6deg); opacity: 0.92; }
+  62% { transform: scale(0.92) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0.32) rotate(14deg); opacity: 0; }
+}
+
+.voidFlash {
+  position: absolute;
+  width: 196px;
+  height: 196px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, #fff 0%, color-mix(in srgb, var(--fx-hot) 88%, transparent) 26%, color-mix(in srgb, var(--fx) 56%, transparent) 56%, transparent 76%);
+  opacity: 0;
+  animation: voidFlashPop 320ms cubic-bezier(0.14, 0.88, 0.24, 1) 435ms forwards;
+}
+
+@keyframes voidFlashPop {
+  0% { transform: scale(0.22); opacity: 1; }
+  34% { transform: scale(1.04); opacity: 0.95; }
+  100% { transform: scale(1.36); opacity: 0; }
+}
+
+.voidWave {
+  position: absolute;
+  width: 210px;
+  height: 210px;
+  translate: -50% -50%;
+  border-radius: 50%;
+  mix-blend-mode: screen;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--fx-hot) 82%, transparent), 0 0 24px color-mix(in srgb, var(--fx) 80%, transparent);
+  opacity: 0;
+  animation: voidWaveOut 520ms cubic-bezier(0.12, 0.8, 0.24, 1) 445ms forwards;
+}
+
+@keyframes voidWaveOut {
+  0% { transform: scale(0.24); opacity: 0.95; }
+  42% { opacity: 0.72; }
+  100% { transform: scale(1.32); opacity: 0; }
+}
+
+.voidGlintSvg {
   position: absolute;
   width: 200px;
   height: 200px;
   translate: -50% -50%;
-  border-radius: 50%;
-  border: 5px solid var(--fx);
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--fx-deep) 92%, transparent), color-mix(in srgb, var(--fx) 55%, transparent) 60%, transparent);
+  overflow: visible;
+  mix-blend-mode: screen;
   opacity: 0;
-  animation: crush 580ms ease-out 440ms forwards;
+  animation: voidGlintPop 320ms cubic-bezier(0.14, 0.9, 0.24, 1) 440ms forwards;
 }
 
-@keyframes crush {
-  0% { transform: scale(1.25); opacity: 0; }
-  35% { transform: scale(0.65); opacity: 1; }
-  100% { transform: scale(0.22); opacity: 0; }
+@keyframes voidGlintPop {
+  0% { transform: scale(0.18) rotate(-8deg); opacity: 1; }
+  36% { transform: scale(1.12) rotate(0deg); opacity: 1; }
+  100% { transform: scale(0.58) rotate(6deg); opacity: 0; }
 }
 
 .voidShard {
   position: absolute;
-  width: 18px;
-  height: 8px;
+  width: 16px;
+  height: 5px;
   translate: -50% -50%;
-  clip-path: polygon(0 50%, 35% 0, 100% 50%, 35% 100%);
-  background: linear-gradient(90deg, var(--fx-deep), var(--fx), var(--fx-hot));
+  clip-path: polygon(0 50%, 36% 0, 100% 50%, 36% 100%);
+  background: linear-gradient(90deg, var(--fx-deep), var(--fx) 55%, var(--fx-hot));
+  box-shadow: 0 0 6px var(--fx);
   opacity: 0;
-  animation: needleOut 540ms cubic-bezier(0.12, 0.8, 0.22, 1) 450ms forwards;
+  animation: needleOut 580ms cubic-bezier(0.12, 0.8, 0.22, 1) var(--delay, 445ms) forwards;
+}
+
+.voidMote {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  translate: -50% -50%;
+  mix-blend-mode: screen;
+  background: radial-gradient(closest-side, var(--fx-hot), var(--fx) 62%, transparent);
+  box-shadow: 0 0 10px var(--fx);
+  opacity: 0;
+  animation: voidMoteRise 620ms cubic-bezier(0.14, 0.78, 0.24, 1) var(--delay, 450ms) forwards;
+}
+
+@keyframes voidMoteRise {
+  0% { transform: translate(0, 0) scale(1.15); opacity: 0.95; }
+  100% { transform: translate(var(--dx), var(--dy)) scale(0.2); opacity: 0; }
 }
 
 /* --- growth --------------------------------------------------------------- */
