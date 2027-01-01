@@ -43,6 +43,47 @@ const VOID_WISP_BODY = 'M112 -8 Q74 -98 16 -6 Q62 -64 112 -8 Z';
 const VOID_WISP_EDGE = 'M112 -8 Q74 -98 16 -6';
 const sanitizeId = (value: string) => value.replace(/[^a-zA-Z0-9_-]/g, '');
 
+type StopSpec = [offset: string, cls: string, opacity: number];
+
+function LinGrad({ id, coords, stops, userSpace }: {
+  id: string;
+  coords: [x1: number | string, y1: number | string, x2: number | string, y2: number | string];
+  stops: StopSpec[];
+  userSpace?: boolean;
+}) {
+  return (
+    <linearGradient
+      id={id}
+      gradientUnits={userSpace ? 'userSpaceOnUse' : undefined}
+      x1={coords[0]}
+      y1={coords[1]}
+      x2={coords[2]}
+      y2={coords[3]}
+    >
+      {stops.map(([offset, cls, opacity], i) => (
+        <stop key={i} offset={offset} className={cls} stopOpacity={opacity} />
+      ))}
+    </linearGradient>
+  );
+}
+
+const FLARE_STOPS: StopSpec[] = [
+  ['0%', styles.stopFx, 0],
+  ['32%', styles.stopHot, 0.9],
+  ['50%', styles.stopWhite, 1],
+  ['68%', styles.stopHot, 0.9],
+  ['100%', styles.stopFx, 0],
+];
+
+function FlareCrossDefs({ hId, vId }: { hId: string; vId: string }) {
+  return (
+    <>
+      <LinGrad id={hId} coords={['0%', '50%', '100%', '50%']} stops={FLARE_STOPS} />
+      <LinGrad id={vId} coords={['50%', '0%', '50%', '100%']} stops={FLARE_STOPS} />
+    </>
+  );
+}
+
 function Lightning({ effect }: { effect: SignatureEffect }) {
   const targets = effect.targets.length > 0 ? effect.targets : effect.caster ? [effect.caster] : [effect.from];
   return (
@@ -120,12 +161,17 @@ function Fireball({ from, to, big, width, height }: { from: Point; to: Point; bi
     <>
       <svg className={styles.svg} width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
         <defs>
-          <linearGradient id={trailId} gradientUnits="userSpaceOnUse" x1={from.x} y1={from.y} x2={gx2} y2={to.y}>
-            <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-            <stop offset="35%" className={styles.stopFx} stopOpacity="0.42" />
-            <stop offset="82%" className={styles.stopHot} stopOpacity="0.88" />
-            <stop offset="100%" className={styles.stopWhite} stopOpacity="1" />
-          </linearGradient>
+          <LinGrad
+            id={trailId}
+            userSpace
+            coords={[from.x, from.y, gx2, to.y]}
+            stops={[
+              ['0%', styles.stopFx, 0],
+              ['35%', styles.stopFx, 0.42],
+              ['82%', styles.stopHot, 0.88],
+              ['100%', styles.stopWhite, 1],
+            ]}
+          />
         </defs>
         <path d={wakePath} pathLength={1} stroke={`url(#${trailId})`} className={styles.fireWakeGlow} />
         <path d={wakePath} pathLength={1} stroke={`url(#${trailId})`} className={styles.fireWakeCore} />
@@ -134,25 +180,37 @@ function Fireball({ from, to, big, width, height }: { from: Point; to: Point; bi
         <span className={styles.cometHalo} />
         <svg viewBox="-150 -44 196 88" className={styles.cometSvg}>
           <defs>
-            <linearGradient id={plumeId} x1="0%" y1="50%" x2="100%" y2="50%">
-              <stop offset="0%" className={styles.stopDeep} stopOpacity="0" />
-              <stop offset="28%" className={styles.stopDeep} stopOpacity="0.38" />
-              <stop offset="66%" className={styles.stopFx} stopOpacity="0.88" />
-              <stop offset="93%" className={styles.stopHot} stopOpacity="0.98" />
-              <stop offset="100%" className={styles.stopWhite} stopOpacity="1" />
-            </linearGradient>
-            <linearGradient id={tongueId} x1="0%" y1="50%" x2="100%" y2="50%">
-              <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-              <stop offset="48%" className={styles.stopFx} stopOpacity="0.58" />
-              <stop offset="88%" className={styles.stopHot} stopOpacity="0.88" />
-              <stop offset="100%" className={styles.stopHot} stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id={coreId} x1="0%" y1="50%" x2="100%" y2="50%">
-              <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-              <stop offset="38%" className={styles.stopFx} stopOpacity="0.72" />
-              <stop offset="78%" className={styles.stopHot} stopOpacity="0.96" />
-              <stop offset="100%" className={styles.stopWhite} stopOpacity="1" />
-            </linearGradient>
+            <LinGrad
+              id={plumeId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopDeep, 0],
+                ['28%', styles.stopDeep, 0.38],
+                ['66%', styles.stopFx, 0.88],
+                ['93%', styles.stopHot, 0.98],
+                ['100%', styles.stopWhite, 1],
+              ]}
+            />
+            <LinGrad
+              id={tongueId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopFx, 0],
+                ['48%', styles.stopFx, 0.58],
+                ['88%', styles.stopHot, 0.88],
+                ['100%', styles.stopHot, 0],
+              ]}
+            />
+            <LinGrad
+              id={coreId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopFx, 0],
+                ['38%', styles.stopFx, 0.72],
+                ['78%', styles.stopHot, 0.96],
+                ['100%', styles.stopWhite, 1],
+              ]}
+            />
             <radialGradient id={nucleusId} cx="50%" cy="50%" r="50%">
               <stop offset="0%" className={styles.stopWhite} stopOpacity="1" />
               <stop offset="38%" className={styles.stopHot} stopOpacity="0.92" />
@@ -184,26 +242,17 @@ function Fireball({ from, to, big, width, height }: { from: Point; to: Point; bi
         <span className={styles.fireFlash} />
         <svg viewBox="-120 -120 240 240" className={styles.fireCoronaSvg}>
           <defs>
-            <linearGradient id={coronaId} x1="0%" y1="50%" x2="100%" y2="50%">
-              <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-              <stop offset="35%" className={styles.stopHot} stopOpacity="0.92" />
-              <stop offset="68%" className={styles.stopFx} stopOpacity="0.82" />
-              <stop offset="100%" className={styles.stopFx} stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id={flareHId} x1="0%" y1="50%" x2="100%" y2="50%">
-              <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-              <stop offset="32%" className={styles.stopHot} stopOpacity="0.88" />
-              <stop offset="50%" className={styles.stopWhite} stopOpacity="1" />
-              <stop offset="68%" className={styles.stopHot} stopOpacity="0.88" />
-              <stop offset="100%" className={styles.stopFx} stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id={flareVId} x1="50%" y1="0%" x2="50%" y2="100%">
-              <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-              <stop offset="32%" className={styles.stopHot} stopOpacity="0.88" />
-              <stop offset="50%" className={styles.stopWhite} stopOpacity="1" />
-              <stop offset="68%" className={styles.stopHot} stopOpacity="0.88" />
-              <stop offset="100%" className={styles.stopFx} stopOpacity="0" />
-            </linearGradient>
+            <LinGrad
+              id={coronaId}
+              coords={['0%', '50%', '100%', '50%']}
+              stops={[
+                ['0%', styles.stopFx, 0],
+                ['35%', styles.stopHot, 0.92],
+                ['68%', styles.stopFx, 0.82],
+                ['100%', styles.stopFx, 0],
+              ]}
+            />
+            <FlareCrossDefs hId={flareHId} vId={flareVId} />
           </defs>
           <circle r="76" className={styles.fireWaveHalo} />
           <circle r="76" className={styles.fireWaveRing} />
@@ -252,18 +301,26 @@ function Tendrils({ effect }: { effect: SignatureEffect }) {
             <span className={styles.voidWell} />
             <svg viewBox="-130 -130 260 260" className={styles.riftWispSvg}>
               <defs>
-                <linearGradient id={wispId} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" className={styles.stopAbyss} stopOpacity="0.96" />
-                  <stop offset="52%" className={styles.stopDeep} stopOpacity="0.92" />
-                  <stop offset="86%" className={styles.stopFx} stopOpacity="0.62" />
-                  <stop offset="100%" className={styles.stopFx} stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id={edgeId} x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-                  <stop offset="35%" className={styles.stopFx} stopOpacity="0.88" />
-                  <stop offset="72%" className={styles.stopHot} stopOpacity="0.95" />
-                  <stop offset="100%" className={styles.stopHot} stopOpacity="0" />
-                </linearGradient>
+                <LinGrad
+                  id={wispId}
+                  coords={['0%', '0%', '100%', '100%']}
+                  stops={[
+                    ['0%', styles.stopAbyss, 0.96],
+                    ['52%', styles.stopDeep, 0.92],
+                    ['86%', styles.stopFx, 0.62],
+                    ['100%', styles.stopFx, 0],
+                  ]}
+                />
+                <LinGrad
+                  id={edgeId}
+                  coords={['0%', '0%', '100%', '100%']}
+                  stops={[
+                    ['0%', styles.stopFx, 0],
+                    ['35%', styles.stopFx, 0.88],
+                    ['72%', styles.stopHot, 0.95],
+                    ['100%', styles.stopHot, 0],
+                  ]}
+                />
               </defs>
               <g className={styles.riftSpiral}>
                 {[0, 90, 180, 270].map((rot, wi) => (
@@ -292,20 +349,7 @@ function Tendrils({ effect }: { effect: SignatureEffect }) {
             <span className={styles.voidWave} />
             <svg viewBox="-100 -100 200 200" className={styles.voidGlintSvg}>
               <defs>
-                <linearGradient id={glintHId} x1="0%" y1="50%" x2="100%" y2="50%">
-                  <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-                  <stop offset="32%" className={styles.stopHot} stopOpacity="0.9" />
-                  <stop offset="50%" className={styles.stopWhite} stopOpacity="1" />
-                  <stop offset="68%" className={styles.stopHot} stopOpacity="0.9" />
-                  <stop offset="100%" className={styles.stopFx} stopOpacity="0" />
-                </linearGradient>
-                <linearGradient id={glintVId} x1="50%" y1="0%" x2="50%" y2="100%">
-                  <stop offset="0%" className={styles.stopFx} stopOpacity="0" />
-                  <stop offset="32%" className={styles.stopHot} stopOpacity="0.9" />
-                  <stop offset="50%" className={styles.stopWhite} stopOpacity="1" />
-                  <stop offset="68%" className={styles.stopHot} stopOpacity="0.9" />
-                  <stop offset="100%" className={styles.stopFx} stopOpacity="0" />
-                </linearGradient>
+                <FlareCrossDefs hId={glintHId} vId={glintVId} />
               </defs>
               <path d="M-68 0 Q0 -4 68 0 Q0 4 -68 0 Z" fill={`url(#${glintHId})`} />
               <path d="M0 -84 Q5 0 0 84 Q-5 0 0 -84 Z" fill={`url(#${glintVId})`} />
