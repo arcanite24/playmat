@@ -3319,6 +3319,16 @@ impl Game {
         out
     }
 
+    /// Completed Horde turns the defending player has survived (counts only Horde turns, not total turns).
+    pub fn horde_turns_survived(&self, horde_seat: Seat) -> u32 {
+        let started = self.horde_turns.max(0) as u32;
+        if self.active == Some(horde_seat) {
+            started.saturating_sub(1)
+        } else {
+            started
+        }
+    }
+
     /// Opponents `seat` may attack under `self.attack_option`
     pub fn attackable_opponents(&self, seat: Seat) -> Vec<Seat> {
         let opps = self.opponents_of(seat);

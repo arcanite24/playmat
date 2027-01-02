@@ -585,7 +585,9 @@ impl Platform {
                                 .unwrap_or_default();
                             let opp = cm.get("opponent").and_then(Value::as_str);
                             let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(user));
-                            cm_mgr.record_mode_outcome(user, kind_str, opp, won, turns, now).await;
+                            cm_mgr
+                                .record_mode_outcome_with_summary(user, kind_str, opp, won, turns, summary, now)
+                                .await;
                         }
                     }
                     return paid;
@@ -602,7 +604,9 @@ impl Platform {
                     any_paid = true;
                     if let Some(cm) = career_meta {
                         let opp = cm.get("opponent").and_then(Value::as_str);
-                        cm_mgr.record_mode_outcome(&seat.player_name, kind_str, opp, won, turns, now).await;
+                        cm_mgr
+                            .record_mode_outcome_with_summary(&seat.player_name, kind_str, opp, won, turns, summary, now)
+                            .await;
                     }
                 }
             }

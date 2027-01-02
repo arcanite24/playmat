@@ -478,6 +478,11 @@ pub fn resolve_mode(game: &mut Game, d: &mut dyn Decider, controller: Seat, sour
             if *survive > 0 && turn > *survive {
                 log::inform(game, format!("The horde is spent: you lived through {survive} of its turns."));
                 game.player_mut(controller).lost = true;
+                for s in 0..game.seats() {
+                    if s != controller && !game.player(s).lost {
+                        game.player_mut(s).won = true;
+                    }
+                }
                 game.over = true;
                 return;
             }
@@ -1040,5 +1045,59 @@ mod tests {
         let mut pass = Pass;
         rules::play_from_priority(&mut tg, &mut pass, 2);
         assert!(tg.over && !tg.player(0).lost && !tg.player(1).lost);
+    }
+
+    #[test]
+    fn horde_turns_survived_counts_only_horde_turns() {
+        let db = crate::cards();
+        let bears = db.get("Grizzly Bears").unwrap().clone();
+        let mut d = Pass;
+        let mut hg = Game::new(2, 11);
+        for _ in 0..40 {
+            let id = hg.create_obj(bears.clone(), 1, Zone::Library);
+            hg.player_mut(1).library.push(id);
+        }
+        apply_horde(
+            &mut hg,
+            0,
+            1,
+            &HordeSpec {
+                name: Some("Goblin Rush".into()),
+                survive: 7,
+                flip: 2,
+                ramp_every: 3,
+                life: Some(20),
+                player_life: Some(20),
+            },
+        );
+        let flip = ModeAction::HordeFlip { survive: 7, flip: 2, ramp_every: 3 };
+
+        // Turn 8 (Horde's 4th turn): total turns = 8 > 7, but Horde only took 4 turns (3 completed).
+        for horde_turn in 1..=4 {
+            hg.turn = horde_turn * 2;
+            hg.active = Some(1);
+            resolve_mode(&mut hg, &mut d, 1, ObjId(0), &flip);
+        }
+        assert!(!hg.over, "Goblin Rush must not end on Horde's 4th turn (Turn 8)");
+        assert_eq!(hg.horde_turns, 4);
+        assert_eq!(hg.horde_turns_survived(1), 3, "dying during Horde's 4th turn means 3 completed Horde turns");
+
+        // After Horde's 7th turn ends and control returns to human (Turn 15): 7 Horde turns survived.
+        for horde_turn in 5..=7 {
+            hg.turn = horde_turn * 2;
+            hg.active = Some(1);
+            resolve_mode(&mut hg, &mut d, 1, ObjId(0), &flip);
+        }
+        assert!(!hg.over);
+        hg.turn = 15;
+        hg.active = Some(0);
+        assert_eq!(hg.horde_turns_survived(1), 7);
+
+        // Horde's 8th upkeep: Horde is spent and human wins with 7 Horde turns survived.
+        hg.turn = 16;
+        hg.active = Some(1);
+        resolve_mode(&mut hg, &mut d, 1, ObjId(0), &flip);
+        assert!(hg.over && hg.player(1).lost && hg.player(0).won);
+        assert_eq!(hg.horde_turns_survived(1), 7);
     }
 }
