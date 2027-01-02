@@ -73,6 +73,8 @@ pub struct Settings {
     pub pass_after_cast: bool,
     pub pass_after_activation: bool,
     pub fast_resolve_stack: bool,
+    /// `autoOrderTrigger`: triggers that look the same go on the stack without asking which is first
+    pub auto_order_triggers: bool,
     pub confirm_empty_mana_pool: bool,
     /// `manaPoolAutomatic`: the pool pays by itself
     pub pool_automatic: bool,
@@ -134,6 +136,7 @@ impl Settings {
             pass_after_cast: b(Some(&u), "passPriorityCast", false),
             pass_after_activation: b(Some(&u), "passPriorityActivation", false),
             fast_resolve_stack: b(Some(&u), "fastResolveStack", true),
+            auto_order_triggers: b(Some(&u), "autoOrderTrigger", true),
             confirm_empty_mana_pool: b(Some(&u), "confirmEmptyManaPool", true),
             pool_automatic: b(Some(&u), "manaPoolAutomatic", true),
             pool_restricted: b(Some(&u), "manaPoolAutomaticRestricted", true),
@@ -143,7 +146,7 @@ impl Settings {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(crate) struct StackEffectKey {
     controller: Seat,
     name: String,
@@ -151,6 +154,20 @@ pub(crate) struct StackEffectKey {
     from_delayed: bool,
     delayed_rule: Option<String>,
     targets: Vec<Vec<playmat_engine::state::Target>>,
+    looks: Vec<Vec<playmat_engine::state::TargetLook>>,
+}
+
+impl PartialEq for StackEffectKey {
+    /// The same targets, or ones that look the same. (Triggers about one creature that grows with each of them,
+    /// exalted, have the same target all along, though it looks another.)
+    fn eq(&self, other: &StackEffectKey) -> bool {
+        self.controller == other.controller
+            && self.name == other.name
+            && self.ability_idx == other.ability_idx
+            && self.from_delayed == other.from_delayed
+            && self.delayed_rule == other.delayed_rule
+            && (self.targets == other.targets || self.looks == other.looks)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -170,6 +187,7 @@ pub(crate) fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackI
         from_delayed,
         delayed_rule: from_delayed.then(|| playmat_engine::view::item_rule(game, item)),
         targets: item.targets.clone(),
+        looks: game.target_looks(item),
     }
 }
 
@@ -580,6 +598,61 @@ mod tests {
         passing.holding = true;
         passing.arm_same_effect_run(&game, &settings);
         assert!(passing.same_effect_run.is_none());
+    }
+
+    /// A creature's trigger for each creature that entered: one effect many times while those look the same
+    #[test]
+    fn fast_resolve_stack_passes_triggers_about_lookalikes() {
+        use playmat_engine::state::{Target, Zone};
+        let (mut game, _) = setup_attackers_game();
+        game.alike_runs = true;
+        let settings = Settings::parse(None);
+        let db = playmat_engine::cards();
+        let mut enters = |name: &str| {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            game.move_to(id, Zone::Battlefield);
+            id
+        };
+        let selvala = enters("Selvala, Heart of the Wilds");
+        let bears = [enters("Grizzly Bears"), enters("Grizzly Bears"), enters("Grizzly Bears")];
+        game.pending.clear();
+        let i = game.obj(selvala).def.abilities.iter().position(|a| a.triggered().is_some()).unwrap();
+        for bear in bears {
+            let item = StackItem {
+                ability: Some((i, game.obj(selvala).zcc)),
+                targets: vec![vec![Target::Obj(bear)]],
+                target_zcc: vec![vec![game.obj(bear).zcc]],
+                ..StackItem::spell(selvala, 0)
+            };
+            Arc::make_mut(&mut game.stack).push(item);
+        }
+        let grow = |game: &mut Game, id| game.obj_mut(id).counters.push(("+1/+1".into(), 1));
+        // (a game recorded before they counted as copies)
+        let mut old = game.clone();
+        old.alike_runs = false;
+        let mut passing = Passing::default();
+        passing.arm_same_effect_run(&old, &settings);
+        assert!(passing.same_effect_run.is_none());
+        let mut passing = Passing::default();
+        passing.arm_same_effect_run(&game, &settings);
+        let mut one = game.clone();
+        Arc::make_mut(&mut game.stack).pop();
+        assert!(passing.passes(&game, 1, &settings));
+        Arc::make_mut(&mut game.stack).pop();
+        // the next one's creature has changed: the player is asked
+        grow(&mut game, bears[0]);
+        assert!(!passing.passes(&game, 1, &settings));
+        // all about one creature that grows each time (exalted): still copies
+        for item in Arc::make_mut(&mut one.stack) {
+            item.targets = vec![vec![Target::Obj(bears[0])]];
+        }
+        let mut passing = Passing::default();
+        passing.arm_same_effect_run(&one, &settings);
+        for _ in 0..2 {
+            Arc::make_mut(&mut one.stack).pop();
+            grow(&mut one, bears[0]);
+            assert!(passing.passes(&one, 1, &settings));
+        }
     }
 
     #[test]
