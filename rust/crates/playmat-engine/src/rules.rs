@@ -66965,4 +66965,53 @@ mod tests {
             assert!(game.stack.iter().any(|i| i.card == ponies), "cast with Shrine of the Forsaken Gods");
         }
     }
+
+    #[test]
+    fn riddle_of_lightning_logs_revealed_top_card_before_damage() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.log = Some(Vec::new());
+        game.turn = 5;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Place Hill Giant (MV 4) among the top 3 cards; scry puts the two Mountains on bottom, leaving Hill Giant on top.
+        let giant = game.create_obj(db.get("Hill Giant").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library.insert(0, giant);
+
+        let riddle = game.create_obj(db.get("Riddle of Lightning").unwrap(), 0, Zone::Stack);
+        let mut item = StackItem::spell(riddle, 0);
+        item.targets = vec![vec![Target::Player(1)]];
+        item.target_zcc = vec![vec![0]];
+        Arc::make_mut(&mut game.stack).push(item);
+
+        struct ScryKeepGiant(ObjId);
+        impl Decider for ScryKeepGiant {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Cards { objs, required: false } => {
+                        objs.iter().copied().find(|&o| o != self.0).map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    Query::Cards { objs, required: true } => {
+                        objs.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = ScryKeepGiant(giant);
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.player(1).life, 16, "Riddle of Lightning must deal 4 damage for Hill Giant");
+        let logs = game.log.as_ref().unwrap();
+        let reveal_idx = logs
+            .iter()
+            .position(|l| l.contains("reveals") && l.contains("Hill Giant") && l.contains("Riddle of Lightning"))
+            .unwrap_or_else(|| panic!("expected reveal log line for Hill Giant, got: {logs:?}"));
+        let dmg_idx = logs
+            .iter()
+            .position(|l| l.contains("loses 4 life") && l.contains("Riddle of Lightning"))
+            .unwrap_or_else(|| panic!("expected life loss log line, got: {logs:?}"));
+        assert!(reveal_idx < dmg_idx, "reveal log must appear before damage log: {logs:?}");
+    }
 }
