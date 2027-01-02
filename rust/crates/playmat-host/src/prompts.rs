@@ -97,9 +97,19 @@ fn active_item(game: &Game) -> Option<&playmat_engine::state::StackItem> {
 }
 
 fn about(game: &Game) -> String {
+    if let Some((scheme_name, _)) = &game.active_scheme {
+        return format!(" (Scheme: {scheme_name})");
+    }
     match active_item(game) {
         Some(item) => format!(" ({})", object_html(game, item.card)),
         None => String::new(),
+    }
+}
+
+fn attach_scheme_meta(game: &Game, options: &mut Map<String, Value>) {
+    if let Some((name, text)) = &game.active_scheme {
+        options.insert("scheme".into(), json!({"name": name, "text": text}));
+        options.entry("secondMessage".to_string()).or_insert_with(|| json!(text));
     }
 }
 
@@ -457,7 +467,10 @@ fn relevant_choice_hints(
 
 /// `{method, data}` for a question, ids as references
 pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
-    if let Some(p) = prompt_view(game, seat, q) {
+    if let Some(mut p) = prompt_view(game, seat, q) {
+        if let Some(opts) = p.pointer_mut("/data/options").and_then(Value::as_object_mut) {
+            attach_scheme_meta(game, opts);
+        }
         return p;
     }
     match q {
@@ -498,6 +511,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                     options.insert("UI.right.btn.text".into(), json!("Done"));
                 }
             }
+            attach_scheme_meta(game, &mut options);
             json!({"method": "GAME_TARGET", "data": {
                 "message": format!("Select {kind}{}", about(game)), "flag": required,
                 "cardsView1": cards_view(game, &off), "targets": targets, "min": 0, "max": 0,
@@ -528,8 +542,9 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                     "message": text, "flag": required, "targets": targets, "min": 0, "max": 0,
                     "options": options}});
             }
-            let text = if game.step == Some(playmat_engine::state::Step::Cleanup) {
-                "Select a card to discard".to_string()
+            let text = if game.step == Some(playmat_engine::state::Step::Cleanup) || game.hand_action == Some("discard")
+            {
+                format!("Select a card to discard{}", about(game))
             } else {
                 format!("Select a card{}", about(game))
             };
@@ -586,6 +601,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                         options.insert("UI.right.btn.text".into(), json!("Done"));
                     }
                 }
+                attach_scheme_meta(game, &mut options);
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": text, "flag": required, "targets": targets, "min": 0, "max": 0,
                     "options": options}});
@@ -610,6 +626,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                         options.insert("UI.right.btn.text".into(), json!("Done"));
                     }
                 }
+                attach_scheme_meta(game, &mut options);
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": format!("Select {kind}{}", about(game)), "flag": required, "targets": targets,
                     "min": 0, "max": 0,
@@ -625,6 +642,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                     options.insert("UI.right.btn.text".into(), json!("Done"));
                 }
             }
+            attach_scheme_meta(game, &mut options);
             json!({"method": "GAME_TARGET", "data": {
                 "message": text, "flag": required, "cardsView1": cards_view(game, objs),
                 "targets": refs(game, objs), "min": 0, "max": 0, "options": options}})
@@ -1239,5 +1257,25 @@ mod tests {
         let msgs: Vec<&str> =
             p["data"]["messages"].as_array().unwrap().iter().map(|m| m["message"].as_str().unwrap()).collect();
         assert_eq!(msgs, vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]);
+    }
+
+    #[test]
+    fn archenemy_discard_prompt_names_discard_action_and_scheme_metadata() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        let hand = game.players[0].hand.clone();
+        game.active_scheme =
+            Some(("Your Fate Is Thrice Sealed".into(), "Each opponent discards a card.".into()));
+        game.hand_action = Some("discard");
+        let p = prompt(&game, 0, &Query::Cards { objs: hand, required: true });
+        assert_eq!(p["method"], "GAME_TARGET");
+        assert_eq!(p["data"]["message"], "Select a card to discard (Scheme: Your Fate Is Thrice Sealed)");
+        assert_eq!(
+            p["data"]["options"]["scheme"],
+            json!({"name": "Your Fate Is Thrice Sealed", "text": "Each opponent discards a card."})
+        );
+        assert_eq!(p["data"]["options"]["secondMessage"], "Each opponent discards a card.");
+        assert_eq!(p["data"]["options"]["targetZone"], "HAND");
     }
 }

@@ -522,6 +522,7 @@ pub fn resolve_mode(game: &mut Game, d: &mut dyn Decider, controller: Seat, sour
             let idx = game.archenemy_index;
             game.archenemy_index += 1;
             let scheme = &schemes[idx % schemes.len()];
+            let prev_scheme = game.active_scheme.replace((scheme.name.clone(), scheme.text.clone()));
             log::inform(game, format!("Scheme in motion: {}: {}", scheme.name, scheme.text));
             if scheme.gain_life > 0 {
                 rules::gain_life(game, controller, scheme.gain_life);
@@ -550,6 +551,7 @@ pub fn resolve_mode(game: &mut Game, d: &mut dyn Decider, controller: Seat, sour
             if let Some(emblem_def) = &scheme.emblem {
                 emblem_of_card(game, controller, emblem_def);
             }
+            game.active_scheme = prev_scheme;
         }
         ModeAction::PuzzleWin { human } => {
             if !game.player(*human).lost {
@@ -1099,5 +1101,56 @@ mod tests {
         resolve_mode(&mut hg, &mut d, 1, ObjId(0), &flip);
         assert!(hg.over && hg.player(1).lost && hg.player(0).won);
         assert_eq!(hg.horde_turns_survived(1), 7);
+    }
+
+    #[test]
+    fn archenemy_discard_scheme_exposes_active_scheme_and_discard_context() {
+        let db = crate::cards();
+        let forest = db.get("Forest").unwrap().clone();
+        let mut ag = Game::new(2, 5);
+        ag.log = Some(Vec::new());
+        for _ in 0..2 {
+            let f = ag.create_obj(forest.clone(), 0, Zone::Hand);
+            ag.player_mut(0).hand.push(f);
+        }
+        struct CaptureDiscard {
+            seen_scheme: Option<(String, String)>,
+            seen_action: Option<&'static str>,
+            seen_view_scheme: Option<serde_json::Value>,
+        }
+        impl Decider for CaptureDiscard {
+            fn answer(&mut self, game: &Game, _seat: Seat, q: &Query) -> Answer {
+                if let Query::Cards { objs, .. } = q {
+                    self.seen_scheme = game.active_scheme.clone();
+                    self.seen_action = game.hand_action;
+                    let view = crate::view::game_view(game, 0, &["Hero", "Tyrant"]);
+                    self.seen_view_scheme = view.get("activeScheme").cloned();
+                    return Answer::Obj(objs[0]);
+                }
+                Answer::Bool(false)
+            }
+        }
+        let mut dec = CaptureDiscard { seen_scheme: None, seen_action: None, seen_view_scheme: None };
+        let schemes = vec![SchemeSpec {
+            name: "Your Fate Is Thrice Sealed".into(),
+            text: "Each opponent discards a card.".into(),
+            opponents_discard: 1,
+            ..SchemeSpec::default()
+        }];
+        resolve_mode(&mut ag, &mut dec, 1, ObjId(0), &ModeAction::ArchenemyScheme { schemes });
+        assert_eq!(
+            dec.seen_scheme,
+            Some(("Your Fate Is Thrice Sealed".into(), "Each opponent discards a card.".into()))
+        );
+        assert_eq!(dec.seen_action, Some("discard"));
+        assert_eq!(
+            dec.seen_view_scheme,
+            Some(serde_json::json!({
+                "name": "Your Fate Is Thrice Sealed",
+                "text": "Each opponent discards a card."
+            }))
+        );
+        assert!(ag.active_scheme.is_none(), "active_scheme must clear after scheme resolves");
+        assert!(ag.hand_action.is_none(), "hand_action must clear after discard finishes");
     }
 }

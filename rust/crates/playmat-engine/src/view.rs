@@ -165,6 +165,9 @@ pub fn game_view_with_passes(game: &Game, seat: Seat, names: &[&str], passes: &[
             v["watchedHands"][owner_name] = cards_view_named(game, &game.player(*owner).hand, names);
         }
     }
+    if let Some((scheme_name, scheme_text)) = &game.active_scheme {
+        v["activeScheme"] = json!({"name": scheme_name, "text": scheme_text});
+    }
     face_down_exiles(game, seat, names, &mut v);
     face_down_objects(game, seat, names, &mut v);
     v

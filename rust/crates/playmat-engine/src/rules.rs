@@ -19169,7 +19169,10 @@ pub(crate) fn discard(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: 
     let chosen = if hand.len() <= amount {
         hand
     } else {
-        match choose_cards(game, d, seat, &hand, &hand, amount, amount, "discard") {
+        let prev_action = game.hand_action.replace("discard");
+        let picked = choose_cards(game, d, seat, &hand, &hand, amount, amount, "discard");
+        game.hand_action = prev_action;
+        match picked {
             Some(c) => c,
             None => return Vec::new(),
         }

@@ -2379,6 +2379,10 @@ pub struct Game {
     pub horde_turns: i32,
     /// Career Archenemy next scheme index
     pub archenemy_index: usize,
+    /// Currently resolving Archenemy scheme `(name, text)` for view/prompt context (#716)
+    pub active_scheme: Option<(String, String)>,
+    /// Transient hand-card prompt action (e.g. `"discard"`) so hosts render clear instructions
+    pub hand_action: Option<&'static str>,
     /// (viewer, owner) pairs granted permission to see `owner`'s hand (`watchedHands`)
     pub watched_hands: Vec<(Seat, Seat)>,
     /// what Java's per-turn watchers saw this turn (`TurnWatch`), cleared as each turn begins
@@ -3184,6 +3188,8 @@ impl Game {
             ally_teams: Vec::new(),
             horde_turns: 0,
             archenemy_index: 0,
+            active_scheme: None,
+            hand_action: None,
             watched_hands: Vec::new(),
             watch: TurnWatch::default(),
         }
