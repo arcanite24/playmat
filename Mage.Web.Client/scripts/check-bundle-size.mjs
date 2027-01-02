@@ -242,8 +242,9 @@ import { gzipSync } from 'node:zlib';
 const BUDGET_KB = {
   entry: 99,
   initial: 236,
-  // Raised +1 kB for Challenges 2HG/Archenemy/History Log/Avatar fixes (#688, #687, #676, #695), then combined with web-errors-ux.
-  app: 1146,
+  // Raised for Challenges 2HG/Archenemy/History Log/Avatar fixes (#701: 1142.7 kB) combined with
+  // web-errors-ux (measured app 1144.8 kB, entry 98.9 kB, initial 236.0 kB).
+  app: 1145,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;
