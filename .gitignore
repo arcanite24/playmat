@@ -79,3 +79,6 @@ Mage.Web.Client/.impeccable/review/
 # Mana@Home coordinator secrets (ops/swarm/mana.env.example)
 ops/swarm/mana.env
 ops/swarm/tunnel.env
+
+# Downloaded AI model weights (fetch with ops/fetch-ai-model.sh)
+data/models/

@@ -117,6 +117,7 @@ fn main() {
     let by_deck = Mutex::new(vec![vec![Score::default(); n]; k]);
     let worst = Mutex::new(vec![0u128; k]);
     let decisions = Mutex::new(vec![0u64; k]);
+    let latencies_ms = Mutex::new(vec![Vec::<u64>::new(); k]);
     let failed = AtomicUsize::new(0);
     let next = AtomicUsize::new(0);
     let start = Instant::now();
@@ -158,9 +159,11 @@ fn main() {
                 }
                 let mut w = worst.lock().unwrap();
                 let mut c = decisions.lock().unwrap();
+                let mut lat = latencies_ms.lock().unwrap();
                 for (seat, p) in [p0, p1].into_iter().enumerate() {
                     w[p] = w[p].max(stats[seat].0);
                     c[p] += stats[seat].1;
+                    lat[p].extend_from_slice(&stats[seat].2);
                 }
             });
         }
@@ -170,6 +173,7 @@ fn main() {
     let by_deck = by_deck.into_inner().unwrap();
     let worst = worst.into_inner().unwrap();
     let decisions = decisions.into_inner().unwrap();
+    let mut latencies_ms = latencies_ms.into_inner().unwrap();
     let ratings = bradley_terry(&scores, names.iter().position(|n| n == "random"));
 
     println!("ARCHBENCH {} games in {secs:.0} s ({} failed)", games.len(), failed.load(Ordering::Relaxed));
@@ -181,13 +185,24 @@ fn main() {
             draws: t.draws + s.draws,
             losses: t.losses + s.losses,
         });
+        let samples = &mut latencies_ms[x];
+        samples.sort_unstable();
+        let pct = |num: usize, den: usize| -> u64 {
+            if samples.is_empty() {
+                0
+            } else {
+                samples[((samples.len() - 1) * num / den).min(samples.len() - 1)]
+            }
+        };
         println!(
-            "ARCHBENCH {:<20} rating {:>6.0}  won {:>4} drew {:>3} lost {:>4}  worst decision {} ms over {} decisions",
+            "ARCHBENCH {:<20} rating {:>6.0}  won {:>4} drew {:>3} lost {:>4}  p50 {} ms p95 {} ms worst {} ms over {} decisions",
             names[x],
             ratings[x],
             t.wins,
             t.draws,
             t.losses,
+            pct(50, 100),
+            pct(95, 100),
             worst[x] / 1_000_000,
             decisions[x]
         );
@@ -418,8 +433,8 @@ fn pairing(i: usize, n: usize) -> (usize, usize) {
     (a, (a + 1 + (i / n) % (n - 1)) % n)
 }
 
-/// A seat's worst decision (ns) and its number of decisions
-type SeatTiming = (u128, u64);
+/// A seat's worst decision (ns), its number of decisions, and per-decision latencies (ms)
+type SeatTiming = (u128, u64, Vec<u64>);
 
 /// One game: the winning seat (`None` for a draw) and each seat's (worst decision ns, decisions), or `None` when
 /// the game failed (an engine panic, or cut off)
@@ -457,11 +472,12 @@ fn play(
     } else {
         None
     };
-    let mut stats = [(0u128, 0u64); 2];
+    let mut stats: [SeatTiming; 2] = [(0u128, 0u64, Vec::new()), (0u128, 0u64, Vec::new())];
     for s in &table.stats {
         let e = &mut stats[s.seat.min(1)];
         e.0 = e.0.max(s.nanos);
         e.1 += 1;
+        e.2.push((s.nanos / 1_000_000) as u64);
     }
     Some((winner, stats))
 }

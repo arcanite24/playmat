@@ -324,10 +324,107 @@ pub fn limited_pips(wins: i64, losses: i64) -> i64 {
     (wins - losses).max(-1)
 }
 
+/// Competitive matchmaking difficulty profile for a single rank (`0..=5`: Bronze..Mythic).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct RankProfile {
+    pub rank_idx: usize,
+    pub target_offset: f64,
+    pub elo_floor: Option<f64>,
+    pub min_skill: i64,
+    pub max_skill: i64,
+    /// Maximum total negative loss-streak handicap (`0.0` disables loss-streak relief).
+    pub max_loss_relief: f64,
+}
+
+/// Returns the 6-rank competitive difficulty profile:
+/// - Bronze (0): `R - 40`, no floor, skill 1..=3, loss relief up to -75
+/// - Silver (1): `R - 25`, no floor, skill 1..=5, loss relief up to -75
+/// - Gold (2): `R - 15`, floor 1200, skill 3..=7, loss relief up to -75
+/// - Platinum (3): `R + 0`, floor 1350, skill 5..=7, loss relief up to -50
+/// - Diamond (4): `R + 25`, floor 1480, skill 7..=8, loss relief capped at -25 (never below floor)
+/// - Mythic (5): `R + 40`, floor 1560, skill 7..=8, zero loss-streak handicap
+pub fn rank_profile(rank_idx: usize) -> RankProfile {
+    match rank_idx {
+        0 => RankProfile {
+            rank_idx: 0,
+            target_offset: -40.0,
+            elo_floor: None,
+            min_skill: 1,
+            max_skill: 3,
+            max_loss_relief: 75.0,
+        },
+        1 => RankProfile {
+            rank_idx: 1,
+            target_offset: -25.0,
+            elo_floor: None,
+            min_skill: 1,
+            max_skill: 5,
+            max_loss_relief: 75.0,
+        },
+        2 => RankProfile {
+            rank_idx: 2,
+            target_offset: -15.0,
+            elo_floor: Some(1200.0),
+            min_skill: 3,
+            max_skill: 7,
+            max_loss_relief: 75.0,
+        },
+        3 => RankProfile {
+            rank_idx: 3,
+            target_offset: 0.0,
+            elo_floor: Some(1350.0),
+            min_skill: 5,
+            max_skill: 7,
+            max_loss_relief: 50.0,
+        },
+        4 => RankProfile {
+            rank_idx: 4,
+            target_offset: 25.0,
+            elo_floor: Some(1480.0),
+            min_skill: 7,
+            max_skill: 8,
+            max_loss_relief: 25.0,
+        },
+        _ => RankProfile {
+            rank_idx: 5,
+            target_offset: 40.0,
+            elo_floor: Some(1560.0),
+            min_skill: 7,
+            max_skill: 8,
+            max_loss_relief: 0.0,
+        },
+    }
+}
+
+/// Computes the matchmaking target rating for a player given rank index and consecutive losses.
+pub fn effective_target(player_rating: f64, rank_idx: usize, loss_streak: usize) -> f64 {
+    let prof = rank_profile(rank_idx);
+    let relief = if loss_streak >= 2 && prof.max_loss_relief > 0.0 {
+        (25.0 * (loss_streak.min(3) as f64)).min(prof.max_loss_relief)
+    } else {
+        0.0
+    };
+    let raw = player_rating + prof.target_offset - relief;
+    match prof.elo_floor {
+        Some(floor) => raw.max(floor),
+        None => raw,
+    }
+}
+
 /// Rating-scaled cosmetic level (used for bot looks on the battlefield).
 pub fn level_for_rating(rating: f64) -> u32 {
     let scaled = ((rating - 850.0) / 22.0).round() as i64;
     scaled.clamp(3, 60) as u32
+}
+
+/// Skill- and rating-scaled cosmetic level: `skill >= 8` Mythic Bosses display an 85..=100 medallion.
+pub fn level_for_bot(rating: f64, skill: i64) -> u32 {
+    if skill >= 8 {
+        let offset = ((rating - 1500.0) / 18.0).round() as i64;
+        (85 + offset.clamp(0, 15)) as u32
+    } else {
+        level_for_rating(rating)
+    }
 }
 
 /// Rank-appropriate frame id for a given rating.
@@ -342,5 +439,14 @@ pub fn frame_for_rating(rating: f64) -> &'static str {
         "frame-silver"
     } else {
         "frame-bronze"
+    }
+}
+
+/// Skill- and rating-appropriate frame id: `skill >= 8` Mythic Bosses wear the Mythic frame.
+pub fn frame_for_bot(rating: f64, skill: i64) -> &'static str {
+    if skill >= 8 {
+        "frame-mythic"
+    } else {
+        frame_for_rating(rating)
     }
 }

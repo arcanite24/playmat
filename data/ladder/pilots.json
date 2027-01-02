@@ -26,11 +26,11 @@
         5
       ],
       "decks": [
+        "pauper/act1-weenie.dck",
         "modern/tier2-mono-white-taxes.dck",
         "standard/rogue-hare-apparent-tokens.dck",
-        "pauper/tier2-mono-white-heroic.dck",
-        "standard/rogue-mono-white-lifegain.dck",
-        "modern/rogue-soul-sisters.dck"
+        "standard/act2-opp-weenie.dck",
+        "pauper/tier2-mono-white-heroic.dck"
       ]
     },
     {
@@ -55,14 +55,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "modern/act2-humans.dck",
-        "pioneer/act2-mono-white-humans.dck",
-        "standard/act3-angels.dck",
-        "standard/act2-opp-weenie.dck",
-        "standard/tier2-mono-white-tokens.dck"
+        "standard/tier2-mono-white-tokens.dck",
+        "commander/meta-giada.dck",
+        "pioneer/tier1-mono-white-humans.dck",
+        "commander/act2-humans.dck",
+        "standard/rogue-mono-white-lifegain.dck"
       ]
     },
     {
@@ -87,14 +87,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
-        "commander/meta-giada.dck",
+        "modern/act2-humans.dck",
+        "modern/rogue-soul-sisters.dck",
         "pioneer/rogue-mono-white-lifegain.dck",
-        "commander/act2-humans.dck",
         "commander/tier1-sram-auras.dck",
-        "pioneer/tier1-mono-white-humans.dck"
+        "pioneer/act2-mono-white-humans.dck"
       ]
     },
     {
@@ -119,14 +119,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "standard/rogue-mono-blue-tempo.dck",
         "standard/tier2-mono-blue-terror.dck",
         "pauper/tier1-blue-terror.dck",
         "modern/tier2-mono-blue-merfolk.dck",
-        "standard/tier1-jeskai-control.dck"
+        "modern/act2-uw-control.dck"
       ]
     },
     {
@@ -151,7 +151,7 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "pauper/tier1-blue-terror.dck",
@@ -183,14 +183,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "commander/tier1-talrand-control.dck",
         "commander/meta-kinnan.dck",
         "pioneer/rogue-dimir-mill.dck",
-        "commander/act2-combo.dck",
-        "pioneer/tier1-dimir-control.dck"
+        "modern/act2-living-end.dck",
+        "pioneer/budget-azorius-control.dck"
       ]
     },
     {
@@ -215,14 +215,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
-        "standard/act1-boss-vampires.dck",
         "standard/tier1-mono-black-demons.dck",
+        "standard/act1-boss-vampires.dck",
+        "modern/rogue-mono-black-rats.dck",
         "modern/rogue-mono-black-midrange.dck",
-        "pioneer/tier2-mono-black-devotion.dck",
-        "pauper/act1-boss.dck"
+        "pioneer/tier2-mono-black-devotion.dck"
       ]
     },
     {
@@ -247,14 +247,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "pioneer/act1-mono-black-devotion.dck",
-        "modern/budget-mono-black.dck",
         "standard/tier2-mono-black-reanimator.dck",
-        "pioneer/tier2-mono-black-devotion.dck",
-        "modern/rogue-mono-black-midrange.dck"
+        "standard/tier1-mono-black-demons.dck",
+        "pioneer/act1-mono-black-devotion.dck",
+        "pioneer/rogue-mono-black-zombies.dck",
+        "modern/budget-mono-black.dck"
       ]
     },
     {
@@ -282,11 +282,11 @@
         5
       ],
       "decks": [
+        "standard/act1-boss-vampires.dck",
         "commander/meta-sephiroth.dck",
         "pauper/tier2-mono-black-devotion.dck",
         "commander/tier2-ghoulcaller-gisa.dck",
-        "standard/tier2-golgari-squirrels.dck",
-        "commander/act1-lifegain.dck"
+        "pauper/act1-boss.dck"
       ]
     },
     {
@@ -314,11 +314,11 @@
         5
       ],
       "decks": [
-        "modern/budget-burn.dck",
-        "pioneer/meta-mono-red-prowess.dck",
-        "standard/tier1-mono-red-burn.dck",
         "pioneer/act2-red-burn.dck",
-        "pauper/act1-goblins.dck"
+        "pauper/act1-goblins.dck",
+        "modern/budget-burn.dck",
+        "pioneer/act2-mono-red.dck",
+        "modern/act1-burn.dck"
       ]
     },
     {
@@ -343,14 +343,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "standard/tier1-mono-red-burn.dck",
-        "modern/budget-burn.dck",
-        "modern/act1-moon.dck",
         "legacy/act2-burn.dck",
-        "legacy/meta-eldrazi.dck"
+        "modern/act1-burn.dck",
+        "modern/budget-burn.dck",
+        "modern/act1-moon.dck"
       ]
     },
     {
@@ -375,14 +375,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "standard/rogue-mono-red-goblins.dck",
         "commander/act2-dragons.dck",
         "modern/rogue-mono-red-goblins.dck",
-        "commander/act1-goblins.dck",
-        "commander/meta-krenko.dck"
+        "standard/act2-aggro.dck",
+        "commander/act1-goblins.dck"
       ]
     },
     {
@@ -407,14 +407,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
+        "modern/tier2-eldrazi-aggro.dck",
         "commander/tier2-ayula-bears.dck",
         "commander/tier2-ghalta-stompy.dck",
-        "standard/meta-mono-green-landfall.dck",
-        "modern/tier2-mono-green-elves.dck",
-        "standard/tier2-mono-green-elves.dck"
+        "standard/budget-mono-green-landfall.dck",
+        "standard/meta-mono-green-landfall.dck"
       ]
     },
     {
@@ -442,11 +442,11 @@
         5
       ],
       "decks": [
-        "pauper/meta-elves.dck",
-        "standard/budget-mono-green-landfall.dck",
         "pioneer/act1-green-stompy.dck",
         "pauper/starter.dck",
-        "standard/act1-stompy.dck"
+        "standard/act1-stompy.dck",
+        "pauper/meta-elves.dck",
+        "brawl/meta-tifa.dck"
       ]
     },
     {
@@ -471,14 +471,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "modern/tier2-eldrazi-aggro.dck",
-        "brawl/meta-tifa.dck",
         "commander/starter.dck",
         "commander/tier2-ghalta-stompy.dck",
-        "pioneer/act1-green-stompy.dck"
+        "modern/tier2-eldrazi-aggro.dck",
+        "brawl/meta-tifa.dck",
+        "modern/budget-elves.dck"
       ]
     },
     {
@@ -503,14 +503,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "modern/tier1-azorius-control.dck",
         "pioneer/tier1-azorius-spirits.dck",
+        "standard/budget-azorius-control.dck",
         "standard/meta-azorius-control.dck",
-        "pioneer/meta-azorius-control.dck",
-        "modern/budget-azorius-tempo.dck"
+        "pioneer/meta-azorius-control.dck"
       ]
     },
     {
@@ -535,14 +535,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
-        "modern/budget-azorius-tempo.dck",
-        "pioneer/tier1-azorius-spirits.dck",
-        "standard/tier2-azorius-enchantments.dck",
         "standard/act1-skies.dck",
-        "standard/act2-control.dck"
+        "modern/budget-azorius-tempo.dck",
+        "pioneer/act3-azorius-spirits.dck",
+        "pioneer/tier1-azorius-spirits.dck",
+        "standard/tier2-azorius-enchantments.dck"
       ]
     },
     {
@@ -570,11 +570,11 @@
         5
       ],
       "decks": [
-        "standard/meta-azorius-control.dck",
-        "pioneer/meta-azorius-control.dck",
+        "standard/act2-control.dck",
+        "pauper/meta-azorius-familiars.dck",
         "pioneer/budget-azorius-control.dck",
-        "standard/budget-azorius-control.dck",
-        "pioneer/act3-azorius-spirits.dck"
+        "standard/meta-azorius-control.dck",
+        "standard/budget-azorius-control.dck"
       ]
     },
     {
@@ -599,14 +599,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "modern/tier1-dimir-tempo.dck",
         "pioneer/tier2-dimir-rogues.dck",
-        "standard/meta-dimir-midrange.dck",
         "pioneer/tier1-dimir-control.dck",
-        "standard/tier2-dimir-reanimator.dck"
+        "legacy/meta-dimir-tempo.dck",
+        "standard/meta-dimir-midrange.dck"
       ]
     },
     {
@@ -631,14 +631,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
+        "standard/act2-combo.dck",
         "modern/rogue-dimir-mill.dck",
-        "pioneer/rogue-dimir-mill.dck",
         "standard/tier2-dimir-reanimator.dck",
-        "pioneer/budget-dimir-aggro.dck",
-        "standard/budget-dimir-midrange.dck"
+        "pioneer/rogue-dimir-mill.dck",
+        "pioneer/budget-dimir-aggro.dck"
       ]
     },
     {
@@ -663,14 +663,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "commander/meta-yuriko.dck",
+        "standard/budget-dimir-midrange.dck",
         "legacy/meta-dimir-tempo.dck",
-        "pauper/meta-dimir-control.dck",
-        "standard/act2-combo.dck",
-        "pauper/meta-affinity.dck"
+        "standard/meta-dimir-midrange.dck",
+        "pauper/meta-dimir-control.dck"
       ]
     },
     {
@@ -695,14 +695,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "commander/tier2-judith-sacrifice.dck",
         "commander/act1-rakdos.dck",
-        "pioneer/act3-rakdos-graveyard.dck",
         "modern/act2-rakdos.dck",
-        "standard/tier2-rakdos-midrange.dck"
+        "standard/tier2-rakdos-midrange.dck",
+        "modern/tier1-rakdos-sacrifice.dck"
       ]
     },
     {
@@ -730,11 +730,11 @@
         5
       ],
       "decks": [
+        "standard/budget-rakdos-lizards.dck",
         "standard/meta-rakdos-lizards.dck",
         "brawl/act2-aggro.dck",
-        "brawl/opp-krenko.dck",
-        "pauper/act2-rakdos.dck",
-        "standard/budget-rakdos-lizards.dck"
+        "pioneer/meta-mono-red-prowess.dck",
+        "brawl/opp-krenko.dck"
       ]
     },
     {
@@ -759,14 +759,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "pioneer/tier1-rakdos-sacrifice.dck",
+        "pioneer/act3-rakdos-graveyard.dck",
         "modern/tier1-rakdos-sacrifice.dck",
         "commander/tier2-judith-sacrifice.dck",
-        "pioneer/tier1-rakdos-midrange.dck",
-        "pioneer/act2-rakdos-midrange.dck"
+        "pioneer/tier1-rakdos-midrange.dck"
       ]
     },
     {
@@ -791,7 +791,7 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "modern/budget-gruul-stompy.dck",
@@ -823,14 +823,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "standard/tier2-gruul-dragons.dck",
         "pioneer/tier1-gruul-vehicles.dck",
         "pioneer/starter.dck",
         "standard/act2-opp-gruul.dck",
-        "brawl/meta-roxanne.dck"
+        "brawl/meta-roxanne.dck",
+        "commander/act2-gruul.dck"
       ]
     },
     {
@@ -858,11 +858,11 @@
         5
       ],
       "decks": [
-        "pauper/tier2-mono-green-stompy.dck",
-        "standard/tier1-gruul-prowess.dck",
-        "modern/budget-gruul-stompy.dck",
         "pauper/meta-red-deck-wins.dck",
-        "modern/act2-stompy.dck"
+        "modern/act2-stompy.dck",
+        "pauper/act2-aggro.dck",
+        "pauper/tier2-mono-green-stompy.dck",
+        "standard/tier1-gruul-prowess.dck"
       ]
     },
     {
@@ -887,7 +887,7 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "standard/tier1-selesnya-tokens.dck",
@@ -919,14 +919,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "pauper/rogue-slivers.dck",
-        "pioneer/tier1-selesnya-angels.dck",
-        "modern/budget-elves.dck",
         "modern/tier1-selesnya-company.dck",
-        "standard/rogue-mono-white-lifegain.dck"
+        "pioneer/tier1-selesnya-angels.dck",
+        "standard/act3-boss-vigorbloom.dck",
+        "standard/tier2-mono-green-elves.dck"
       ]
     },
     {
@@ -958,7 +958,7 @@
         "pioneer/budget-selesnya-company.dck",
         "pioneer/meta-selesnya-company.dck",
         "brawl/meta-seriema.dck",
-        "modern/tier1-selesnya-company.dck"
+        "commander/starter.dck"
       ]
     },
     {
@@ -983,14 +983,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "legacy/meta-death-and-taxes.dck",
         "standard/tier1-orzhov-control.dck",
-        "legacy/starter.dck",
+        "legacy/meta-death-and-taxes.dck",
         "standard/rogue-orzhov-lifegain.dck",
-        "pioneer/tier2-orzhov-humans.dck"
+        "pioneer/tier2-orzhov-humans.dck",
+        "standard/tier2-mono-white-tokens.dck"
       ]
     },
     {
@@ -1015,13 +1015,13 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
-        "standard/rogue-orzhov-lifegain.dck",
         "commander/act1-lifegain.dck",
+        "standard/rogue-orzhov-lifegain.dck",
         "pioneer/tier2-orzhov-humans.dck",
-        "pioneer/rogue-mono-black-zombies.dck",
+        "standard/act3-angels.dck",
         "brawl/opp-arahbo.dck"
       ]
     },
@@ -1051,10 +1051,10 @@
       ],
       "decks": [
         "pauper/act2-midrange.dck",
-        "legacy/meta-death-and-taxes.dck",
-        "pauper/act1-weenie.dck",
         "standard/tier1-orzhov-control.dck",
-        "standard/act3-angels.dck"
+        "commander/meta-kaalia.dck",
+        "commander/meta-isshin.dck",
+        "commander/act2-control.dck"
       ]
     },
     {
@@ -1079,14 +1079,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "standard/tier1-izzet-prowess-meta.dck",
-        "standard/meta-izzet-spellementals.dck",
-        "modern/meta-ruby-storm.dck",
         "legacy/meta-izzet-delver.dck",
-        "modern/tier1-izzet-phoenix.dck"
+        "standard/budget-izzet-spellementals.dck",
+        "standard/tier1-izzet-prowess-meta.dck",
+        "pioneer/budget-izzet-prowess.dck",
+        "standard/meta-izzet-spellementals.dck"
       ]
     },
     {
@@ -1111,14 +1111,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "brawl/act2-combo.dck",
-        "pioneer/meta-izzet-phoenix.dck",
+        "pioneer/act3-izzet-phoenix.dck",
         "commander/act2-combo.dck",
         "modern/tier1-izzet-phoenix.dck",
-        "pioneer/act3-izzet-phoenix.dck"
+        "brawl/act2-combo.dck",
+        "pioneer/budget-izzet-phoenix.dck"
       ]
     },
     {
@@ -1143,14 +1143,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
+        "pioneer/meta-izzet-prowess.dck",
         "commander/tier1-balmor-tempo.dck",
+        "pauper/signature.dck",
         "pioneer/rogue-izzet-ensoul.dck",
-        "standard/tier1-izzet-prowess-meta.dck",
-        "standard/meta-izzet-spellementals.dck",
-        "pioneer/tier2-izzet-control.dck"
+        "pioneer/budget-izzet-prowess.dck"
       ]
     },
     {
@@ -1175,14 +1175,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "pioneer/meta-golgari-midrange.dck",
         "pioneer/budget-golgari-midrange.dck",
         "standard/act2-midrange.dck",
-        "pauper/act2-combo.dck",
-        "pauper/act2-golgari.dck"
+        "pauper/act2-golgari.dck",
+        "pioneer/act2-golgari-midrange.dck"
       ]
     },
     {
@@ -1207,7 +1207,7 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "brawl/opp-lathril.dck",
@@ -1244,9 +1244,9 @@
       "decks": [
         "commander/act2-midrange.dck",
         "commander/tier2-hapatra-counters.dck",
-        "legacy/act2-depths.dck",
-        "pioneer/act2-golgari-midrange.dck",
-        "pauper/meta-golgari-garden.dck"
+        "pauper/meta-golgari-garden.dck",
+        "pioneer/budget-golgari-midrange.dck",
+        "pioneer/act2-golgari-midrange.dck"
       ]
     },
     {
@@ -1271,14 +1271,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "modern/tier1-boros-aggro.dck",
         "pioneer/tier1-boros-convoke.dck",
+        "legacy/opp-boros.dck",
         "pioneer/tier1-boros-heroic.dck",
-        "standard/tier2-boros-convoke.dck",
-        "standard/budget-boros-dragons.dck"
+        "modern/meta-boros-burn.dck"
       ]
     },
     {
@@ -1303,13 +1303,13 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
+        "standard/meta-boros-dragons.dck",
+        "pioneer/act1-boros-aggro.dck",
         "brawl/opp-arabella.dck",
-        "brawl/meta-anim-pakal.dck",
-        "pioneer/tier1-boros-convoke.dck",
-        "pioneer/tier1-boros-heroic.dck",
+        "standard/budget-boros-dragons.dck",
         "standard/tier2-boros-convoke.dck"
       ]
     },
@@ -1339,10 +1339,10 @@
       ],
       "decks": [
         "pauper/act3-boss.dck",
-        "modern/meta-boros-burn.dck",
         "standard/starter.dck",
         "modern/meta-boros-energy.dck",
-        "pauper/act2-boros.dck"
+        "pauper/act2-boros.dck",
+        "brawl/opp-aurelia.dck"
       ]
     },
     {
@@ -1367,7 +1367,7 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "pioneer/tier1-mono-green-devotion.dck",
@@ -1399,7 +1399,7 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "commander/tier1-tatyova-landfall.dck",
@@ -1434,11 +1434,11 @@
         5
       ],
       "decks": [
+        "legacy/opp-merfolk.dck",
         "modern/budget-merfolk.dck",
+        "modern/act1-merfolk.dck",
         "pioneer/tier2-simic-flash.dck",
-        "commander/meta-hakbal.dck",
-        "modern/act2-infect.dck",
-        "legacy/opp-merfolk.dck"
+        "commander/meta-hakbal.dck"
       ]
     },
     {
@@ -1463,14 +1463,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "standard/tier1-esper-midrange.dck",
         "modern/tier1-esper-control.dck",
         "commander/act2-control.dck",
-        "commander/meta-yshtola.dck",
-        "modern/meta-esper-blink.dck"
+        "legacy/act2-miracles.dck",
+        "commander/meta-yshtola.dck"
       ]
     },
     {
@@ -1495,14 +1495,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "modern/tier1-jeskai-control.dck",
         "pioneer/tier2-jeskai-ensoul.dck",
         "standard/tier1-boros-auras.dck",
         "standard/tier1-jeskai-control.dck",
-        "modern/tier1-affinity-meta.dck"
+        "brawl/meta-anim-pakal.dck"
       ]
     },
     {
@@ -1527,7 +1527,7 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "pioneer/tier1-jund-sacrifice.dck",
@@ -1558,14 +1558,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
         "pioneer/tier2-abzan-midrange.dck",
         "modern/act2-abzan.dck",
         "pioneer/act2-abzan-greasefang.dck",
         "modern/tier2-abzan-midrange.dck",
-        "modern/act2-humans.dck"
+        "commander/tier2-hapatra-counters.dck"
       ]
     },
     {
@@ -1589,14 +1589,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "modern/tier2-selesnya-bogles.dck",
         "modern/tier2-bant-spirits.dck",
         "commander/tier1-rafiq-exalted.dck",
-        "commander/tier1-sram-auras.dck",
-        "modern/act2-uw-control.dck"
+        "modern/act2-infect.dck",
+        "legacy/opp-merfolk.dck"
       ]
     },
     {
@@ -1620,14 +1620,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
         "commander/signature.dck",
         "commander/meta-kaalia.dck",
         "commander/meta-isshin.dck",
         "commander/act2-boros.dck",
-        "brawl/opp-aurelia.dck"
+        "brawl/opp-inti.dck"
       ]
     },
     {
@@ -1651,14 +1651,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
+        "pauper/act2-control.dck",
+        "pauper/act2-rakdos.dck",
         "modern/act3-gravedancers.dck",
         "pauper/tier1-grixis-affinity.dck",
-        "pauper/meta-madness-burn.dck",
-        "pauper/act2-control.dck",
-        "modern/meta-affinity.dck"
+        "pauper/meta-madness-burn.dck"
       ]
     },
     {
@@ -1683,14 +1683,14 @@
       ],
       "skillBand": [
         3,
-        7
+        8
       ],
       "decks": [
-        "commander/meta-pantlaza.dck",
         "modern/starter.dck",
+        "commander/meta-pantlaza.dck",
+        "commander/meta-krenko.dck",
         "commander/meta-cloud.dck",
-        "commander/act3-tokens.dck",
-        "brawl/opp-krenko.dck"
+        "commander/act3-tokens.dck"
       ]
     },
     {
@@ -1714,14 +1714,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "pioneer/meta-dimir-aggro.dck",
-        "pioneer/act2-dimir-control.dck",
-        "pioneer/budget-golgari-midrange.dck",
-        "commander/starter.dck",
-        "legacy/act2-depths.dck"
+        "pioneer/meta-golgari-midrange.dck",
+        "pioneer/act1-mono-black-devotion.dck",
+        "commander/act2-midrange.dck",
+        "pioneer/tier1-mono-green-devotion.dck",
+        "pioneer/tier2-mono-black-devotion.dck"
       ]
     },
     {
@@ -1745,14 +1745,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "commander/act3-dragons.dck",
+        "modern/meta-ruby-storm.dck",
         "modern/act3-rhinos.dck",
+        "commander/act3-dragons.dck",
         "modern/meta-izzet-prowess.dck",
-        "brawl/act2-combo.dck",
-        "brawl/meta-tifa.dck"
+        "brawl/act2-combo.dck"
       ]
     },
     {
@@ -1776,14 +1776,14 @@
       ],
       "skillBand": [
         5,
-        7
+        8
       ],
       "decks": [
-        "pauper/tier2-mono-white-heroic.dck",
         "legacy/opp-stompy.dck",
-        "modern/rogue-mono-black-rats.dck",
         "legacy/meta-red-stompy.dck",
-        "modern/act1-burn.dck"
+        "legacy/meta-eldrazi.dck",
+        "legacy/opp-goblins.dck",
+        "pauper/act1-boss.dck"
       ]
     }
   ]

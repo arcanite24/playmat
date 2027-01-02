@@ -5,7 +5,7 @@
 use crate::ladder::matchmaker::candidates_by_deck;
 use crate::ladder::rewards::{season_end_payout, CONTRACTS};
 use crate::ladder::roster::{BotEntry, LadderRoster, Persona};
-use crate::ladder::seasons::{label, placement, rank_index, rank_name, Seasons};
+use crate::ladder::seasons::{effective_target, label, placement, rank_index, rank_name, Seasons};
 use crate::ladder::store::{GameRow, LadderStore, StandingRow};
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
@@ -143,7 +143,8 @@ pub fn build_field_meta(
         return Vec::new();
     }
     let rank_idx = rank_index(player_step);
-    let near = candidates_by_deck(roster, format, queue, player_rating, rank_idx, 14);
+    let target = effective_target(player_rating, rank_idx, 0);
+    let near = candidates_by_deck(roster, format, queue, target, rank_idx, 14);
     let mut by_arch: HashMap<String, (usize, Vec<String>)> = HashMap::new();
     for b in near {
         let arch = b.effective_archetype();
@@ -322,6 +323,7 @@ pub async fn build_mythic_standings(
     struct Entry {
         name: String,
         rating: i64,
+        skill: Option<i64>,
         bot: bool,
         deck_name: Option<String>,
         archetype: Option<String>,
@@ -336,6 +338,7 @@ pub async fn build_mythic_standings(
             you: br.user.eq_ignore_ascii_case(viewer),
             name: br.user,
             rating: br.value,
+            skill: None,
             bot: false,
             deck_name: None,
             archetype: None,
@@ -349,7 +352,9 @@ pub async fn build_mythic_standings(
         for bot in roster.bots_for(format, queue) {
             let rating = bot.start_rating().rating.round() as i64;
             let key = bot.deck_key();
-            let replace = best_by_deck.get(key).is_none_or(|prev| rating > prev.rating);
+            let replace = best_by_deck.get(key).is_none_or(|prev| {
+                rating > prev.rating || (rating == prev.rating && bot.skill > prev.skill.unwrap_or(0))
+            });
             if replace {
                 let name = bot
                     .persona
@@ -362,6 +367,7 @@ pub async fn build_mythic_standings(
                     Entry {
                         name,
                         rating,
+                        skill: Some(bot.skill),
                         bot: true,
                         deck_name: Some(bot.deck_name.clone()),
                         archetype: Some(bot.effective_archetype()),
@@ -373,7 +379,9 @@ pub async fn build_mythic_standings(
             }
         }
         let mut bot_rows: Vec<Entry> = best_by_deck.into_values().collect();
-        bot_rows.sort_by(|a, b| b.rating.cmp(&a.rating).then_with(|| a.name.cmp(&b.name)));
+        bot_rows.sort_by(|a, b| {
+            b.rating.cmp(&a.rating).then_with(|| b.skill.cmp(&a.skill)).then_with(|| a.name.cmp(&b.name))
+        });
         bot_rows.truncate(25);
         rows.extend(bot_rows);
     }
@@ -390,6 +398,12 @@ pub async fn build_mythic_standings(
                 "games": e.games,
                 "you": e.you,
             });
+            if let Some(sk) = e.skill {
+                obj["skill"] = json!(sk);
+                if sk >= 8 {
+                    obj["boss"] = json!(true);
+                }
+            }
             if let Some(dn) = e.deck_name {
                 obj["deckName"] = json!(dn);
             }

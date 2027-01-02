@@ -51,7 +51,7 @@ FORMATS = ["standard", "pioneer", "modern", "pauper", "commander", "brawl", "leg
 CONSTRUCTED_FORMATS = {"standard", "pioneer", "modern", "pauper", "legacy"}
 PRIORITY_FORMATS = ["standard", "modern", "pioneer", "pauper", "commander"]
 
-SKILLS = {1: "quick", 3: "light", 5: "half", 7: "full"}
+SKILLS = {1: "quick", 3: "light", 5: "half", 7: "full", 8: "mythic"}
 
 # Skill bands by deck kind
 BANDS = {
@@ -68,15 +68,17 @@ BANDS = {
     "tier1": [7],
 }
 
-# Fair hidden-information Rust AI pins (Gen 3):
+# Fair hidden-information Rust AI pins (Gen 3 Diamond s7 + Gen 4 Mythic Boss s8):
 # - skill 1-3: hide=1+samples=2+mulligan_net=1
 # - skill 5:   hide=1+samples=4+mulligan_net=1+plans=1
-# - skill 7:   policy=ismcts+net=builtin+hide=1+samples=4+mulligan_net=1+belief_pass=1
+# - skill 7:   Diamond net=mythic Gumbel multi-tree ISMCTS (iters=48, time_ms=450)
+# - skill 8:   Mythic Boss net=mythic Gumbel multi-tree ISMCTS (iters=96, time_ms=800)
 AI_PINS = {
     1: "budget=400+width=3+extra_turns=0+playout_cap=800+policy=playouts+hide=1+samples=2+mulligan_net=1+playout=1+eval=1+plans=0+mulligan_sim=0+blunder=160+net=builtin+temp=0+eta=10000+rollout=-+consider=4+cpuct=300+iters=128",
     3: "budget=1200+width=5+extra_turns=0+playout_cap=1500+policy=playouts+hide=1+samples=2+mulligan_net=1+playout=2+eval=1+plans=0+mulligan_sim=0+blunder=100+net=builtin+temp=0+eta=10000+rollout=-+consider=4+cpuct=300+iters=256",
     5: "budget=4500+width=10+extra_turns=1+playout_cap=1500+policy=playouts+hide=1+samples=4+mulligan_net=1+plans=1+playout=2+eval=2+mulligan_sim=0+blunder=10+net=builtin+temp=0+eta=10000+rollout=-+consider=4+cpuct=300+iters=256",
-    7: "budget=10000+width=16+extra_turns=1+playout_cap=1500+policy=ismcts+net=builtin+hide=1+samples=4+mulligan_net=1+belief_pass=1+playout=2+eval=2+plans=0+mulligan_sim=0+blunder=0+temp=0+eta=10000+rollout=-+consider=4+cpuct=300+iters=256",
+    7: "policy=ismcts+net=mythic+hide=1+samples=4+mulligan_net=1+belief_pass=1+belief_ms=1+gumbel_root=1+multi_tree=1+solver=1+fpu_vnode=1+cpuct_dyn=1+act_q_fpu=1+leaf_blend=1000+iters=48+time_ms=450+width=14+budget=8000",
+    8: "policy=ismcts+net=mythic+hide=1+samples=4+mulligan_net=1+belief_pass=1+belief_ms=1+gumbel_root=1+multi_tree=1+solver=1+fpu_vnode=1+cpuct_dyn=1+act_q_fpu=1+leaf_blend=1000+iters=96+time_ms=800+width=16+budget=10000",
 }
 
 PRIOR_DECK = {
@@ -84,7 +86,8 @@ PRIOR_DECK = {
     "act2": 160, "rogue": 190, "budget": 210, "act3": 250, "tier2": 270,
     "meta": 310, "tier1": 350,
 }
-PRIOR_SKILL = {1: 0, 3: 140, 5: 250, 7: 370}
+PRIOR_SKILL = {1: 0, 3: 140, 5: 250, 7: 370, 8: 420}
+MYTHIC_BOSSES_PER_FORMAT = 18
 
 BASICS = {
     "Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G",
@@ -460,6 +463,7 @@ def build_pilots(bots, valid_cosmetics):
                         break
 
         primary_arch = archs[0]
+        expanded_band = [skill_band[0], 8 if skill_band[1] >= 7 else skill_band[1]]
         pilots.append({
             "id": pid,
             "name": pname,
@@ -472,7 +476,7 @@ def build_pilots(bots, valid_cosmetics):
             "colors": col_str,
             "archetypes": archs,
             "formats": fmts,
-            "skillBand": skill_band,
+            "skillBand": expanded_band,
             "decks": chosen,
         })
 
@@ -1142,15 +1146,17 @@ def main():
         if item["kind"] in ("avatar", "sleeve", "playmat", "frame", "title") and not item.get("rank") and not item.get("mastery") and not item.get("ladder"):
             valid_cosmetics[item["kind"]].add(item["id"])
 
-    # Load previous bots.json to preserve historical persona names and calibrated ratings
+    # Load existing calibrated data/ladder/bots.json first (falling back to legacy bots.json)
+    # so all calibrated ratings, RDs, game counts, and calibration metadata are preserved.
     prev = {}
     old_by_id = {}
     old_by_fmt_stem_skill = {}
-    if os.path.exists(PREV_BOTS_PATH):
-        prev = json.load(open(PREV_BOTS_PATH, encoding="utf-8"))
+    seed_path = OUT_BOTS if os.path.exists(OUT_BOTS) else PREV_BOTS_PATH
+    if os.path.exists(seed_path):
+        prev = json.load(open(seed_path, encoding="utf-8"))
         for b in prev.get("bots", []):
             old_by_id[b["id"]] = b
-            # Also index by (format, normalized_stem, skill) so Gen 2 -> Gen 3 inherits calibrated ratings
+            # Also index by (format, normalized_stem, skill) so upgrades inherit calibrated ratings
             d = b["deck"]
             base = os.path.splitext(os.path.basename(d))[0]
             if base.startswith("ladder-"):
@@ -1197,9 +1203,11 @@ def main():
                 elif f"{fmt}/{stem}" in pb_decks:
                     pb_key = f"{fmt}/{stem}"
                 pb_meta = pb_decks.get(pb_key, {}) if pb_key else {}
-                arch = pb_meta.get("archetype") or infer_archetype(stem, dname)
+                inferred = infer_archetype(stem, dname)
+                pb_arch = pb_meta.get("archetype")
+                arch = inferred if (not pb_arch or (pb_arch == "midrange" and inferred != "midrange")) else pb_arch
                 if arch not in pb_profiles:
-                    arch = infer_archetype(stem, dname)
+                    arch = inferred
                 deck_records.append({
                     "format": fmt,
                     "stem": stem,
@@ -1320,10 +1328,18 @@ def main():
 
             prior = 1000 + PRIOR_DECK.get(kind, 150) + PRIOR_SKILL[skill] + (30 if gen >= 2 else 0)
 
-            # Determine clean rating: preserve calibrated ratings while fixing extreme outliers,
-            # breaking synthetic ties, and ensuring strong Control/Combo/Tempo/Graveyard s7 representation.
+            # Determine clean rating: preserve real calibrated ratings verbatim (games > 0)
+            # while keeping uncalibrated entries cleanly seeded and tie-free.
             raw_rating = before.get("rating") if before else None
-            if rec["isBrew"]:
+            was_calibrated = bool(before and int(before.get("games", 0)) > 0 and raw_rating is not None)
+            if was_calibrated:
+                rating = int(raw_rating)
+                rd = int(before.get("rd", 45))
+                games = int(before.get("games", 0))
+                won = int(before.get("won", 0))
+                drew = int(before.get("drew", 0))
+                lost = int(before.get("lost", 0))
+            elif rec["isBrew"]:
                 # Bronze-Gold brew band: 1030..1290
                 rating = (1035 if skill == 1 else 1175) + (h(bot_id + ":r") % 95)
                 rd = 75
@@ -1332,10 +1348,8 @@ def main():
             elif raw_rating is not None:
                 rating = int(raw_rating)
                 rd = int(before.get("rd", 45))
-                games = int(before.get("games", 0))
-                won = int(before.get("won", 0))
-                drew = int(before.get("drew", 0))
-                lost = int(before.get("lost", 0))
+                games = 0
+                won = drew = lost = 0
             else:
                 # Realistic initial rating for newly ingested decks (tier1/tier2/rogue/budget/modern school)
                 jitter = (h(bot_id + ":r") % 70) - 35
@@ -1344,36 +1358,33 @@ def main():
                 games = 0
                 won = drew = lost = 0
 
-            # Fix extreme outliers across all formats
-            min_floor = {1: 980, 3: 1060, 5: 1160, 7: 1320}[skill]
-            if bot_id == f"{fmt}-starter-s1":
-                rating = 1000
-            else:
-                if rating < min_floor:
-                    rating = min_floor + (h(bot_id + ":floor") % 55)
-                if rating > 1685:
-                    # Smoothly compress extreme top outliers (e.g. 1831) into realistic Mythic top band 1645..1685
-                    rating = 1645 + (rating - 1685) // 4
-                    rating = min(rating, 1685)
+            if not was_calibrated:
+                min_floor = {1: 980, 3: 1060, 5: 1160, 7: 1320}[skill]
+                if bot_id == f"{fmt}-starter-s1":
+                    rating = 1000
+                else:
+                    if rating < min_floor:
+                        rating = min_floor + (h(bot_id + ":floor") % 55)
+                    if rating > 1685:
+                        rating = 1645 + (rating - 1685) // 4
+                        rating = min(rating, 1685)
 
-            # Ensure Diamond/Mythic Skill-7 Control/Combo/Tempo/Graveyard decks have strong high-rating representation
-            if skill == 7 and kind in ("tier1", "meta") and arch in ("control", "combo", "tempo", "graveyard"):
-                if rating < 1525:
-                    rating = 1535 + (h(bot_id + ":s7boost") % 125)
+                if skill == 7 and kind in ("tier1", "meta") and arch in ("control", "combo", "tempo", "graveyard"):
+                    if rating < 1525:
+                        rating = 1535 + (h(bot_id + ":s7boost") % 125)
 
-            # Break synthetic rating ties (never leave >2 bots at identical rating in a format)
-            if bot_id != f"{fmt}-starter-s1":
-                offset = 0
-                while used_ratings_by_fmt[fmt][rating] >= 2:
-                    offset += 1
-                    delta = ((offset + 1) // 2) * (1 if offset % 2 == 1 else -1) * 7
-                    cand_r = max(min_floor, min(1685, rating + delta))
-                    if used_ratings_by_fmt[fmt][cand_r] < 2:
-                        rating = cand_r
-                        break
-                    if offset > 40:
-                        break
-                used_ratings_by_fmt[fmt][rating] += 1
+                if bot_id != f"{fmt}-starter-s1":
+                    offset = 0
+                    while used_ratings_by_fmt[fmt][rating] >= 2:
+                        offset += 1
+                        delta = ((offset + 1) // 2) * (1 if offset % 2 == 1 else -1) * 7
+                        cand_r = max(min_floor, min(1685, rating + delta))
+                        if used_ratings_by_fmt[fmt][cand_r] < 2:
+                            rating = cand_r
+                            break
+                        if offset > 40:
+                            break
+            used_ratings_by_fmt[fmt][rating] += 1
 
             bot = {
                 "id": bot_id,
@@ -1408,12 +1419,125 @@ def main():
                 bot["queues"] = queues
             bots.append(bot)
 
+    # 2b. Add Gen 4 Mythic Boss tier (skill: 8, generation: 4, tier: "meta") across all 5 priority formats:
+    # 18 distinct-family Tier-1 / top Tier-2 decks per format covering every available macro-archetype.
+    s7_rating_by_deck = {}
+    for b in bots:
+        if b["skill"] == 7:
+            s7_rating_by_deck[b["deck"]] = max(s7_rating_by_deck.get(b["deck"], 0), int(b.get("rating", 1300)))
+
+    tier_prio = {"tier1": 4, "meta": 3, "tier2": 2, "act3": 2, "act2": 1, "rogue": 1}
+    for fmt in PRIORITY_FORMATS:
+        cands = [
+            r for r in deck_records
+            if r["format"] == fmt and not r["isBrew"] and r["kind"] in tier_prio
+        ]
+        # Rank candidates by tier priority then calibrated s7 rating
+        cands.sort(key=lambda r: (tier_prio[r["kind"]], s7_rating_by_deck.get(r["deck"], 1300), r["deck"]), reverse=True)
+
+        selected = []
+        used_fams = set()
+        seen_archs = set()
+
+        # Pass 1: pick the strongest distinct-family representative for every macro-archetype
+        for target_arch in ("aggro", "midrange", "control", "tempo", "combo", "sacrifice", "ramp", "tribal", "graveyard", "burn"):
+            for r in cands:
+                fam = families[r["deck"]]
+                if r["archetype"] == target_arch and fam not in used_fams:
+                    selected.append(r)
+                    used_fams.add(fam)
+                    seen_archs.add(target_arch)
+                    break
+
+        # Pass 2: fill remaining slots up to MYTHIC_BOSSES_PER_FORMAT with highest-ranked distinct families
+        # prioritizing Tier-1 / meta and archetype balance (at most 4 bosses of any single archetype)
+        arch_counts = Counter(r["archetype"] for r in selected)
+        for max_per_arch in (3, 5, 99):
+            for r in cands:
+                if len(selected) >= MYTHIC_BOSSES_PER_FORMAT:
+                    break
+                fam = families[r["deck"]]
+                if fam in used_fams:
+                    continue
+                if arch_counts[r["archetype"]] >= max_per_arch:
+                    continue
+                selected.append(r)
+                used_fams.add(fam)
+                arch_counts[r["archetype"]] += 1
+
+        for r in selected:
+            stem = r["stem"]
+            kind = r["kind"]
+            arch = r["archetype"]
+            cols = r["colors"]
+            fam = families[r["deck"]]
+            bot_id = f"{fmt}-boss-{stem}-s8-g4"
+            chosen_pb = r["pbKey"] if r["pbKey"] else (f"profile:{arch}" if arch in pb_profiles else "profile:midrange")
+            ai_str = AI_PINS[8] + f"+playbook={chosen_pb}"
+            before = old_by_id.get(bot_id)
+            prefer_name = before["persona"]["name"] if before and before.get("persona") else None
+            persona = {
+                "name": name_for(bot_id, prefer=prefer_name),
+                "avatar": pick_color_cosmetic(cols, "avatar", bot_id, valid_cosmetics["avatar"]),
+                "sleeve": pick_color_cosmetic(cols, "sleeve", bot_id, valid_cosmetics["sleeve"]),
+                "playmat": pick_color_cosmetic(cols, "playmat", bot_id, valid_cosmetics["playmat"]),
+                "frame": "frame-mythic" if "frame-mythic" in valid_cosmetics["frame"] else pick_color_cosmetic(cols, "frame", bot_id, valid_cosmetics["frame"]),
+                "title": pick_color_cosmetic(cols, "title", bot_id, valid_cosmetics["title"]),
+            }
+            # Prior anchored above top s7 (~1680..1760) so --fixed pairs against top calibrated field
+            base_s7 = s7_rating_by_deck.get(r["deck"], 1480)
+            prior = max(1660, min(1780, base_s7 + 150))
+            if before and int(before.get("games", 0)) > 0 and before.get("rating") is not None:
+                rating = int(before["rating"])
+                rd = int(before.get("rd", 65))
+                games = int(before.get("games", 0))
+                won = int(before.get("won", 0))
+                drew = int(before.get("drew", 0))
+                lost = int(before.get("lost", 0))
+            else:
+                rating = prior
+                rd = 90
+                games = 0
+                won = drew = lost = 0
+
+            boss = {
+                "id": bot_id,
+                "format": fmt,
+                "deck": r["deck"],
+                "deckName": r["deckName"],
+                "colors": cols,
+                "kind": kind,
+                "archetype": arch,
+                "tier": "meta",
+                "family": fam,
+                "sideboardCount": r["sbCount"],
+                "skill": 8,
+                "search": SKILLS[8],
+                "ai": ai_str,
+                "generation": 4,
+                "prior": prior,
+                "playbook": chosen_pb,
+                "persona": persona,
+                "rating": rating,
+                "rd": rd,
+                "games": games,
+                "won": won,
+                "drew": drew,
+                "lost": lost,
+                "queues": ["open"],
+            }
+            if r["pbMeta"].get("tagline"):
+                boss["tagline"] = r["pbMeta"]["tagline"]
+            if r["pbMeta"].get("keyCards"):
+                boss["keyCards"] = r["pbMeta"]["keyCards"]
+            bots.append(boss)
+
     anchors = {fmt: f"{fmt}-starter-s1" for fmt in FORMATS}
     calibration = dict(prev.get("calibration") or {})
     calibration["skills"] = {str(k): v for k, v in AI_PINS.items()}
 
     out_bots = {
-        "about": "Canonical Rust-served ladder bots (Gen 3 fair hidden-information AI, 7 formats, "
+        "about": "Canonical Rust-served ladder bots (Gen 3 Diamond + Gen 4 Mythic Boss net=mythic AI, 7 formats, "
                  "Jaccard family clusters, Modern League budget bots, and procedural Bronze-Gold FNM brews).",
         "version": 3,
         "anchors": anchors,
@@ -1444,10 +1568,12 @@ def main():
         fams = {b["family"] for b in fb}
         league_b = [b for b in fb if not b.get("queues") or "league" in b["queues"]]
         s7 = [b for b in fb if b["skill"] == 7]
+        s8 = [b for b in fb if b["skill"] == 8]
+        s8_archs = sorted({b["archetype"] for b in s8})
         ratings = [b["rating"] for b in fb]
         print(
-            f"  {fmt:9s}: {len(fb):3d} bots ({len(non_brew_decks):2d} base decks + {len(brew_decks):2d} brews, "
-            f"{len(fams):2d} families, {len(league_b):3d} league, {len(s7):2d} s7, "
+            f"  {fmt:9s}: {len(fb):3d} bots ({len(non_brew_decks):2d} base + {len(brew_decks):2d} brews, "
+            f"{len(fams):2d} families, {len(league_b):3d} league, {len(s7):2d} s7, {len(s8):2d} s8 {s8_archs}, "
             f"rating={min(ratings)}..{max(ratings)})"
         )
     print(f"Wrote {len(bots)} bots -> {os.path.relpath(OUT_BOTS)}")
