@@ -299,6 +299,7 @@ impl Table {
         if matches!(q, Query::Priority { .. }) {
             self.snapshot = Some(playout_copy(game));
             self.since.clear();
+            self.repeats.clear();
         }
         self.since.push(a.clone());
     }
