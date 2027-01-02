@@ -7,8 +7,8 @@ import { useInitialImagesReady, useWarmImages } from './useWarmImages';
 
 const warmCards = vi.fn();
 const warmTokenChoices = vi.fn();
-const warmImage = vi.fn((..._args: unknown[]) => Promise.resolve());
-const warmCardsReady = vi.fn((..._args: unknown[]) => Promise.resolve());
+const warmImage = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
+const warmCardsReady = vi.fn<(...args: unknown[]) => Promise<void>>(() => Promise.resolve());
 
 let linksLoaded = true;
 let linkListener: (() => void) | null = null;
