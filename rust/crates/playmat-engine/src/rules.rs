@@ -66802,4 +66802,46 @@ mod tests {
             "log must record land explore reveal: {logs:?}"
         );
     }
+
+    #[test]
+    fn celebrate_the_mountain_king_enters_as_enchantment_not_creature() {
+        let db = crate::cards();
+        // Verify case-insensitive lookup finds Celebrate the Mountain-king as an Enchantment.
+        let def = db.get("Celebrate the Mountain-King").expect("case-insensitive lookup");
+        assert_eq!(def.name, "Celebrate the Mountain-king");
+        assert_eq!(def.types, vec![CardType::Enchantment]);
+
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        game.turn = 4;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let warden = game.create_obj(db.get("Soul Warden").unwrap(), 0, Zone::Hand);
+        game.move_to(warden, Zone::Battlefield);
+        let orb = game.create_obj(db.get("Torpor Orb").unwrap(), 1, Zone::Hand);
+        game.move_to(orb, Zone::Battlefield);
+        let eidolon = game.create_obj(db.get("Eidolon of Blossoms").unwrap(), 0, Zone::Hand);
+        game.move_to(eidolon, Zone::Battlefield);
+
+        let celebrate = game.create_obj(def, 0, Zone::Hand);
+        enter_battlefield(&mut game, &mut Passer, celebrate, 0, false);
+
+        assert!(game.has_type(celebrate, CardType::Enchantment));
+        assert!(!game.has_type(celebrate, CardType::Creature), "Celebrate the Mountain-king must not be a creature");
+
+        let r = crate::replay::reference(&game, celebrate);
+        let view = crate::view::game_view(&game, 0, &["Alice", "Bob"]);
+        assert_eq!(view["players"][0]["battlefield"][&r]["cardTypes"], serde_json::json!(["ENCHANTMENT"]));
+
+        // Soul Warden (creature ETB) must NOT trigger; Torpor Orb must NOT suppress Celebrate's ETBs;
+        // Eidolon of Blossoms (enchantment ETB) MUST trigger.
+        let pending_sources: Vec<ObjId> = game.pending.iter().map(|t| t.card).collect();
+        assert!(!pending_sources.contains(&warden), "Soul Warden must not trigger when Celebrate enters");
+        assert!(pending_sources.contains(&eidolon), "Eidolon of Blossoms must trigger when Celebrate enters");
+        assert_eq!(
+            pending_sources.iter().filter(|&&c| c == celebrate).count(),
+            2,
+            "Torpor Orb must not suppress Celebrate the Mountain-king's own two ETB triggers"
+        );
+    }
 }
