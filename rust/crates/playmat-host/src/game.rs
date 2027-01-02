@@ -1218,6 +1218,9 @@ pub enum Call {
     ManaType(String),
     /// `sendPlayerAction`: the action and its data
     Action(String, Option<Value>),
+    /// `connectSetUserData` during the game: the player's settings now. In a game's line, one that applied at a
+    /// priority before the player was asked says which (`Host::priorities`), so it applies there again.
+    Settings(Value, Option<u32>),
     /// `gameResync`: the open question again
     Resync,
     /// `matchQuit`
@@ -1512,6 +1515,8 @@ struct Host {
     drop_stale: bool,
     /// the calls other than answers that came in before a question, played at its start (`drop_stale`)
     held: std::collections::VecDeque<(Seat, Call)>,
+    /// how many times a human had priority, asked or not: where in the game changed settings apply
+    priorities: u32,
     game_id: String,
     chat_id: String,
     names: Vec<String>,
@@ -1813,6 +1818,7 @@ impl Host {
             log_to: start.log_to.clone(),
             drop_stale: start.drop_stale && replaying.is_none(),
             held: Default::default(),
+            priorities: 0,
             game_id: start.game_id.clone(),
             chat_id,
             names: start.seats.iter().map(|s| s.name.clone()).collect(),
@@ -2201,9 +2207,14 @@ impl Host {
 
     /// A call taken: into the record, and into the game's line
     fn took(&mut self, from: Seat, call: &Call) {
-        if self.replaying.is_some() {
+        // (`change_settings` records the ones that change something)
+        if self.replaying.is_some() || matches!(call, Call::Settings(..)) {
             return;
         }
+        self.record_call(from, call);
+    }
+
+    fn record_call(&mut self, from: Seat, call: &Call) {
         if matches!(call, Call::Join | Call::Resync | Call::Advise(..) | Call::ExportPuzzle { .. }) {
             if let Some(r) = self.record.as_mut() {
                 r.call(from, call, self.game.turn, None);
@@ -2219,6 +2230,42 @@ impl Host {
         }
         if self.line_start.is_some() {
             self.line_calls.push((from, rename(call, &self.players, &self.line_players)));
+        }
+    }
+
+    /// A player changed their settings during the game: the steps they stop in and what passes for them, from now on.
+    /// `at`: the priority it applies before, when the player isn't being asked.
+    fn change_settings(&mut self, from: Seat, user_data: Value, at: Option<u32>) {
+        if !self.seats[from].human || !self.seats[from].settings.change(&user_data) {
+            return;
+        }
+        if self.replaying.is_none() {
+            self.record_call(from, &Call::Settings(user_data, at));
+        }
+    }
+
+    /// Settings changed since the last question (during the opponent's turn, say) count at this priority already; a
+    /// game played again from its line or its record applies them at the same one
+    fn settle_settings(&mut self) {
+        self.priorities += 1;
+        let now = self.priorities;
+        if self.replaying.is_none() {
+            if self.drop_stale {
+                self.drop_stale_answers(Some(now));
+                return;
+            }
+            while let Ok(c) = self.calls.try_recv() {
+                self.held.push_back(c);
+            }
+        }
+        loop {
+            let calls = self.replaying.as_mut().map_or(&mut self.held, |r| &mut r.calls);
+            if !matches!(calls.front(), Some((_, Call::Settings(_, Some(at)))) if *at == now) {
+                return;
+            }
+            if let Some((from, Call::Settings(user_data, at))) = calls.pop_front() {
+                self.change_settings(from, user_data, at);
+            }
         }
     }
 
@@ -2281,7 +2328,7 @@ impl Host {
         }
         let event = Event { method, object_id: self.game_id.clone(), data, to: Some(seat) };
         if self.drop_stale {
-            self.drop_stale_answers();
+            self.drop_stale_answers(None);
         }
         self.seats[seat].open = Some(event.clone());
         if self.replaying.is_none() {
@@ -2295,7 +2342,8 @@ impl Host {
 
     /// The answers already sent, before the question about to be asked: for an earlier one, so dropped (Java's
     /// `HumanPlayer` drops a response nobody waits for). The other calls wait for the question.
-    fn drop_stale_answers(&mut self) {
+    /// Changed settings apply at once (`at`: see `change_settings`).
+    fn drop_stale_answers(&mut self, at: Option<u32>) {
         while let Ok((from, call)) = self.calls.try_recv() {
             match call {
                 Call::Uuid(_) | Call::Bool(_) | Call::Int(_) | Call::Str(_) | Call::ManaType(_) => {
@@ -2303,6 +2351,7 @@ impl Host {
                         eprintln!("host {} dropped a late answer {:?} from seat {from}", self.game_id, call);
                     }
                 }
+                Call::Settings(user_data, _) => self.change_settings(from, user_data, at),
                 other => self.held.push_back((from, other)),
             }
         }
@@ -2317,6 +2366,7 @@ impl Host {
         match call {
             Call::Join => self.join(from),
             Call::Resync => self.send_open(from),
+            Call::Settings(user_data, _) => self.change_settings(from, user_data, None),
             Call::Quit => {
                 self.conceded = Some(from);
                 self.quit = true;
@@ -2452,6 +2502,10 @@ impl Host {
                 }
                 Call::Resync => {
                     self.send_open(seat);
+                    continue;
+                }
+                Call::Settings(user_data, _) => {
+                    self.change_settings(seat, user_data.clone(), None);
                     continue;
                 }
                 Call::Quit => {
@@ -4063,6 +4117,7 @@ impl Decider for HostDecider<'_> {
         // the host's game is the engine's game while it asks
         h.game = game.clone();
         if let Query::Priority { .. } = q {
+            h.settle_settings();
             // a practice tool waits for the player's priority: the game plays on from it
             if !h.practice.is_empty() && h.replaying.is_none() {
                 h.restart = Some(game.clone());
