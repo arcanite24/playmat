@@ -1,8 +1,8 @@
 .screen {
   position: fixed;
   inset: 0;
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr) minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   padding: var(--space-4) var(--space-6) var(--space-5);
   background:
@@ -20,7 +20,7 @@
 }
 
 .empty {
-  grid-row: 1 / -1;
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -94,10 +94,13 @@
   font-weight: 600;
 }
 
+/* the pool and the deck share the height the header, a school's word and the sideboard plans leave */
 .zone {
   position: relative;
+  flex: 1 1 0;
   display: flex;
   flex-direction: column;
+  min-width: 0;
   min-height: 0;
   padding: var(--space-3) var(--space-4);
   border-radius: var(--radius-zone);
@@ -336,10 +339,6 @@
 }
 
 /* a school's word on sideboarding, under the header */
-.screenLesson {
-  grid-template-rows: auto auto minmax(0, 1fr) minmax(0, 1fr);
-}
-
 .lesson {
   position: relative;
   display: grid;
@@ -377,6 +376,17 @@
 
 .planNote {
   color: var(--ink-dim);
+}
+
+/* a phone: the zones keep room for a card under their wrapped buttons, and the screen scrolls when they don't fit */
+@media (max-width: 640px), (max-height: 480px) {
+  .screen {
+    overflow-y: auto;
+  }
+
+  .zone {
+    flex: 1 0 300px;
+  }
 }
 
 /* a phone: less padding (the screen is fixed over the notch and gesture strip, so it pads for them), a header that
