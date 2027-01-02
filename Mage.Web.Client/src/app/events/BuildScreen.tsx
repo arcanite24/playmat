@@ -131,7 +131,7 @@ function Builder({ construct }: { construct: ConstructState }) {
   };
 
   return (
-    <div ref={setScreenEl} className={[styles.screen, lesson ? styles.screenLesson : ''].join(' ')}>
+    <div ref={setScreenEl} className={styles.screen}>
       <header className={styles.top}>
         <div>
           <h1 className={styles.title}>{construct.kind === 'construct' ? 'Build your deck' : 'Adjust your deck'}</h1>

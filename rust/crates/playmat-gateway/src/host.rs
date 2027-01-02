@@ -842,6 +842,16 @@ impl Hosts {
         self.games.lock().unwrap().get(game_id).cloned()
     }
 
+    /// A player changed their settings (`connectSetUserData`): their games under way follow
+    pub fn change_settings(&self, user: &str, user_data: &Value) {
+        let games: Vec<Arc<Hosted>> = self.games.lock().unwrap().values().cloned().collect();
+        for hosted in games {
+            if let Some(seat) = hosted.seat_of(Some(user)) {
+                hosted.call(seat, Call::Settings(user_data.clone(), None));
+            }
+        }
+    }
+
     pub fn game_of_chat(&self, chat_id: &str) -> Option<String> {
         self.chats.lock().unwrap().get(chat_id).cloned()
     }
@@ -1286,6 +1296,22 @@ async fn report(
             }
         }
         let match_over = outcome.as_ref().is_none_or(|o| o.match_over);
+        if !match_over {
+            // Between Bo3 games: record revealed human cards and sideboard AI seats from their clean Game 1 base deck.
+            if let (Some(eff), Some(platform), Some(lobby_mgr)) = (outcome.as_ref(), platform.as_ref(), lobby.as_ref())
+            {
+                if let Some(ladder) = &platform.ladder {
+                    let revealed: Vec<String> = end
+                        .summary
+                        .get("revealedHumanCards")
+                        .and_then(Value::as_array)
+                        .map(|arr| arr.iter().filter_map(Value::as_str).map(str::to_string).collect())
+                        .unwrap_or_default();
+                    ladder.record_bo3_revealed(&eff.table_id, &revealed);
+                    ladder.sideboard_table_bots(&eff.table_id, lobby_mgr);
+                }
+            }
+        }
         if match_over {
             if let Some(platform) = platform {
                 let meta = standalone_meta.unwrap_or_default();
@@ -1331,18 +1357,24 @@ async fn report(
                 if let Some(eff) = effective {
                     let seats_basic: Vec<(String, bool)> =
                         eff.seats.iter().map(|s| (s.player_name.clone(), s.human)).collect();
-                    if let Some(ladder) = &platform.ladder {
+                    let seat_wins_usize: Vec<(String, usize)> =
+                        eff.seats.iter().map(|s| (s.player_name.clone(), s.wins)).collect();
+                    let ranked_summaries = if let Some(ladder) = &platform.ladder {
                         ladder
-                            .finish_match(
+                            .finish_match_detailed(
                                 &eff.table_id,
                                 &game_id,
                                 eff.match_winner.as_deref(),
                                 &eff.options,
                                 &seats_basic,
+                                &seat_wins_usize,
                                 end.turns,
+                                Some(&end.summary),
                             )
-                            .await;
-                    }
+                            .await
+                    } else {
+                        Vec::new()
+                    };
                     let tid = eff
                         .options
                         .get("tournamentId")
@@ -1367,7 +1399,16 @@ async fn report(
                         &seat_wins,
                     );
                     platform.flush_event_callbacks();
-                    platform.record_standalone_career_payout(&game_id, eff, &end.reason, end.turns, &end.summary).await;
+                    platform
+                        .record_standalone_career_payout_with_ranked(
+                            &game_id,
+                            eff,
+                            &end.reason,
+                            end.turns,
+                            &end.summary,
+                            &ranked_summaries,
+                        )
+                        .await;
                 }
             }
         }
@@ -1598,6 +1639,20 @@ mod tests {
         assert!(out.contains("playmat_gateway_host_games_ended_total{how=\"error\"} 1"));
         assert!(out.contains("playmat_gateway_host_games_ended_total{how=\"panic\"} 0"));
         assert!(out.contains("playmat_gateway_host_games_open 0"));
+    }
+
+    #[test]
+    fn changed_settings_go_to_the_players_own_games() {
+        let hosts = Hosts::new(false);
+        let seat = |name: &str, human: bool| SeatInfo { player_id: name.into(), name: name.into(), human };
+        let (_a, mine) =
+            insert_test_hosted(&hosts, "g1", "c1", vec![seat("Bea", true), seat("Ann", true)], false, true);
+        let (_b, other) =
+            insert_test_hosted(&hosts, "g2", "c2", vec![seat("Cat", true), seat("Ann", false)], false, true);
+        hosts.change_settings("ann", &json!({"passPriorityCast": true}));
+        let call = mine.try_recv().expect("their game");
+        assert!(matches!(call, (1, Call::Settings(s, None)) if s["passPriorityCast"] == true));
+        assert!(mine.try_recv().is_err() && other.try_recv().is_err());
     }
 
     #[test]
@@ -2130,7 +2185,7 @@ mod tests {
             panic!("expected ladderPlay");
         };
         let ladder_tid = l_play["tableId"].as_str().unwrap().to_string();
-        // ladderPlay now spawns a real lobby table and pushes HOST_GAME + START_GAME to Alice
+        // ladderPlay now spawns a real lobby table and pushes HOST_GAME + START_GAME + LADDER_MATCH_FOUND to Alice
         let playmat_platform::session::PushEvent::Event(ladder_host_evt) = rx_a.try_recv().unwrap() else {
             panic!("expected ladderPlay HOST_GAME");
         };
@@ -2140,6 +2195,10 @@ mod tests {
             panic!("expected ladderPlay START_GAME");
         };
         assert_eq!(ladder_start_evt["method"], "START_GAME");
+        let playmat_platform::session::PushEvent::Event(ladder_found_evt) = rx_a.try_recv().unwrap() else {
+            panic!("expected ladderPlay LADDER_MATCH_FOUND");
+        };
+        assert_eq!(ladder_found_evt["method"], "LADDER_MATCH_FOUND");
 
         // Launch a server-side lobby table carrying tournament + ladder + careerPayout metadata
         let (tid, gid) = lobby
@@ -2281,6 +2340,168 @@ mod tests {
         assert_eq!(c_state["profile"]["coins"], 25);
         assert_eq!(c_state["profile"]["xp"], 50);
         assert_eq!(c_state["profile"]["wins"], 1);
+    }
+
+    #[tokio::test]
+    async fn ranked_bo3_sideboard_and_career_result_fields() {
+        use playmat_platform::career_modes::CareerModesManager;
+        use playmat_platform::event::EventManager;
+        use playmat_platform::game_api::GameManager;
+        use playmat_platform::ladder::LadderManager;
+        use playmat_platform::lobby::LobbyManager;
+        use playmat_platform::session::{ServerConfig, SessionManager};
+        use playmat_platform::solo::SoloManager;
+        use playmat_platform::Platform;
+        use playmat_protocol::handlers::Caller;
+        use playmat_protocol::jsonrpc::{Outcome, Request};
+
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events.clone()).await.unwrap();
+        let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
+        let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games.clone()).await.unwrap();
+        let ladder = LadderManager::in_memory(sessions.clone(), lobby.clone(), solo.clone()).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        let platform = Platform::with_all_services(
+            None,
+            None,
+            None,
+            events,
+            Some(sessions.clone()),
+            Some(lobby.clone()),
+            Some(games),
+            Some(solo),
+            Some(ladder.clone()),
+            Some(cm.clone()),
+            None,
+        );
+
+        let (tx_a, mut rx_a) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx_a);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "connectUser".into(),
+                    params: vec![json!("Alice"), json!(""), json!("s1")],
+                },
+            )
+            .await;
+
+        // Start a Bo3 ranked match
+        let deck = json!({
+            "name": "Alice Red",
+            "cards": [{"name": "Mountain", "count": 20}, {"name": "Monastery Swiftspear", "count": 4}, {"name": "Lightning Bolt", "count": 4}, {"name": "Shock", "count": 32}],
+            "sideboard": [{"name": "Abrade", "count": 4}],
+        });
+        let Outcome::Result(played) = ladder
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(1)),
+                    method: "ladderPlay".into(),
+                    params: vec![json!("standard"), deck.clone(), json!("bo3")],
+                },
+                None,
+            )
+            .await
+        else {
+            panic!("expected ladderPlay bo3");
+        };
+        let tid = played["tableId"].as_str().unwrap().to_string();
+        let gid1 = played["gameId"].as_str().unwrap().to_string();
+        let opp_name = played["opponent"]["name"].as_str().unwrap().to_string();
+        assert!(!opp_name.is_empty());
+
+        let mut host1 = None;
+        while let Ok(playmat_platform::session::PushEvent::Event(ev)) = rx_a.try_recv() {
+            if ev["method"] == "HOST_GAME" {
+                host1 = Some(ev);
+            }
+        }
+        let host1 = host1.expect("HOST_GAME for Game 1");
+        assert_eq!(host1["data"]["botPacing"], "natural");
+        assert_eq!(host1["data"]["smartConcede"], true);
+        assert_eq!(host1["data"]["botEmotes"], true);
+        assert!(host1["data"]["seats"][1]["userData"]["avatar"].is_string());
+
+        // Game 1 ends (Alice wins 1-0, not match over) with revealedHumanCards
+        let end1 = Report {
+            winner: Some("pid-alice".into()),
+            turns: 5,
+            reason: "over".into(),
+            time_left: Value::Null,
+            summary: json!({"revealedHumanCards": ["Monastery Swiftspear", "Lightning Bolt", "Shock"]}),
+        };
+        report(
+            None,
+            Some(lobby.clone()),
+            Some(platform.clone()),
+            gid1,
+            "tok".into(),
+            end1,
+            Some("Alice".into()),
+            None,
+            Vec::new(),
+            None,
+        )
+        .await;
+        while rx_a.try_recv().is_ok() {}
+
+        // Human submits sideboard to start Game 2
+        lobby
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "deckSubmit".into(),
+                    params: vec![json!("s1"), json!(tid), deck],
+                },
+            )
+            .await;
+        let mut gid2 = None;
+        while let Ok(playmat_platform::session::PushEvent::Event(ev)) = rx_a.try_recv() {
+            if ev["method"] == "HOST_GAME" {
+                gid2 = ev["objectId"].as_str().map(str::to_string);
+            }
+        }
+        let gid2 = gid2.expect("HOST_GAME for Game 2");
+
+        // Game 2 ends (Alice wins 2-0 -> match over!)
+        let end2 = Report {
+            winner: Some("pid-alice".into()),
+            turns: 6,
+            reason: "over".into(),
+            time_left: Value::Null,
+            summary: json!({}),
+        };
+        report(
+            None,
+            Some(lobby.clone()),
+            Some(platform.clone()),
+            gid2,
+            "tok".into(),
+            end2,
+            Some("Alice".into()),
+            None,
+            Vec::new(),
+            None,
+        )
+        .await;
+
+        // Verify CareerGameResult in progress_games via ranked_games has opponent persona, origin badge, and Bo3 bonus
+        let details = playmat_platform::payouts::lookup_ranked_game_result(cm.pool(), &tid, "Alice")
+            .await
+            .expect("ranked CareerGameResult stored via ranked_games");
+        assert_eq!(details["career"], true);
+        assert_eq!(details["kind"], "ladder");
+        assert_eq!(details["opponent"], opp_name);
+        assert_eq!(details["opponentKind"], "pilot");
+        assert_eq!(details["coins"], 30); // 15 win + 15 Bo3 bonus
+        assert_eq!(details["xp"], 110); // 70 win + 40 Bo3 bonus
+        assert!(details["ranked"]["delta"].is_i64());
     }
 
     #[test]

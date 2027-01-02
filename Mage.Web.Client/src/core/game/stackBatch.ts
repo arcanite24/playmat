@@ -1,4 +1,4 @@
-import type { CardView, GameView } from '../../protocol/generated/views';
+import type { CardView, GameView, PlayerView } from '../../protocol/generated/views';
 import { isStackAbility } from './cards';
 import { stripMarkup } from './prompt';
 
@@ -14,6 +14,33 @@ export interface StackGroup {
   lead: CardView;
   items: CardView[];
   count: number;
+}
+
+export type StackPlayerPriorityState = 'priority' | 'passed' | 'waiting';
+
+/**
+ * Per-player priority/pass state exposed by the current protocol view.
+ * Java PlayerView populates `passed*` flags and `hasPriority`; the Rust engine currently only sends live `hasPriority`
+ * (all `passed*` flags are hardcoded false in playmat-engine/src/view.rs). Neither engine sends per-stack-item pass
+ * history, so players who have not signalled a standing pass stay in `waiting` rather than faking a passed state.
+ */
+export function stackPriorityStates(players: readonly PlayerView[] | undefined): { id: string; name: string; state: StackPlayerPriorityState }[] {
+  const living = (players ?? []).filter((player) => player.playerId && !player.hasLeft);
+  if (living.length < 2) return [];
+  return living.map((player) => {
+    const passed = Boolean(
+      player.passedUntilStackResolved
+      || player.passedTurn
+      || player.passedAllTurns
+      || player.passedUntilEndOfTurn,
+    );
+    const state: StackPlayerPriorityState = player.hasPriority
+      ? 'priority'
+      : passed
+        ? 'passed'
+        : 'waiting';
+    return { id: player.playerId!, name: player.name || 'Player', state };
+  });
 }
 
 function normalizeText(text: string | undefined): string {

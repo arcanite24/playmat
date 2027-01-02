@@ -22,14 +22,16 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if n == 0 {
         return Some(());
     }
-    let values = multi_amount(
+    let values = multi_amount_labeled(
         game,
         d,
         cx.controller(),
         vec![0; n],
         vec![(0, x); n],
         (0, x),
-        (None, Vec::new()),
+        names.clone(),
+        "Choose counters",
+        "Remove counters",
     )?;
     let mut removed = 0i32;
     for (name, v) in names.iter().zip(values) {

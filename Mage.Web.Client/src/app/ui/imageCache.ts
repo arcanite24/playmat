@@ -1,6 +1,7 @@
 import { imageResolver } from '../../core/images/useCardImage';
 import { showsBackFace, type CardFace, type CardImageRef, type ImageSize } from '../../core/images/imageLinks';
 import type { ResolvedCardStyle } from './cardTreatments/types';
+import { pictureCard, type TokenChoices } from './tokenArt';
 import { DEVICE_PICTURES, storePictures } from '../nativePictures';
 
 /**
@@ -296,13 +297,25 @@ export function deckPictures(deck: { cards?: DeckEntry[]; sideboard?: DeckEntry[
     .map((card) => ({ name: card.cardName, setCode: card.setCode ?? undefined, cardNumber: card.cardNumber ?? undefined }));
 }
 
+/** Warm the pictures chosen in a player's token art settings (account or deck). */
+export function warmTokenChoices(choices: TokenChoices | null | undefined, priority: WarmPriority = 'low') {
+  if (!choices) return;
+  const tokens: CardImageRef[] = [];
+  for (const picture of Object.values(choices)) {
+    const card = pictureCard(picture);
+    if (card) tokens.push(card);
+  }
+  if (tokens.length > 0) warmCards(tokens, MATCH_SIZES, priority);
+}
+
 /**
  * Warm a deck that is about to be played (yours or a known opponent's) at the match's sizes, at low priority: it
  * downloads while the table is set up, and gives way to whatever the screen is showing.
  */
-export function warmDeck(deck: Parameters<typeof deckPictures>[0]) {
+export function warmDeck(deck: (Parameters<typeof deckPictures>[0] & { tokenArt?: TokenChoices }) | null | undefined) {
   const cards = deckPictures(deck);
   if (cards.length > 0) warmCards(cards, MATCH_SIZES, 'low');
+  warmTokenChoices(deck?.tokenArt, 'low');
 }
 
 /**
@@ -409,7 +422,7 @@ export function storeCards(cards: Iterable<CardImageRef>) {
 type WarmableCard = CardImageRef & { transformable?: boolean; secondCardFace?: CardImageRef };
 
 function dedupeKey(card: WarmableCard): string {
-  return `${card.expansionSetCode ?? card.setCode ?? ''}:${card.cardNumber ?? ''}:${card.name ?? ''}:${showsBackFace(card) ? 'b' : 'f'}:${card.transformable ? 't' : ''}`;
+  return `${card.expansionSetCode ?? card.setCode ?? ''}:${card.cardNumber ?? ''}:${card.imageFileName ?? ''}:${card.imageNumber ?? ''}:${card.name ?? ''}:${showsBackFace(card) ? 'b' : 'f'}:${card.transformable ? 't' : ''}`;
 }
 
 /** Calls `onLink` with each card's link at each size as the resolver learns them; device storage rides along. */

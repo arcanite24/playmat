@@ -1,3 +1,4 @@
+import { keywordMarks } from '../../core/game/keywords';
 import type { CardView, GameView, PermanentView, PlayerView } from '../../protocol/generated/views';
 
 /**
@@ -44,6 +45,7 @@ function isLand(permanent: PermanentView): boolean {
 /**
  * Permanents look the same when a player could not tell them apart at a glance. Tapped state is left out on
  * purpose: tapping one land of a stack turns it in place instead of splitting the stack and reshuffling the row.
+ * (A pile of more than MAX_STACKS stacks hides most of its cards, so it does split: see pileState.)
  */
 function stackSignature(permanent: PermanentView): string | null {
   const counters = (permanent.counters ?? []).length;
@@ -61,38 +63,82 @@ function stackSignature(permanent: PermanentView): string | null {
 }
 
 const MAX_STACK = 4;
+/** More identical permanents than this many full stacks hold are drawn as one pile with a number. */
+const MAX_STACKS = 4;
 /** Up to this many creatures in a player's front row unstack completely while mapping blockers (#599). */
 export const MAX_UNSTACK_COMBAT = 20;
 
 export interface BuildBoardOptions {
   /** Lay out front-row creature tokens individually (when <= MAX_UNSTACK_COMBAT) so blockers and attackers are easy to map. */
   unstackCombat?: boolean;
+  /** Blockers, and the attackers they block: each is somebody's in particular, so they stay out of the one pile. */
+  paired?: ReadonlySet<string>;
+  /** Each attacker, and the player or permanent it attacks. */
+  attacking?: ReadonlyMap<string, string>;
 }
 
-function groupRow(permanents: PermanentView[], attachmentsByHost: Map<string, PermanentView[]>, unstack = false): PermanentGroup[] {
+/**
+ * What a pile's members share beyond their stack signature. They aren't all on show, so whatever a player may want one
+ * of them for keeps it out of the others' pile: tapped, what it attacks, whether it can attack yet, what it can do.
+ */
+function pileState(permanent: PermanentView, attacking: ReadonlyMap<string, string> | undefined): string {
+  const marks = keywordMarks(permanent).map((mark) => `${mark.name}${mark.gained ? '+' : ''}`);
+  // (the server's flag ignores haste, and lands and Treasures have it too)
+  const waits = !!permanent.summoningSickness && (permanent.cardTypes ?? []).includes('CREATURE')
+    && !marks.some((mark) => mark.startsWith('Haste'));
+  // (a rule may name an object by its id, its own for one)
+  const rules = (permanent.rules ?? []).map((rule) => rule.replace(/\s*\[[^\]]*\]/g, ''));
+  return JSON.stringify([!!permanent.tapped, attacking?.get(permanent.id!) ?? null, waits, marks, rules]);
+}
+
+/** The piles of one kind with the ones still free first: the next one to pick stays about where the last one was. */
+function freePilesFirst(groups: PermanentGroup[], kinds: Map<PermanentGroup, string>, attacking: ReadonlyMap<string, string> | undefined): PermanentGroup[] {
+  const busy = (group: PermanentGroup) => !!group.lead.tapped || !!attacking?.has(group.lead.id!);
+  const queues = new Map<string, PermanentGroup[]>();
+  for (const [group, kind] of kinds) queues.set(kind, [...(queues.get(kind) ?? []), group]);
+  for (const [kind, piles] of queues) queues.set(kind, [...piles.filter((pile) => !busy(pile)), ...piles.filter(busy)]);
+  return groups.map((group) => (kinds.has(group) ? queues.get(kinds.get(group)!)!.shift()! : group));
+}
+
+function groupRow(permanents: PermanentView[], attachmentsByHost: Map<string, PermanentView[]>, unstack = false, { paired, attacking }: BuildBoardOptions = {}): PermanentGroup[] {
   const groups: PermanentGroup[] = [];
   const bySignature = new Map<string, PermanentGroup>();
+  const copies = new Map<string, number>();
+  const pileKinds = new Map<PermanentGroup, string>();
+  for (const permanent of unstack ? [] : permanents) {
+    const signature = stackSignature(permanent);
+    if (signature) copies.set(signature, (copies.get(signature) ?? 0) + 1);
+  }
   for (const permanent of permanents) {
-    const signature = unstack ? null : stackSignature(permanent);
+    const kind = unstack ? null : stackSignature(permanent);
+    const pile = !!kind && copies.get(kind)! > MAX_STACK * MAX_STACKS && !paired?.has(permanent.id!);
+    const signature = pile ? `${kind}|${pileState(permanent, attacking)}` : kind;
     const existing = signature ? bySignature.get(signature) : undefined;
-    if (existing && existing.members.length < MAX_STACK) {
+    if (existing && (pile || existing.members.length < MAX_STACK)) {
       existing.members.push(permanent);
       continue;
     }
     const group: PermanentGroup = {
-      key: cardKey(permanent),
+      // a pile stays the same one as its first card leaves it
+      key: pile ? `pile:${signature}` : cardKey(permanent),
       lead: permanent,
       members: [permanent],
       attachments: attachmentsByHost.get(permanent.id!) ?? [],
     };
     groups.push(group);
     if (signature) bySignature.set(signature, group);
+    if (pile) pileKinds.set(group, kind);
   }
   // a land stack shows its untapped lands first and the tapped ones after, so what's open is easy to count
   for (const group of groups) {
     if (group.members.length > 1 && isLand(group.lead)) group.members = splitOpenFirst(group.members);
   }
-  return groups;
+  return freePilesFirst(groups, pileKinds, attacking);
+}
+
+/** How many of a group's cards are drawn: a pile shows as many as a full stack, and its number says the rest. */
+export function drawnCount(group: PermanentGroup): number {
+  return Math.min(group.members.length, MAX_STACK);
 }
 
 /** Untapped first, then tapped, each in arrival order. */
@@ -135,8 +181,8 @@ export function buildPlayerBoard(player: PlayerView, isMe: boolean, options: Bui
   return {
     player,
     isMe,
-    front: groupRow(front, attachmentsByHost, unstackFront),
-    back: [...groupRow(lands, attachmentsByHost), ...groupRow(others, attachmentsByHost)],
+    front: groupRow(front, attachmentsByHost, unstackFront, options),
+    back: [...groupRow(lands, attachmentsByHost, false, options), ...groupRow(others, attachmentsByHost, false, options)],
   };
 }
 
@@ -153,7 +199,16 @@ export function turnOrderAfter<T>(players: readonly T[], meIndex: number): T[] {
 }
 
 /** The local player sits at the bottom; opponents across, clockwise: left to right in turn order starting after us. */
-export function buildBoard(view: GameView | null | undefined, myPlayerId: string | null, options: BuildBoardOptions = {}): BoardModel {
+export function buildBoard(view: GameView | null | undefined, myPlayerId: string | null, boardOptions: BuildBoardOptions = {}): BoardModel {
+  const paired = new Set<string>();
+  const attacking = new Map<string, string>();
+  for (const group of view?.combat ?? []) {
+    const blockers = Object.keys(group.blockers ?? {});
+    const attackers = Object.keys(group.attackers ?? {});
+    for (const id of attackers) attacking.set(id, group.defenderId ?? '');
+    if (blockers.length > 0) for (const id of [...blockers, ...attackers]) paired.add(id);
+  }
+  const options = { ...boardOptions, paired, attacking };
   const players = view?.players ?? [];
   const meIndex = players.findIndex((player) => player.playerId === myPlayerId);
   const me = meIndex >= 0 ? players[meIndex] : null;
@@ -207,7 +262,7 @@ const MAX_LINES = 4;
 export function groupUnits(group: PermanentGroup, spread = false): { width: number; height: number } {
   const anyTapped = group.members.some((member) => member.tapped);
   return {
-    width: (anyTapped ? CARD_RATIO : 1) + (group.members.length - 1) * stackOffsetRatio(group, spread) + group.attachments.length * ATTACHMENT_OFFSET_RATIO,
+    width: (anyTapped ? CARD_RATIO : 1) + (drawnCount(group) - 1) * stackOffsetRatio(group, spread) + group.attachments.length * ATTACHMENT_OFFSET_RATIO,
     height: CARD_RATIO + (group.attachments.length > 0 ? ATTACHMENT_OFFSET_RATIO : 0),
   };
 }

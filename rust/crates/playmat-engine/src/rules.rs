@@ -4107,6 +4107,18 @@ pub fn playable_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKin
     out
 }
 
+/// The `playable_abilities` a mana payment takes (`pay_mana_from`): the mana abilities. Java lists the others during
+/// one too (a fetch land, an instant), though choosing them does nothing.
+pub fn payment_abilities(game: &Game, seat: Seat) -> Vec<(ObjId, usize, PlayKind, Option<u8>)> {
+    let paying = game.paying_for.get();
+    game.paying_for.set(Some(ANY_SPELL));
+    let mana = mana_sources_with_kinds(game, seat);
+    game.paying_for.set(paying);
+    let mut out = playable_abilities(game, seat);
+    out.retain(|(id, k, ..)| mana.iter().any(|(s, a)| s == id && a.iter().any(|(i, ..)| i == k)));
+    out
+}
+
 /// A Room's unlock cost (its `RoomUnlockAbility` at `index`), with the static handlers' changes
 fn unlock_cost(game: &Game, seat: Seat, id: ObjId, index: usize) -> Option<ManaCost> {
     let a = &game.obj(id).def.abilities[index];
@@ -8635,9 +8647,7 @@ fn mana_combination(
         return None;
     }
     let n = amount as i32;
-    let mut defaults = vec![0; 5];
-    defaults[0] = n;
-    let Some(values) = multi_amount(game, d, seat, defaults, vec![(0, n); 5], (n, n), (None, Vec::new())) else {
+    let Some(values) = multi_amount_mana(game, d, seat, &Color::ALL, n) else {
         return Some(None);
     };
     let mut m = Mana::default();
@@ -16869,9 +16879,17 @@ fn pay_cost_att(
             let mut defaults = vec![0; kinds.len()];
             defaults[0] = *amount;
             let ranges = vec![(0, *amount); kinds.len()];
-            let Some(values) =
-                multi_amount(game, d, seat, defaults, ranges, (*amount, *amount), (Some(id), Vec::new()))
-            else {
+            let Some(values) = multi_amount_labeled(
+                game,
+                d,
+                seat,
+                defaults,
+                ranges,
+                (*amount, *amount),
+                kinds.clone(),
+                "Choose counters",
+                "Remove counters",
+            ) else {
                 return false;
             };
             for (name, n) in kinds.iter().zip(values) {
@@ -19051,7 +19069,7 @@ fn ask_choice_bool(
     right: impl Into<String>,
 ) -> Option<bool> {
     let q = Query::YesNo { message };
-    game.yes_no_buttons = Some((left.into(), right.into()));
+    let prev = game.yes_no_buttons.replace((left.into(), right.into()));
     let out = loop {
         match ask(game, d, seat, &q) {
             Answer::Bool(b) => break Some(b),
@@ -19059,7 +19077,7 @@ fn ask_choice_bool(
             _ => {}
         }
     };
-    game.yes_no_buttons = None;
+    game.yes_no_buttons = prev;
     out
 }
 
@@ -22025,10 +22043,7 @@ fn activate_mana_paying(
                     let Some(c) = any_color(game, d, seat, choosing, 1) else { return false };
                     out = Mana::of(c, 1);
                 } else if n > 0 && !colors.is_empty() {
-                    let mut defaults = vec![0; colors.len()];
-                    defaults[0] = n;
-                    let ranges = vec![(0, n); colors.len()];
-                    let Some(values) = multi_amount(game, d, seat, defaults, ranges, (n, n), (None, Vec::new())) else {
+                    let Some(values) = multi_amount_mana(game, d, seat, &colors, n) else {
                         return false;
                     };
                     for (c, v) in colors.iter().zip(values) {
@@ -23060,7 +23075,8 @@ fn pay_from_pool(
         };
         while paid < want {
             // (`ManaPool.pay`: with automatic payment off, only an unlocked type pays)
-            let fresh = !manual && ((0..6).any(|k| *kind(pool, k) > *kind(stock, k)) || *fresh_conditional > 0);
+            let fresh =
+                !manual && (unrestricted || (0..6).any(|k| *kind(pool, k) > *kind(stock, k)) || *fresh_conditional > 0);
             // a type the player unlocked (clicked in the pool) pays with conditional mana the spell can spend first,
             // made before the payment or not (`ManaPool.pay`: `unlockedManaType` passes, then `getConditional`)
             let unlocked_kind = *kind(unlocked, k) > 0;
@@ -23092,12 +23108,9 @@ fn pay_from_pool(
                 .find(|(i, u)| u.0 as usize == k && unit_ok(*i, **u, &source_flags))
                 .map(|(i, _)| i);
             if let Some(c) = usable {
-                // one mana of it (Sunken Citadel's two are one entry; one of any color is all of them)
-                // Cormela's {U}{B}{R} is three mana, each spent on its own (`ConditionalManaAbility` with `mana`)
-                let several = matches!(
-                    conditional_def(game, conditional[c].1, conditional[c].2),
-                    Some(AbilityDef::ConditionalManaAbility { mana: Some(_), .. })
-                );
+                // Spend one mana from this conditional entry; multi-mana entries (e.g. Rivaz of the Claw's
+                // any-combination {W}{U}, Cormela's {U}{B}{R}, Sunken Citadel's {C}{C}) keep their remaining
+                // mana until the entry is completely empty.
                 if !fresh {
                     *kind(unlocked, k) -= 1;
                 }
@@ -23116,13 +23129,12 @@ fn pay_from_pool(
                     creature += 1;
                 }
                 let m = &mut conditional[c].0;
-                let colors = if several { 1 } else { m.colored.iter().filter(|n| **n > 0).count() };
                 if k < 5 {
                     m.colored[k] -= 1;
                 } else {
                     m.colorless -= 1;
                 }
-                if colors > 1 || m.colored.iter().sum::<u32>() + m.colorless == 0 {
+                if m.colored.iter().sum::<u32>() + m.colorless == 0 {
                     // the fresh entries are the last ones (made this payment): spending older conditional mana
                     // leaves the fresh mana there (`wasManaAddedBeyondStock`: Vodalian Arcanist's {C} stays)
                     if c + *fresh_conditional as usize >= conditional.len() {
@@ -36385,12 +36397,7 @@ fn apply_each_effect(
                 let n = v!(amount).max(0);
                 if n > 0 {
                     let allowed: Vec<Color> = if colors.is_empty() { Color::ALL.to_vec() } else { colors.clone() };
-                    let k = allowed.len();
-                    let mut defaults = vec![0; k];
-                    defaults[0] = n;
-                    let Some(values) =
-                        multi_amount(game, d, controller, defaults, vec![(0, n); k], (n, n), (None, Vec::new()))
-                    else {
+                    let Some(values) = multi_amount_mana(game, d, controller, &allowed, n) else {
                         return;
                     };
                     for (c, v) in allowed.iter().zip(values) {
@@ -37030,14 +37037,16 @@ fn apply_each_effect(
                 if n == 0 {
                     continue;
                 }
-                let Some(values) = multi_amount(
+                let Some(values) = multi_amount_labeled(
                     game,
                     d,
                     controller,
                     vec![0; n],
                     vec![(0, *amount); n],
                     (0, *amount),
-                    (None, Vec::new()),
+                    names.clone(),
+                    "Choose counters",
+                    "Remove counters",
                 ) else {
                     continue;
                 };
@@ -38545,18 +38554,18 @@ fn apply_each_effect(
             }
             EffectDef::RiotEffect => {
                 let (o, zcc) = source;
-                let q = Query::YesNo {
-                    message: format!(
+                let Some(counter) = ask_choice_bool(
+                    game,
+                    d,
+                    controller,
+                    format!(
                         "Have {} enter the battlefield with a +1/+1 counter on it or with haste?",
                         game.obj(o).name()
                     ),
-                };
-                let counter = loop {
-                    match ask(game, d, controller, &q) {
-                        Answer::Bool(b) => break b,
-                        Answer::Stop => return,
-                        _ => {}
-                    }
+                    "+1/+1 counter",
+                    "Haste",
+                ) else {
+                    return;
                 };
                 if counter {
                     put_counters(game, o, "+1/+1", 1, controller);
@@ -50784,22 +50793,20 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             add_entering_counters_by(game, id, &c.name, c.amount, Some(controller));
         }
         if riot {
-            let q = Query::YesNo {
-                message: format!(
-                    "Have {} enter the battlefield with a +1/+1 counter on it or with haste?",
-                    game.obj(id).name()
-                ),
-            };
-            let counter = loop {
-                match ask(game, d, controller, &q) {
-                    Answer::Bool(b) => break b,
-                    Answer::Stop => return,
-                    _ => {}
-                }
+            let Some(counter) = ask_choice_bool(
+                game,
+                d,
+                controller,
+                format!("Have {} enter the battlefield with a +1/+1 counter on it or with haste?", game.obj(id).name()),
+                "+1/+1 counter",
+                "Haste",
+            ) else {
+                return;
             };
             if counter {
                 add_entering_counters_by(game, id, "+1/+1", 1, Some(controller));
             } else {
+                let zcc = game.obj(id).zcc;
                 Arc::make_mut(&mut game.grants).push(Grant {
                     target: id,
                     zcc,
@@ -52359,7 +52366,8 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
             // `GameImpl.checkTriggered` fetches each player's list as their turn comes: what triggered since
             let arrived: Vec<StackItem> = take_seat(game, seat);
             pending.extend(waiting(game, arrived));
-            let mut mine: Vec<StackItem> = pending.iter().filter(|t| t.controller == seat).cloned().collect();
+            let mut mine: std::collections::VecDeque<StackItem> =
+                pending.iter().filter(|t| t.controller == seat).cloned().collect();
             // their triggers that use no stack first: cards coming back from exile. What those trigger waits for the
             // next pass if nothing else of theirs was waiting, and otherwise joins their list after the first pick
             let mut back: Vec<ObjId> = game.returning.iter().filter(|(s, _)| *s == seat).map(|(_, c)| *c).collect();
@@ -52413,32 +52421,44 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
             let mut picked = 0;
             // (still so when one is taken away)
             let mut alike = false;
+            let mut homogeneous = false;
             loop {
                 if refetch && picked > 0 {
                     alike = false;
                     let arrived = take_seat(game, seat);
-                    mine.extend(waiting(game, arrived));
+                    if !arrived.is_empty() {
+                        mine.extend(waiting(game, arrived));
+                        homogeneous = false;
+                    }
                     refetch = false;
                 }
                 if mine.is_empty() {
                     break;
                 }
                 // the player orders their triggers, unless they're all the same (auto-order)
-                let pick = if mine.len() > 1 && !mine.iter().all(|t| same_trigger(game, t, &mine[0])) {
-                    let triggers = mine.iter().map(|t| (t.card, crate::view::item_rule(game, t))).collect();
-                    alike = alike || alike_triggers(game, &mine);
-                    game.picking_alike = alike;
-                    let answer = ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers });
-                    game.picking_alike = false;
-                    match answer {
-                        Answer::Trigger(i) if i < mine.len() => i,
-                        Answer::Stop => return happened,
-                        _ => continue,
+                let pick = if mine.len() > 1 {
+                    if !homogeneous {
+                        let first = trigger_equiv_key(game, &mine[0]);
+                        homogeneous = mine.iter().skip(1).all(|t| trigger_equiv_key(game, t) == first);
+                    }
+                    if homogeneous {
+                        0
+                    } else {
+                        let triggers = mine.iter().map(|t| (t.card, crate::view::item_rule(game, t))).collect();
+                        alike = alike || alike_triggers(game, &mine);
+                        game.picking_alike = alike;
+                        let answer = ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers });
+                        game.picking_alike = false;
+                        match answer {
+                            Answer::Trigger(i) if i < mine.len() => i,
+                            Answer::Stop => return happened,
+                            _ => continue,
+                        }
                     }
                 } else {
                     0
                 };
-                let mut t = mine.remove(pick);
+                let mut t = if pick == 0 { mine.pop_front().unwrap() } else { mine.remove(pick).unwrap() };
                 picked += 1;
                 let ability = t.ability.and_then(|(i, _)| game.item_def(&t).abilities.get(i).cloned());
                 // a modal one: `HumanPlayer.chooseMode` among the modes whose targets can be chosen (Java chooses with
@@ -53099,9 +53119,10 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
 }
 
 /// Whether these triggers are one source's ability, each about a permanent that looks like the others'
-fn alike_triggers(game: &Game, triggers: &[StackItem]) -> bool {
+fn alike_triggers<'a>(game: &Game, triggers: impl IntoIterator<Item = &'a StackItem>) -> bool {
+    let triggers: Vec<&StackItem> = triggers.into_iter().collect();
     let Some((first, rest)) = triggers.split_first().filter(|_| game.alike_runs) else { return false };
-    let same = |t: &StackItem| {
+    let same = |t: &&StackItem| {
         t.delayed.is_none()
             && t.card == first.card
             && t.ability == first.ability
@@ -53114,38 +53135,43 @@ fn alike_triggers(game: &Game, triggers: &[StackItem]) -> bool {
     rest.iter().all(|t| game.stack_name(t) == name && game.target_looks(t) == looks)
 }
 
-fn same_trigger(game: &Game, a: &StackItem, b: &StackItem) -> bool {
+#[derive(PartialEq, Eq)]
+struct TriggerEquivKey {
+    name: String,
+    source_name: Option<String>,
+    targets: Vec<Vec<Target>>,
+    live_fixed: Vec<ObjId>,
+}
+
+fn trigger_equiv_key(game: &Game, t: &StackItem) -> TriggerEquivKey {
     // `getRule(sourceName)`: "{this}" reads as the source's name
-    let name = game.stack_name(a);
-    let trigger_targets = |t: &StackItem| -> Vec<Vec<Target>> {
-        let java = t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i)).and_then(|ab| match ab {
-            AbilityDef::TriggeredAbility { check: Some(h), .. } => Some(h.java()),
-            _ => None,
-        });
-        match java {
-            // In Java these effects have empty targetPointers (chosen on stack or GainLifeEffect).
-            Some(
-                "ForbiddenOrchard.ForbiddenOrchardTriggeredAbility"
-                | "IkraShidiqiTheUsurper.IkraShidiqiTheUsurperTriggeredAbility",
-            ) => Vec::new(),
-            // CurseOfTheForsaken sets FixedTarget(attacker.controller), not the attacking creature.
-            Some("CurseOfTheForsaken.CurseOfTheForsakenTriggeredAbility") => t
-                .targets
-                .first()
-                .and_then(|g| g.first())
-                .map(|tg| match tg {
-                    Target::Obj(id) => vec![vec![Target::Player(game.obj(*id).controller)]],
-                    other => vec![vec![*other]],
-                })
-                .unwrap_or_default(),
-            _ => t.targets.clone(),
-        }
+    let name = game.stack_name(t);
+    let source_name = name.contains("{this}").then(|| game.name(t.card).to_string());
+    let java = t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i)).and_then(|ab| match ab {
+        AbilityDef::TriggeredAbility { check: Some(h), .. } => Some(h.java()),
+        _ => None,
+    });
+    let targets = match java {
+        // In Java these effects have empty targetPointers (chosen on stack or GainLifeEffect).
+        Some(
+            "ForbiddenOrchard.ForbiddenOrchardTriggeredAbility"
+            | "IkraShidiqiTheUsurper.IkraShidiqiTheUsurperTriggeredAbility",
+        ) => Vec::new(),
+        // CurseOfTheForsaken sets FixedTarget(attacker.controller), not the attacking creature.
+        Some("CurseOfTheForsaken.CurseOfTheForsakenTriggeredAbility") => t
+            .targets
+            .first()
+            .and_then(|g| g.first())
+            .map(|tg| match tg {
+                Target::Obj(id) => vec![vec![Target::Player(game.obj(*id).controller)]],
+                other => vec![vec![*other]],
+            })
+            .unwrap_or_default(),
+        _ => t.targets.clone(),
     };
-    name == game.stack_name(b)
-        && (!name.contains("{this}") || game.name(a.card) == game.name(b.card))
-        && trigger_targets(a) == trigger_targets(b)
-        // delayed ones: their fixed targets, as `FixedTarget.getTargets` sees them (none once it changed zones)
-        && live_fixed(game, a) == live_fixed(game, b)
+    // delayed ones: their fixed targets, as `FixedTarget.getTargets` sees them (none once it changed zones)
+    let live_fixed = live_fixed(game, t);
+    TriggerEquivKey { name, source_name, targets, live_fixed }
 }
 
 fn live_fixed(game: &Game, t: &StackItem) -> Vec<ObjId> {
@@ -58443,15 +58469,95 @@ fn multi_amount(
     seat: Seat,
     defaults: Vec<i32>,
     ranges: Vec<(i32, i32)>,
+    bounds: (i32, i32),
+    about: (Option<ObjId>, Vec<ObjId>),
+) -> Option<Vec<i32>> {
+    multi_amount_with(game, d, seat, defaults, ranges, bounds, about, Vec::new(), None, None)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn multi_amount_labeled(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    defaults: Vec<i32>,
+    ranges: Vec<(i32, i32)>,
+    bounds: (i32, i32),
+    labels: Vec<String>,
+    title: impl Into<String>,
+    header: impl Into<String>,
+) -> Option<Vec<i32>> {
+    multi_amount_with(
+        game,
+        d,
+        seat,
+        defaults,
+        ranges,
+        bounds,
+        (None, Vec::new()),
+        labels,
+        Some(title.into()),
+        Some(header.into()),
+    )
+}
+
+fn mana_color_label(c: Color) -> String {
+    match c {
+        Color::W => "White ({W})",
+        Color::U => "Blue ({U})",
+        Color::B => "Black ({B})",
+        Color::R => "Red ({R})",
+        Color::G => "Green ({G})",
+    }
+    .to_string()
+}
+
+fn multi_amount_mana(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    colors: &[Color],
+    total: i32,
+) -> Option<Vec<i32>> {
+    if total <= 0 || colors.is_empty() {
+        return Some(vec![0; colors.len()]);
+    }
+    let mut defaults = vec![0; colors.len()];
+    defaults[0] = total;
+    let ranges = vec![(0, total); colors.len()];
+    let labels: Vec<String> = colors.iter().map(|c| mana_color_label(*c)).collect();
+    multi_amount_labeled(
+        game,
+        d,
+        seat,
+        defaults,
+        ranges,
+        (total, total),
+        labels,
+        "Add mana",
+        "Distribute mana among colors",
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn multi_amount_with(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    defaults: Vec<i32>,
+    ranges: Vec<(i32, i32)>,
     (min, max): (i32, i32),
     about: (Option<ObjId>, Vec<ObjId>),
+    labels: Vec<String>,
+    title: Option<String>,
+    header: Option<String>,
 ) -> Option<Vec<i32>> {
     let n = defaults.len();
     if n == 0 || (n == 1 && min == max) || ranges.iter().all(|(lo, hi)| lo == hi) {
         return Some(defaults);
     }
     let (source, items) = about;
-    let q = Query::MultiAmount { defaults, ranges: ranges.clone(), min, max, source, items };
+    let q = Query::MultiAmount { defaults, ranges: ranges.clone(), min, max, source, items, labels, title, header };
     loop {
         match ask(game, d, seat, &q) {
             Answer::Text(s) => {
@@ -60917,6 +61023,108 @@ mod tests {
         assert_eq!(d.0, vec![true], "the forest is listed during the payment");
         assert!(game.obj(forest).tapped);
         assert!(playable_abilities(&game, 0).is_empty(), "and only during it");
+    }
+
+    /// Keeps the names of what the client lets the paying player click, then cancels the payment.
+    struct PaymentPlayables(Vec<String>);
+
+    impl Decider for PaymentPlayables {
+        fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+            match query {
+                Query::PlayMana { .. } => {
+                    self.0 =
+                        payment_abilities(game, seat).iter().map(|(id, ..)| game.obj(*id).def.name.clone()).collect();
+                    self.0.sort();
+                    self.0.dedup();
+                    Answer::Bool(false)
+                }
+                _ => Passer.answer(game, seat, query),
+            }
+        }
+    }
+
+    /// While mana is paid only mana abilities can be activated: a fetch land, a sacrifice outlet or an instant isn't
+    /// listed, a mana source in any zone and with any cost of its own is
+    #[test]
+    fn payment_abilities_are_only_mana_abilities() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 20)]);
+        let battlefield = [
+            "Forest",
+            "Misty Rainforest",
+            "Fabled Passage",
+            "Birds of Paradise",
+            "Viscera Seer",
+            "Phyrexian Altar",
+            "Simic Signet",
+            "Mana Confluence",
+        ];
+        for name in battlefield {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            game.move_to(id, Zone::Battlefield);
+            game.obj_mut(id).sick = false;
+        }
+        for name in ["Simian Spirit Guide", "Brainstorm", "Giant Growth"] {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(id);
+        }
+        game.step = Some(Step::PrecombatMain);
+        game.active = Some(0);
+        game.priority = Some(0);
+        let names = |game: &Game| -> Vec<String> {
+            playable_abilities(game, 0).iter().map(|(id, ..)| game.obj(*id).def.name.clone()).collect()
+        };
+        let before = names(&game);
+        for name in ["Misty Rainforest", "Fabled Passage", "Viscera Seer", "Giant Growth"] {
+            assert!(before.iter().any(|n| n == name), "{name} is offered with priority: {before:?}");
+        }
+        let mut d = PaymentPlayables(Vec::new());
+        assert!(!pay_mana_from(&mut game, &mut d, 0, &ManaCost::parse("{1}{G}").unwrap()));
+        assert_eq!(
+            d.0,
+            [
+                "Birds of Paradise",
+                "Forest",
+                "Mana Confluence",
+                "Phyrexian Altar",
+                "Simian Spirit Guide",
+                "Simic Signet"
+            ]
+        );
+    }
+
+    /// Yavimaya, Cradle of Growth makes a fetch land a Forest: it's listed during a payment, for its {G} only, and
+    /// tapping it pays
+    #[test]
+    fn payment_abilities_have_a_fetch_land_that_taps_for_mana() {
+        struct TapsFetch(ObjId, Vec<usize>);
+        impl Decider for TapsFetch {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::PlayMana { .. } => {
+                        let listed = payment_abilities(game, seat);
+                        self.1 = listed.iter().filter(|(id, ..)| *id == self.0).map(|(_, k, ..)| *k).collect();
+                        Answer::Obj(self.0)
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 20)]);
+        let mut fetch = None;
+        for name in ["Yavimaya, Cradle of Growth", "Misty Rainforest"] {
+            let id = game.create_obj(db.get(name).unwrap(), 0, Zone::Hand);
+            put_onto_battlefield(&mut game, &mut Passer, id, 0);
+            fetch = Some(id);
+        }
+        let fetch = fetch.unwrap();
+        let mut d = TapsFetch(fetch, Vec::new());
+        assert!(pay_mana_from(&mut game, &mut d, 0, &ManaCost::parse("{G}").unwrap()));
+        assert_eq!(d.1.len(), 1, "only its mana ability");
+        assert!(game.obj(fetch).def.abilities[d.1[0]].mana().is_some());
+        assert!(game.obj(fetch).tapped);
+        assert!(game.battlefield.contains(&fetch), "not sacrificed");
     }
 
     /// Blood Sun: lands have only their mana abilities, other permanents keep theirs, and none of it once Blood Sun
@@ -66090,5 +66298,353 @@ mod tests {
         assert_eq!(game.power_toughness(bear), (6, 6), "enchanted 2/2 creature must get +4/+4");
         assert!(game.has_ability(bear, &AbilityDef::ReachAbility));
         assert!(game.has_ability(bear, &AbilityDef::TrampleAbility));
+    }
+
+    #[test]
+    fn riot_prompts_counter_or_haste_and_applies_chosen_option() {
+        struct RiotDecider {
+            choose_counter: bool,
+            seen_prompts: Vec<serde_json::Value>,
+        }
+        impl Decider for RiotDecider {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                if let Query::YesNo { .. } = query {
+                    if let Some(p) = crate::prompt::prompt_view(game, seat, query) {
+                        self.seen_prompts.push(p);
+                    }
+                    return Answer::Bool(self.choose_counter);
+                }
+                Passer.answer(game, seat, query)
+            }
+        }
+
+        let db = crate::cards();
+
+        // 1. Rhythm of the Wild grants riot to nontoken creatures entering under your control.
+        for choose_counter in [true, false] {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let rhythm = game.create_obj(db.get("Rhythm of the Wild").unwrap(), 0, Zone::Hand);
+            game.move_to(rhythm, Zone::Battlefield);
+
+            let bear = game.create_obj(db.get("Grizzly Bears").unwrap(), 0, Zone::Stack);
+            let mut d = RiotDecider { choose_counter, seen_prompts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, bear, 0, false);
+
+            assert_eq!(d.seen_prompts.len(), 1, "Rhythm of the Wild should ask riot once");
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.left.btn.text"], "+1/+1 counter");
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.right.btn.text"], "Haste");
+
+            if choose_counter {
+                assert_eq!(game.obj(bear).counter("+1/+1"), 1);
+                assert!(!game.has_ability(bear, &AbilityDef::HasteAbility));
+                assert!(!can_attack(&game, 0, bear));
+            } else {
+                assert_eq!(game.obj(bear).counter("+1/+1"), 0);
+                assert!(game.has_ability(bear, &AbilityDef::HasteAbility));
+                assert!(can_attack(&game, 0, bear));
+                let gv = crate::view::game_view(&game, 0, &["A", "B"]);
+                let bf = gv["players"][0]["battlefield"].as_object().unwrap();
+                let bear_view = bf.values().find(|c| c["name"] == "Grizzly Bears").unwrap();
+                assert_eq!(bear_view["summoningSickness"], false);
+                assert!(
+                    bear_view["rules"].as_array().unwrap().iter().any(|r| r == "Haste"),
+                    "granted Haste should appear in permanent rules"
+                );
+            }
+        }
+
+        // 2. Native RiotEffect (Zhur-Taa Goblin) also uses +1/+1 counter / Haste buttons.
+        for choose_counter in [true, false] {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let goblin = game.create_obj(db.get("Zhur-Taa Goblin").unwrap(), 0, Zone::Stack);
+            let mut d = RiotDecider { choose_counter, seen_prompts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, goblin, 0, false);
+
+            assert_eq!(d.seen_prompts.len(), 1);
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.left.btn.text"], "+1/+1 counter");
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.right.btn.text"], "Haste");
+            if choose_counter {
+                assert_eq!(game.obj(goblin).counter("+1/+1"), 1);
+                assert!(!game.has_ability(goblin, &AbilityDef::HasteAbility));
+            } else {
+                assert_eq!(game.obj(goblin).counter("+1/+1"), 0);
+                assert!(game.has_ability(goblin, &AbilityDef::HasteAbility));
+                assert!(can_attack(&game, 0, goblin));
+            }
+        }
+    }
+
+    #[test]
+    fn rivaz_of_the_claw_mana_prompt_labels_colors() {
+        struct CaptureMulti {
+            seen_labels: Vec<String>,
+            seen_title: Option<String>,
+            seen_header: Option<String>,
+        }
+        impl Decider for CaptureMulti {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::MultiAmount { labels, title, header, .. } => {
+                        self.seen_labels = labels.clone();
+                        self.seen_title = title.clone();
+                        self.seen_header = header.clone();
+                        // Pick 1 White and 1 Blue
+                        Answer::Text("1 1 0 0 0".into())
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let rivaz = game.create_obj(db.get("Rivaz of the Claw").unwrap(), 0, Zone::Hand);
+        game.move_to(rivaz, Zone::Battlefield);
+        game.obj_mut(rivaz).sick = false;
+
+        let mut d = CaptureMulti { seen_labels: Vec::new(), seen_title: None, seen_header: None };
+        play(&mut game, &mut d, 0, rivaz);
+
+        assert_eq!(d.seen_labels, vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]);
+        assert_eq!(d.seen_title.as_deref(), Some("Add mana"));
+        assert_eq!(d.seen_header.as_deref(), Some("Distribute mana among colors"));
+        assert_eq!(game.player(0).conditional_pool.len(), 1);
+        assert_eq!(game.player(0).conditional_pool[0].0.colored, [1, 1, 0, 0, 0]);
+    }
+
+    #[test]
+    fn rivaz_multicolor_conditional_mana_does_not_lose_second_color_on_dragons() {
+        struct RivazCaster {
+            combo: &'static str,
+            actions: Vec<Answer>,
+            seen_costs: Vec<String>,
+        }
+        impl Decider for RivazCaster {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::MultiAmount { .. } => Answer::Text(self.combo.into()),
+                    Query::PlayMana { cost, .. } => {
+                        self.seen_costs.push(cost.clone());
+                        if !self.actions.is_empty() {
+                            self.actions.remove(0)
+                        } else {
+                            Answer::Bool(false)
+                        }
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+
+        let db = crate::cards();
+
+        // Case 1: Rivaz adds {W}{U} before casting The Ur-Dragon ({4}{W}{U}{B}{R}{G}) with unrestricted auto-pay.
+        // Both {W} and {U} must apply, leaving {4}{B}{R}{G} unpaid (not {4}{U}{B}{R}{G}).
+        {
+            let mut game = game_with(&db, &[("Mountain", 10)]);
+            game.set_pool_mode(0, false, true);
+            game.turn = 3;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let rivaz = game.create_obj(db.get("Rivaz of the Claw").unwrap(), 0, Zone::Hand);
+            game.move_to(rivaz, Zone::Battlefield);
+            game.obj_mut(rivaz).sick = false;
+            let ur = game.create_obj(db.get("The Ur-Dragon").unwrap(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ur);
+
+            let mut d = RivazCaster { combo: "1 1 0 0 0", actions: Vec::new(), seen_costs: Vec::new() };
+            play(&mut game, &mut d, 0, rivaz);
+            assert_eq!(game.player(0).conditional_pool[0].0.colored, [1, 1, 0, 0, 0]);
+
+            play(&mut game, &mut d, 0, ur);
+            assert_eq!(
+                d.seen_costs.first().map(String::as_str),
+                Some("{4}{B}{R}{G}"),
+                "both White and Blue from Rivaz must pay for The Ur-Dragon"
+            );
+        }
+
+        // Case 2: Rivaz adds {W}{B} before casting The Ur-Dragon with restricted auto-pay; clicking {W} then {B}
+        // must keep {B} in the pool after {W} is spent, and tapping lands finishes casting The Ur-Dragon.
+        for manual in [false, true] {
+            let mut game = game_with(&db, &[("Mountain", 10)]);
+            game.set_pool_mode(0, manual, false);
+            game.turn = 3;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let mut put = |n: &str| {
+                let o = game.create_obj(db.get(n).unwrap(), 0, Zone::Hand);
+                game.move_to(o, Zone::Battlefield);
+                game.obj_mut(o).sick = false;
+                o
+            };
+            let rivaz = put("Rivaz of the Claw");
+            let island = put("Island");
+            let mountain = put("Mountain");
+            let forest = put("Forest");
+            let wastes: Vec<ObjId> = (0..4).map(|_| put("Wastes")).collect();
+            let ur = game.create_obj(db.get("The Ur-Dragon").unwrap(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ur);
+
+            let mut actions = vec![
+                Answer::ManaType("WHITE".into()),
+                Answer::ManaType("BLACK".into()),
+                Answer::Obj(island),
+                Answer::Obj(mountain),
+                Answer::Obj(forest),
+                Answer::Obj(wastes[0]),
+                Answer::Obj(wastes[1]),
+                Answer::Obj(wastes[2]),
+                Answer::Obj(wastes[3]),
+            ];
+            if manual {
+                actions.extend([
+                    Answer::ManaType("BLUE".into()),
+                    Answer::ManaType("RED".into()),
+                    Answer::ManaType("GREEN".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                ]);
+            }
+            let mut d = RivazCaster { combo: "1 0 1 0 0", actions, seen_costs: Vec::new() };
+            play(&mut game, &mut d, 0, rivaz);
+            assert_eq!(game.player(0).conditional_pool[0].0.colored, [1, 0, 1, 0, 0]);
+
+            play(&mut game, &mut d, 0, ur);
+            assert!(
+                game.stack.iter().any(|i| i.card == ur),
+                "manual {manual}: The Ur-Dragon should cast with Rivaz {{W}}{{B}} + 7 lands; seen costs: {:?}",
+                d.seen_costs
+            );
+            assert!(game.player(0).conditional_pool.is_empty());
+            assert_eq!(d.seen_costs[0], "{4}{W}{U}{B}{R}{G}");
+            assert_eq!(d.seen_costs[1], "{4}{U}{B}{R}{G}");
+            assert_eq!(d.seen_costs[2], "{4}{U}{R}{G}");
+        }
+    }
+
+    #[test]
+    fn trigger_ordering_auto_orders_large_scute_swarm_batch_and_preserves_mixed_picks() {
+        struct TriggerRecorder {
+            picks: Vec<usize>,
+            asked_counts: Vec<usize>,
+        }
+        impl Decider for TriggerRecorder {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::PickTrigger { count, .. } => {
+                        self.asked_counts.push(*count);
+                        let i = if !self.picks.is_empty() { self.picks.remove(0) } else { 0 };
+                        Answer::Trigger(i)
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+
+        let db = crate::cards();
+
+        // 1. Homogeneous batch: 256 Scute Swarms with 6 lands on board + 7th land entering.
+        // All 256 landfall triggers must stack in order as distinct stack objects with zero PickTrigger prompts.
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            for _ in 0..6 {
+                let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+                game.move_to(land, Zone::Battlefield);
+            }
+            let scute_def = db.get("Scute Swarm").unwrap();
+            let mut scutes = Vec::with_capacity(256);
+            for _ in 0..256 {
+                let s = game.create_obj(scute_def.clone(), 0, Zone::Hand);
+                game.move_to(s, Zone::Battlefield);
+                scutes.push(s);
+            }
+            let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+            let mut d = TriggerRecorder { picks: Vec::new(), asked_counts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, land, 0, false);
+            check_state_and_triggered(&mut game, &mut d);
+
+            assert!(d.asked_counts.is_empty(), "homogeneous Scute Swarm batch must auto-order without prompts");
+            assert_eq!(game.stack.len(), 256, "each Scute Swarm trigger must remain a distinct stack item");
+            let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
+            assert_eq!(stack_sources, scutes, "exact source ordering must be preserved");
+        }
+
+        // 2. Mixed batch that becomes homogeneous after the differing trigger is picked:
+        // Lotus Cobra + 4 Scute Swarms -> asks PickTrigger once, then auto-orders the remaining 4 Scute Swarms.
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            for _ in 0..6 {
+                let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+                game.move_to(land, Zone::Battlefield);
+            }
+            let cobra = game.create_obj(db.get("Lotus Cobra").unwrap(), 0, Zone::Hand);
+            game.move_to(cobra, Zone::Battlefield);
+            let scute_def = db.get("Scute Swarm").unwrap();
+            let mut scutes = Vec::with_capacity(4);
+            for _ in 0..4 {
+                let s = game.create_obj(scute_def.clone(), 0, Zone::Hand);
+                game.move_to(s, Zone::Battlefield);
+                scutes.push(s);
+            }
+            let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+            // Pick index 0 (Lotus Cobra) first so the remaining 4 Scute Swarm triggers become homogeneous.
+            let mut d = TriggerRecorder { picks: vec![0], asked_counts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, land, 0, false);
+            check_state_and_triggered(&mut game, &mut d);
+
+            assert_eq!(d.asked_counts, vec![5], "must prompt once while mixed, then auto-order the 4 Scute Swarms");
+            let expected: Vec<ObjId> = std::iter::once(cobra).chain(scutes).collect();
+            let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
+            assert_eq!(stack_sources, expected);
+        }
+
+        // 3. Explicit player reordering within a mixed batch: picking a Scute Swarm first keeps asking
+        // until the differing trigger (Lotus Cobra) is picked.
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            for _ in 0..6 {
+                let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+                game.move_to(land, Zone::Battlefield);
+            }
+            let cobra = game.create_obj(db.get("Lotus Cobra").unwrap(), 0, Zone::Hand);
+            game.move_to(cobra, Zone::Battlefield);
+            let scute_def = db.get("Scute Swarm").unwrap();
+            let mut scutes = Vec::with_capacity(3);
+            for _ in 0..3 {
+                let s = game.create_obj(scute_def.clone(), 0, Zone::Hand);
+                game.move_to(s, Zone::Battlefield);
+                scutes.push(s);
+            }
+            let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+            // Pick index 2 (second Scute Swarm), then index 0 (Lotus Cobra), leaving 2 Scute Swarms to auto-order.
+            let mut d = TriggerRecorder { picks: vec![2, 0], asked_counts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, land, 0, false);
+            check_state_and_triggered(&mut game, &mut d);
+
+            assert_eq!(d.asked_counts, vec![4, 3]);
+            let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
+            assert_eq!(stack_sources, vec![scutes[1], cobra, scutes[0], scutes[2]]);
+        }
     }
 }

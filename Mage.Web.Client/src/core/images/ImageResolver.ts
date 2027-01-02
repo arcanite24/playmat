@@ -1,5 +1,6 @@
 import {
   exceptionLink,
+  isModeBanner,
   isTokenImage,
   XMAGE_TOKENS_SET_CODE,
   namedImageLink,
@@ -169,6 +170,7 @@ export class ImageResolver {
    * Used by CardFace to check whether another size of the same card is already decoded in memory.
    */
   resolveIfCached(card: CardImageRef, face: CardFace = 'front', size: ImageSize = 'normal'): string | null {
+    if (isModeBanner(card)) return null;
     const exception = exceptionLink(card, face, this.links);
     const direct = (() => {
       if (exception) return toImageLink(exception, size);
@@ -195,6 +197,7 @@ export class ImageResolver {
 
   /** {@link resolve} before the proxy rewrite: Scryfall's own links. */
   private resolveDirect(card: CardImageRef, face: CardFace, size: ImageSize): string | null | undefined {
+    if (isModeBanner(card)) return undefined;
     this.ensureLinks();
     const exception = exceptionLink(card, face, this.links);
     if (exception) return toImageLink(exception, size);
@@ -238,6 +241,19 @@ export class ImageResolver {
     const keys = Object.keys(this.links.tokens).filter((key) => !key.toUpperCase().startsWith(`${XMAGE_TOKENS_SET_CODE}/`));
     if (name === undefined) return [...new Set(keys.map((key) => key.split('/')[1]))].sort((a, b) => a.localeCompare(b));
     return keys.filter((key) => key.split('/')[1] === name).sort();
+  }
+
+  /** Every picture key for `name` in `set` (e.g. `ELD/Food/1..4`), or null until the link lists have loaded. */
+  tokenPicturesInSet(name: string, set: string): string[] | null {
+    this.ensureLinks();
+    if (!this.links) return null;
+    const upperSet = set.trim().toUpperCase();
+    if (!upperSet || !name) return [];
+    const exact = `${upperSet}/${name}`;
+    const prefix = `${exact}/`;
+    return Object.keys(this.links.tokens)
+      .filter((key) => key === exact || key.startsWith(prefix))
+      .sort();
   }
 
   /** Look up many cards ahead of time (deck lists, a new board). */

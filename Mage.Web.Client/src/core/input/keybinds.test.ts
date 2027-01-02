@@ -79,6 +79,20 @@ describe('keybinds core', () => {
     expect(padResult.next.passTurn.gamepad).toBeNull();
     expect(padResult.next.undo.gamepad).toBe(3);
   });
+
+  test('handles undefined or missing key/code fields safely (autofill/synthetic events)', () => {
+    const binds = defaultKeybinds();
+    const malformedEvent = { code: undefined, key: undefined, ctrlKey: false, altKey: false, shiftKey: false, metaKey: false } as unknown as KeyboardEvent;
+    expect(matchesActionKey(binds, 'primary', malformedEvent)).toBe(false);
+    expect(matchesActionKey(binds, 'undo', malformedEvent)).toBe(false);
+    expect(bindFromKeyboardEvent(malformedEvent)).toBeNull();
+
+    const malformedBind = { kind: 'key', code: undefined, key: undefined } as unknown as NonNullable<Parameters<typeof formatBind>[0]>;
+    expect(formatBind(malformedBind)).toBe('');
+    expect(ariaKeyShortcuts({ primary: malformedBind, gamepad: null })).toBeUndefined();
+    const custom = normalizeKeybinds({ mute: { primary: malformedBind } });
+    expect(matchesActionKey(custom, 'mute', { code: 'KeyM', key: 'm', ctrlKey: false, altKey: false, shiftKey: false, metaKey: false })).toBe(false);
+  });
 });
 
 describe('useKeybinds store', () => {

@@ -78,7 +78,7 @@ jobs:
     needs: route
     if: needs.route.outputs.trusted == 'true'
     runs-on: [self-hosted, linux, x64, multivac-ci]
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
@@ -117,7 +117,7 @@ jobs:
       - name: Workspace tests (fast)
         run: |
           cargo test --no-run --locked -p playmat-protocol -p playmat-statediff -p playmat-infer -p playmat-swarm-proto -p playmat-swarm -p playmat-platform -p playmat-catalog-build
-          CARGO_BUILD_JOBS=1 cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast --test-threads=16 -E 'not test(shadow_games_match_java) and not test(shadow_games_play_through_the_mirror)'
+          CARGO_BUILD_JOBS=1 cargo nextest run --workspace --exclude playmat-worker --locked --no-fail-fast --test-threads=4 -E 'not test(shadow_games_match_java) and not test(shadow_games_play_through_the_mirror)'
       - name: Shadow and mirror parity
         if: needs.route.outputs.engine_or_ai_changed == 'true'
         run: >-

@@ -7,12 +7,12 @@ use crate::prompts;
 use crate::skips::{Passing, Settings};
 use crate::timer::{Clock, Timer};
 use playmat_ai::search::{Config, Table};
-use playmat_engine::card::{CardDb, CardType};
+use playmat_engine::card::{AbilityDef, CardDb, CardType};
 use playmat_engine::decide::{Answer, Decider, Query};
 use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
-use playmat_engine::view::game_view;
+use playmat_engine::view::{game_view, only_payment_objects};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -226,6 +226,34 @@ pub struct SeatStart {
     pub user_data: Option<Value>,
 }
 
+/// Human-like think-time pacing for live AI seats (`"off"` | `"fast"` | `"natural"`).
+/// Defaults to `Off` so headless tests, replays, and calibration stay instantaneous.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BotPacing {
+    #[default]
+    Off,
+    Fast,
+    Natural,
+}
+
+impl BotPacing {
+    pub fn parse(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "fast" => Self::Fast,
+            "natural" => Self::Natural,
+            _ => Self::Off,
+        }
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::Fast => "fast",
+            Self::Natural => "natural",
+        }
+    }
+}
+
 /// The table's options the game plays by (`MatchOptions`); Java keeps the games whose other options the host
 /// doesn't play (`RustHost.host`)
 #[derive(Clone, Debug, PartialEq)]
@@ -253,7 +281,7 @@ pub struct TableRules {
     pub setup: Option<CareerSetup>,
     /// optional in-browser neural AI config (Solo Play & Custom Tables only; blocked on Ranked/Career)
     pub local_ai: Option<LocalAiConfig>,
-    /// XMage game type name (e.g. "Two Player Duel", "Commander Two Player Duel", "Commander Free For All", "Brawl", "Oathbreaker")
+    /// XMage game type name (e.g. "Two Player Duel", "Commander Two Player Duel", "Commander Free For All", "Brawl Two Player Duel", "Oathbreaker")
     pub game_type: Option<String>,
     /// multiplayer attack direction ("LEFT", "RIGHT", "MULTIPLE")
     pub attack_option: Option<String>,
@@ -272,6 +300,12 @@ pub struct TableRules {
     /// triggers about permanents that look the same are copies of one (`Game::alike_runs`): a new game's; records
     /// from before it don't say so, and are played again with a question for each
     pub alike_runs: bool,
+    /// adaptive human-like think-time pacing for live AI seats (`"off"` | `"fast"` | `"natural"`)
+    pub bot_pacing: BotPacing,
+    /// allow conservative deterministic bot concession in 1v1 games when hopelessly dead on board
+    pub smart_concede: bool,
+    /// emit rare, non-spammy seeded table emotes from AI seats ("Hello", "Good game")
+    pub bot_emotes: bool,
 }
 
 /// A token spawned by a Career raid boss phase twist (`twists.phases[].tokens[]`)
@@ -1001,12 +1035,15 @@ impl Default for TableRules {
             per_player_emblems: Vec::new(),
             global_emblems: Vec::new(),
             alike_runs: false,
+            bot_pacing: BotPacing::Off,
+            smart_concede: false,
+            bot_emotes: false,
         }
     }
 }
 
 impl TableRules {
-    /// The JSON `HOST_GAME` carries them as (`startingLife`, `freeMulligans`, `aiSkill`); a missing one is the default
+    /// The JSON `HOST_GAME` carries them as (`startingLife`, `freeMulligans`, `aiSkill`, `botPacing`, `smartConcede`, `botEmotes`); a missing one is the default
     pub fn of(v: &Value) -> TableRules {
         let d = TableRules::default();
         let strs = |x: &Value| -> Vec<String> {
@@ -1043,6 +1080,9 @@ impl TableRules {
             per_player_emblems: strs(&v["perPlayerEmblems"]),
             global_emblems: strs(&v["globalEmblems"]),
             alike_runs: v["alikeRuns"].as_bool().unwrap_or(d.alike_runs),
+            bot_pacing: v["botPacing"].as_str().map(BotPacing::parse).unwrap_or(d.bot_pacing),
+            smart_concede: v["smartConcede"].as_bool().unwrap_or(d.smart_concede),
+            bot_emotes: v["botEmotes"].as_bool().unwrap_or(d.bot_emotes),
         }
     }
 
@@ -1097,6 +1137,15 @@ impl TableRules {
         }
         if self.alike_runs {
             v["alikeRuns"] = json!(true);
+        }
+        if self.bot_pacing != BotPacing::Off {
+            v["botPacing"] = json!(self.bot_pacing.as_str());
+        }
+        if self.smart_concede {
+            v["smartConcede"] = json!(true);
+        }
+        if self.bot_emotes {
+            v["botEmotes"] = json!(true);
         }
         v
     }
@@ -1177,6 +1226,9 @@ pub enum Call {
     ManaType(String),
     /// `sendPlayerAction`: the action and its data
     Action(String, Option<Value>),
+    /// `connectSetUserData` during the game: the player's settings now. In a game's line, one that applied at a
+    /// priority before the player was asked says which (`Host::priorities`), so it applies there again.
+    Settings(Value, Option<u32>),
     /// `gameResync`: the open question again
     Resync,
     /// `matchQuit`
@@ -1412,7 +1464,7 @@ struct Player {
     permission_requests_allowed: bool,
     /// pending hand-view permission requester seat
     hand_permission_requester: Option<Seat>,
-    /// the seat's `UserData` as Java's `PlayerView.userData` shows it (the avatar); the AI's is the default
+    /// the seat's `UserData` as Java's `PlayerView.userData` shows it (avatar and bot cosmetics: avatar, sleeve, playmat, frame, title, level)
     user_data: Value,
 }
 
@@ -1477,6 +1529,8 @@ struct Host {
     drop_stale: bool,
     /// the calls other than answers that came in before a question, played at its start (`drop_stale`)
     held: std::collections::VecDeque<(Seat, Call)>,
+    /// how many times a human had priority, asked or not: where in the game changed settings apply
+    priorities: u32,
     game_id: String,
     chat_id: String,
     names: Vec<String>,
@@ -1563,6 +1617,18 @@ struct Host {
     line_players: Vec<String>,
     /// the last turn whose start was seen
     turn_seen: u32,
+    /// human-like think-time pacing for live AI seats
+    bot_pacing: BotPacing,
+    /// conservative deterministic 1v1 bot concession enabled
+    smart_concede: bool,
+    /// rare seeded table emotes from AI seats enabled
+    bot_emotes: bool,
+    /// deterministic jitter counter incremented per live AI decision
+    bot_decisions: u64,
+    /// per-seat smart-concede tracker: `(last_checked_turn, consecutive_hopeless_turns)`
+    hopeless_turns: Vec<(u32, u32)>,
+    /// per-seat guard so each AI seat emits at most one "Good game" per game
+    bot_gg_sent: Vec<bool>,
     /// unregisters per-game `BrowserRemoteNet` from `playmat_ai::net` cache when this host exits
     _net_guard: RegisteredNetGuard,
 }
@@ -1664,11 +1730,7 @@ impl Host {
                     just_played: None,
                     permission_requests_allowed: true,
                     hand_permission_requester: None,
-                    user_data: start.seats[seat]
-                        .user_data
-                        .clone()
-                        .filter(Value::is_object)
-                        .unwrap_or_else(|| json!({"avatarId": 0})),
+                    user_data: normalize_seat_user_data(start.seats[seat].user_data.as_ref().or(s.user_data.as_ref())),
                 }
             })
             .collect();
@@ -1772,6 +1834,7 @@ impl Host {
             log_to: start.log_to.clone(),
             drop_stale: start.drop_stale && replaying.is_none(),
             held: Default::default(),
+            priorities: 0,
             game_id: start.game_id.clone(),
             chat_id,
             names: start.seats.iter().map(|s| s.name.clone()).collect(),
@@ -1831,6 +1894,12 @@ impl Host {
             players,
             line_players,
             turn_seen: 0,
+            bot_pacing: start.rules.bot_pacing,
+            smart_concede: start.rules.smart_concede,
+            bot_emotes: start.rules.bot_emotes,
+            bot_decisions: 0,
+            hopeless_turns: vec![(0, 0); n_seats],
+            bot_gg_sent: vec![false; n_seats],
             _net_guard: net_guard,
         }
     }
@@ -1854,7 +1923,8 @@ impl Host {
 
     fn view(&mut self, seat: Seat) -> Value {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-        let v = game_view(&self.game, seat, &names);
+        let mut v = game_view(&self.game, seat, &names);
+        only_payment_objects(&self.game, &mut v);
         let mut v = self.seats[seat].ids.map(&self.game, v);
         // which engine plays the game (Java's views have none): the client shows that the Rust engine does
         v["engine"] = json!("rust");
@@ -2156,9 +2226,14 @@ impl Host {
 
     /// A call taken: into the record, and into the game's line
     fn took(&mut self, from: Seat, call: &Call) {
-        if self.replaying.is_some() {
+        // (`change_settings` records the ones that change something)
+        if self.replaying.is_some() || matches!(call, Call::Settings(..)) {
             return;
         }
+        self.record_call(from, call);
+    }
+
+    fn record_call(&mut self, from: Seat, call: &Call) {
         if matches!(call, Call::Join | Call::Resync | Call::Advise(..) | Call::ExportPuzzle { .. }) {
             if let Some(r) = self.record.as_mut() {
                 r.call(from, call, self.game.turn, None);
@@ -2174,6 +2249,42 @@ impl Host {
         }
         if self.line_start.is_some() {
             self.line_calls.push((from, rename(call, &self.players, &self.line_players)));
+        }
+    }
+
+    /// A player changed their settings during the game: the steps they stop in and what passes for them, from now on.
+    /// `at`: the priority it applies before, when the player isn't being asked.
+    fn change_settings(&mut self, from: Seat, user_data: Value, at: Option<u32>) {
+        if !self.seats[from].human || !self.seats[from].settings.change(&user_data) {
+            return;
+        }
+        if self.replaying.is_none() {
+            self.record_call(from, &Call::Settings(user_data, at));
+        }
+    }
+
+    /// Settings changed since the last question (during the opponent's turn, say) count at this priority already; a
+    /// game played again from its line or its record applies them at the same one
+    fn settle_settings(&mut self) {
+        self.priorities += 1;
+        let now = self.priorities;
+        if self.replaying.is_none() {
+            if self.drop_stale {
+                self.drop_stale_answers(Some(now));
+                return;
+            }
+            while let Ok(c) = self.calls.try_recv() {
+                self.held.push_back(c);
+            }
+        }
+        loop {
+            let calls = self.replaying.as_mut().map_or(&mut self.held, |r| &mut r.calls);
+            if !matches!(calls.front(), Some((_, Call::Settings(_, Some(at)))) if *at == now) {
+                return;
+            }
+            if let Some((from, Call::Settings(user_data, at))) = calls.pop_front() {
+                self.change_settings(from, user_data, at);
+            }
         }
     }
 
@@ -2236,7 +2347,7 @@ impl Host {
         }
         let event = Event { method, object_id: self.game_id.clone(), data, to: Some(seat) };
         if self.drop_stale {
-            self.drop_stale_answers();
+            self.drop_stale_answers(None);
         }
         self.seats[seat].open = Some(event.clone());
         if self.replaying.is_none() {
@@ -2250,7 +2361,8 @@ impl Host {
 
     /// The answers already sent, before the question about to be asked: for an earlier one, so dropped (Java's
     /// `HumanPlayer` drops a response nobody waits for). The other calls wait for the question.
-    fn drop_stale_answers(&mut self) {
+    /// Changed settings apply at once (`at`: see `change_settings`).
+    fn drop_stale_answers(&mut self, at: Option<u32>) {
         while let Ok((from, call)) = self.calls.try_recv() {
             match call {
                 Call::Uuid(_) | Call::Bool(_) | Call::Int(_) | Call::Str(_) | Call::ManaType(_) => {
@@ -2258,6 +2370,7 @@ impl Host {
                         eprintln!("host {} dropped a late answer {:?} from seat {from}", self.game_id, call);
                     }
                 }
+                Call::Settings(user_data, _) => self.change_settings(from, user_data, at),
                 other => self.held.push_back((from, other)),
             }
         }
@@ -2272,6 +2385,7 @@ impl Host {
         match call {
             Call::Join => self.join(from),
             Call::Resync => self.send_open(from),
+            Call::Settings(user_data, _) => self.change_settings(from, user_data, None),
             Call::Quit => {
                 self.conceded = Some(from);
                 self.quit = true;
@@ -2407,6 +2521,10 @@ impl Host {
                 }
                 Call::Resync => {
                     self.send_open(seat);
+                    continue;
+                }
+                Call::Settings(user_data, _) => {
+                    self.change_settings(seat, user_data.clone(), None);
                     continue;
                 }
                 Call::Quit => {
@@ -2577,6 +2695,7 @@ impl Host {
         self.inform(format!("<font color='#FF8C00'>Player request: Rolling back to start of turn {turn}</font>"));
         self.turn_starts.split_off(&(turn + 1));
         self.turn_seen = 0;
+        self.hopeless_turns.fill((0, 0));
         for p in &mut self.seats {
             p.undo_point = None;
         }
@@ -2760,8 +2879,14 @@ impl Host {
         let live = r.live;
         self.clock = Clock::new_for(live.timer, self.seats.len());
         self.drop_stale = live.drop_stale;
+        self.bot_pacing = live.rules.bot_pacing;
+        self.smart_concede = live.rules.smart_concede;
+        self.bot_emotes = live.rules.bot_emotes;
         for (seat, s) in live.seats.iter().enumerate() {
             let p = &mut self.seats[seat];
+            if s.user_data.as_ref().is_some_and(Value::is_object) {
+                p.user_data = normalize_seat_user_data(s.user_data.as_ref());
+            }
             if !p.human {
                 continue;
             }
@@ -3067,11 +3192,15 @@ impl Host {
         self.game.priority = Some(first);
         self.game.step = Some(Step::Upkeep);
         self.update();
+        self.maybe_emit_opening_hello();
         let mut game = self.game.clone();
         {
             let mut d = HostDecider { host: self };
             // the opening hands' actions (Devourer of Destiny's reveal, Gemstone Caverns), then the first turn
             if rules::opening_hand_actions(&mut game, &mut d, first) {
+                if !is_puzzle {
+                    game.step = Some(Step::Untap);
+                }
                 game.priority = Some(first);
                 rules::play_from_priority(&mut game, &mut d, 0);
             }
@@ -3306,6 +3435,9 @@ impl Host {
             Some(w) => format!("Player {} is the winner", self.names[w]),
             None => "Game is a draw".to_string(),
         };
+        if self.conceded.is_none() && self.game.over {
+            self.maybe_emit_finish_gg();
+        }
         self.over(winner, &message);
         let now = Instant::now();
         self.clock.pause(now);
@@ -3490,12 +3622,15 @@ impl Host {
                         _ => return false,
                     }
                 } else {
-                    playmat_ai::mulligan::wants(
+                    let started = Instant::now();
+                    let wants = playmat_ai::mulligan::wants(
                         &self.game,
                         seat,
                         taken[seat].saturating_sub(free),
                         self.table.ai.get(seat).and_then(|c| c.as_ref()),
-                    )
+                    );
+                    self.pace_bot(BotThinkTier::Complex, seat, started.elapsed());
+                    wants
                 };
                 let name = self.names[seat].clone();
                 if wants {
@@ -3543,7 +3678,14 @@ impl Host {
                             _ => return false,
                         }
                     } else {
-                        playmat_ai::mulligan::bottom(&self.game, seat, self.table.ai.get(seat).and_then(|c| c.as_ref()))
+                        let started = Instant::now();
+                        let card = playmat_ai::mulligan::bottom(
+                            &self.game,
+                            seat,
+                            self.table.ai.get(seat).and_then(|c| c.as_ref()),
+                        );
+                        self.pace_bot(BotThinkTier::RoutinePlay, seat, started.elapsed());
+                        card
                     };
                     let p = self.game.player_mut(seat);
                     p.hand.retain(|x| *x != card);
@@ -3585,6 +3727,120 @@ impl Host {
             }
         }
         true
+    }
+
+    /// Adaptive human-like think-time delay for live AI seats, subtracting actual compute time so slow searches
+    /// never double-wait. Instantaneous when `bot_pacing == BotPacing::Off` or during prelude replay.
+    fn pace_bot(&mut self, tier: BotThinkTier, seat: Seat, elapsed: Duration) {
+        if self.replaying.is_some() || self.bot_pacing == BotPacing::Off {
+            return;
+        }
+        self.bot_decisions = self.bot_decisions.wrapping_add(1);
+        let jitter_seed = (self.lean_seed as u64)
+            ^ ((self.game.turn as u64) << 32)
+            ^ ((seat as u64) << 24)
+            ^ self.bot_decisions.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let rem = pacing_delay(self.bot_pacing, tier, jitter_seed, elapsed);
+        if !rem.is_zero() {
+            std::thread::sleep(rem);
+        }
+    }
+
+    /// Emits a table talk emote (`CHATMESSAGE` with `messageType: "TALK"`) from an AI seat.
+    fn emit_bot_emote(&mut self, seat: Seat, phrase: &str) {
+        if !self.bot_emotes || self.replaying.is_some() || self.seats.get(seat).is_none_or(|p| p.human) {
+            return;
+        }
+        let turn = format!("T{}.{}", self.game.turn, self.game.step.map(|s| s.name().to_string()).unwrap_or_default());
+        let data = json!({
+            "username": self.names[seat],
+            "message": phrase,
+            "time": now_ms(),
+            "turnInfo": turn,
+            "color": "BLUE",
+            "messageType": "TALK",
+        });
+        if let Some(r) = self.replay.as_mut() {
+            r.log(&data);
+        }
+        self.send(None, "CHATMESSAGE", &self.chat_id.clone(), data);
+    }
+
+    /// Rare opening "Hello" (~20% of games, at most one AI seat per game).
+    fn maybe_emit_opening_hello(&mut self) {
+        if !self.bot_emotes || self.replaying.is_some() {
+            return;
+        }
+        for seat in 0..self.seats.len() {
+            if self.seats[seat].human {
+                continue;
+            }
+            if bot_emote_roll(self.lean_seed, seat, 0x4845_4C4C) < 20 {
+                self.emit_bot_emote(seat, "Hello");
+                break;
+            }
+        }
+    }
+
+    /// Rare "Good game" (~35% chance, at most once per AI seat) on smart concession or lethal finish.
+    fn maybe_emit_bot_gg(&mut self, seat: Seat) -> bool {
+        if !self.bot_emotes
+            || self.replaying.is_some()
+            || self.seats.get(seat).is_none_or(|p| p.human)
+            || self.bot_gg_sent.get(seat).copied().unwrap_or(true)
+        {
+            return false;
+        }
+        self.bot_gg_sent[seat] = true;
+        if bot_emote_roll(self.lean_seed, seat, 0x4747_4747) < 35 {
+            self.emit_bot_emote(seat, "Good game");
+            return true;
+        }
+        false
+    }
+
+    /// Emits at most one rare "Good game" (~35%) from an AI seat when a game ends naturally by lethal.
+    fn maybe_emit_finish_gg(&mut self) {
+        if !self.bot_emotes || self.replaying.is_some() {
+            return;
+        }
+        for seat in 0..self.seats.len() {
+            if self.seats[seat].human || self.bot_gg_sent.get(seat).copied().unwrap_or(true) {
+                continue;
+            }
+            if self.maybe_emit_bot_gg(seat) {
+                break;
+            }
+        }
+    }
+
+    /// Checks conservative deterministic 1v1 hopelessness for `seat` once per turn (after draw on bot's own turn).
+    /// Returns `true` when hopelessness has persisted for 2 consecutive turns and the bot should concede cleanly.
+    fn check_smart_concede(&mut self, game: &Game, seat: Seat) -> bool {
+        if !self.smart_concede || self.replaying.is_some() || game.players.len() != 2 {
+            return false;
+        }
+        if self.setup.as_ref().is_some_and(|s| s.puzzle.is_some() || s.horde.is_some() || s.archenemy.is_some()) {
+            return false;
+        }
+        // Never check before the bot draws for its own turn
+        if game.active == Some(seat) && matches!(game.step, Some(Step::Untap | Step::Upkeep | Step::Draw)) {
+            return false;
+        }
+        let Some((last_turn, streak)) = self.hopeless_turns.get(seat).copied() else {
+            return false;
+        };
+        if last_turn == game.turn {
+            return false;
+        }
+        if is_hopeless_1v1(game, seat) {
+            let next_streak = if last_turn + 1 == game.turn { streak + 1 } else { 1 };
+            self.hopeless_turns[seat] = (game.turn, next_streak);
+            next_streak >= 2
+        } else {
+            self.hopeless_turns[seat] = (game.turn, 0);
+            false
+        }
     }
 }
 
@@ -3770,18 +4026,31 @@ impl Decider for HostDecider<'_> {
             // the AI controlling a person's turn has them do nothing they needn't; what they must answer, the quick
             // policy answers
             if let Query::Priority { .. } = q {
-                return Answer::Bool(false);
+                let started = Instant::now();
+                let a = Answer::Bool(false);
+                let tier = classify_bot_think_tier(game, seat, q, &a);
+                h.pace_bot(tier, me, started.elapsed());
+                return a;
             }
             if let Some(a) = replay_ai(h) {
                 return a;
             }
+            let started = Instant::now();
             let a = h.ai_answer(game, seat, q);
             record_ai(h, &a);
+            let tier = classify_bot_think_tier(game, seat, q, &a);
+            h.pace_bot(tier, me, started.elapsed());
             return a;
         }
         if me == seat && !h.seats[seat].human {
             if let Some(a) = replay_ai(h) {
                 return a;
+            }
+            if matches!(q, Query::Priority { .. }) && h.check_smart_concede(game, seat) {
+                h.game = game.clone();
+                h.maybe_emit_bot_gg(seat);
+                h.conceded = Some(seat);
+                return Answer::Stop;
             }
             // a Career opponent's personality: after the AI's own attackers, the ones its leanings add or hold back
             if let Query::Attackers { creatures } = q {
@@ -3792,11 +4061,14 @@ impl Decider for HostDecider<'_> {
                 if let Some(next) = h.lean_queue.pop_front() {
                     h.table.record(game, q, &next);
                     record_ai(h, &next);
+                    h.pace_bot(BotThinkTier::RoutinePlay, seat, Duration::ZERO);
                     return next;
                 }
+                let started = Instant::now();
                 let a = h.ai_answer(game, seat, q);
+                let elapsed = started.elapsed();
                 let personality = h.setup.as_ref().and_then(|s| s.personality);
-                if let (Some(p), true) =
+                let chosen = if let (Some(p), true) =
                     (personality, !matches!(a, Answer::Obj(_) | Answer::Stop) && h.leaned_turn != game.turn)
                 {
                     h.leaned_turn = game.turn;
@@ -3809,20 +4081,29 @@ impl Decider for HostDecider<'_> {
                         h.lean_queue.push_back(a);
                         let next = h.lean_queue.pop_front().unwrap();
                         h.table.record(game, q, &next);
-                        record_ai(h, &next);
-                        return next;
+                        next
+                    } else {
+                        a
                     }
-                }
-                record_ai(h, &a);
-                return a;
+                } else {
+                    a
+                };
+                record_ai(h, &chosen);
+                let tier = classify_bot_think_tier(game, seat, q, &chosen);
+                h.pace_bot(tier, seat, elapsed);
+                return chosen;
             }
             // the AI's clock runs while it thinks at priority (`ComputerPlayer7.priority`)
             if !matches!(q, Query::Priority { .. }) || !h.clock.on() {
+                let started = Instant::now();
                 let a = h.ai_answer(game, seat, q);
                 record_ai(h, &a);
+                let tier = classify_bot_think_tier(game, seat, q, &a);
+                h.pace_bot(tier, seat, started.elapsed());
                 return a;
             }
-            h.clock.resume(seat, Instant::now());
+            let started = Instant::now();
+            h.clock.resume(seat, started);
             let a = h.ai_answer(game, seat, q);
             let now = Instant::now();
             h.clock.pause(now);
@@ -3831,6 +4112,8 @@ impl Decider for HostDecider<'_> {
                 return Answer::Stop;
             }
             record_ai(h, &a);
+            let tier = classify_bot_think_tier(game, seat, q, &a);
+            h.pace_bot(tier, seat, now.saturating_duration_since(started));
             return a;
         }
         // a question with nothing to choose (`settle_owed`: which of several replacement effects applies first, when
@@ -3853,6 +4136,7 @@ impl Decider for HostDecider<'_> {
         // the host's game is the engine's game while it asks
         h.game = game.clone();
         if let Query::Priority { .. } = q {
+            h.settle_settings();
             // a practice tool waits for the player's priority: the game plays on from it
             if !h.practice.is_empty() && h.replaying.is_none() {
                 h.restart = Some(game.clone());
@@ -3997,6 +4281,243 @@ impl Decider for HostDecider<'_> {
     fn stopped(&self) -> bool {
         self.host.conceded.is_some() || self.host.restart.is_some()
     }
+}
+
+/// Preserves all `userData` fields (including bot cosmetics: avatar, sleeve, playmat, cloth, frame, title, level)
+/// while ensuring `avatarId` defaults to `0` when omitted.
+fn normalize_seat_user_data(raw: Option<&Value>) -> Value {
+    let mut obj = match raw {
+        Some(Value::Object(m)) => m.clone(),
+        _ => serde_json::Map::new(),
+    };
+    obj.entry("avatarId").or_insert_with(|| json!(0));
+    Value::Object(obj)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BotThinkTier {
+    /// Trivial empty-stack passes with 0 legal plays or routine mana taps
+    TrivialPass,
+    /// Routine land drops or single-play / straightforward actions
+    RoutinePlay,
+    /// Mulligans, combat blockers, multi-candidate stack decisions, or low-life turns
+    Complex,
+}
+
+fn classify_bot_think_tier(game: &Game, seat: Seat, q: &Query, answer: &Answer) -> BotThinkTier {
+    match q {
+        Query::PlayMana { .. } => BotThinkTier::TrivialPass,
+        Query::ChooseAbility { .. } if game.unpaid.is_some() || game.mana_paid.is_some() => BotThinkTier::TrivialPass,
+        Query::Priority { playable } => {
+            let real_plays = playable
+                .iter()
+                .filter(|&&id| {
+                    let o = game.obj(id);
+                    !(o.zone == Zone::Battlefield && o.def.abilities.iter().all(|a| a.mana().is_some()))
+                })
+                .count();
+            if real_plays == 0 && matches!(answer, Answer::Bool(false)) {
+                BotThinkTier::TrivialPass
+            } else if (!game.stack.is_empty() && real_plays >= 2)
+                || (game.player(seat).life <= 6 && real_plays >= 1)
+                || (real_plays >= 3 && !matches!(answer, Answer::Bool(false)))
+            {
+                BotThinkTier::Complex
+            } else {
+                BotThinkTier::RoutinePlay
+            }
+        }
+        Query::Blockers { creatures } => {
+            if creatures.is_empty() {
+                BotThinkTier::TrivialPass
+            } else {
+                let already_blocking = game.battlefield.iter().any(|&id| {
+                    let o = game.obj(id);
+                    o.controller == seat && !o.blocking.is_empty()
+                });
+                if already_blocking {
+                    BotThinkTier::RoutinePlay
+                } else {
+                    BotThinkTier::Complex
+                }
+            }
+        }
+        Query::BlockTarget { attackers } => {
+            if attackers.len() >= 2 {
+                BotThinkTier::Complex
+            } else {
+                BotThinkTier::RoutinePlay
+            }
+        }
+        Query::Attackers { creatures } => {
+            if creatures.is_empty() {
+                BotThinkTier::TrivialPass
+            } else {
+                let already_attacking = game.battlefield.iter().any(|&id| {
+                    let o = game.obj(id);
+                    o.controller == seat && o.attacking.is_some()
+                });
+                if !already_attacking && (creatures.len() >= 2 || game.player(seat).life <= 6) {
+                    BotThinkTier::Complex
+                } else {
+                    BotThinkTier::RoutinePlay
+                }
+            }
+        }
+        _ => {
+            if game.player(seat).life <= 6 {
+                BotThinkTier::Complex
+            } else {
+                BotThinkTier::RoutinePlay
+            }
+        }
+    }
+}
+
+/// Computes remaining sleep duration for a bot decision after subtracting actual compute `elapsed`.
+fn pacing_delay(pacing: BotPacing, tier: BotThinkTier, jitter_seed: u64, elapsed: Duration) -> Duration {
+    let (min_ms, max_ms) = match (pacing, tier) {
+        (BotPacing::Off, _) => return Duration::ZERO,
+        (BotPacing::Natural, BotThinkTier::TrivialPass) => (50u64, 120u64),
+        (BotPacing::Natural, BotThinkTier::RoutinePlay) => (250u64, 450u64),
+        (BotPacing::Natural, BotThinkTier::Complex) => (700u64, 1400u64),
+        (BotPacing::Fast, BotThinkTier::TrivialPass) => (0u64, 30u64),
+        (BotPacing::Fast, BotThinkTier::RoutinePlay) => (80u64, 150u64),
+        (BotPacing::Fast, BotThinkTier::Complex) => (200u64, 350u64),
+    };
+    let mut z = jitter_seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    z ^= z >> 31;
+    let span = max_ms.saturating_sub(min_ms) + 1;
+    let target_ms = min_ms + (z % span);
+    Duration::from_millis(target_ms).saturating_sub(elapsed)
+}
+
+/// Deterministic 0..100 roll for seeded bot emotes.
+fn bot_emote_roll(seed: i64, seat: Seat, salt: u64) -> u32 {
+    let mut z = (seed as u64) ^ ((seat as u64).wrapping_add(1).wrapping_mul(0x9E37_79B9_7F4A_7C15)) ^ salt;
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    ((z ^ (z >> 31)) % 100) as u32
+}
+
+/// Conservative deterministic hopelessness check for 1v1 games:
+/// - 2 seats only, turn >= 5, empty stack, past bot's draw step on bot's turn
+/// - 0 cards in hand, no commander in command zone, no uncast companion, no planeswalkers or non-mana activated
+///   abilities on battlefield, and no playable/graveyard-castable cards in graveyard or exile
+/// - Opponent at >= 6 life (out of single topdeck burn range) and bot has no lifelink creatures or lethal backswing
+/// - Opponent has overwhelming unavoidable combat lethal even assuming all bot creatures can untap and block optimally
+fn is_hopeless_1v1(game: &Game, seat: Seat) -> bool {
+    if game.players.len() != 2 || game.turn < 5 || !game.stack.is_empty() {
+        return false;
+    }
+    if game.active == Some(seat) && matches!(game.step, Some(Step::Untap | Step::Upkeep | Step::Draw)) {
+        return false;
+    }
+    let me = game.player(seat);
+    let opp = game.opponent(seat);
+    let them = game.player(opp);
+    if me.life <= 0 || them.life < 6 || !me.hand.is_empty() {
+        return false;
+    }
+    if game.command.iter().any(|&id| game.obj(id).owner == seat) {
+        return false;
+    }
+    if me.companion.is_some_and(|cid| game.obj(cid).zone == Zone::Outside) {
+        return false;
+    }
+    let mut bot_blockers: Vec<(i32, bool)> = Vec::new();
+    let mut bot_total_power: i32 = 0;
+    let mut opp_attackers: Vec<(i32, bool, bool)> = Vec::new();
+
+    for &id in game.battlefield.iter() {
+        let o = game.obj(id);
+        if o.controller == seat {
+            if game.has_type(id, CardType::Planeswalker) {
+                return false;
+            }
+            if o.def.abilities.iter().any(|a| a.activated().is_some() && a.mana().is_none()) {
+                return false;
+            }
+            if game.has_type(id, CardType::Creature) {
+                let (p, t) = game.power_toughness(id);
+                if p > 0 && game.has_ability(id, &AbilityDef::LifelinkAbility) {
+                    return false;
+                }
+                bot_total_power += p.max(0);
+                let blocks_fliers =
+                    game.has_ability(id, &AbilityDef::FlyingAbility) || game.has_ability(id, &AbilityDef::ReachAbility);
+                bot_blockers.push((t.max(0), blocks_fliers));
+            }
+        } else if o.controller == opp && game.has_type(id, CardType::Creature) {
+            if game.has_ability(id, &AbilityDef::DefenderAbility) {
+                continue;
+            }
+            if o.counters.iter().any(|(name, cnt)| name.eq_ignore_ascii_case("stun") && *cnt > 0) {
+                continue;
+            }
+            let (p, _) = game.power_toughness(id);
+            if p <= 0 {
+                continue;
+            }
+            let eff_dmg = if game.has_ability(id, &AbilityDef::DoubleStrikeAbility) { p.saturating_mul(2) } else { p };
+            let flying = game.has_ability(id, &AbilityDef::FlyingAbility);
+            let trample = game.has_ability(id, &AbilityDef::TrampleAbility);
+            opp_attackers.push((eff_dmg, flying, trample));
+        }
+    }
+    if bot_total_power >= them.life {
+        return false;
+    }
+    for &id in me.graveyard.iter().chain(game.exile.iter()) {
+        let o = game.obj(id);
+        if o.owner != seat {
+            continue;
+        }
+        if game.may_play_now(id, seat)
+            || (o.zone == Zone::Graveyard
+                && o.def.abilities.iter().any(|a| {
+                    a.from_graveyard()
+                        || matches!(
+                            a,
+                            AbilityDef::FlashbackAbility { .. }
+                                | AbilityDef::EscapeAbility { .. }
+                                | AbilityDef::HarmonizeAbility { .. }
+                                | AbilityDef::MayhemAbility { .. }
+                        )
+                }))
+        {
+            return false;
+        }
+    }
+    if opp_attackers.is_empty() {
+        return false;
+    }
+    // Sort attackers highest damage first; greedily assign bot's highest-toughness eligible blocker to each
+    opp_attackers.sort_by_key(|a| std::cmp::Reverse(a.0));
+    bot_blockers.sort_by_key(|a| std::cmp::Reverse(a.0));
+    let mut used = vec![false; bot_blockers.len()];
+    let mut unavoidable: i32 = 0;
+    for (dmg, flying, trample) in opp_attackers {
+        let chosen = bot_blockers
+            .iter()
+            .enumerate()
+            .find(|(idx, (_, can_block_fly))| !used[*idx] && (!flying || *can_block_fly))
+            .map(|(idx, (t, _))| (idx, *t));
+        match chosen {
+            Some((idx, tough)) => {
+                used[idx] = true;
+                if trample {
+                    unavoidable = unavoidable.saturating_add((dmg - tough).max(0));
+                }
+            }
+            None => {
+                unavoidable = unavoidable.saturating_add(dmg);
+            }
+        }
+    }
+    unavoidable >= me.life && (unavoidable >= me.life + 4 || bot_blockers.is_empty())
 }
 
 /// Whether an ability is a mana ability (its variant's name: `…ManaAbility`)
@@ -4266,6 +4787,74 @@ mod tests {
         assert_eq!([gap(5), gap(200), gap(900)], [150, 600, 1000]);
     }
 
+    /// Settings changed during the game count from the next priority on, and a game's line has them where they applied
+    #[test]
+    fn changed_settings_reach_the_game() {
+        use super::{Call, Host, Replaying, SeatStart, Start};
+        use serde_json::Value;
+        use std::sync::mpsc::channel;
+        let start = |drop_stale: bool| Start {
+            game_id: "57095000-0000-0000-0000-000000000000".into(),
+            seed: 5,
+            seats: [true, false]
+                .map(|human| SeatStart {
+                    player_id: format!("00000000-0000-0000-0000-00000000000{}", u8::from(!human)),
+                    name: if human { "Me" } else { "Computer" }.into(),
+                    human,
+                    deck: vec!["Forest".to_string(); 20],
+                    ..SeatStart::default()
+                })
+                .to_vec(),
+            rules: TableRules::default(),
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale,
+            prelude: None,
+            lines: true,
+            allow_unverified: false,
+        };
+        let db = playmat_engine::cards();
+        let host = |drop_stale: bool| {
+            let (calls, calls_in) = channel();
+            // (the events' receiver may be gone: nobody reads them here)
+            (Host::new(start(drop_stale), &db, "chat".into(), calls_in, channel().0, Default::default()), calls)
+        };
+        let fast = |on: bool| json!({"passPriorityCast": on});
+        let set = |h: &Host| h.seats[0].settings.pass_after_cast;
+        let lines = |h: &Host| -> Vec<Value> { h.line_calls.iter().map(|c| crate::record::call_json(&c.1)).collect() };
+
+        // nobody is being asked: it applies at the next priority, and the line says which
+        let (mut h, calls) = host(true);
+        h.settle_settings();
+        calls.send((0, Call::Settings(fast(true), None))).unwrap();
+        // settings that change nothing in the game leave no trace, nor does an AI's seat
+        calls.send((0, Call::Settings(fast(true), None))).unwrap();
+        calls.send((1, Call::Settings(fast(true), None))).unwrap();
+        calls.send((0, Call::Resync)).unwrap();
+        h.settle_settings();
+        assert!(set(&h));
+        assert!(!h.seats[1].settings.pass_after_cast);
+        assert_eq!(lines(&h), [json!({"settings": fast(true), "at": 2})]);
+        assert_eq!(h.held.len(), 1, "the other calls wait for the question");
+
+        // played again, from a line or from a record: the same priority, not before
+        let line = h.line_calls.clone();
+        let (mut again, _calls) = host(true);
+        let live = Box::new(start(true));
+        again.replaying = Some(Replaying { calls: line.clone().into(), ai_answers: Default::default(), turn: 9, live });
+        let (record, calls) = host(false);
+        line.into_iter().for_each(|c| calls.send(c).unwrap());
+        for mut h in [again, record] {
+            h.settle_settings();
+            assert!(!set(&h));
+            h.settle_settings();
+            assert!(set(&h));
+        }
+    }
+
     #[test]
     fn owed_replacement_choice_is_not_shown() {
         let owed = Query::Choice { message: "Choose a replacement effect to apply first".into(), choices: Vec::new() };
@@ -4346,6 +4935,7 @@ mod tests {
             game.player_mut(1).hand.push(spell);
             creature(&mut game, &db, "Temple Garden", 1);
             creature(&mut game, &db, "Forest", 1);
+            creature(&mut game, &db, "Misty Rainforest", 1);
             game.turn = 2;
             game.active = Some(1);
             game.priority = Some(1);
@@ -4390,10 +4980,17 @@ mod tests {
                     assert!(v["myHand"].as_object().unwrap().is_empty(), "the controller's own hand is theirs");
                     let playable = &v["canPlayObjects"]["objects"][&id]["basicCastAbilities"][0]["value"];
                     assert_eq!(playable, "Cast Call of the Conclave", "{}", v["canPlayObjects"]);
+                    let fetch = land("Misty Rainforest").unwrap().0;
+                    assert!(v["canPlayObjects"]["objects"].get(&fetch).is_some(), "{}", v["canPlayObjects"]);
                     cast = Some(id.clone());
                     calls.send((0, Call::Uuid(Some(id)))).unwrap();
                 }
                 "GAME_PLAY_MANA" => {
+                    // only what can pay is offered: the lands still untapped, not the fetch land
+                    let offered = v["canPlayObjects"]["objects"].as_object().unwrap();
+                    let fetch = land("Misty Rainforest").unwrap().0;
+                    assert!(!offered.contains_key(&fetch), "{}", v["canPlayObjects"]);
+                    assert!(offered.contains_key(&land("Forest").unwrap().0), "{}", v["canPlayObjects"]);
                     let (garden, tapped) = land("Temple Garden").unwrap();
                     let next = if tapped { land("Forest").unwrap().0 } else { garden };
                     calls.send((0, Call::Uuid(Some(next)))).unwrap();
@@ -4829,5 +5426,468 @@ mod tests {
             make_test_host(vec![("p0", "Alice", true), ("p1", "AI", false)], super::TableRules::default());
         casual.request_hand_permission(0, Some(&json!("p1")));
         assert!(casual.game.watched_hands.contains(&(0, 1)), "casual game still allows AI hand view");
+    }
+
+    #[test]
+    fn ranked_table_rules_round_trip_and_defaults() {
+        let def = TableRules::of(&json!({}));
+        assert_eq!(def.bot_pacing, super::BotPacing::Off);
+        assert!(!def.smart_concede);
+        assert!(!def.bot_emotes);
+        let def_json = def.json();
+        assert!(def_json.get("botPacing").is_none());
+        assert!(def_json.get("smartConcede").is_none());
+        assert!(def_json.get("botEmotes").is_none());
+
+        let v = json!({
+            "aiSkill": 7,
+            "aiPin": "policy=ismcts+net=builtin+hide=1+samples=4+mulligan_net=1+belief_pass=1",
+            "aiPlaybook": "profile:midrange",
+            "botPacing": "natural",
+            "smartConcede": true,
+            "botEmotes": true
+        });
+        let rules = TableRules::of(&v);
+        assert_eq!(rules.bot_pacing, super::BotPacing::Natural);
+        assert!(rules.smart_concede);
+        assert!(rules.bot_emotes);
+        assert_eq!(rules.ai_playbook.as_deref(), Some("profile:midrange"));
+        let back = TableRules::of(&rules.json());
+        assert_eq!(back, rules);
+
+        let fast = TableRules::of(&json!({"botPacing": "FAST"}));
+        assert_eq!(fast.bot_pacing, super::BotPacing::Fast);
+        assert_eq!(fast.json()["botPacing"], json!("fast"));
+    }
+
+    #[test]
+    fn bot_pacing_ranges_determinism_and_elapsed_subtraction() {
+        use super::{classify_bot_think_tier, pacing_delay, BotPacing, BotThinkTier};
+        use playmat_engine::decide::Answer;
+        use std::time::Duration;
+
+        // Off is always zero
+        assert_eq!(pacing_delay(BotPacing::Off, BotThinkTier::Complex, 42, Duration::ZERO), Duration::ZERO);
+
+        // Natural and Fast bounds + determinism
+        for seed in 0..100u64 {
+            let nat_pass = pacing_delay(BotPacing::Natural, BotThinkTier::TrivialPass, seed, Duration::ZERO);
+            assert!((50..=120).contains(&nat_pass.as_millis()));
+            assert_eq!(nat_pass, pacing_delay(BotPacing::Natural, BotThinkTier::TrivialPass, seed, Duration::ZERO));
+
+            let nat_play = pacing_delay(BotPacing::Natural, BotThinkTier::RoutinePlay, seed, Duration::ZERO);
+            assert!((250..=450).contains(&nat_play.as_millis()));
+
+            let nat_complex = pacing_delay(BotPacing::Natural, BotThinkTier::Complex, seed, Duration::ZERO);
+            assert!((700..=1400).contains(&nat_complex.as_millis()));
+
+            let fast_pass = pacing_delay(BotPacing::Fast, BotThinkTier::TrivialPass, seed, Duration::ZERO);
+            assert!(fast_pass.as_millis() <= 30);
+
+            let fast_play = pacing_delay(BotPacing::Fast, BotThinkTier::RoutinePlay, seed, Duration::ZERO);
+            assert!((80..=150).contains(&fast_play.as_millis()));
+
+            let fast_complex = pacing_delay(BotPacing::Fast, BotThinkTier::Complex, seed, Duration::ZERO);
+            assert!((200..=350).contains(&fast_complex.as_millis()));
+        }
+
+        // Subtracting compute elapsed prevents double-waiting
+        let raw = pacing_delay(BotPacing::Natural, BotThinkTier::RoutinePlay, 7, Duration::ZERO);
+        let sub = pacing_delay(BotPacing::Natural, BotThinkTier::RoutinePlay, 7, Duration::from_millis(100));
+        assert_eq!(sub, raw.saturating_sub(Duration::from_millis(100)));
+        assert_eq!(
+            pacing_delay(BotPacing::Natural, BotThinkTier::RoutinePlay, 7, Duration::from_secs(2)),
+            Duration::ZERO
+        );
+
+        // Tier classification checks
+        let db = playmat_engine::cards();
+        let mut g = Game::new(2, JavaRandom::new(1).state());
+        g.player_mut(1).life = 20;
+        let q_empty = Query::Priority { playable: vec![] };
+        assert_eq!(classify_bot_think_tier(&g, 1, &q_empty, &Answer::Bool(false)), BotThinkTier::TrivialPass);
+
+        let mtn = g.create_obj(db.get("Mountain").unwrap().clone(), 1, Zone::Hand);
+        g.player_mut(1).hand.push(mtn);
+        let q_land = Query::Priority { playable: vec![mtn] };
+        assert_eq!(classify_bot_think_tier(&g, 1, &q_land, &Answer::Obj(mtn)), BotThinkTier::RoutinePlay);
+
+        // Low-life turn upgrades playable decision to Complex
+        g.player_mut(1).life = 5;
+        assert_eq!(classify_bot_think_tier(&g, 1, &q_land, &Answer::Obj(mtn)), BotThinkTier::Complex);
+
+        // Combat blockers decision is Complex
+        let bear = creature(&mut g, &db, "Grizzly Bears", 1);
+        let q_block = Query::Blockers { creatures: vec![bear] };
+        assert_eq!(classify_bot_think_tier(&g, 1, &q_block, &Answer::Obj(bear)), BotThinkTier::Complex);
+    }
+
+    #[test]
+    fn smart_concede_is_conservative_and_concedes_after_two_hopeless_turns() {
+        use super::{is_hopeless_1v1, Host, SeatStart, Start};
+        use playmat_engine::state::Step;
+        use std::sync::mpsc::channel;
+
+        let db = playmat_engine::cards();
+        let mut g = Game::new(2, JavaRandom::new(3).state());
+        g.turn = 6;
+        g.active = Some(0);
+        g.step = Some(Step::PrecombatMain);
+        g.player_mut(0).life = 18;
+        g.player_mut(1).life = 8;
+        // Opponent has 12 power on board; bot has empty hand and empty board
+        creature(&mut g, &db, "Colossal Dreadmaw", 0);
+        creature(&mut g, &db, "Colossal Dreadmaw", 0);
+
+        assert!(is_hopeless_1v1(&g, 1), "empty hand/board vs 12 trampling power at 8 life on T6 is hopeless");
+
+        // Never hopeless before turn 5
+        g.turn = 4;
+        assert!(!is_hopeless_1v1(&g, 1), "must not concede before turn 5");
+        g.turn = 6;
+
+        // Never hopeless when bot has a card in hand
+        let card = g.create_obj(db.get("Forest").unwrap().clone(), 1, Zone::Hand);
+        g.player_mut(1).hand.push(card);
+        assert!(!is_hopeless_1v1(&g, 1), "must not concede when bot has cards in hand");
+        g.player_mut(1).hand.clear();
+
+        // Never hopeless before bot's draw step on bot's own turn
+        g.active = Some(1);
+        g.step = Some(Step::Upkeep);
+        assert!(!is_hopeless_1v1(&g, 1), "must not concede during own upkeep before drawing");
+        g.step = Some(Step::PrecombatMain);
+        assert!(is_hopeless_1v1(&g, 1));
+
+        // Never hopeless when opponent is in single topdeck burn range (life < 6)
+        g.player_mut(0).life = 3;
+        assert!(!is_hopeless_1v1(&g, 1), "must not concede when opp is at 3 life");
+        g.player_mut(0).life = 18;
+
+        // Never hopeless when bot controls a permanent with a non-mana activated ability
+        let out_perm = creature(&mut g, &db, "Prodigal Pyromancer", 1);
+        assert!(!is_hopeless_1v1(&g, 1), "must not concede with activated ability out");
+        Arc::make_mut(&mut g.battlefield).retain(|&id| id != out_perm);
+
+        // Two-consecutive-turn streak requirement on Host::check_smart_concede
+        let make_seat = |name: &str, human: bool| SeatStart {
+            player_id: format!("00000000-0000-0000-0000-00000000002{}", u8::from(!human)),
+            name: name.into(),
+            human,
+            deck: vec!["Mountain".to_string(); 20],
+            ..SeatStart::default()
+        };
+        let start = Start {
+            game_id: "5c0ncede-0000-0000-0000-000000000000".into(),
+            seed: 11,
+            seats: vec![make_seat("Alice", true), make_seat("Bot", false)],
+            rules: TableRules { smart_concede: true, ..TableRules::default() },
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let (_calls, calls_in) = channel();
+        let (events_out, _events) = channel();
+        let mut h = Host::new(start, &db, "chat".into(), calls_in, events_out, Default::default());
+        g.turn = 5;
+        assert!(!h.check_smart_concede(&g, 1), "first hopeless turn should only start streak");
+        // Repeated checks on same turn do not double-count
+        assert!(!h.check_smart_concede(&g, 1), "same turn must not advance streak");
+        g.turn = 6;
+        assert!(h.check_smart_concede(&g, 1), "second consecutive hopeless turn triggers concession");
+    }
+
+    #[test]
+    fn bot_cosmetics_and_emotes_pass_through_to_client_views() {
+        use super::{bot_emote_roll, Call, Event, HostedGame, SeatStart, Start};
+        use std::time::Duration;
+
+        // Distribution sanity check for seeded emotes (~20% Hello, ~35% GG)
+        let hellos = (0..1000i64).filter(|&s| bot_emote_roll(s, 1, 0x4845_4C4C) < 20).count();
+        let ggs = (0..1000i64).filter(|&s| bot_emote_roll(s, 1, 0x4747_4747) < 35).count();
+        assert!((140..=260).contains(&hellos), "expected ~20% hello rate, got {hellos}/1000");
+        assert!((280..=420).contains(&ggs), "expected ~35% gg rate, got {ggs}/1000");
+
+        // Find a seed that deterministically triggers opening Hello for seat 1
+        let hello_seed = (0..200i64).find(|&s| bot_emote_roll(s, 1, 0x4845_4C4C) < 20).expect("hello seed");
+
+        let bot_looks = json!({
+            "avatar": "chandra",
+            "sleeve": "rakdos",
+            "playmat": "kaladesh",
+            "frame": "gold",
+            "title": "Pyromancer",
+            "level": 27
+        });
+        let start = Start {
+            game_id: "c05me71c-0000-0000-0000-000000000000".into(),
+            seed: hello_seed,
+            seats: vec![
+                SeatStart {
+                    player_id: "p-human".into(),
+                    name: "Alice".into(),
+                    human: true,
+                    deck: vec!["Mountain".to_string(); 40],
+                    user_data: Some(json!({"avatarId": 5})),
+                    ..SeatStart::default()
+                },
+                SeatStart {
+                    player_id: "p-bot".into(),
+                    name: "Kira".into(),
+                    human: false,
+                    deck: vec!["Mountain".to_string(); 40],
+                    user_data: Some(bot_looks.clone()),
+                    ..SeatStart::default()
+                },
+            ],
+            rules: TableRules { bot_emotes: true, ..TableRules::default() },
+            timer: crate::Timer::default(),
+            chooser: Some("p-bot".into()),
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        // Also verify record round-trip preserves bot userData
+        let rec_json = crate::record::start_json(&start);
+        let rec_back = crate::record::start_of(&rec_json).expect("start_of round-trip");
+        assert_eq!(rec_back.seats[1].user_data, Some(bot_looks.clone()));
+
+        let db = Arc::new(playmat_engine::cards());
+        let game = HostedGame::start(start, db).expect("start hosted game");
+        game.call(Call::Join);
+
+        let mut saw_cosmetics = false;
+        let mut saw_hello = false;
+        for _ in 0..80 {
+            let e: Event = game.events.recv_timeout(Duration::from_secs(30)).expect("event");
+            if e.method == "GAME_INIT" || e.method == "GAME_UPDATE" {
+                let players = e.data["players"].as_array().expect("players");
+                let bot = players.iter().find(|p| p["name"] == "Kira").expect("bot player");
+                assert_eq!(bot["userData"]["avatar"], json!("chandra"));
+                assert_eq!(bot["userData"]["sleeve"], json!("rakdos"));
+                assert_eq!(bot["userData"]["playmat"], json!("kaladesh"));
+                assert_eq!(bot["userData"]["frame"], json!("gold"));
+                assert_eq!(bot["userData"]["title"], json!("Pyromancer"));
+                assert_eq!(bot["userData"]["level"], json!(27));
+                assert_eq!(bot["userData"]["avatarId"], json!(0));
+                saw_cosmetics = true;
+            }
+            if e.method == "GAME_ASK" {
+                // Keep opening hand so game reaches Turn 1 and triggers opening Hello
+                game.call(Call::Bool(false));
+            }
+            if e.method == "CHATMESSAGE"
+                && e.data["messageType"] == json!("TALK")
+                && e.data["username"] == json!("Kira")
+                && e.data["message"] == json!("Hello")
+            {
+                saw_hello = true;
+                break;
+            }
+            if e.method == "GAME_SELECT" && saw_cosmetics && saw_hello {
+                break;
+            }
+        }
+        game.call(Call::Quit);
+        let _ = game.join();
+        assert!(saw_cosmetics, "bot cosmetics must appear in client game view userData");
+        assert!(saw_hello, "bot should emit opening Hello CHATMESSAGE with TALK type");
+    }
+
+    #[test]
+    fn brawl_and_commander_game_types_start_cleanly() {
+        use super::{Call, Host, HostedGame, SeatStart, Start};
+        use std::sync::mpsc::channel;
+        use std::time::Duration;
+
+        let db = Arc::new(playmat_engine::cards());
+
+        // 1. Brawl Two Player Duel: commander zone enabled, no 21 commander damage rule
+        let brawl_start = Start {
+            game_id: "braw1000-0000-0000-0000-000000000000".into(),
+            seed: 1,
+            seats: vec![
+                SeatStart {
+                    player_id: "b0".into(),
+                    name: "Alice".into(),
+                    human: true,
+                    deck: vec!["Forest".to_string(); 59],
+                    commanders: vec!["Isamaru, Hound of Konda".into()],
+                    ..SeatStart::default()
+                },
+                SeatStart {
+                    player_id: "b1".into(),
+                    name: "Bot".into(),
+                    human: false,
+                    deck: vec!["Plains".to_string(); 59],
+                    commanders: vec!["Isamaru, Hound of Konda".into()],
+                    ..SeatStart::default()
+                },
+            ],
+            rules: TableRules {
+                starting_life: 25,
+                free_mulligans: 1,
+                game_type: Some("Brawl Two Player Duel".into()),
+                ..TableRules::default()
+            },
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let (_c, ci) = channel();
+        let (eo, _e) = channel();
+        let h_brawl = Host::new(brawl_start, &db, "chat".into(), ci, eo, Default::default());
+        assert!(h_brawl.game.commander_rules.enabled);
+        assert!(!h_brawl.game.commander_rules.check_commander_damage);
+        assert_eq!(h_brawl.game.player(0).life, 25);
+        assert_eq!(h_brawl.game.command.len(), 2);
+
+        // 2. Commander Two Player Duel: commander zone enabled + 21 commander damage
+        let cmdr_2p = Start {
+            game_id: "cmdr2p00-0000-0000-0000-000000000000".into(),
+            seed: 2,
+            seats: vec![
+                SeatStart {
+                    player_id: "c0".into(),
+                    name: "Alice".into(),
+                    human: true,
+                    deck: vec!["Plains".to_string(); 99],
+                    commanders: vec!["Isamaru, Hound of Konda".into()],
+                    ..SeatStart::default()
+                },
+                SeatStart {
+                    player_id: "c1".into(),
+                    name: "Bot".into(),
+                    human: false,
+                    deck: vec!["Plains".to_string(); 99],
+                    commanders: vec!["Isamaru, Hound of Konda".into()],
+                    ..SeatStart::default()
+                },
+            ],
+            rules: TableRules {
+                starting_life: 40,
+                free_mulligans: 1,
+                game_type: Some("Commander Two Player Duel".into()),
+                ..TableRules::default()
+            },
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let (_c, ci) = channel();
+        let (eo, _e) = channel();
+        let h_2p = Host::new(cmdr_2p, &db, "chat".into(), ci, eo, Default::default());
+        assert!(h_2p.game.commander_rules.enabled);
+        assert!(h_2p.game.commander_rules.check_commander_damage);
+        assert_eq!(h_2p.game.player(0).life, 40);
+        assert_eq!(h_2p.game.command.len(), 2);
+
+        // 3. Commander Free For All (4-player pod: 1 human + 3 AI seats)
+        let pod_seat = |idx: usize, name: &str, human: bool| SeatStart {
+            player_id: format!("pod-{idx}"),
+            name: name.into(),
+            human,
+            deck: vec!["Plains".to_string(); 99],
+            commanders: vec!["Isamaru, Hound of Konda".into()],
+            user_data: (!human).then(|| json!({"avatar": format!("bot-{idx}"), "level": 10 + idx})),
+            ..SeatStart::default()
+        };
+        let cmdr_ffa = Start {
+            game_id: "cmdrffa0-0000-0000-0000-000000000000".into(),
+            seed: 3,
+            seats: vec![
+                pod_seat(0, "Alice", true),
+                pod_seat(1, "Bot1", false),
+                pod_seat(2, "Bot2", false),
+                pod_seat(3, "Bot3", false),
+            ],
+            rules: TableRules {
+                starting_life: 40,
+                free_mulligans: 1,
+                game_type: Some("Commander Free For All".into()),
+                ends_when_humans_out: true,
+                ai_pin: Some("hide=1+samples=2+mulligan_net=1".into()),
+                ..TableRules::default()
+            },
+            timer: crate::Timer::default(),
+            chooser: Some("pod-1".into()),
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: false,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let game = HostedGame::start(cmdr_ffa, db).expect("start 4-player Commander FFA");
+        game.call(Call::Join);
+        let init = game.events.recv_timeout(Duration::from_secs(30)).expect("GAME_INIT");
+        assert_eq!(init.method, "GAME_INIT");
+        let players = init.data["players"].as_array().expect("4 players");
+        assert_eq!(players.len(), 4);
+        assert_eq!(players[0]["life"], json!(40));
+        assert_eq!(players[3]["userData"]["avatar"], json!("bot-3"));
+        assert_eq!(players[3]["userData"]["level"], json!(13));
+        game.call(Call::Quit);
+        let _ = game.join();
+    }
+
+    #[test]
+    fn skill_8_mythic_config_and_time_ms_integrate_cleanly_with_bot_pacing() {
+        use super::{pacing_delay, BotPacing, BotThinkTier};
+        use std::time::Duration;
+
+        // TableRules with aiSkill: 8 resolves Mythic Boss config with net=mythic and time_ms=800
+        let rules = TableRules::of(&json!({
+            "aiSkill": 8,
+            "botPacing": "natural",
+            "smartConcede": true,
+            "botEmotes": true
+        }));
+        let cfg = rules.ai_config().expect("skill 8 ai config");
+        assert_eq!(cfg.net.as_deref(), Some("mythic"));
+        assert_eq!(cfg.time_ms, 800);
+        assert_eq!(cfg.leaf_blend, 1000);
+        assert!(cfg.hide);
+
+        // A 750-1100ms neural search subtracts elapsed compute time cleanly so BotPacing never double-waits
+        let neural_elapsed = Duration::from_millis(800);
+        assert_eq!(
+            pacing_delay(BotPacing::Natural, BotThinkTier::RoutinePlay, 42, neural_elapsed),
+            Duration::ZERO,
+            "routine play target (250-450ms) must not add extra wait after 800ms neural search"
+        );
+        assert_eq!(
+            pacing_delay(BotPacing::Fast, BotThinkTier::Complex, 42, neural_elapsed),
+            Duration::ZERO,
+            "fast complex target (200-350ms) must not add extra wait after 800ms neural search"
+        );
+        let nat_complex = pacing_delay(BotPacing::Natural, BotThinkTier::Complex, 42, neural_elapsed);
+        assert!(
+            nat_complex <= Duration::from_millis(600),
+            "natural complex target (700-1400ms) minus 800ms compute leaves at most 600ms, got {nat_complex:?}"
+        );
     }
 }

@@ -228,8 +228,9 @@ pub fn label(c: &Config) -> String {
     s
 }
 
-/// The AI a table's skill plays (`TableRules.ai_skill`, 1–10 as Java's; `None`: the default, 6). Skills 0–1 play the
-/// quick answers alone.
+/// The AI a table's skill plays (`TableRules.ai_skill`, 1-10 as Java's; `None`: the default, 6). Skills 0-1 play the
+/// quick answers alone. Skill 8+ plays the Mythic Boss neural ISMCTS search (`net=mythic`, gracefully falling back
+/// to `builtin` when offline/CI).
 pub fn skill(skill: Option<u32>) -> Option<Config> {
     let full = Config::default();
     match skill.unwrap_or(6) {
@@ -238,7 +239,29 @@ pub fn skill(skill: Option<u32>) -> Option<Config> {
         2..=3 => Some(Config { budget: full.budget / 5, width: 5, extra_turns: 0, eval: 1, blunder: 100, ..full }),
         // half the budget, this turn only, one random answer in fifty
         4..=5 => Some(Config { budget: full.budget / 2, width: 8, extra_turns: 0, blunder: 20, ..full }),
-        _ => Some(full),
+        6..=7 => Some(full),
+        _ => Some(Config {
+            budget: 10_000,
+            width: 16,
+            extra_turns: 1,
+            policy: PolicyKind::Ismcts,
+            hide: true,
+            samples: 4,
+            net: Some("mythic".to_string()),
+            iters: 96,
+            leaf_blend: 1000,
+            gumbel_root: true,
+            time_ms: 800,
+            multi_tree: true,
+            mulligan_net: true,
+            belief_ms: true,
+            solver: true,
+            fpu_vnode: true,
+            cpuct_dyn: true,
+            belief_pass: true,
+            act_q_fpu: true,
+            ..full
+        }),
     }
 }
 
@@ -311,5 +334,198 @@ mod pin_tests {
         assert!(seat(Some(7), Some("quick")).is_none());
         assert_eq!(format!("{:?}", seat(Some(5), Some("nonsense"))), format!("{:?}", skill(Some(5))));
         assert_eq!(format!("{:?}", seat(Some(5), None)), format!("{:?}", skill(Some(5))));
+    }
+
+    #[test]
+    fn ladder_hidden_info_pins_parse_and_round_trip() {
+        let s1 = seat(Some(3), Some("hide=1+samples=2+mulligan_net=1")).expect("skill 1-3 pin");
+        assert!(s1.hide);
+        assert_eq!(s1.samples, 2);
+        assert!(s1.mulligan_net);
+        assert!(!s1.plans);
+        assert_eq!(s1.policy, PolicyKind::Playouts);
+
+        let s5 = seat(Some(5), Some("hide=1+samples=4+mulligan_net=1+plans=1")).expect("skill 5 pin");
+        assert!(s5.hide);
+        assert_eq!(s5.samples, 4);
+        assert!(s5.mulligan_net);
+        assert!(s5.plans);
+        assert_eq!(s5.policy, PolicyKind::Playouts);
+
+        let s7 = seat(Some(7), Some("policy=ismcts+net=builtin+hide=1+samples=4+mulligan_net=1+belief_pass=1"))
+            .expect("skill 7 pin");
+        assert_eq!(s7.policy, PolicyKind::Ismcts);
+        assert!(s7.net.is_none());
+        assert!(s7.hide);
+        assert_eq!(s7.samples, 4);
+        assert!(s7.mulligan_net);
+        assert!(s7.belief_pass);
+
+        // `with` also accepts `net=builtin` directly
+        let via_with =
+            with(Config::default(), "policy=ismcts+net=builtin+hide=1+samples=4+mulligan_net=1+belief_pass=1")
+                .expect("with parses ismcts pin");
+        assert_eq!(via_with.policy, PolicyKind::Ismcts);
+        assert_eq!(via_with.net.as_deref(), Some("builtin"));
+        assert!(via_with.hide);
+        assert_eq!(via_with.samples, 4);
+        assert!(via_with.mulligan_net);
+        assert!(via_with.belief_pass);
+
+        for cfg in [s1, s5, s7] {
+            let lbl = label(&cfg);
+            let back = pinned(&lbl).expect("round-trip pin").expect("some config");
+            assert_eq!(format!("{cfg:?}"), format!("{back:?}"));
+        }
+    }
+
+    #[test]
+    fn hide_redeterminizes_unseen_zones_and_is_fair_across_ladder_pins() {
+        use crate::decision::{Hidden, Root};
+        use crate::duel::{new_duel, Deck};
+        use crate::search::Table;
+        use playmat_engine::decide::{Decider, Query};
+        use playmat_engine::rules;
+        use playmat_engine::state::{Step, Zone};
+
+        let db = playmat_engine::cards();
+        let d0 = Deck::parse("red", "22 Mountain\n19 Monastery Swiftspear\n19 Lightning Strike\n");
+        let d1 = Deck::parse("white", "22 Plains\n19 Savannah Lions\n19 Serra Angel\n");
+
+        let mut base = new_duel(&db, [&d0, &d1], 42, 0).expect("duel");
+        base.turn = 2;
+        base.active = Some(0);
+        base.priority = Some(0);
+        base.step = Some(Step::PrecombatMain);
+        // Put two lands on board for seat 0 so both casting and passing are legal decisions
+        for _ in 0..2 {
+            let m = base.create_obj(db.get("Mountain").unwrap().clone(), 0, Zone::Battlefield);
+            std::sync::Arc::make_mut(&mut base.battlefield).push(m);
+        }
+
+        // Build an alternate world with identical public/seat-0 information, but opponent's unseen
+        // hand and library completely permuted and seat 0's own unseen library reversed.
+        let mut alt = base.clone();
+        let opp_hand_len = alt.player(1).hand.len();
+        let mut opp_hidden: Vec<_> = alt.player(1).hand.iter().chain(alt.player(1).library.iter()).copied().collect();
+        opp_hidden.reverse();
+        let new_opp_hand = opp_hidden[..opp_hand_len].to_vec();
+        let new_opp_lib = opp_hidden[opp_hand_len..].to_vec();
+        for &id in &new_opp_hand {
+            alt.obj_mut(id).zone = Zone::Hand;
+        }
+        for &id in &new_opp_lib {
+            alt.obj_mut(id).zone = Zone::Library;
+        }
+        alt.player_mut(1).hand = new_opp_hand;
+        alt.player_mut(1).library = new_opp_lib;
+        alt.player_mut(0).library.reverse();
+
+        assert_ne!(base.player(1).hand, alt.player(1).hand);
+        assert_ne!(base.player(0).library, alt.player(0).library);
+
+        // 1. Direct Root::sample verification: redeterminizes opponent hand and libraries identically for base & alt
+        let mut h_base = Hidden::new(0);
+        h_base.observe(&base);
+        let mut h_alt = Hidden::new(0);
+        h_alt.observe(&alt);
+        let r_base = Root {
+            snapshot: base.clone(),
+            since: Vec::new(),
+            hidden: Some(h_base),
+            playout: 2,
+            rollout: None,
+            seat: 0,
+            playbook: None,
+        };
+        let r_alt = Root {
+            snapshot: alt.clone(),
+            since: Vec::new(),
+            hidden: Some(h_alt),
+            playout: 2,
+            rollout: None,
+            seat: 0,
+            playbook: None,
+        };
+        let s_base = r_base.sample(12345);
+        let s_alt = r_alt.sample(12345);
+        assert_eq!(s_base.player(0).hand, base.player(0).hand, "seat 0 keeps its own hand");
+        assert_eq!(s_base.player(1).hand, s_alt.player(1).hand, "sampled opp hand must not depend on real opp hand");
+        assert_eq!(
+            s_base.player(1).library,
+            s_alt.player(1).library,
+            "sampled opp library must not depend on real opp library"
+        );
+        assert_eq!(
+            s_base.player(0).library,
+            s_alt.player(0).library,
+            "sampled own library must not depend on real own library order"
+        );
+        assert_ne!(s_base.player(1).hand, base.player(1).hand, "hidden opponent hand is redeterminized");
+        assert_ne!(s_base.player(0).library, base.player(0).library, "own unseen library order is shuffled");
+
+        // 2. End-to-end decision invariance across all three ladder pins (small budgets/iters for fast test)
+        let playable = rules::playable(&base, 0);
+        assert!(!playable.is_empty());
+        let q = Query::Priority { playable };
+        let pins = [
+            "hide=1+samples=2+mulligan_net=1+budget=300",
+            "hide=1+samples=4+mulligan_net=1+plans=1+budget=300",
+            "policy=ismcts+net=builtin+hide=1+samples=4+mulligan_net=1+belief_pass=1+iters=12+budget=300",
+        ];
+        for pin in pins {
+            let cfg = seat(Some(7), Some(pin)).expect("valid pin");
+            let _ = crate::mulligan::wants(&base, 0, 0, Some(&cfg));
+            let mut t_base = Table::new(vec![Some(cfg.clone()), None]);
+            let mut t_alt = Table::new(vec![Some(cfg), None]);
+            let a_base = t_base.answer(&base, 0, &q);
+            let a_alt = t_alt.answer(&alt, 0, &q);
+            assert_eq!(a_base, a_alt, "pin {pin} leaked hidden opponent hand or library order");
+        }
+
+        // 3. Missing optional model weight path gracefully falls back to builtin without panicking
+        let missing_cfg = with(
+            Config::default(),
+            "policy=ismcts+net=/nonexistent/missing-model.pmnet+hide=1+samples=2+mulligan_net=1+iters=8+budget=200",
+        )
+        .expect("missing weight pin parses");
+        let _ = crate::mulligan::wants(&base, 0, 0, Some(&missing_cfg));
+        let mut t_missing = Table::new(vec![Some(missing_cfg), None]);
+        let ans = t_missing.answer(&base, 0, &q);
+        assert!(q.accepts(&ans), "fallback decision must be a legal answer");
+    }
+
+    #[test]
+    fn skill_8_mythic_boss_pin_parses_and_round_trips() {
+        let s8 = skill(Some(8)).expect("skill 8 Mythic Boss config");
+        assert_eq!(s8.policy, PolicyKind::Ismcts);
+        assert_eq!(s8.net.as_deref(), Some("mythic"));
+        assert!(s8.hide);
+        assert_eq!(s8.samples, 4);
+        assert!(s8.mulligan_net);
+        assert!(s8.belief_pass);
+        assert!(s8.belief_ms);
+        assert!(s8.gumbel_root);
+        assert!(s8.multi_tree);
+        assert!(s8.solver);
+        assert!(s8.fpu_vnode);
+        assert!(s8.cpuct_dyn);
+        assert!(s8.act_q_fpu);
+        assert_eq!(s8.leaf_blend, 1000);
+        assert_eq!(s8.iters, 96);
+        assert_eq!(s8.time_ms, 800);
+
+        let lbl = label(&s8);
+        assert!(lbl.contains("net=mythic"), "label must preserve symbolic net=mythic: {lbl}");
+        let back = pinned(&lbl).expect("pin parses").expect("some config");
+        assert_eq!(format!("{s8:?}"), format!("{back:?}"));
+
+        // Diamond s7 and Mythic Boss s8 short pins also parse cleanly via seat()
+        let s7_pin = "policy=ismcts+net=mythic+hide=1+samples=4+mulligan_net=1+belief_pass=1+belief_ms=1+gumbel_root=1+multi_tree=1+solver=1+fpu_vnode=1+cpuct_dyn=1+act_q_fpu=1+leaf_blend=1000+iters=48+time_ms=450+width=14+budget=8000";
+        let s7 = seat(Some(7), Some(s7_pin)).expect("s7 pin");
+        assert_eq!(s7.net.as_deref(), Some("mythic"));
+        assert_eq!(s7.iters, 48);
+        assert_eq!(s7.time_ms, 450);
+        assert_eq!(s7.leaf_blend, 1000);
     }
 }

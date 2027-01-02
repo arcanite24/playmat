@@ -124,6 +124,8 @@ async fn main() {
     career_modes.set_lobby(lobby.clone());
     career_modes.set_solo_pool(solo.pool().clone());
     ladder.set_career(career_modes.pool().clone());
+    ladder.set_solo_db_path(db_dir.as_ref().map(|d| d.join("solo.db")));
+    tokio::spawn(ladder.clone().run_queue_worker());
     sessions.set_career(career_modes.pool().clone());
     let admin_live = playmat_platform::admin_live::AdminLiveManager::new(sessions.clone(), lobby.clone());
     {

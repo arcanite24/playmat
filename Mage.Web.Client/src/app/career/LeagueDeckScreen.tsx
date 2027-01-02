@@ -45,7 +45,7 @@ export function LeagueDeckScreen() {
         if (deckId === 'new') {
           const rawFormat = params.get('format');
           const format =
-            rawFormat === 'pioneer' || rawFormat === 'commander' || rawFormat === 'pauper' || rawFormat === 'brawl'
+            rawFormat === 'pioneer' || rawFormat === 'modern' || rawFormat === 'commander' || rawFormat === 'pauper' || rawFormat === 'brawl' || rawFormat === 'legacy'
               ? rawFormat
               : 'standard';
           const made = await api.leagueSaveDeck(null, t('league.deck.newName'), format, { cards: [], sideboard: [] } as never);

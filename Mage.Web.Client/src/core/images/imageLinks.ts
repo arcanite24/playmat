@@ -38,6 +38,11 @@ export const XMAGE_TOKENS_SET_CODE = 'XMAGE';
 
 /** Object types whose pictures come from the token lists (MageObjectType.isUseTokensRepository on the server). */
 const TOKEN_IMAGE_TYPES = new Set(['TOKEN', 'ABILITY_STACK_FROM_TOKEN', 'DUNGEON', 'EMBLEM', 'COMMANDER', 'DESIGNATION', 'PLANE']);
+/** Non-card mode banners (2HG, Archenemy, Trial, Horde) that must never query Scryfall. */
+export const isModeBanner = (c: CardImageRef): boolean =>
+  c.mageObjectType === 'MODE_BANNER'
+  || (c as { isModeBanner?: boolean }).isModeBanner === true
+  || !(setCodeOf(c) || c.cardNumber || c.imageFileName) && /^(two[- ]headed giant|hunt the (dread tyrant|machine orthodoxy)|.*archenemy)/i.test(c.name ?? '');
 
 export interface ScryfallLinks {
   cards: Record<string, string>;

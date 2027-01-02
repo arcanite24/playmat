@@ -4,8 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import * as Tooltip from '@radix-ui/react-tooltip';
 import { createBrowserRouter, Navigate, Outlet, RouterProvider, useLocation, useNavigate } from 'react-router-dom';
 import './styles/base.css';
-import { installGlobalErrorHandlers, setReporter } from '../core/telemetry/reporter';
-import { serverReporter } from '../core/telemetry/serverReporter';
+import { installGlobalErrorHandlers, recentErrors, setReporter } from '../core/telemetry/reporter';
 import { api, rpc } from './connection';
 import { AppShell } from './AppShell';
 import { i18nReady } from './i18n';
@@ -96,11 +95,15 @@ rpc.onEvent((event) => {
     handleBrowserAiEvent(rpc, event, onFallback);
   });
 });
-// and sent to the game server too, while connected (the admin console lists them)
-setReporter(serverReporter(
-  (payload) => (rpc.getStatus() === 'open' ? api.clientReportError(payload) : Promise.resolve(false)),
-  { path: () => window.location.pathname, userAgent: navigator.userAgent, appVersion: import.meta.env.VITE_APP_VERSION },
-));
+// sent to the game server too, while connected (lazy chunk keeps the entry lean; buffered startup errors flush on attach)
+void import('../core/telemetry/serverReporter').then(({ recoverStaleChunk, serverReporter }) => {
+  const forward = serverReporter(
+    (payload) => (rpc.getStatus() === 'open' ? api.clientReportError(payload) : Promise.resolve(false)),
+    { path: () => window.location.pathname, userAgent: navigator.userAgent, appVersion: import.meta.env.VITE_APP_VERSION, onStaleChunk: recoverStaleChunk },
+  );
+  setReporter(forward);
+  for (const report of recentErrors()) forward(report);
+}).catch(() => undefined);
 
 // installable app with an offline shell; the dev server has no service worker, and the Android app ships its shell
 if (import.meta.env.PROD && !NATIVE_APP && 'serviceWorker' in navigator) {

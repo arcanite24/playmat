@@ -234,6 +234,15 @@ IMGCACHE_FALLBACK=on                                     <span class="c"># Scryf
           engine hosts, the table's AI skill also matters: 1 plays without searching, 2–5 search less and now and
           then make a random play, 6 and up play the strongest settings. Details are in
           <a href="https://github.com/arcanite24/playmat/blob/master/docs/rust/Ai.md#one-decision-at-a-time-policies">docs/rust/Ai.md</a>.</p>
+        <h3 id="rust-ai-net">What are <code>XMAGE_AI_NET_PATH</code>, <code>PLAYMAT_AI_NET</code>, and <code>AI_NET_URL</code>?</h3>
+        <p>Diamond (skill 7) and Mythic Boss (skill 8) ranked bots use the symbolic <code>net=mythic</code> neural
+          checkpoint. The server Docker image downloads and SHA-256-verifies it during <code>docker build</code> from
+          <code>AI_NET_URL</code> (and <code>AI_NET_SHA256</code>) into <code>/opt/xmage/models/mythic.pmnet</code>; set
+          <code>--build-arg AI_NET_URL=none</code> to skip the download in offline builds. For local development, run
+          <code>./ops/fetch-ai-model.sh</code> to fetch it into <code>data/models/mythic.pmnet</code>. At runtime, the
+          server resolves <code>net=mythic</code> from <code>PLAYMAT_AI_NET</code>, then <code>XMAGE_AI_NET_PATH</code>,
+          then <code>/opt/xmage/models/mythic.pmnet</code>, then <code>data/models/mythic.pmnet</code>, falling back
+          gracefully to the built-in network if no file is present.</p>
         <h3 id="rust-host">What is <code>XMAGE_RUST_HOST_USERS</code>?</h3>
         <p>It lets the Rust engine play whole games, with no Java game behind them. It's new and still
           being tried, so it's off by default. It needs the gateway (<code>XMAGE_GATEWAY=on</code>). List the players

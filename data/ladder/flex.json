@@ -1,0 +1,1529 @@
+{
+  "version": 1,
+  "printings": {
+    "Abrade": {
+      "setCode": "FDN",
+      "cardNumber": "188"
+    },
+    "Annul": {
+      "setCode": "KHM",
+      "cardNumber": "42"
+    },
+    "Austere Command": {
+      "setCode": "MP2",
+      "cardNumber": "1"
+    },
+    "Authority of the Consuls": {
+      "setCode": "FDN",
+      "cardNumber": "137"
+    },
+    "Beast Within": {
+      "setCode": "BBD",
+      "cardNumber": "190"
+    },
+    "Bitter Triumph": {
+      "setCode": "LCI",
+      "cardNumber": "91"
+    },
+    "Blood Moon": {
+      "setCode": "8ED",
+      "cardNumber": "178"
+    },
+    "Blue Elemental Blast": {
+      "setCode": "4ED",
+      "cardNumber": "63"
+    },
+    "Brazen Borrower": {
+      "setCode": "ELD",
+      "cardNumber": "281"
+    },
+    "Brutal Cathar": {
+      "setCode": "MID",
+      "cardNumber": "286"
+    },
+    "Burst Lightning": {
+      "setCode": "FDN",
+      "cardNumber": "192"
+    },
+    "Cast Down": {
+      "setCode": "2XM",
+      "cardNumber": "79"
+    },
+    "Cast into the Fire": {
+      "setCode": "LTR",
+      "cardNumber": "118"
+    },
+    "Chainer's Edict": {
+      "setCode": "VMA",
+      "cardNumber": "108"
+    },
+    "Cut Down": {
+      "setCode": "DMU",
+      "cardNumber": "432"
+    },
+    "Deadly Cover-Up": {
+      "setCode": "MKM",
+      "cardNumber": "399"
+    },
+    "Deadly Rollick": {
+      "setCode": "TLE",
+      "cardNumber": "309"
+    },
+    "Disdainful Stroke": {
+      "setCode": "GRN",
+      "cardNumber": "37"
+    },
+    "Disenchant": {
+      "setCode": "M20",
+      "cardNumber": "14"
+    },
+    "Dismember": {
+      "setCode": "MM2",
+      "cardNumber": "79"
+    },
+    "Dispel": {
+      "setCode": "BFZ",
+      "cardNumber": "76"
+    },
+    "Dread Return": {
+      "setCode": "C14",
+      "cardNumber": "142"
+    },
+    "Duress": {
+      "setCode": "M19",
+      "cardNumber": "94"
+    },
+    "Elspeth's Smite": {
+      "setCode": "FDN",
+      "cardNumber": "493"
+    },
+    "Elvish Mystic": {
+      "setCode": "M14",
+      "cardNumber": "169"
+    },
+    "Essence Scatter": {
+      "setCode": "FDN",
+      "cardNumber": "153"
+    },
+    "Fable of the Mirror-Breaker": {
+      "setCode": "NEO",
+      "cardNumber": "141"
+    },
+    "Fatal Push": {
+      "setCode": "AER",
+      "cardNumber": "57"
+    },
+    "Feed the Swarm": {
+      "setCode": "FDN",
+      "cardNumber": "712"
+    },
+    "Fiery Cannonade": {
+      "setCode": "CMR",
+      "cardNumber": "178"
+    },
+    "Flawless Maneuver": {
+      "setCode": "TLE",
+      "cardNumber": "306"
+    },
+    "Flusterstorm": {
+      "setCode": "MH1",
+      "cardNumber": "255"
+    },
+    "Get Lost": {
+      "setCode": "PWCS",
+      "cardNumber": "2025-1"
+    },
+    "Ghost Vacuum": {
+      "setCode": "DSK",
+      "cardNumber": "248"
+    },
+    "Glorybringer": {
+      "setCode": "AKH",
+      "cardNumber": "134"
+    },
+    "Go Blank": {
+      "setCode": "STX",
+      "cardNumber": "72"
+    },
+    "Heroic Intervention": {
+      "setCode": "AER",
+      "cardNumber": "109"
+    },
+    "Hired Claw": {
+      "setCode": "BLB",
+      "cardNumber": "140"
+    },
+    "Hurkyl's Recall": {
+      "setCode": "MM2",
+      "cardNumber": "48"
+    },
+    "Hydroblast": {
+      "setCode": "ICE",
+      "cardNumber": "72"
+    },
+    "Inquisition of Kozilek": {
+      "setCode": "MM3",
+      "cardNumber": "75"
+    },
+    "Keen-Eyed Curator": {
+      "setCode": "BLB",
+      "cardNumber": "181"
+    },
+    "Lava Spike": {
+      "setCode": "CHK",
+      "cardNumber": "178"
+    },
+    "Lightning Strike": {
+      "setCode": "DFT",
+      "cardNumber": "136"
+    },
+    "Mana Leak": {
+      "setCode": "8ED",
+      "cardNumber": "89"
+    },
+    "Memory Deluge": {
+      "setCode": "DBL",
+      "cardNumber": "62"
+    },
+    "Mystical Dispute": {
+      "setCode": "PWCS",
+      "cardNumber": "2020-4"
+    },
+    "Naturalize": {
+      "setCode": "M19",
+      "cardNumber": "190"
+    },
+    "Nature's Claim": {
+      "setCode": "WWK",
+      "cardNumber": "108"
+    },
+    "Nature's Lore": {
+      "setCode": "CLB",
+      "cardNumber": "244"
+    },
+    "Negate": {
+      "setCode": "AER",
+      "cardNumber": "40"
+    },
+    "Nihil Spellbomb": {
+      "setCode": "SOM",
+      "cardNumber": "187"
+    },
+    "No More Lies": {
+      "setCode": "MKM",
+      "cardNumber": "221"
+    },
+    "Opt": {
+      "setCode": "M21",
+      "cardNumber": "59"
+    },
+    "Pawpatch Formation": {
+      "setCode": "BLB",
+      "cardNumber": "186"
+    },
+    "Pilfer": {
+      "setCode": "FDN",
+      "cardNumber": "181"
+    },
+    "Preordain": {
+      "setCode": "C15",
+      "cardNumber": "101"
+    },
+    "Pyroblast": {
+      "setCode": "ICE",
+      "cardNumber": "213"
+    },
+    "Pyroclasm": {
+      "setCode": "DSK",
+      "cardNumber": "149"
+    },
+    "Reclamation Sage": {
+      "setCode": "M19",
+      "cardNumber": "196"
+    },
+    "Relic of Progenitus": {
+      "setCode": "HOP",
+      "cardNumber": "124"
+    },
+    "Rending Volley": {
+      "setCode": "DTK",
+      "cardNumber": "150"
+    },
+    "Rift Bolt": {
+      "setCode": "2X2",
+      "cardNumber": "122"
+    },
+    "Rishkar's Expertise": {
+      "setCode": "AER",
+      "cardNumber": "123"
+    },
+    "Roiling Vortex": {
+      "setCode": "ZNR",
+      "cardNumber": "156"
+    },
+    "Scavenging Ooze": {
+      "setCode": "M21",
+      "cardNumber": "204"
+    },
+    "Scorching Dragonfire": {
+      "setCode": "DSK",
+      "cardNumber": "156"
+    },
+    "Sentinel of the Nameless City": {
+      "setCode": "LCI",
+      "cardNumber": "211"
+    },
+    "Serum Visions": {
+      "setCode": "5DN",
+      "cardNumber": "36"
+    },
+    "Shalai, Voice of Plenty": {
+      "setCode": "DOM",
+      "cardNumber": "35"
+    },
+    "Sheoldred, the Apocalypse": {
+      "setCode": "DMU",
+      "cardNumber": "107"
+    },
+    "Shock": {
+      "setCode": "SPM",
+      "cardNumber": "88"
+    },
+    "Shoot the Sheriff": {
+      "setCode": "OTJ",
+      "cardNumber": "106"
+    },
+    "Skewer the Critics": {
+      "setCode": "RNA",
+      "cardNumber": "115"
+    },
+    "Skyclave Apparition": {
+      "setCode": "BLC",
+      "cardNumber": "154"
+    },
+    "Smash to Smithereens": {
+      "setCode": "ORI",
+      "cardNumber": "163"
+    },
+    "Snakeskin Veil": {
+      "setCode": "FDN",
+      "cardNumber": "233"
+    },
+    "Spell Pierce": {
+      "setCode": "2X2",
+      "cardNumber": "350"
+    },
+    "Stock Up": {
+      "setCode": "DFT",
+      "cardNumber": "67"
+    },
+    "Stony Silence": {
+      "setCode": "ISD",
+      "cardNumber": "36"
+    },
+    "Suffocating Fumes": {
+      "setCode": "IKO",
+      "cardNumber": "100"
+    },
+    "Teferi's Protection": {
+      "setCode": "TLE",
+      "cardNumber": "7"
+    },
+    "Three Visits": {
+      "setCode": "CMR",
+      "cardNumber": "261"
+    },
+    "Tireless Tracker": {
+      "setCode": "SOI",
+      "cardNumber": "233"
+    },
+    "Unlicensed Hearse": {
+      "setCode": "SNC",
+      "cardNumber": "246"
+    },
+    "Village Rites": {
+      "setCode": "M21",
+      "cardNumber": "126"
+    },
+    "Withering Torment": {
+      "setCode": "DSK",
+      "cardNumber": "124"
+    },
+    "Wrath of God": {
+      "setCode": "8ED",
+      "cardNumber": "58"
+    }
+  },
+  "packages": [
+    {
+      "id": "std-jeskai-control-tempo",
+      "format": "standard",
+      "targets": [
+        "standard/tier1-jeskai-control.dck"
+      ],
+      "archetypes": [
+        "control"
+      ],
+      "colors": "WUR",
+      "label": "Counter-Heavy",
+      "mainSwap": [
+        {
+          "out": "Torch the Tower",
+          "in": "Elspeth's Smite",
+          "count": 2
+        },
+        {
+          "out": "Stock Up",
+          "in": "Essence Scatter",
+          "count": 2
+        },
+        {
+          "out": "Get Lost",
+          "in": "Authority of the Consuls",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Negate",
+          "in": "Spell Pierce",
+          "count": 2
+        },
+        {
+          "out": "Authority of the Consuls",
+          "in": "Disenchant",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "std-boros-auras-resilient",
+      "format": "standard",
+      "targets": [
+        "standard/tier1-boros-auras.dck"
+      ],
+      "archetypes": [
+        "aggro"
+      ],
+      "colors": "WR",
+      "label": "Resilient Aggro",
+      "mainSwap": [
+        {
+          "out": "Lightning Helix",
+          "in": "Shock",
+          "count": 2
+        },
+        {
+          "out": "Feather of Flight",
+          "in": "Lightning Strike",
+          "count": 2
+        },
+        {
+          "out": "Gremlin Tamer",
+          "in": "Hired Claw",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Torch the Tower",
+          "in": "Abrade",
+          "count": 2
+        },
+        {
+          "out": "Get Lost",
+          "in": "Disenchant",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "std-orzhov-control-grind",
+      "format": "standard",
+      "targets": [
+        "standard/tier1-orzhov-control.dck"
+      ],
+      "archetypes": [
+        "control"
+      ],
+      "colors": "WB",
+      "label": "Discard Package",
+      "mainSwap": [
+        {
+          "out": "Authority of the Consuls",
+          "in": "Elspeth's Smite",
+          "count": 2
+        },
+        {
+          "out": "Shoot the Sheriff",
+          "in": "Bitter Triumph",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Pilfer",
+          "in": "Deadly Cover-Up",
+          "count": 2
+        },
+        {
+          "out": "Elspeth's Smite",
+          "in": "Disenchant",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "std-simic-tempo-bounce",
+      "format": "standard",
+      "targets": [
+        "standard/tier1-simic-tempo.dck"
+      ],
+      "archetypes": [
+        "tempo"
+      ],
+      "colors": "UG",
+      "label": "Counter-Bounce",
+      "mainSwap": [
+        {
+          "out": "Spell Pierce",
+          "in": "Essence Scatter",
+          "count": 2
+        },
+        {
+          "out": "Deduce",
+          "in": "Stock Up",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Unsummon",
+          "in": "Snakeskin Veil",
+          "count": 2
+        },
+        {
+          "out": "Soul-Guide Lantern",
+          "in": "Scavenging Ooze",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pio-rakdos-midrange-grind",
+      "format": "pioneer",
+      "targets": [
+        "pioneer/tier1-rakdos-midrange.dck"
+      ],
+      "archetypes": [
+        "midrange"
+      ],
+      "colors": "BR",
+      "label": "Anti-Control",
+      "mainSwap": [
+        {
+          "out": "Go for the Throat",
+          "in": "Bitter Triumph",
+          "count": 2
+        },
+        {
+          "out": "Dreadbore",
+          "in": "Cut Down",
+          "count": 2
+        },
+        {
+          "out": "Kolaghan's Command",
+          "in": "Shoot the Sheriff",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Duress",
+          "in": "Feed the Swarm",
+          "count": 2
+        },
+        {
+          "out": "Abrade",
+          "in": "Roiling Vortex",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pio-azorius-spirits-counters",
+      "format": "pioneer",
+      "targets": [
+        "pioneer/tier1-azorius-spirits.dck"
+      ],
+      "archetypes": [
+        "tempo"
+      ],
+      "colors": "WU",
+      "label": "Counter Suite",
+      "mainSwap": [
+        {
+          "out": "Slip Out the Back",
+          "in": "Spell Pierce",
+          "count": 2
+        },
+        {
+          "out": "Shacklegeist",
+          "in": "Brazen Borrower",
+          "count": 2
+        },
+        {
+          "out": "Lofty Denial",
+          "in": "No More Lies",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Mystical Dispute",
+          "in": "Negate",
+          "count": 2
+        },
+        {
+          "out": "Dovin's Veto",
+          "in": "Disenchant",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pio-selesnya-angels-interact",
+      "format": "pioneer",
+      "targets": [
+        "pioneer/tier1-selesnya-angels.dck"
+      ],
+      "archetypes": [
+        "tribal"
+      ],
+      "colors": "WG",
+      "label": "Interactive Angels",
+      "mainSwap": [
+        {
+          "out": "Inspiring Overseer",
+          "in": "Brutal Cathar",
+          "count": 2
+        },
+        {
+          "out": "Kayla's Reconstruction",
+          "in": "Elvish Mystic",
+          "count": 2
+        },
+        {
+          "out": "Skyclave Apparition",
+          "in": "Shalai, Voice of Plenty",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Portable Hole",
+          "in": "Authority of the Consuls",
+          "count": 2
+        },
+        {
+          "out": "Get Lost",
+          "in": "Scavenging Ooze",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pio-rakdos-sacrifice-disrupt",
+      "format": "pioneer",
+      "targets": [
+        "pioneer/tier1-rakdos-sacrifice.dck"
+      ],
+      "archetypes": [
+        "sacrifice"
+      ],
+      "colors": "BR",
+      "label": "Grindy Sacrifice",
+      "mainSwap": [
+        {
+          "out": "Claim the Firstborn",
+          "in": "Bitter Triumph",
+          "count": 2
+        },
+        {
+          "out": "Oni-Cult Anvil",
+          "in": "Fable of the Mirror-Breaker",
+          "count": 2
+        },
+        {
+          "out": "Bloodtithe Harvester",
+          "in": "Village Rites",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Go Blank",
+          "in": "Feed the Swarm",
+          "count": 2
+        },
+        {
+          "out": "Abrade",
+          "in": "Rending Volley",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pio-gruul-vehicles-burn",
+      "format": "pioneer",
+      "targets": [
+        "pioneer/tier1-gruul-vehicles.dck"
+      ],
+      "archetypes": [
+        "midrange"
+      ],
+      "colors": "RG",
+      "label": "Fast Pressure",
+      "mainSwap": [
+        {
+          "out": "Abrade",
+          "in": "Lightning Strike",
+          "count": 2
+        },
+        {
+          "out": "Migloz, Maze Crusher",
+          "in": "Sentinel of the Nameless City",
+          "count": 2
+        },
+        {
+          "out": "Questing Beast",
+          "in": "Glorybringer",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Scavenging Ooze",
+          "in": "Keen-Eyed Curator",
+          "count": 2
+        },
+        {
+          "out": "Rending Volley",
+          "in": "Roiling Vortex",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pio-dimir-control-sweep",
+      "format": "pioneer",
+      "targets": [
+        "pioneer/tier1-dimir-control.dck"
+      ],
+      "archetypes": [
+        "control"
+      ],
+      "colors": "UB",
+      "label": "Heavy Countermagic",
+      "mainSwap": [
+        {
+          "out": "Go for the Throat",
+          "in": "Bitter Triumph",
+          "count": 2
+        },
+        {
+          "out": "Cling to Dust",
+          "in": "Negate",
+          "count": 2
+        },
+        {
+          "out": "Sinister Sabotage",
+          "in": "Disdainful Stroke",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Duress",
+          "in": "Spell Pierce",
+          "count": 2
+        },
+        {
+          "out": "Mystical Dispute",
+          "in": "Duress",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "id": "mod-jund-midrange-disrupt",
+      "format": "modern",
+      "targets": [
+        "modern/tier1-jund-midrange.dck"
+      ],
+      "archetypes": [
+        "midrange"
+      ],
+      "colors": "BRG",
+      "label": "Heavy Removal",
+      "mainSwap": [
+        {
+          "out": "Thoughtseize",
+          "in": "Dismember",
+          "count": 2
+        },
+        {
+          "out": "Kolaghan's Command",
+          "in": "Bitter Triumph",
+          "count": 2
+        },
+        {
+          "out": "Thoughtseize",
+          "in": "Scavenging Ooze",
+          "count": 1
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Abrade",
+          "in": "Nature's Claim",
+          "count": 2
+        },
+        {
+          "out": "Duress",
+          "in": "Relic of Progenitus",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "mod-azorius-control-counter",
+      "format": "modern",
+      "targets": [
+        "modern/tier1-azorius-control.dck"
+      ],
+      "archetypes": [
+        "control"
+      ],
+      "colors": "WU",
+      "label": "Hard Control",
+      "mainSwap": [
+        {
+          "out": "Path to Exile",
+          "in": "Mana Leak",
+          "count": 2
+        },
+        {
+          "out": "Supreme Verdict",
+          "in": "Wrath of God",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Mystical Dispute",
+          "in": "Flusterstorm",
+          "count": 2
+        },
+        {
+          "out": "Rest in Peace",
+          "in": "Stony Silence",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "mod-dimir-tempo-interaction",
+      "format": "modern",
+      "targets": [
+        "modern/tier1-dimir-tempo.dck"
+      ],
+      "archetypes": [
+        "tempo"
+      ],
+      "colors": "UB",
+      "label": "Permission Focus",
+      "mainSwap": [
+        {
+          "out": "Drown in the Loch",
+          "in": "Spell Pierce",
+          "count": 2
+        },
+        {
+          "out": "Fatal Push",
+          "in": "Dismember",
+          "count": 2
+        },
+        {
+          "out": "Thoughtseize",
+          "in": "Inquisition of Kozilek",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Mystical Dispute",
+          "in": "Flusterstorm",
+          "count": 2
+        },
+        {
+          "out": "Duress",
+          "in": "Nihil Spellbomb",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "mod-boros-aggro-burn",
+      "format": "modern",
+      "targets": [
+        "modern/tier1-boros-aggro.dck"
+      ],
+      "archetypes": [
+        "aggro"
+      ],
+      "colors": "WR",
+      "label": "Burn Heavy",
+      "mainSwap": [
+        {
+          "out": "Ragavan, Nimble Pilferer",
+          "in": "Rift Bolt",
+          "count": 2
+        },
+        {
+          "out": "Boros Charm",
+          "in": "Skewer the Critics",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Wear // Tear",
+          "in": "Smash to Smithereens",
+          "count": 2
+        },
+        {
+          "out": "Rest in Peace",
+          "in": "Roiling Vortex",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "mod-izzet-phoenix-tempo",
+      "format": "modern",
+      "targets": [
+        "modern/tier1-izzet-phoenix.dck"
+      ],
+      "archetypes": [
+        "graveyard",
+        "tempo"
+      ],
+      "colors": "UR",
+      "label": "Spell Pierce Tempo",
+      "mainSwap": [
+        {
+          "out": "Arclight Phoenix",
+          "in": "Spell Pierce",
+          "count": 2
+        },
+        {
+          "out": "Opt",
+          "in": "Serum Visions",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Abrade",
+          "in": "Smash to Smithereens",
+          "count": 2
+        },
+        {
+          "out": "Mystical Dispute",
+          "in": "Blood Moon",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pau-blue-terror-tempo",
+      "format": "pauper",
+      "targets": [
+        "pauper/tier1-blue-terror.dck"
+      ],
+      "archetypes": [
+        "tempo"
+      ],
+      "colors": "U",
+      "label": "Permission Package",
+      "mainSwap": [
+        {
+          "out": "Brainstorm",
+          "in": "Spell Pierce",
+          "count": 2
+        },
+        {
+          "out": "Deep Analysis",
+          "in": "Dispel",
+          "count": 1
+        },
+        {
+          "out": "Mental Note",
+          "in": "Negate",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Gut Shot",
+          "in": "Annul",
+          "count": 2
+        },
+        {
+          "out": "Hydroblast",
+          "in": "Blue Elemental Blast",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pau-golgari-garden-control",
+      "format": "pauper",
+      "targets": [
+        "pauper/meta-golgari-garden.dck"
+      ],
+      "archetypes": [
+        "control",
+        "graveyard"
+      ],
+      "colors": "BG",
+      "label": "Edict Heavy",
+      "mainSwap": [
+        {
+          "out": "Cut Down",
+          "in": "Cast Down",
+          "count": 2
+        },
+        {
+          "out": "Campfire",
+          "in": "Chainer's Edict",
+          "count": 2
+        },
+        {
+          "out": "Tithing Blade",
+          "in": "Duress",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Diabolic Edict",
+          "in": "Suffocating Fumes",
+          "count": 1
+        },
+        {
+          "out": "Moment's Peace",
+          "in": "Naturalize",
+          "count": 1
+        },
+        {
+          "out": "Drown in Sorrow",
+          "in": "Relic of Progenitus",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pau-mono-red-aggro-burn",
+      "format": "pauper",
+      "targets": [
+        "pauper/meta-red-deck-wins.dck"
+      ],
+      "archetypes": [
+        "burn",
+        "aggro"
+      ],
+      "colors": "R",
+      "label": "Artifact & Burn Flex",
+      "mainSwap": [
+        {
+          "out": "Clockwork Percussionist",
+          "in": "Lava Spike",
+          "count": 2
+        },
+        {
+          "out": "Fireblast",
+          "in": "Rift Bolt",
+          "count": 1
+        },
+        {
+          "out": "Goblin Tomb Raider",
+          "in": "Skewer the Critics",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Cast into the Fire",
+          "in": "Smash to Smithereens",
+          "count": 1
+        },
+        {
+          "out": "Red Elemental Blast",
+          "in": "Fiery Cannonade",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pau-dimir-control-faeries",
+      "format": "pauper",
+      "targets": [
+        "pauper/meta-dimir-control.dck"
+      ],
+      "archetypes": [
+        "control",
+        "tempo"
+      ],
+      "colors": "UB",
+      "label": "Edict & Counter",
+      "mainSwap": [
+        {
+          "out": "Spellstutter Sprite",
+          "in": "Cast Down",
+          "count": 1
+        },
+        {
+          "out": "Spellstutter Sprite",
+          "in": "Dispel",
+          "count": 2
+        },
+        {
+          "out": "Brainstorm",
+          "in": "Duress",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Hydroblast",
+          "in": "Spell Pierce",
+          "count": 2
+        },
+        {
+          "out": "Hydroblast",
+          "in": "Suffocating Fumes",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pau-grixis-affinity-tech",
+      "format": "pauper",
+      "targets": [
+        "pauper/tier1-grixis-affinity.dck"
+      ],
+      "archetypes": [
+        "midrange"
+      ],
+      "colors": "UBR",
+      "label": "Anti-Artifact Mirror",
+      "mainSwap": [
+        {
+          "out": "Galvanic Blast",
+          "in": "Cast into the Fire",
+          "count": 2
+        },
+        {
+          "out": "Thoughtcast",
+          "in": "Duress",
+          "count": 2
+        },
+        {
+          "out": "Reckoner's Bargain",
+          "in": "Pyroblast",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Pyroblast",
+          "in": "Hydroblast",
+          "count": 1
+        },
+        {
+          "out": "Blue Elemental Blast",
+          "in": "Relic of Progenitus",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "cmd-tatyova-landfall-ramp",
+      "format": "commander",
+      "targets": [
+        "commander/tier1-tatyova-landfall.dck"
+      ],
+      "archetypes": [
+        "ramp"
+      ],
+      "colors": "UG",
+      "label": "Interaction Package",
+      "mainSwap": [
+        {
+          "out": "Rampant Growth",
+          "in": "Three Visits",
+          "count": 1
+        },
+        {
+          "out": "Cultivate",
+          "in": "Heroic Intervention",
+          "count": 1
+        },
+        {
+          "out": "Sol Ring",
+          "in": "Rishkar's Expertise",
+          "count": 1
+        },
+        {
+          "out": "Negate",
+          "in": "Mystical Dispute",
+          "count": 1
+        },
+        {
+          "out": "Explore",
+          "in": "Stock Up",
+          "count": 1
+        }
+      ],
+      "sideboardSwap": []
+    },
+    {
+      "id": "cmd-sram-auras-protect",
+      "format": "commander",
+      "targets": [
+        "commander/tier1-sram-auras.dck"
+      ],
+      "archetypes": [
+        "aggro"
+      ],
+      "colors": "W",
+      "label": "Protection Suite",
+      "mainSwap": [
+        {
+          "out": "Disenchant",
+          "in": "Teferi's Protection",
+          "count": 1
+        },
+        {
+          "out": "Arcane Signet",
+          "in": "Flawless Maneuver",
+          "count": 1
+        },
+        {
+          "out": "Hyena Umbra",
+          "in": "Austere Command",
+          "count": 1
+        },
+        {
+          "out": "Mind Stone",
+          "in": "Get Lost",
+          "count": 1
+        },
+        {
+          "out": "Thought Vessel",
+          "in": "Skyclave Apparition",
+          "count": 1
+        }
+      ],
+      "sideboardSwap": []
+    },
+    {
+      "id": "cmd-ghalta-stompy-ramp",
+      "format": "commander",
+      "targets": [
+        "commander/tier2-ghalta-stompy.dck"
+      ],
+      "archetypes": [
+        "ramp"
+      ],
+      "colors": "G",
+      "label": "Overrun & Draw",
+      "mainSwap": [
+        {
+          "out": "Altanak, the Thrice-Called",
+          "in": "Nature's Lore",
+          "count": 1
+        },
+        {
+          "out": "Arcane Signet",
+          "in": "Rishkar's Expertise",
+          "count": 1
+        },
+        {
+          "out": "Attercop",
+          "in": "Beast Within",
+          "count": 1
+        },
+        {
+          "out": "Beorn's Hospitality",
+          "in": "Heroic Intervention",
+          "count": 1
+        }
+      ],
+      "sideboardSwap": []
+    },
+    {
+      "id": "cmd-ghoulcaller-gisa-sac",
+      "format": "commander",
+      "targets": [
+        "commander/tier2-ghoulcaller-gisa.dck"
+      ],
+      "archetypes": [
+        "sacrifice"
+      ],
+      "colors": "B",
+      "label": "Reanimation Tech",
+      "mainSwap": [
+        {
+          "out": "Army of the Damned",
+          "in": "Deadly Rollick",
+          "count": 1
+        },
+        {
+          "out": "Bad Moon",
+          "in": "Dread Return",
+          "count": 1
+        },
+        {
+          "out": "Cemetery Reaper",
+          "in": "Bitter Triumph",
+          "count": 1
+        },
+        {
+          "out": "Champion of the Perished",
+          "in": "Fatal Push",
+          "count": 1
+        },
+        {
+          "out": "Sign in Blood",
+          "in": "Sheoldred, the Apocalypse",
+          "count": 1
+        }
+      ],
+      "sideboardSwap": []
+    },
+    {
+      "id": "std-generic-red-flex",
+      "format": "standard",
+      "targets": [],
+      "archetypes": [
+        "aggro",
+        "burn"
+      ],
+      "colors": "R",
+      "label": "Burn Flex",
+      "mainSwap": [
+        {
+          "out": "Shock",
+          "in": "Burst Lightning",
+          "count": 2
+        },
+        {
+          "out": "Lightning Strike",
+          "in": "Abrade",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Torch the Tower",
+          "in": "Scorching Dragonfire",
+          "count": 2
+        },
+        {
+          "out": "Abrade",
+          "in": "Pyroclasm",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "std-generic-black-flex",
+      "format": "standard",
+      "targets": [],
+      "archetypes": [
+        "midrange",
+        "control"
+      ],
+      "colors": "B",
+      "label": "Removal Flex",
+      "mainSwap": [
+        {
+          "out": "Shoot the Sheriff",
+          "in": "Bitter Triumph",
+          "count": 2
+        },
+        {
+          "out": "Nowhere to Run",
+          "in": "Duress",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Duress",
+          "in": "Pilfer",
+          "count": 2
+        },
+        {
+          "out": "Stab",
+          "in": "Withering Torment",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "mod-generic-red-flex",
+      "format": "modern",
+      "targets": [],
+      "archetypes": [
+        "aggro",
+        "burn",
+        "midrange"
+      ],
+      "colors": "R",
+      "label": "Red Flex",
+      "mainSwap": [
+        {
+          "out": "Searing Blaze",
+          "in": "Abrade",
+          "count": 2
+        },
+        {
+          "out": "Lava Spike",
+          "in": "Burst Lightning",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Abrade",
+          "in": "Smash to Smithereens",
+          "count": 2
+        },
+        {
+          "out": "Roiling Vortex",
+          "in": "Pyroclasm",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "mod-generic-blue-flex",
+      "format": "modern",
+      "targets": [],
+      "archetypes": [
+        "control",
+        "tempo"
+      ],
+      "colors": "U",
+      "label": "Permission Flex",
+      "mainSwap": [
+        {
+          "out": "Consider",
+          "in": "Opt",
+          "count": 2
+        },
+        {
+          "out": "Spell Pierce",
+          "in": "Negate",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Mystical Dispute",
+          "in": "Flusterstorm",
+          "count": 2
+        },
+        {
+          "out": "Negate",
+          "in": "Hurkyl's Recall",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pio-generic-black-flex",
+      "format": "pioneer",
+      "targets": [],
+      "archetypes": [
+        "midrange",
+        "control"
+      ],
+      "colors": "B",
+      "label": "Black Flex",
+      "mainSwap": [
+        {
+          "out": "Go for the Throat",
+          "in": "Bitter Triumph",
+          "count": 2
+        },
+        {
+          "out": "Fatal Push",
+          "in": "Duress",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Duress",
+          "in": "Go Blank",
+          "count": 2
+        },
+        {
+          "out": "Feed the Swarm",
+          "in": "Unlicensed Hearse",
+          "count": 2
+        }
+      ]
+    },
+    {
+      "id": "pau-generic-blue-flex",
+      "format": "pauper",
+      "targets": [],
+      "archetypes": [
+        "tempo",
+        "control"
+      ],
+      "colors": "U",
+      "label": "Blue Flex",
+      "mainSwap": [
+        {
+          "out": "Opt",
+          "in": "Preordain",
+          "count": 2
+        },
+        {
+          "out": "Dispel",
+          "in": "Spell Pierce",
+          "count": 2
+        }
+      ],
+      "sideboardSwap": [
+        {
+          "out": "Hydroblast",
+          "in": "Blue Elemental Blast",
+          "count": 2
+        },
+        {
+          "out": "Annul",
+          "in": "Negate",
+          "count": 2
+        }
+      ]
+    }
+  ]
+}

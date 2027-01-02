@@ -2,16 +2,62 @@
   position: absolute;
   right: 236px;
   top: calc(var(--seam, 540px) - 240px);
-  width: 210px;
+  width: calc(210px * var(--stack-scale, 1));
   z-index: var(--z-rail);
 }
 
-.label {
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin-bottom: 8px;
+}
+
+.label {
   font-size: 22px;
   letter-spacing: var(--tracking-print-wide);
   text-transform: uppercase;
   color: var(--ink-dim);
+}
+
+.priorityList {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.priorityChip {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  font-family: var(--font-print);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.priorityActive {
+  background: var(--decision);
+  color: var(--mat-900);
+  box-shadow: 0 0 0 2px var(--decision-glow);
+}
+
+.priorityPassed {
+  background: rgb(var(--ink-rgb) / 0.22);
+  color: var(--ink-strong);
+  box-shadow: inset 0 0 0 1px var(--ink-soft);
+}
+
+.priorityWaiting {
+  background: rgb(var(--mat-rgb) / 0.65);
+  color: var(--ink-dim);
+  box-shadow: inset 0 0 0 1px var(--ink-faint);
 }
 
 /* chosen modes and numbered per-effect targets for multi-effect / modal stack objects */
@@ -86,9 +132,9 @@
 /* older objects peek out below the top one */
 .item {
   position: absolute;
-  top: calc(var(--i) * 46px);
-  left: calc(var(--i) * 6px);
-  width: 190px;
+  top: calc(var(--i) * 46px * var(--stack-scale, 1));
+  left: calc(var(--i) * 6px * var(--stack-scale, 1));
+  width: calc(190px * var(--stack-scale, 1));
   filter: drop-shadow(0 10px 14px rgb(var(--shade-rgb) / 0.45));
   transition: top var(--dur-place) var(--ease-place);
 }
@@ -168,9 +214,27 @@
   left: 24px;
   right: auto;
   top: calc(var(--seam) - 340px);
-  width: 190px;
+  width: calc(190px * var(--stack-scale, 1));
 }
 
 :global([data-layout='tall']) .item {
-  width: 170px;
+  width: calc(170px * var(--stack-scale, 1));
+}
+
+/* tall, while you choose targets: between the battlefields, over the turn, so every creature can be seen and tapped */
+:global([data-layout='tall']) .aside {
+  top: var(--aside-top);
+  width: var(--aside-width);
+}
+
+:global([data-layout='tall']) .aside .item {
+  top: 0;
+  left: calc(min(var(--i), 4) * 12px);
+  width: var(--aside-width);
+}
+
+.aside .header,
+.aside .label,
+.aside .next {
+  display: none;
 }

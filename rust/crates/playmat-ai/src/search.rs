@@ -569,6 +569,14 @@ fn sampled_until(
         let g = world(j);
         match root.play_on_until(g, &plans[i], per, stop, deadline) {
             Ok(o) => Some((eval::value_with(&o.game, seat, base, cfg), o.nodes)),
+            // When hide=1, never fall back to the unredeterminized real snapshot; retry one fresh sample instead.
+            Err(_) if root.hidden.is_some() => {
+                let retry =
+                    root.sample(seed ^ ((i as u64 + 1).wrapping_mul(0x517c_c1b7_2722_0a95)) ^ ((j as u64 + 1) << 21));
+                root.play_on(retry, &plans[i], per, stop)
+                    .ok()
+                    .map(|o| (eval::value_with(&o.game, seat, base, cfg), o.nodes))
+            }
             // a sample the copy can't replay to the question: the real game instead
             Err(_) => {
                 #[cfg(not(target_arch = "wasm32"))]

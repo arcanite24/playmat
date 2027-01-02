@@ -27,9 +27,17 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
             continue;
         }
         let bounds: Vec<(i32, i32)> = names.iter().map(|k| (0, game.obj(perm).counter(k))).collect();
-        let Some(values) =
-            multi_amount(game, d, you, vec![0; names.len()], bounds, (0, i32::MAX), (None, Vec::new()))
-        else {
+        let Some(values) = multi_amount_labeled(
+            game,
+            d,
+            you,
+            vec![0; names.len()],
+            bounds,
+            (0, i32::MAX),
+            names.clone(),
+            "Choose counters",
+            "Remove counters",
+        ) else {
             if d.stopped() {
                 return None;
             }

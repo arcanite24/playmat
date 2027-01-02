@@ -235,10 +235,19 @@ import { gzipSync } from 'node:zlib';
 // chunk (#683: gradient flame comet, wake, optical detonation, obsidian rift wisps, death sigil reticle, and
 // deduplicated LinGrad/FlareCrossDefs helpers; entry 98.7 kB and initial 235.7 kB stay within budget;
 // measured app 1139.5 kB).
+// app raised 2027-01-01 from 1142 kB for live client-error fixes (lazy serverReporter noise filter & stale-chunk
+// recovery, Safari-safe regexes, keybind guards) and open feedback UX (#17 proliferate bulk-select, #15 stack scale
+// slider and unreactable action hold, #5 priority-pass chips on StackZone; entry 98.8 kB and initial 235.8 kB stay
+// within budget; measured app 1143.6 kB).
 const BUDGET_KB = {
-  entry: 99,
-  initial: 236,
-  app: 1142,
+  // Raised from 99 after Career Ranked/League overhaul (#707: measured entry 99.0 kB).
+  entry: 100,
+  // Raised from 236 for LoginScreen inner sheet wrapper (#668: +0.03 kB, measured initial 236.01 kB).
+  initial: 237,
+  // Raised for Challenges 2HG/Archenemy/History Log/Avatar fixes (#701: 1142.7 kB),
+  // web-errors-ux (1144.8 kB), token/land piles (#699: 1145.6 kB), and Career Ranked/League
+  // overhaul (#707: measured app 1152.3 kB).
+  app: 1154,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

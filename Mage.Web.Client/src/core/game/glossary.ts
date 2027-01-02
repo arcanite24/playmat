@@ -379,9 +379,31 @@ export function rulesOf(card: CardView): string[] {
   return splitRules(card).rules;
 }
 
-/** The card's name where it stands as a whole word ("Bargain" doesn't hide "bargaining") */
-function namePattern(name: string): RegExp {
-  return new RegExp(`(?<![\\p{L}\\p{N}'])${escape(name)}(?![\\p{L}\\p{N}])`, 'gu');
+const WORD_BEFORE = /[\p{L}\p{N}']$/u;
+
+/** Match positions of the card's name where it stands as a whole word, without lookbehind for Safari < 16.4. */
+function nameRanges(text: string, name: string): [number, number][] {
+  const pattern = new RegExp(`${escape(name)}(?![\\p{L}\\p{N}])`, 'gu');
+  const ranges: [number, number][] = [];
+  for (const found of text.matchAll(pattern)) {
+    const start = found.index;
+    const prev = start > 0 ? text.slice(Math.max(0, start - 2), start) : '';
+    if (!prev || !WORD_BEFORE.test(prev)) ranges.push([start, start + found[0].length]);
+  }
+  return ranges;
+}
+
+/** Replace the card's name where it stands as a whole word ("Bargain" doesn't hide "bargaining"). */
+function replaceCardName(text: string, name: string): string {
+  const ranges = nameRanges(text, name);
+  if (ranges.length === 0) return text;
+  let out = '';
+  let cursor = 0;
+  for (const [start, end] of ranges) {
+    out += `${text.slice(cursor, start)}This`;
+    cursor = end;
+  }
+  return out + text.slice(cursor);
 }
 
 /** The names the card goes by in its own text: its name, and each half of a split card or Room */
@@ -413,7 +435,7 @@ export function explainCard(card: CardView): CardExplanation {
   const names = ownNames(card);
   for (const line of lines) {
     // the card's own name says nothing ("Betrayer's Bargain deals 5 damage" isn't bargain)
-    const named = names.reduce((rest, name) => rest.replace(namePattern(name), 'This'), plain(line.text));
+    const named = names.reduce((rest, name) => replaceCardName(rest, name), plain(line.text));
     const text = named.slice(flavorWordLength(named));
     if (line.abilityWord) add(ABILITY_WORDS.find((entry) => entry.name === line.abilityWord)!);
     dashParts(text).forEach(([part, beforeDash]) => leadingKeywords(part, beforeDash).forEach(add));
@@ -476,7 +498,7 @@ export function termSpans(text: string, card?: Pick<CardView, 'name' | 'displayN
   const reminders: [number, number][] = [];
   for (const found of text.matchAll(/\([^)]*\)/g)) reminders.push([found.index, found.index + found[0].length]);
   for (const name of card ? ownNames(card) : []) {
-    for (const found of text.matchAll(namePattern(name))) reminders.push([found.index, found.index + found[0].length]);
+    reminders.push(...nameRanges(text, name));
   }
   const flavor = flavorWordLength(text);
   if (flavor > 0) reminders.push([0, flavor]);

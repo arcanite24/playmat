@@ -11,6 +11,8 @@ COPY data/ /src/data/
 
 ARG SCRYFALL_BULK_URL=
 ARG REVISION=unknown
+ARG AI_NET_URL=https://huggingface.co/nerijs/playmat-ai-checkpoints/resolve/main/browser/grand-artificer-v1.q8_0.pmweb
+ARG AI_NET_SHA256=3fc5e2201428db6b2baf628c1e81db1839ff87fc81d91142a94165b36ffe1159
 
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     CARGO_BUILD_JOBS=2 cargo build --release --locked \
@@ -42,6 +44,15 @@ RUN mkdir -p /opt/xmage/cards-prebuilt \
  && date -u +%Y%m%dT%H%M%S%N > /opt/xmage/.build-id \
  && printf '%s\n' "$REVISION" > /opt/xmage/.commit
 
+RUN mkdir -p /opt/xmage/models \
+ && if [ -n "$AI_NET_URL" ] && [ "$AI_NET_URL" != "none" ]; then \
+      command -v curl >/dev/null 2>&1 || (apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*); \
+      curl -fsSL "$AI_NET_URL" -o /opt/xmage/models/mythic.pmnet; \
+      if [ -n "$AI_NET_SHA256" ]; then \
+        printf '%s  %s\n' "$AI_NET_SHA256" "/opt/xmage/models/mythic.pmnet" | sha256sum -c -; \
+      fi; \
+    fi
+
 FROM ubuntu:24.04
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates sqlite3 zstd \
@@ -56,6 +67,7 @@ COPY --from=build --chown=xmage:xmage /usr/local/bin/playmat-catalog-build /usr/
 COPY --from=build --chown=xmage:xmage /opt/xmage/cards-prebuilt /opt/xmage/cards-prebuilt
 COPY --from=build --chown=xmage:xmage /opt/xmage/.build-id /opt/xmage/.build-id
 COPY --from=build --chown=xmage:xmage /opt/xmage/.commit /opt/xmage/.commit
+COPY --from=build --chown=xmage:xmage /opt/xmage/models /opt/xmage/models
 
 # Career content and declarative format/booster/cube data shipped directly from data/
 COPY --chown=xmage:xmage data/career /opt/xmage/career-content

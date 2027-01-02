@@ -19,6 +19,16 @@
     "event": {
       "winXp": 72,
       "lossXp": 28
+    },
+    "ranked": {
+      "winXp": 70,
+      "lossXp": 28,
+      "winCoins": 15,
+      "lossCoins": 5,
+      "bo3BonusXp": 40,
+      "bo3BonusCoins": 15,
+      "humanBonusXp": 25,
+      "humanBonusCoins": 10
     }
   },
   "aiSkill": {

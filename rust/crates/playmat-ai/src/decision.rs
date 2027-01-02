@@ -266,6 +266,9 @@ impl Root {
             if pool.len() < 2 {
                 continue;
             }
+            // Canonicalize unseen pool order before shuffling so determinization is strictly invariant
+            // to the real ordering of hidden hands and libraries (zero information leakage).
+            pool.sort_unstable();
             rng.shuffle(&mut pool);
             let mut next = pool.into_iter();
             let new_hand: Vec<ObjId> =
@@ -316,12 +319,51 @@ impl Root {
             let library = g.player(my_seat).library.clone();
             let mut pool: Vec<ObjId> = library.iter().filter(|id| !fixed_in_library(id)).copied().collect();
             if pool.len() >= 2 {
+                pool.sort_unstable();
                 rng.shuffle(&mut pool);
                 let mut next = pool.into_iter();
                 let new_library: Vec<ObjId> =
                     library.iter().map(|id| if fixed_in_library(id) { *id } else { next.next().unwrap() }).collect();
                 g.player_mut(my_seat).library = new_library;
             }
+        }
+        for seat in 0..g.players.len() {
+            if seat == my_seat || seat == opp_seat {
+                continue;
+            }
+            let fixed_in_hand = |id: &ObjId| h.seen(*id) || keep.contains(id);
+            let fixed_in_library = |id: &ObjId| keep.contains(id) || looked.contains(id);
+            let hand = g.player(seat).hand.clone();
+            let library = g.player(seat).library.clone();
+            let mut pool: Vec<ObjId> = hand
+                .iter()
+                .filter(|id| !fixed_in_hand(id))
+                .chain(library.iter().filter(|id| !fixed_in_library(id)))
+                .copied()
+                .collect();
+            if pool.len() < 2 {
+                continue;
+            }
+            pool.sort_unstable();
+            rng.shuffle(&mut pool);
+            let mut next = pool.into_iter();
+            let new_hand: Vec<ObjId> =
+                hand.iter().map(|id| if fixed_in_hand(id) { *id } else { next.next().unwrap() }).collect();
+            let new_library: Vec<ObjId> =
+                library.iter().map(|id| if fixed_in_library(id) { *id } else { next.next().unwrap() }).collect();
+            for id in &new_hand {
+                if g.obj(*id).zone != Zone::Hand {
+                    g.obj_mut(*id).zone = Zone::Hand;
+                }
+            }
+            for id in &new_library {
+                if g.obj(*id).zone != Zone::Library {
+                    g.obj_mut(*id).zone = Zone::Library;
+                }
+            }
+            let p = g.player_mut(seat);
+            p.hand = new_hand;
+            p.library = new_library;
         }
         if opp_seat < g.players.len() {
             for &id in opp_new_hand {
@@ -801,7 +843,7 @@ fn worker(
         let Some(i) = pick else { break };
         let first = !tried[i];
         tried[i] = true;
-        let shuffle = if (first && i % threads == thread) || plain[i] {
+        let shuffle = if root.hidden.is_none() && ((first && i % threads == thread) || plain[i]) {
             None
         } else {
             Some(seed ^ (thread as u64) << 48 ^ iter.wrapping_mul(0x9E37_79B9_7F4A_7C15))
@@ -817,7 +859,7 @@ fn worker(
             }
             Err(n) => {
                 s.nodes += n.max(1);
-                if shuffle.is_some() {
+                if shuffle.is_some() && root.hidden.is_none() {
                     plain[i] = true;
                 } else {
                     dead[i] = true;

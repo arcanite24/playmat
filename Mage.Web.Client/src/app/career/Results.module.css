@@ -58,6 +58,11 @@
   --portrait-w: 150px;
 }
 
+.foeAvatar {
+  display: grid;
+  place-items: center;
+}
+
 /* a beaten opponent's frame dims and tilts, like a card turned aside */
 .foeBeaten {
   filter: saturate(0.55) brightness(0.8);
@@ -408,4 +413,55 @@
   .stamp {
     font-size: 3rem;
   }
+}
+
+.rankedFoeCard {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: var(--space-3);
+  border-radius: var(--radius-control);
+  background: rgb(var(--ink-rgb) / 0.05);
+  box-shadow: inset 0 0 0 1px var(--ink-ghost);
+}
+
+.rankedMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.rankedPanel {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border-radius: var(--radius-zone);
+  background: rgb(var(--mat-rgb) / 0.72);
+  box-shadow: inset 0 0 0 1.5px rgb(var(--brass-rgb) / 0.4);
+}
+
+.rankedBody {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.rankedRank {
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: var(--text-xl);
+  text-transform: uppercase;
+  color: var(--ink-strong);
+}
+
+.rankedReached {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--brass-ink);
+  font-family: var(--font-print);
 }

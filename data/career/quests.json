@@ -840,5 +840,61 @@
     "counts": "Commander games, any kind",
     "weekly": true,
     "track": "commander"
+  },
+  {
+    "id": "ranked-play-3",
+    "text": "Play 3 Ranked games",
+    "counter": "ranked_games",
+    "target": 3,
+    "coins": 40,
+    "xp": 150,
+    "counts": "Career Ranked or League matches"
+  },
+  {
+    "id": "ranked-win-2",
+    "text": "Win 2 Ranked games",
+    "counter": "ranked_wins",
+    "target": 2,
+    "coins": 50,
+    "xp": 200,
+    "counts": "Career Ranked or League matches"
+  },
+  {
+    "id": "ranked-bo3-win-1",
+    "text": "Win a Best-of-Three Ranked match",
+    "counter": "ranked_bo3_wins",
+    "target": 1,
+    "coins": 60,
+    "xp": 225,
+    "counts": "Career Ranked Bo3 matches"
+  },
+  {
+    "id": "ranked-human-win-1",
+    "text": "Defeat another player in Ranked",
+    "counter": "ranked_human_wins",
+    "target": 1,
+    "coins": 60,
+    "xp": 225,
+    "counts": "Ranked matches paired against human opponents"
+  },
+  {
+    "id": "weekly-ranked-wins-8",
+    "text": "Win 8 Ranked games this week",
+    "counter": "ranked_wins",
+    "target": 8,
+    "coins": 200,
+    "xp": 750,
+    "counts": "Career Ranked or League matches",
+    "weekly": true
+  },
+  {
+    "id": "weekly-ranked-bo3-3",
+    "text": "Win 3 Best-of-Three Ranked matches this week",
+    "counter": "ranked_bo3_wins",
+    "target": 3,
+    "coins": 220,
+    "xp": 800,
+    "counts": "Career Ranked Bo3 matches",
+    "weekly": true
   }
 ]

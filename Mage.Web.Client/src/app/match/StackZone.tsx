@@ -1,8 +1,9 @@
-import { useMemo, useRef } from 'react';
+import { Check } from 'lucide-react';
+import { useMemo, useRef, type CSSProperties } from 'react';
 import type { CardView, GameView } from '../../protocol/generated/views';
 import { isStackAbility } from '../../core/game/cards';
 import { stackSourceId } from '../../core/game/promptSource';
-import { groupStackItems } from '../../core/game/stackBatch';
+import { groupStackItems, stackPriorityStates } from '../../core/game/stackBatch';
 import { describeStackTargets } from '../../core/game/stackTargets';
 import { AbilityCard } from '../ui/AbilityCard';
 import { CardFace } from '../ui/CardFace';
@@ -17,26 +18,40 @@ export interface StackZoneProps {
   /** top of the stack first */
   items: CardView[];
   view?: GameView | null;
+  scale?: number;
   clickable: ReadonlySet<string>;
   selected: ReadonlySet<string>;
   sleeveOf(card: CardView): string;
   onClick(id: string): void;
   /** opponents' spells fly in from their hidden hand */
   originOf(card: CardView): string | undefined;
+  /** where the stack makes room while you choose targets (matchLayout's `stackAside`), unless you choose on the stack itself */
+  aside?: { top: number; width: number } | null;
 }
 
 /** Spells and abilities waiting to resolve, stacked at the right of the table; the top one resolves first. */
-export function StackZone({ items, view, clickable, selected, sleeveOf, onClick, originOf }: StackZoneProps) {
+export function StackZone({ items, view, scale = 1, clickable, selected, sleeveOf, onClick, originOf, aside: room }: StackZoneProps) {
   // a spell keeps its card's identity (abilities have no card of their own): it is the card that left the hand
   const groups = useMemo(() => groupStackItems(items, clickable, selected), [items, clickable, selected]);
   const keys = useMemo(() => zoneKeys(groups.map((group) => (isStackAbility(group.lead) ? { id: group.lead.id } : group.lead))), [groups]);
   const hoveredStackId = useMatchUi((state) => state.hoveredStackId);
   const focused = (hoveredStackId ? items.find((item) => item.id === hoveredStackId) : null) ?? items[0] ?? null;
   const summary = useMemo(() => describeStackTargets(focused, view), [focused, view]);
+  const priorityRow = useMemo(() => stackPriorityStates(view?.players), [view?.players]);
   if (items.length === 0) return null;
-  const showTargets = summary.hasModes || summary.targetCount >= 2;
+  // a counterspell's targets keep the bigger cards, each peeking out below the one above it
+  const aside = items.some((item) => clickable.has(item.id!)) ? null : room;
+  const showTargets = !aside && (summary.hasModes || summary.targetCount >= 2);
   return (
-    <section className={styles.zone} aria-label={`Stack, ${items.length} ${items.length === 1 ? 'object' : 'objects'}`}>
+    <section
+      className={[styles.zone, aside ? styles.aside : ''].join(' ')}
+      style={
+        aside
+          ? ({ '--stack-scale': scale, '--aside-top': `${aside.top}px`, '--aside-width': `${aside.width}px` } as CSSProperties)
+          : ({ '--stack-scale': scale } as CSSProperties)
+      }
+      aria-label={`Stack, ${items.length} ${items.length === 1 ? 'object' : 'objects'}`}
+    >
       {showTargets && summary.lines.length > 0 && (
         <div className={styles.targetCard} aria-label="Chosen modes and targets">
           <ul className={styles.targetList}>
@@ -52,7 +67,31 @@ export function StackZone({ items, view, clickable, selected, sleeveOf, onClick,
           </ul>
         </div>
       )}
-      <h2 className={styles.label}>Stack</h2>
+      <div className={styles.header}>
+        <h2 className={styles.label}>Stack</h2>
+        {priorityRow.length > 0 && (
+          <ul className={styles.priorityList} aria-label="Priority status">
+            {priorityRow.map((entry) => {
+              const label = entry.state === 'priority' ? `${entry.name}: has priority` : entry.state === 'passed' ? `${entry.name}: passed` : `${entry.name}: waiting`;
+              const short = entry.name.slice(0, 1).toUpperCase();
+              return (
+                <li
+                  key={entry.id}
+                  className={[
+                    styles.priorityChip,
+                    entry.state === 'priority' ? styles.priorityActive : entry.state === 'passed' ? styles.priorityPassed : styles.priorityWaiting,
+                  ].join(' ')}
+                  title={label}
+                  aria-label={label}
+                  data-priority-state={entry.state}
+                >
+                  {entry.state === 'passed' ? <Check size={11} strokeWidth={3} aria-hidden="true" /> : <span aria-hidden="true">{short}</span>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
       <ol className={styles.list}>
         {groups.map((group, index) => (
           <StackItem

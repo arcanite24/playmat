@@ -20,7 +20,18 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     let defaults = vec![0; counters.len()];
     let ranges: Vec<(i32, i32)> = counters.iter().map(|(_, n)| (0, *n)).collect();
     let total_max: i32 = counters.iter().map(|(_, n)| *n).sum();
-    let choices = multi_amount(game, d, you, defaults, ranges, (0, total_max), (None, Vec::new()))?;
+    let labels: Vec<String> = counters.iter().map(|(k, _)| k.clone()).collect();
+    let choices = multi_amount_labeled(
+        game,
+        d,
+        you,
+        defaults,
+        ranges,
+        (0, total_max),
+        labels,
+        "Choose counters",
+        "Move counters",
+    )?;
     for (i, amount) in choices.into_iter().enumerate() {
         if amount > 0 {
             let name = counters[i].0.clone();

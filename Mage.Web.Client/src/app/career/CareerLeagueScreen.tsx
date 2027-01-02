@@ -1,5 +1,5 @@
 import { Package, Plus, Swords, Trophy } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LeagueDeck, LeagueFormat, LeaguePack, LeagueSet, LeagueState, LadderState } from '../../protocol/generated/views';
 import { registerMessages, useT } from '../i18n';
@@ -8,17 +8,31 @@ import league from '../i18n/en/league';
 import { usePlay } from '../stores/play';
 import { Button } from '../ui/Button';
 import { useCareerState } from './careerData';
-import { ActiveRankedControls, GameResult, OpponentCard, Recent, Standing } from './CareerRankedScreen';
+import {
+  ActiveRankedControls,
+  GameResult,
+  LadderPrefsPanel,
+  LadderQueueOverlay,
+  OpponentDeckDialog,
+  Recent,
+  Standing,
+} from './CareerRankedScreen';
 import { PackReveal } from './PackReveal';
 import { Pips } from './Portraits';
 import { leagueFormat, requiredStarters, startReady, toggleStarter } from './leagueModel';
-import { openLeaguePack, playLeague, startLeague, useLeagueDecks, useLeagueSets, useLeagueState } from './leagueData';
-import { findActiveRankedGameId, resumeRankedGame, useRankedOpponent, useRankedState } from './rankedData';
-import { leaguePath } from './leagueData';
+import { leaguePath, openLeaguePack, startLeague, useLeagueDecks, useLeagueSets, useLeagueState } from './leagueData';
+import {
+  cancelLadderQueue,
+  findActiveRankedGameId,
+  joinLeagueQueue,
+  resumeRankedGame,
+  useLadderPrefs,
+  useLadderQueue,
+  useRankedState,
+} from './rankedData';
 import { rewardsPath } from './progressModel';
-import { formatKey, titleWords } from './rankedModel';
+import { formatKey } from './rankedModel';
 import { SeasonBoards } from './SeasonBoards';
-import { Versus } from './Versus';
 import modes from './CareerModes.module.css';
 import ranked from './Ranked.module.css';
 import styles from './League.module.css';
@@ -39,6 +53,14 @@ export function CareerLeagueScreen() {
   const format = leagueFormat(formats, params.get('format'));
   const tableId = params.get('table');
   const current = formats.find((item) => item.format === format);
+  const [inspectGameId, setInspectGameId] = useState<string | null>(null);
+  const launchRef = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => {
+    if (useLadderQueue.getState().phase === 'searching') {
+      void cancelLadderQueue();
+    }
+  }, []);
 
   if (career.isPending) return <p className={modes.note}>{t('career.loading')}</p>;
   if (!career.data?.enabled) return <Navigate to="/career" replace />;
@@ -75,10 +97,24 @@ export function CareerLeagueScreen() {
         {state.data && current && !current.started && <StartLeague key={format} league={current} state={state.data} />}
         {state.data && current?.started && (
           <>
-            {tableId && <GameResult tableId={tableId} />}
-            <Started key={format} format={format} league={current} />
+            {tableId && (
+              <GameResult
+                tableId={tableId}
+                onInspect={() => setInspectGameId(tableId)}
+                onNextMatch={() => launchRef.current?.()}
+              />
+            )}
+            <Started
+              key={format}
+              format={format}
+              league={current}
+              onInspect={(id) => setInspectGameId(id)}
+              registerLaunch={(fn) => { launchRef.current = fn; }}
+            />
           </>
         )}
+        <LadderQueueOverlay />
+        <OpponentDeckDialog gameId={inspectGameId} onClose={() => setInspectGameId(null)} />
       </div>
     </div>
   );
@@ -152,7 +188,12 @@ function StartLeague({ league, state }: { league: LeagueFormat; state: LeagueSta
   );
 }
 
-function Started({ format, league }: { format: string; league: LeagueFormat }) {
+function Started({ format, league, onInspect, registerLaunch }: {
+  format: string;
+  league: LeagueFormat;
+  onInspect: (gameId: string) => void;
+  registerLaunch: (fn: (() => void) | null) => void;
+}) {
   const state = useRankedState(format, true, 'league');
   const navigate = useNavigate();
   const t = useT();
@@ -168,6 +209,7 @@ function Started({ format, league }: { format: string; league: LeagueFormat }) {
             <Decks format={format} />
             <Recent
               state={state.data}
+              onInspect={onInspect}
               onContinue={state.data.playing ? () => {
                 const activeGameId = findActiveRankedGameId(state.data);
                 if (!activeGameId) return;
@@ -178,34 +220,64 @@ function Started({ format, league }: { format: string; league: LeagueFormat }) {
             />
             <SeasonBoards state={state.data} />
           </div>
-          <Queue format={format} state={state.data} />
+          <Queue format={format} state={state.data} registerLaunch={registerLaunch} />
         </div>
       )}
     </>
   );
 }
 
-function Queue({ format, state }: { format: string; state: LadderState }) {
+function Queue({ format, state, registerLaunch }: {
+  format: string;
+  state: LadderState;
+  registerLaunch: (fn: (() => void) | null) => void;
+}) {
   const t = useT();
-  const opponent = useRankedOpponent(format, true, 'league');
   const decks = useLeagueDecks(format);
   const busy = usePlay((play) => play.phase !== 'idle');
+  const queuePhase = useLadderQueue((q) => q.phase);
+  const { prefs, update: updatePrefs } = useLadderPrefs(state.prefs);
   const isCommander = format === 'commander';
   const [pod, setPod] = useState(isCommander);
   const [deckId, setDeckId] = useState<string | null>(null);
-  const [versus, setVersus] = useState(false);
+  const [launching, setLaunching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const list = decks.data ?? [];
   const deck = list.find((item) => item.id === deckId) ?? list.find(playable) ?? null;
-  const them = opponent.data;
   const ready = !!deck && playable(deck);
+  const isPod = isCommander && pod;
+
+  const startMatch = useCallback(async () => {
+    if (!deck || !ready || busy || launching || queuePhase !== 'idle' || state.playing) return;
+    setLaunching(true);
+    setError(null);
+    try {
+      await joinLeagueQueue({
+        format,
+        deckId: deck.id ?? '',
+        pod: isPod,
+        deckInfo: { name: deck.name ?? '' },
+        stakes: [t(isPod ? 'career.ranked.stakePod' : 'career.ranked.stakeWin'), t('league.stakeTier')],
+        kicker: `${t('league.title')}${isPod ? ` · ${t('career.ranked.queue.pod')}` : ''} · ${state.label ?? ''}`,
+        prefs,
+      });
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setLaunching(false);
+    }
+  }, [busy, deck, format, isPod, launching, prefs, queuePhase, ready, state.label, state.playing, t]);
+
+  useEffect(() => {
+    registerLaunch(() => { void startMatch(); });
+    return () => registerLaunch(null);
+  }, [registerLaunch, startMatch]);
+
+  const controlsBusy = busy || launching || queuePhase !== 'idle';
 
   return (
     <aside className={ranked.queue} aria-labelledby="league-next">
       <h2 id="league-next" className={modes.subhead}>{t('career.ranked.next')}</h2>
-      {opponent.isPending && <p className={modes.note}>{t('career.loading')}</p>}
-      {opponent.isError && <p className={modes.error} role="alert">{t('career.failed')}</p>}
-      {them && <OpponentCard opponent={them} />}
       {isCommander && (
         <div className={ranked.formats} role="tablist" aria-label={t('career.ranked.queues')}>
           <button
@@ -248,41 +320,31 @@ function Queue({ format, state }: { format: string; state: LadderState }) {
         />
       ) : (
         <div className={modes.actions}>
-          <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!ready || !them || busy} onClick={() => setVersus(true)} data-nav>
-            {t(isCommander && pod ? 'league.playPod' : 'league.play')}
+          <Button
+            variant="decision"
+            size="lg"
+            icon={<Swords size={18} />}
+            busy={launching}
+            disabled={!ready || controlsBusy}
+            onClick={() => void startMatch()}
+            data-nav
+          >
+            {launching ? t('career.ranked.queue.pairing') : t(isPod ? 'league.playPod' : 'league.play')}
           </Button>
         </div>
       )}
+      <LadderPrefsPanel
+        prefs={prefs}
+        pod={isPod}
+        disabled={controlsBusy}
+        onChange={(patch) => void updatePrefs(patch)}
+      />
       <ul className={modes.lines} aria-label={t('career.ranked.rules')}>
         <li>{t('league.rule.owned')}</li>
         <li>{t('career.ranked.ruleNoAssists')}</li>
         <li>{t('league.rule.pays')}</li>
-        {isCommander && pod && <li>{t('career.ranked.rulePod')}</li>}
+        {isPod && <li>{t('career.ranked.rulePod')}</li>}
       </ul>
-      {versus && them && deck && (
-        <Versus
-          kicker={`${t('league.title')}${isCommander && pod ? ` · ${t('career.ranked.queue.pod')}` : ''} · ${state.label ?? ''}`}
-          opponent={{
-            name: isCommander && pod ? t('career.ranked.podTableTitle', { lead: them.name ?? '' }) : (them.name ?? ''),
-            avatar: them.avatar,
-            tagline: them.title ? titleWords(them.title) : undefined,
-            deckHidden: !!them.deckHidden,
-            record: them.vsWon || them.vsLost ? { won: them.vsWon ?? 0, lost: them.vsLost ?? 0 } : undefined,
-          }}
-          deck={{ name: deck.name ?? '' }}
-          stakes={[t(isCommander && pod ? 'career.ranked.stakePod' : 'career.ranked.stakeWin'), t('league.stakeTier')]}
-          onFight={async () => {
-            setError(null);
-            try {
-              await playLeague(format, deck.id ?? '', isCommander && pod);
-            } catch (failure) {
-              setError(failure instanceof Error ? failure.message : String(failure));
-              throw failure;
-            }
-          }}
-          onClose={() => setVersus(false)}
-        />
-      )}
     </aside>
   );
 }

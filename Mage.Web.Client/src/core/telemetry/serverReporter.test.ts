@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from 'vitest';
-import { serverReporter } from './serverReporter';
+import { isIgnoredClientError, isStaleChunkError, recoverStaleChunk, serverReporter } from './serverReporter';
 
 describe('serverReporter', () => {
   test('sends errors without the query string, once a minute per message', async () => {
@@ -23,5 +23,57 @@ describe('serverReporter', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const report = serverReporter(() => Promise.reject(new Error('offline')), { path: () => '/' });
     expect(() => report({ time: 0, source: 'manual', message: 'x' })).not.toThrow();
+  });
+
+  test('filters browser/extension noise from server reports', () => {
+    expect(isIgnoredClientError('Script error.')).toBe(true);
+    expect(isIgnoredClientError("undefined is not an object (evaluating 'window.__firefox__.playlistLongPressed_123')")).toBe(true);
+    expect(isIgnoredClientError('ResizeObserver loop completed with undelivered notifications.')).toBe(true);
+    expect(isIgnoredClientError('ResizeObserver loop limit exceeded')).toBe(true);
+    expect(isIgnoredClientError('TypeError: Cannot read properties of undefined')).toBe(false);
+
+    const send = vi.fn(() => Promise.resolve(true));
+    const report = serverReporter(send, { path: () => '/' });
+    report({ time: 0, source: 'error', message: 'Script error.' });
+    report({ time: 0, source: 'error', message: "undefined is not an object (evaluating 'window.__firefox__.foo')" });
+    report({ time: 0, source: 'error', message: 'ResizeObserver loop completed with undelivered notifications.' });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  test('recovers once from stale-chunk dynamic import failures with sessionStorage loop guard', () => {
+    expect(isStaleChunkError('Importing a module script failed.')).toBe(true);
+    expect(isStaleChunkError('Failed to fetch dynamically imported module: https://playmat.deimos.studio/assets/TablesScreen.js')).toBe(true);
+    expect(isStaleChunkError('Regular error')).toBe(false);
+
+    const store = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => { store.set(k, v); },
+    };
+    const reload = vi.fn();
+
+    expect(recoverStaleChunk(storage, reload, 10_000)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(1);
+    // Second call inside cooldown window does not reload again
+    expect(recoverStaleChunk(storage, reload, 20_000)).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(1);
+    // After cooldown expires, a later deploy can recover
+    expect(recoverStaleChunk(storage, reload, 45_000)).toBe(true);
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    // Unavailable storage refuses to reload so it can never enter a reload loop
+    expect(recoverStaleChunk(null, reload, 100_000)).toBe(false);
+    expect(recoverStaleChunk(undefined, reload, 100_000)).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(2);
+
+    // Reporter suppresses server send when reload was triggered, reports when guard blocked it
+    const send = vi.fn(() => Promise.resolve(true));
+    const onStaleChunk = vi.fn(() => true).mockImplementationOnce(() => true).mockImplementationOnce(() => false);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const report = serverReporter(send, { path: () => '/', onStaleChunk });
+    report({ time: 0, source: 'unhandledrejection', message: 'Failed to fetch dynamically imported module: /assets/x.js' });
+    expect(send).not.toHaveBeenCalled();
+    report({ time: 0, source: 'unhandledrejection', message: 'Failed to fetch dynamically imported module: /assets/x.js' });
+    expect(send).toHaveBeenCalledTimes(1);
   });
 });

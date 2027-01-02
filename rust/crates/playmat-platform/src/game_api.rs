@@ -11,12 +11,16 @@ use flate2::Compression;
 use playmat_protocol::handlers::Caller;
 use playmat_protocol::jsonrpc::{Outcome, Request, INTERNAL_ERROR, INVALID_PARAMS, METHOD_NOT_FOUND, NOT_AUTHORIZED};
 use serde_json::{json, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::UNIX_EPOCH;
 
 const MAX_REPLAY_PAGE: usize = 200;
+const MAX_LOG_PAGE: usize = 5_000;
+const MAX_CACHED_REPLAYS: usize = 4;
+const MAX_CACHE_BYTES: usize = 64 * 1024 * 1024;
 
 /// All 26 `Game` RPCs.
 pub const METHODS: &[&str] = &[
@@ -53,11 +57,22 @@ struct ReplayPlayback {
     cursor: usize,
 }
 
+struct CachedReplay {
+    file_stamp: (u128, u64),
+    header: Value,
+    raw_lines: Vec<String>,
+    log_indices: Vec<usize>,
+    byte_size: usize,
+}
+
 pub struct GameManager {
     replays_dir: PathBuf,
     sessions: Arc<SessionManager>,
     lobby: Arc<LobbyManager>,
     playbacks: Mutex<HashMap<(u64, String), ReplayPlayback>>,
+    /// Bounded LRU cache of decompressed replay NDJSON lines so paginated `replayPage` calls
+    /// do not re-decompress and re-parse the entire file on every page.
+    replay_cache: Mutex<VecDeque<(String, Arc<CachedReplay>)>>,
     /// Solo turn snapshots recorded by `hostGameTurn` in standalone mode.
     turn_lines: Mutex<HashMap<String, Vec<Value>>>,
 }
@@ -69,6 +84,7 @@ impl GameManager {
             sessions,
             lobby,
             playbacks: Mutex::new(HashMap::new()),
+            replay_cache: Mutex::new(VecDeque::new()),
             turn_lines: Mutex::new(HashMap::new()),
         })
     }
@@ -213,28 +229,69 @@ impl GameManager {
         };
         let game_id = params.first().and_then(Value::as_str).unwrap_or("");
         let start = params.get(1).and_then(Value::as_u64).unwrap_or(0) as usize;
-        let count = (params.get(2).and_then(Value::as_u64).unwrap_or(100) as usize).clamp(1, MAX_REPLAY_PAGE);
+        let logs_only = params.get(3).and_then(Value::as_bool).unwrap_or(false);
+        let max_page = if logs_only { MAX_LOG_PAGE } else { MAX_REPLAY_PAGE };
+        let default_page = if logs_only { MAX_LOG_PAGE } else { 100 };
+        let count = (params.get(2).and_then(Value::as_u64).unwrap_or(default_page as u64) as usize).clamp(1, max_page);
         let Some(path) = self.replay_file(game_id) else {
             return Outcome::Result(Value::Null);
         };
         let is_staff = self.sessions.staff_role_of(caller).await.is_some();
         let reveal_hand = self.sessions.accounts_enabled();
-        let user_owned = user.to_string();
-        let read = tokio::task::spawn_blocking(move || read_replay_file(&path, &user_owned, reveal_hand)).await;
-        let Ok(Ok((header, events))) = read else {
-            return Outcome::error(INTERNAL_ERROR, "The replay can't be read");
+        let cached = match self.load_cached_replay(game_id, &path).await {
+            Ok(c) => c,
+            Err(_) => return Outcome::error(INTERNAL_ERROR, "The replay can't be read"),
         };
-        if !can_view_replay(&header, user, is_staff) {
+        if !can_view_replay(&cached.header, user, is_staff) {
             return Outcome::error(NOT_AUTHORIZED, "This replay is private");
         }
-        let total = events.len();
-        let slice: Vec<Value> = events.into_iter().skip(start).take(count).collect();
+        let user_owned = user.to_string();
+        let cached_for_slice = Arc::clone(&cached);
+        let parsed = tokio::task::spawn_blocking(move || {
+            slice_cached_replay(&cached_for_slice, start, count, logs_only, &user_owned, reveal_hand)
+        })
+        .await;
+        let Ok((total, slice)) = parsed else {
+            return Outcome::error(INTERNAL_ERROR, "The replay can't be read");
+        };
         Outcome::Result(json!({
-            "info": header,
+            "info": cached.header,
             "start": start,
             "total": total,
             "events": slice,
         }))
+    }
+
+    async fn load_cached_replay(&self, game_id: &str, path: &Path) -> anyhow::Result<Arc<CachedReplay>> {
+        let meta = std::fs::metadata(path)?;
+        let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos());
+        let stamp = (mtime, meta.len());
+        {
+            let mut cache = self.replay_cache.lock().unwrap();
+            if let Some(pos) = cache.iter().position(|(k, v)| k == game_id && v.file_stamp == stamp) {
+                let entry = cache.remove(pos).unwrap();
+                let arc = Arc::clone(&entry.1);
+                cache.push_back(entry);
+                return Ok(arc);
+            }
+        }
+        let path_owned = path.to_path_buf();
+        let loaded = tokio::task::spawn_blocking(move || read_replay_lines(&path_owned, stamp)).await??;
+        let arc = Arc::new(loaded);
+        if arc.byte_size <= MAX_CACHE_BYTES {
+            let mut cache = self.replay_cache.lock().unwrap();
+            cache.retain(|(k, _)| k != game_id);
+            let mut total_bytes: usize = cache.iter().map(|(_, v)| v.byte_size).sum();
+            while !cache.is_empty()
+                && (cache.len() >= MAX_CACHED_REPLAYS || total_bytes + arc.byte_size > MAX_CACHE_BYTES)
+            {
+                if let Some((_, evicted)) = cache.pop_front() {
+                    total_bytes = total_bytes.saturating_sub(evicted.byte_size);
+                }
+            }
+            cache.push_back((game_id.to_string(), Arc::clone(&arc)));
+        }
+        Ok(arc)
     }
 
     async fn rpc_replay_init(&self, caller: &Caller, params: &[Value]) -> Outcome {
@@ -459,33 +516,86 @@ fn can_view_replay(header: &Value, user: &str, is_staff: bool) -> bool {
     !is_replay_private(header) || is_staff || is_replay_participant(header, user)
 }
 
-fn read_replay_file(path: &Path, viewer: &str, reveal_hand: bool) -> anyhow::Result<(Value, Vec<Value>)> {
+fn parse_replay_event(raw: &str, viewer: &str, reveal_hand: bool) -> Option<Value> {
+    let mut ev = serde_json::from_str::<Value>(raw).ok()?;
+    if let Some(hands) = ev.as_object_mut().and_then(|m| m.remove("hands")) {
+        if reveal_hand {
+            if let Some(my_hand) = hands
+                .as_object()
+                .and_then(|m| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(viewer)).map(|(_, v)| v.clone()))
+            {
+                ev.as_object_mut().unwrap().insert("myHand".into(), my_hand);
+            }
+        }
+    }
+    Some(ev)
+}
+
+fn read_replay_lines(path: &Path, file_stamp: (u128, u64)) -> anyhow::Result<CachedReplay> {
     let file = std::fs::File::open(path)?;
     let reader = BufReader::new(GzDecoder::new(file));
     let mut lines = reader.lines();
     let header_line = lines.next().transpose()?.unwrap_or_else(|| "{}".into());
     let header: Value = serde_json::from_str(header_line.trim()).unwrap_or_else(|_| json!({}));
-    let mut events = Vec::new();
+    let mut raw_lines = Vec::new();
+    let mut log_indices = Vec::new();
+    let mut byte_size = header_line.len();
     for line in lines {
         let Ok(raw) = line else { continue };
         let trimmed = raw.trim();
         if trimmed.is_empty() {
             continue;
         }
-        let Ok(mut ev) = serde_json::from_str::<Value>(trimmed) else { continue };
-        if let Some(hands) = ev.as_object_mut().and_then(|m| m.remove("hands")) {
-            if reveal_hand {
-                if let Some(my_hand) = hands
-                    .as_object()
-                    .and_then(|m| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(viewer)).map(|(_, v)| v.clone()))
-                {
-                    ev.as_object_mut().unwrap().insert("myHand".into(), my_hand);
-                }
-            }
+        let owned = if trimmed.len() == raw.len() { raw } else { trimmed.to_string() };
+        byte_size += owned.len();
+        let idx = raw_lines.len();
+        // Fast prefilter for `{"t": ..., "log": ...}` entries (verified on parse in `slice_cached_replay`).
+        if owned.contains("\"log\":") {
+            log_indices.push(idx);
         }
-        events.push(ev);
+        raw_lines.push(owned);
     }
-    Ok((header, events))
+    Ok(CachedReplay { file_stamp, header, raw_lines, log_indices, byte_size })
+}
+
+fn slice_cached_replay(
+    cached: &CachedReplay,
+    start: usize,
+    count: usize,
+    logs_only: bool,
+    viewer: &str,
+    reveal_hand: bool,
+) -> (usize, Vec<Value>) {
+    if logs_only {
+        let total = cached.log_indices.len();
+        let slice = cached
+            .log_indices
+            .iter()
+            .skip(start)
+            .take(count)
+            .filter_map(|&idx| {
+                let ev = parse_replay_event(&cached.raw_lines[idx], viewer, reveal_hand)?;
+                ev.get("log").is_some().then_some(ev)
+            })
+            .collect();
+        (total, slice)
+    } else {
+        let total = cached.raw_lines.len();
+        let slice = cached
+            .raw_lines
+            .iter()
+            .skip(start)
+            .take(count)
+            .filter_map(|raw| parse_replay_event(raw, viewer, reveal_hand))
+            .collect();
+        (total, slice)
+    }
+}
+
+fn read_replay_file(path: &Path, viewer: &str, reveal_hand: bool) -> anyhow::Result<(Value, Vec<Value>)> {
+    let cached = read_replay_lines(path, (0, 0))?;
+    let events = cached.raw_lines.iter().filter_map(|raw| parse_replay_event(raw, viewer, reveal_hand)).collect();
+    Ok((cached.header, events))
 }
 
 #[cfg(test)]
@@ -776,6 +886,96 @@ mod tests {
                 .await,
             Outcome::Result(json!(true))
         );
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn replay_page_logs_only_filters_views_caches_and_enforces_auth() {
+        let dir = std::env::temp_dir().join(format!("playmat-replay-logs-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let gid = "55555555-5555-4555-8555-555555555555";
+        let path = dir.join(format!("{gid}.ndjson.gz"));
+        {
+            let f = std::fs::File::create(&path).unwrap();
+            let mut gz = GzEncoder::new(f, Compression::default());
+            writeln!(
+                gz,
+                r#"{{"gameId":"{gid}","players":[{{"name":"Alice","human":true}}],"private":true,"endedAt":3000}}"#
+            )
+            .unwrap();
+            // 300 view frames interleaved with 250 log entries (> MAX_REPLAY_PAGE=200)
+            for i in 0..300 {
+                writeln!(gz, r#"{{"t":{},"view":{{"turn":{}}}}}"#, i * 2, i + 1).unwrap();
+                if i < 250 {
+                    writeln!(gz, r#"{{"t":{},"log":{{"message":"Turn {} action"}}}}"#, i * 2 + 1, i + 1).unwrap();
+                }
+            }
+            gz.finish().unwrap();
+        }
+
+        let sessions =
+            SessionManager::in_memory(ServerConfig { accounts: true, ..ServerConfig::default() }).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let games = GameManager::new(dir.clone(), sessions, lobby);
+        let alice = Caller { user: Some("Alice".into()), connection: 1, ..Caller::default() };
+        let bob = Caller { user: Some("Bob".into()), connection: 2, ..Caller::default() };
+
+        // Private replay still rejects non-participants on logsOnly requests
+        assert!(matches!(
+            games
+                .call(
+                    &bob,
+                    &Request {
+                        id: Some(json!(1)),
+                        method: "replayPage".into(),
+                        params: vec![json!(gid), json!(0), json!(5000), json!(true)],
+                    },
+                )
+                .await,
+            Outcome::Error { code: NOT_AUTHORIZED, .. }
+        ));
+
+        // logsOnly=true returns all 250 log entries in one call and skips all 300 view snapshots
+        let Outcome::Result(logs_page) = games
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(2)),
+                    method: "replayPage".into(),
+                    params: vec![json!(gid), json!(0), json!(5000), json!(true)],
+                },
+            )
+            .await
+        else {
+            panic!("expected logsOnly replayPage");
+        };
+        assert_eq!(logs_page["total"].as_u64(), Some(250));
+        let evs = logs_page["events"].as_array().unwrap();
+        assert_eq!(evs.len(), 250);
+        assert!(evs.iter().all(|e| e.get("log").is_some() && e.get("view").is_none()));
+        assert_eq!(evs[0]["log"]["message"], "Turn 1 action");
+        assert_eq!(evs[249]["log"]["message"], "Turn 250 action");
+
+        // Regular 3-arg replayPage still returns all 550 events paginated from cache
+        let Outcome::Result(full_page) = games
+            .call(
+                &alice,
+                &Request {
+                    id: Some(json!(3)),
+                    method: "replayPage".into(),
+                    params: vec![json!(gid), json!(0), json!(10)],
+                },
+            )
+            .await
+        else {
+            panic!("expected regular replayPage");
+        };
+        assert_eq!(full_page["total"].as_u64(), Some(550));
+        assert_eq!(full_page["events"].as_array().unwrap().len(), 10);
+        assert!(full_page["events"][0].get("view").is_some());
+        assert!(full_page["events"][1].get("log").is_some());
+        assert_eq!(games.replay_cache.lock().unwrap().len(), 1, "replay should be cached");
 
         let _ = std::fs::remove_dir_all(&dir);
     }

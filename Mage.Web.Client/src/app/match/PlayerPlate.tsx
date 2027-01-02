@@ -52,6 +52,8 @@ export interface PlayerPlateProps {
   onHoverChange?(hovering: boolean): void;
   /** outside your range of influence: you can't affect this player, nor they you */
   outOfRange?: boolean;
+  /** this player is your teammate/partner (e.g. Two-Headed Giant) */
+  isPartner?: boolean;
   /** the look the player chose (servers with accounts): their Career avatar and title, a supporter's ring and heart */
   look?: PlayerLook | null;
 }
@@ -201,7 +203,7 @@ function useOutOnBeat(hasLeft: boolean, id: string | undefined, counting: boolea
 /** A player's seat: who they are, their life, counters, floating mana and clock. */
 export function PlayerPlate({
   player, isMe, targetable, selected, deciding, sleeve, onClick, toPay, payable, onPay,
-  commanderDamage = [], compact = false, commanderDamageExpanded, onHoverChange, outOfRange = false, look,
+  commanderDamage = [], compact = false, commanderDamageExpanded, onHoverChange, outOfRange = false, isPartner = false, look,
 }: PlayerPlateProps) {
   const t = useT();
   // fancy combat effects (#413): the total counts down (or up) instead of jumping
@@ -275,6 +277,7 @@ export function PlayerPlate({
         selected ? styles.selected : '',
         out ? styles.left : '',
         outOfRange ? styles.outOfRange : '',
+        isPartner ? styles.partner : '',
         player.isActive ? styles.active : '',
         deciding ? styles.deciding : '',
       ].join(' ')}
@@ -286,7 +289,7 @@ export function PlayerPlate({
       onPointerLeave={onHoverChange ? () => onHoverChange(false) : undefined}
       aria-label={out
         ? t('match.plate.aria.lost', { name: player.name ?? '' })
-        : `${player.name}, ${life} life${disconnected ? `, ${t('match.plate.aria.disconnected')}` : ''}${outOfRange ? ', out of range' : ''}${targetable ? ', can be targeted' : ''}`}
+        : `${player.name}${isPartner ? `, ${t('match.plate.aria.partner')}` : ''}, ${life} life${disconnected ? `, ${t('match.plate.aria.disconnected')}` : ''}${outOfRange ? ', out of range' : ''}${targetable ? ', can be targeted' : ''}`}
       onClick={() => targetable && onClick()}
       onKeyDown={(event) => {
         if (targetable && isMatchObjectKey(event.nativeEvent)) {
@@ -295,6 +298,7 @@ export function PlayerPlate({
         }
       }}
       data-object-id={player.playerId}
+      data-partner={isPartner ? '' : undefined}
       data-player
     >
       <PlateFrame frame={supporterRing ? null : look?.frame}>
@@ -315,6 +319,7 @@ export function PlayerPlate({
         <div className={styles.name}>
           {player.name}
           <LevelBadge level={look?.level} />
+          {isPartner && <span className={styles.partnerTag}>{t('match.plate.partner')}</span>}
           {look?.flair === 'heart' && <Heart className={styles.flair} size={14} fill="currentColor" role="img" aria-label={t('shell.supporter')} />}
           {out && <span className={styles.range}>{t('match.plate.lost')}</span>}
           {disconnected && (

@@ -36,7 +36,7 @@ import { useT } from '../i18n';
 import { useEvents } from '../stores/events';
 import { useGames } from '../stores/games';
 import { usePlay } from '../stores/play';
-import { clampAiActionDelay, useAutomation, useSettings } from '../stores/settings';
+import { clampAiActionDelay, clampStackScale, useAutomation, useSettings } from '../stores/settings';
 import { useManaPaymentSettings } from './useManaPaymentSettings';
 import { progressionShown } from '../career/progressionEvents';
 import { notify } from '../stores/toasts';
@@ -77,6 +77,7 @@ import { Hand } from './Hand';
 import './matchMessages';
 import { useMatchUi } from './matchUi';
 import { isTriggerOrderPrompt } from '../../core/game/autoAnswer';
+import { isProliferate, proliferateMyTargets } from '../../core/game/autoChoice';
 import { promptSourceId } from '../../core/game/promptSource';
 import { abilityChooserSource } from '../../core/game/prompt';
 import { useGameCues } from './useGameCues';
@@ -217,6 +218,8 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const matchSize = useSettings((settings) => settings.settings.matchSize);
   const aiActionDelay = useSettings((settings) => settings.settings.aiActionDelay);
   const fastResolveStack = useSettings((settings) => settings.settings.fastResolveStack);
+  const holdUnreactableStack = useSettings((settings) => settings.settings.holdUnreactableStack);
+  const stackScale = useSettings((settings) => settings.settings.stackScale);
   // the browser's zoom keys and a trackpad pinch step the match size: zoom alone cancels out (#147)
   useMatchZoomKeys(true);
   useEffect(() => {
@@ -225,11 +228,11 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   }, [session, mode, broadcastDelay]);
   useEffect(() => {
     // while the table is drawn, the server's views are shown at its pace: each waits for the last one's swings and
-    // hits, AI spell pacing when set, and the result for the final board (beats.ts). Replays step through frames of their own.
+    // hits, AI spell pacing when set, unreactable action holds when on, and the result for the final board (beats.ts). Replays step through frames of their own.
     if (mode === 'replay') return;
-    session.setStage(createTablePlayback({ aiDelayMs: clampAiActionDelay(aiActionDelay) * 1000, fastResolveStack }));
+    session.setStage(createTablePlayback({ aiDelayMs: clampAiActionDelay(aiActionDelay) * 1000, fastResolveStack, holdUnreactableStack }));
     return () => session.setStage(null);
-  }, [session, mode, aiActionDelay, fastResolveStack]);
+  }, [session, mode, aiActionDelay, fastResolveStack, holdUnreactableStack]);
   const viewer = useMatchUi((ui) => ui.viewer);
   const openViewer = useMatchUi((ui) => ui.openViewer);
   const deckSleeves = useSleeves();
@@ -519,8 +522,6 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     (player: PlayerView) => commanderDamageTo(player, commanders, nextCmdrMemory).map((hit) => ({ name: hit.commander.name, amount: hit.amount })),
     [commanders, nextCmdrMemory],
   );
-  useWarmImages(view);
-  const imagesReady = useInitialImagesReady(view);
   useAutoPay(session, state, actingBoard, autoPay && !fullControl && mode === 'play', {
     hybrid: automation.autoPayHybrid,
     anyColor: automation.autoPayAnyColor,
@@ -716,6 +717,11 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const showMixedPicker = mixedPromptKey !== null && mixedPickerKey === mixedPromptKey && mixedOffBoard.length > 0 && !awaitingServer;
   const activePickerCards = pickerCards ?? (showMixedPicker ? mixedOffBoard : null);
   const canAct = mode === 'play' && !state.gameOver;
+  const proliferatePrompt = canAct && interaction.mode === 'target' && !activePickerCards && isProliferate(prompt);
+  const proliferateMine = useMemo(
+    () => (proliferatePrompt ? proliferateMyTargets(prompt, view, myId) : []),
+    [proliferatePrompt, prompt, view, myId],
+  );
   const batchOrder = useBatchOrder(session, state, activePickerCards, canAct);
   const onTriggerOrderCommand = useCallback((command: Command) => {
     batchOrder.cancel();
@@ -810,6 +816,12 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     const lands = pairsOf(landKey);
     return lands.size > 0 ? (playerId: string) => lands.get(playerId) : null;
   }, [landKey]);
+  const playerTokenChoices = useMemo(
+    () => (JSON.parse(tokenKey) as [string, TokenChoices | null][]).map(([, choices]) => choices).filter((choices): choices is TokenChoices => !!choices),
+    [tokenKey],
+  );
+  useWarmImages(view, { tokenArtOf, landStyleOf, playerTokenChoices });
+  const imagesReady = useInitialImagesReady(view, 1200, { tokenArtOf, landStyleOf });
   // card styles (capsule machines): each player's worn paintings, keyed by text like the land styles
   const cardStylesSetting = useSettings((state) => state.settings.cardStyles);
   const styleKey = JSON.stringify(seated.map((one) => [
@@ -860,7 +872,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
           return activeIndex >= 0 ? { index: activeIndex, count: livingOpponents.length } : null;
         };
         return (
-          <div className={styles.layout} data-phone={layout.actionRow > 0 ? '' : undefined} data-warming={imagesReady ? undefined : ''} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
+          <div className={styles.layout} translate="no" data-phone={layout.actionRow > 0 ? '' : undefined} data-warming={imagesReady ? undefined : ''} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
             {/* an opponent's own cloth dyes their half of the table (B295); several opponents dye their columns */}
             {theirCloths.map((cloth, index) => {
               const opponent = board.opponents[index];
@@ -923,6 +935,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 commanderDamage={damageTaken(opponent.player)}
                 commanderDamageExpanded={cmdrExpanded}
                 outOfRange={!inRange(view, myId, opponent.player.playerId!)}
+                isPartner={isTeammate(board.me?.player, opponent.player)}
               />
             ))}
 
@@ -975,7 +988,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
             )}
 
             <Reveals groups={reveals} myPlayerId={myId} opponentIds={opponentIds} autoDismiss={autoDismissReveals} />
-            <StackZone items={stack} view={view} clickable={clickable} selected={interaction.selected} sleeveOf={sleeveOf} onClick={onTableClick} originOf={originOf} />
+            <StackZone items={stack} view={view} scale={clampStackScale(stackScale)} clickable={clickable} selected={interaction.selected} sleeveOf={sleeveOf} onClick={onTableClick} originOf={originOf} aside={interaction.mode === 'target' || damageSplit ? layout.stackAside : null} />
             <PhaseLadder
               step={view?.step}
               myTurn={!spectating && !!myId && view?.activePlayerId === myId}
@@ -1046,9 +1059,24 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 extra={
                   prompt?.kind === 'ask'
                     ? <AlwaysAnswerMenu gameId={state.gameId} prompt={prompt} onCommand={onCommand} />
-                    : canAct && interaction.mode === 'target' && !activePickerCards && mixedOffBoard.length > 0
-                      ? <Button variant="print" size="md" onClick={() => setMixedPickerKey(mixedPromptKey)}>{`Exile / graveyard (${mixedOffBoard.length})`}</Button>
-                      : undefined
+                    : proliferatePrompt && (proliferateMine.length > 0 || interaction.selected.size > 0)
+                      ? (
+                        <>
+                          {proliferateMine.length > 0 && (
+                            <Button variant="print" size="md" onClick={() => onBatchSelect(proliferateMine)}>
+                              {`All mine (${proliferateMine.length})`}
+                            </Button>
+                          )}
+                          {interaction.selected.size > 0 && (
+                            <Button variant="quiet" size="md" onClick={() => onBatchSelect([...interaction.selected])}>
+                              {`Clear (${interaction.selected.size})`}
+                            </Button>
+                          )}
+                        </>
+                      )
+                      : canAct && interaction.mode === 'target' && !activePickerCards && mixedOffBoard.length > 0
+                        ? <Button variant="print" size="md" onClick={() => setMixedPickerKey(mixedPromptKey)}>{`Exile / graveyard (${mixedOffBoard.length})`}</Button>
+                        : undefined
                 }
                 fullControl={fullControl}
                 onFullControl={onFullControl}
@@ -1334,7 +1362,21 @@ function Row({ groups, left, width, top, ideal, min, forward, label, flip, ...re
 }
 
 /** An opponent's half: their rows mirrored above the seam, their seat, piles and hidden hand. */
-function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revealed, deciding, layout, commanders, commanderDamage, commanderDamageExpanded, outOfRange, look, ...row }: RowProps & {
+function isTeammate(me: PlayerView | undefined, other: PlayerView): boolean {
+  if (!me || me.playerId === other.playerId) return false;
+  const otherMeta = other as PlayerView & { isAlly?: boolean; team?: number };
+  const meMeta = me as PlayerView & { team?: number };
+  if (typeof otherMeta.isAlly === 'boolean') return otherMeta.isAlly;
+  if (typeof meMeta.team === 'number' && typeof otherMeta.team === 'number') return meMeta.team === otherMeta.team;
+  // Fallback for 2HG servers that omit team/isAlly on PlayerView.
+  for (const obj of me.commandList ?? []) {
+    const match = /^Two[- ]Headed Giant \((.+)\)$/i.exec((obj as CardView).name ?? '');
+    if (match && other.name && match[1].trim().toLowerCase() === other.name.trim().toLowerCase()) return true;
+  }
+  return false;
+}
+
+function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revealed, deciding, layout, commanders, commanderDamage, commanderDamageExpanded, outOfRange, isPartner, look, ...row }: RowProps & {
   layout: MatchLayout;
   look: PlayerLook | undefined;
   board: PlayerBoard;
@@ -1350,7 +1392,9 @@ function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revea
   commanderDamage: readonly { name: string; amount: number }[];
   commanderDamageExpanded?: boolean;
   outOfRange: boolean;
+  isPartner: boolean;
 }) {
+  const t = useT();
   const place = fieldSlot ? layout.them(fieldSlot.index, fieldSlot.count) : null;
   const player = board.player;
   const setHoveredDefender = useMatchUi((state) => state.setHoveredDefender);
@@ -1379,6 +1423,7 @@ function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revea
             commanderDamageExpanded={commanderDamageExpanded}
             onHoverChange={count > 1 ? onHoverDefender : undefined}
             outOfRange={outOfRange}
+            isPartner={isPartner}
             look={look}
           />
           {look?.pet && count === 1 && (
@@ -1400,13 +1445,13 @@ function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revea
       )}
       {place && fieldSlot && fieldSlot.count > 1 && !layout.tall && (
         <span
-          className={[styles.seatName, player.isActive ? styles.seatNameActive : ''].join(' ')}
+          className={[styles.seatName, isPartner ? styles.seatNamePartner : '', player.isActive ? styles.seatNameActive : ''].join(' ')}
           style={{ left: place.left + 8, top: Math.max(10, place.backTop - 38), maxWidth: place.width - 16 }}
           onPointerEnter={() => setHoveredDefender(player.playerId ?? null)}
           onPointerLeave={() => setHoveredDefender(null)}
           aria-hidden="true"
         >
-          {player.name}
+          {player.name}{isPartner ? ` · ${t('match.plate.partner')}` : ''}
         </span>
       )}
       {fieldSlot && (
