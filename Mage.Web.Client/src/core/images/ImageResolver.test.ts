@@ -242,6 +242,15 @@ describe('ImageResolver', () => {
       .toBe('https://api.scryfall.com/cards/tsnc/1/en?format=image&version=normal');
     // unknown command objects fall back to a name lookup
     expect(resolver.resolve({ name: 'Emblem Unknown', expansionSetCode: 'WAR' })).toContain('cards/named');
+    // mode banner pseudo-cards (#687, #688) never hit Scryfall
+    expect(resolver.resolve({ name: 'Two Headed Giant (Boros Vanguard)', expansionSetCode: '', cardNumber: '' })).toBeUndefined();
+    expect(resolver.resolve({ name: 'Two-Headed Giant (Boros Vanguard)', expansionSetCode: '', cardNumber: '' })).toBeUndefined();
+    expect(resolver.resolve({ name: 'Hunt The Dread Tyrant', expansionSetCode: '', cardNumber: '' })).toBeUndefined();
+    expect(resolver.resolve({ name: 'Hunt the Machine Orthodoxy', expansionSetCode: '', cardNumber: '' })).toBeUndefined();
+    expect(resolver.resolve({ name: 'Any Custom Mode', mageObjectType: 'MODE_BANNER' })).toBeUndefined();
+    expect(resolver.resolveIfCached({ name: 'Hunt The Dread Tyrant' })).toBeNull();
+    // real cards whose names start with "Hunt" still resolve normally
+    expect(resolver.resolve({ name: 'Hunt the Weak', expansionSetCode: '', cardNumber: '' })).toContain('cards/named');
     const collectionCalls = (fetchImpl as unknown as { mock: { calls: unknown[][] } }).mock.calls
       .filter(([url]) => String(url).includes('/cards/collection'));
     expect(collectionCalls).toHaveLength(0);

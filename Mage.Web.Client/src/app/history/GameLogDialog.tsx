@@ -46,7 +46,9 @@ function filterRows(rows: readonly LogRow[], query: string): LogRow[] {
   return result;
 }
 
-/** Full turn-by-turn game log of a finished game, read from its recorded replay (#483). */
+const LOG_TIMEOUT_MS = 25_000;
+
+/** Full turn-by-turn game log of a finished game, read from its recorded replay (#483, #695). */
 export function GameLogDialog({ gameId, title = 'Game log', onClose }: {
   gameId: string | null;
   title?: string;
@@ -58,11 +60,10 @@ export function GameLogDialog({ gameId, title = 'Game log', onClose }: {
 
   const timeline = useQuery({
     queryKey: ['timeline', gameId],
-    queryFn: () => loadTimeline(gameId!),
+    queryFn: ({ signal }) => loadTimeline(gameId!, { logsOnly: true, signal, timeoutMs: LOG_TIMEOUT_MS }),
     enabled: !!gameId,
     staleTime: Infinity,
-    retry: 2,
-    retryDelay: 1200,
+    retry: 0,
   });
 
   const rows = useMemo(() => {
@@ -112,7 +113,12 @@ export function GameLogDialog({ gameId, title = 'Game log', onClose }: {
       )}
     >
       {timeline.isPending && <p className={styles.note} role="status">Loading the game log…</p>}
-      {timeline.isError && <p className={styles.note} role="alert">The game log could not be loaded.</p>}
+      {timeline.isError && (
+        <div className={styles.note} role="alert">
+          <p>{/timed out/i.test(timeline.error instanceof Error ? timeline.error.message : '') ? 'Loading the game log timed out. Try again.' : 'The game log could not be loaded.'}</p>
+          <Button variant="quiet" size="sm" onClick={() => void timeline.refetch()}>Retry</Button>
+        </div>
+      )}
       {timeline.isSuccess && !timeline.data && <p className={styles.note}>No log was recorded for this game.</p>}
       {timeline.isSuccess && timeline.data && (
         <div className={styles.body}>

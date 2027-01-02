@@ -80,6 +80,8 @@ export default {
   // player plates
   'match.plate.lost': 'Lost',
   'match.plate.out': 'Out',
+  'match.plate.partner': 'Partner',
+  'match.plate.aria.partner': 'your partner',
   'match.plate.disconnected': 'Disconnected {time}',
   'match.plate.disconnectedTitle': 'Lost connection to the server. They have a few minutes to come back before they lose.',
   'match.plate.aria.lost': '{name}, out of the game',

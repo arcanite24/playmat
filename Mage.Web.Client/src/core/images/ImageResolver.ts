@@ -1,5 +1,6 @@
 import {
   exceptionLink,
+  isModeBanner,
   isTokenImage,
   XMAGE_TOKENS_SET_CODE,
   namedImageLink,
@@ -169,6 +170,7 @@ export class ImageResolver {
    * Used by CardFace to check whether another size of the same card is already decoded in memory.
    */
   resolveIfCached(card: CardImageRef, face: CardFace = 'front', size: ImageSize = 'normal'): string | null {
+    if (isModeBanner(card)) return null;
     const exception = exceptionLink(card, face, this.links);
     const direct = (() => {
       if (exception) return toImageLink(exception, size);
@@ -195,6 +197,7 @@ export class ImageResolver {
 
   /** {@link resolve} before the proxy rewrite: Scryfall's own links. */
   private resolveDirect(card: CardImageRef, face: CardFace, size: ImageSize): string | null | undefined {
+    if (isModeBanner(card)) return undefined;
     this.ensureLinks();
     const exception = exceptionLink(card, face, this.links);
     if (exception) return toImageLink(exception, size);

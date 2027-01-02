@@ -925,6 +925,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 commanderDamage={damageTaken(opponent.player)}
                 commanderDamageExpanded={cmdrExpanded}
                 outOfRange={!inRange(view, myId, opponent.player.playerId!)}
+                isPartner={isTeammate(board.me?.player, opponent.player)}
               />
             ))}
 
@@ -1336,7 +1337,21 @@ function Row({ groups, left, width, top, ideal, min, forward, label, flip, ...re
 }
 
 /** An opponent's half: their rows mirrored above the seam, their seat, piles and hidden hand. */
-function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revealed, deciding, layout, commanders, commanderDamage, commanderDamageExpanded, outOfRange, look, ...row }: RowProps & {
+function isTeammate(me: PlayerView | undefined, other: PlayerView): boolean {
+  if (!me || me.playerId === other.playerId) return false;
+  const otherMeta = other as PlayerView & { isAlly?: boolean; team?: number };
+  const meMeta = me as PlayerView & { team?: number };
+  if (typeof otherMeta.isAlly === 'boolean') return otherMeta.isAlly;
+  if (typeof meMeta.team === 'number' && typeof otherMeta.team === 'number') return meMeta.team === otherMeta.team;
+  // Fallback for 2HG servers that omit team/isAlly on PlayerView.
+  for (const obj of me.commandList ?? []) {
+    const match = /^Two[- ]Headed Giant \((.+)\)$/i.exec((obj as CardView).name ?? '');
+    if (match && other.name && match[1].trim().toLowerCase() === other.name.trim().toLowerCase()) return true;
+  }
+  return false;
+}
+
+function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revealed, deciding, layout, commanders, commanderDamage, commanderDamageExpanded, outOfRange, isPartner, look, ...row }: RowProps & {
   layout: MatchLayout;
   look: PlayerLook | undefined;
   board: PlayerBoard;
@@ -1352,7 +1367,9 @@ function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revea
   commanderDamage: readonly { name: string; amount: number }[];
   commanderDamageExpanded?: boolean;
   outOfRange: boolean;
+  isPartner: boolean;
 }) {
+  const t = useT();
   const place = fieldSlot ? layout.them(fieldSlot.index, fieldSlot.count) : null;
   const player = board.player;
   const setHoveredDefender = useMatchUi((state) => state.setHoveredDefender);
@@ -1381,6 +1398,7 @@ function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revea
             commanderDamageExpanded={commanderDamageExpanded}
             onHoverChange={count > 1 ? onHoverDefender : undefined}
             outOfRange={outOfRange}
+            isPartner={isPartner}
             look={look}
           />
           {look?.pet && count === 1 && (
@@ -1402,13 +1420,13 @@ function OpponentSide({ board, index, count, fieldSlot, sleeve, handCount, revea
       )}
       {place && fieldSlot && fieldSlot.count > 1 && !layout.tall && (
         <span
-          className={[styles.seatName, player.isActive ? styles.seatNameActive : ''].join(' ')}
+          className={[styles.seatName, isPartner ? styles.seatNamePartner : '', player.isActive ? styles.seatNameActive : ''].join(' ')}
           style={{ left: place.left + 8, top: Math.max(10, place.backTop - 38), maxWidth: place.width - 16 }}
           onPointerEnter={() => setHoveredDefender(player.playerId ?? null)}
           onPointerLeave={() => setHoveredDefender(null)}
           aria-hidden="true"
         >
-          {player.name}
+          {player.name}{isPartner ? ` · ${t('match.plate.partner')}` : ''}
         </span>
       )}
       {fieldSlot && (
