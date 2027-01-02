@@ -12,7 +12,7 @@ use playmat_engine::decide::{Answer, Decider, Query};
 use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
-use playmat_engine::view::{game_view, only_payment_objects};
+use playmat_engine::view::{game_view_with_passes, only_payment_objects};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -1923,7 +1923,8 @@ impl Host {
 
     fn view(&mut self, seat: Seat) -> Value {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-        let mut v = game_view(&self.game, seat, &names);
+        let passes: Vec<_> = self.seats.iter().enumerate().map(|(s, p)| p.passing.pass_flags(&self.game, s)).collect();
+        let mut v = game_view_with_passes(&self.game, seat, &names, &passes);
         only_payment_objects(&self.game, &mut v);
         let mut v = self.seats[seat].ids.map(&self.game, v);
         // which engine plays the game (Java's views have none): the client shows that the Rust engine does
@@ -2359,6 +2360,30 @@ impl Host {
         answer
     }
 
+    /// Drains queued `PASS_PRIORITY_*` actions against the current `self.game` before advancing to a new
+    /// turn or step, so an F9/F5/F4 pressed during mulligans or while an AI thinks is stamped with the
+    /// turn/state it was sent in rather than firing late inside `Host::wait` on the player's next turn.
+    fn drain_live_pass_actions(&mut self) {
+        if !self.drop_stale || self.replaying.is_some() {
+            return;
+        }
+        while let Ok(c) = self.calls.try_recv() {
+            self.held.push_back(c);
+        }
+        let mut keep = std::collections::VecDeque::new();
+        while let Some((from, call)) = self.held.pop_front() {
+            if let Call::Action(ref action, _) = call {
+                if self.seats.get(from).is_some_and(|p| p.human) && crate::skips::is_pass_action(action) {
+                    let game = &self.game;
+                    self.seats[from].passing.press(action, game, from);
+                    continue;
+                }
+            }
+            keep.push_back((from, call));
+        }
+        self.held = keep;
+    }
+
     /// The answers already sent, before the question about to be asked: for an earlier one, so dropped (Java's
     /// `HumanPlayer` drops a response nobody waits for). The other calls wait for the question.
     /// Changed settings apply at once (`at`: see `change_settings`).
@@ -2447,8 +2472,12 @@ impl Host {
                 a if a.starts_with("TRIGGER_AUTO_ORDER_") => self.trigger_order(from, a, data.as_ref()),
                 a if self.seats[from].settings.press(a) => pool_payment(&self.game, from, &self.seats[from].settings),
                 a => {
+                    let before = self.seats[from].passing.pass_flags(&self.game, from);
                     let game = &self.game;
-                    self.seats[from].passing.press(a, game);
+                    self.seats[from].passing.press(a, game, from);
+                    if self.seats[from].passing.pass_flags(&self.game, from) != before {
+                        self.update_except(self.asking);
+                    }
                 }
             },
             // an answer from a player nobody asked: dropped (Java's `HumanPlayer` drops it)
@@ -2637,13 +2666,17 @@ impl Host {
                         continue;
                     }
                     a => {
+                        let before = self.seats[seat].passing.pass_flags(&self.game, seat);
                         let game = &self.game;
-                        let pass_now = self.seats[seat].passing.press(a, game);
+                        let pass_now = self.seats[seat].passing.press(a, game, seat);
                         if pass_now {
                             if let Some(answer) = accept(self, &Call::Int(0)) {
                                 self.seats[seat].open = None;
                                 return Some(answer);
                             }
+                        }
+                        if self.seats[seat].passing.pass_flags(&self.game, seat) != before {
+                            self.update_except(self.asking);
                         }
                         continue;
                     }
@@ -3182,6 +3215,7 @@ impl Host {
                 return self.finish();
             }
         }
+        self.drain_live_pass_actions();
         self.apply_table_emblems(db);
         self.apply_setup(db);
         for seat in 0..n {
@@ -3198,6 +3232,7 @@ impl Host {
             let mut d = HostDecider { host: self };
             // the opening hands' actions (Devourer of Destiny's reveal, Gemstone Caverns), then the first turn
             if rules::opening_hand_actions(&mut game, &mut d, first) {
+                d.host.drain_live_pass_actions();
                 if !is_puzzle {
                     game.step = Some(Step::Untap);
                 }
@@ -4133,6 +4168,7 @@ impl Decider for HostDecider<'_> {
         // a human is now being asked: reset the consecutive AI thinking stretch timer
         h.ai_stretch_started = None;
         h.ai_last_update = None;
+        h.drain_live_pass_actions();
         // the host's game is the engine's game while it asks
         h.game = game.clone();
         if let Query::Priority { .. } = q {
@@ -4268,6 +4304,7 @@ impl Decider for HostDecider<'_> {
     fn traced(&mut self, game: &Game) {
         // the AI's plays and what resolves show as they happen
         let h = &mut *self.host;
+        h.drain_live_pass_actions();
         h.game = game.clone();
         if h.update_can_wait() {
             h.update_due = true;
@@ -5889,5 +5926,153 @@ mod tests {
             nat_complex <= Duration::from_millis(600),
             "natural complex target (700-1400ms) minus 800ms compute leaves at most 600ms, got {nat_complex:?}"
         );
+    }
+
+    #[test]
+    fn host_view_exposes_live_passed_flags_for_stack_priority_chips() {
+        let (mut host, game) = run_of_triggers(false, 1);
+        host.game = game;
+        let player_by_name = |v: &serde_json::Value, name: &str| {
+            v["players"].as_array().unwrap().iter().find(|p| p["name"] == name).expect("player present").clone()
+        };
+
+        // Initially no player has a standing pass flag set.
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedTurn"], false);
+        assert_eq!(p0["passedUntilEndOfTurn"], false);
+        assert_eq!(p0["passedUntilNextMain"], false);
+        assert_eq!(p0["passedUntilStackResolved"], false);
+        assert_eq!(p0["passedAllTurns"], false);
+        assert_eq!(p0["passedUntilEndStepBeforeMyTurn"], false);
+
+        // Seat 0 sets F10 (resolve stack) while stack is non-empty -> visible in seat 0's view.
+        assert!(host.seats[0].passing.press("PASS_PRIORITY_UNTIL_STACK_RESOLVED", &host.game, 0));
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedUntilStackResolved"], true);
+        assert_eq!(p0["passedAllTurns"], false);
+
+        // Seat 0 switches to F9 -> passedAllTurns becomes true and passedUntilStackResolved clears.
+        assert!(host.seats[0].passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &host.game, 0));
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedAllTurns"], true);
+        assert_eq!(p0["passedUntilStackResolved"], false);
+
+        // Cancel clears every flag in the view.
+        assert!(!host.seats[0].passing.press("PASS_PRIORITY_CANCEL_ALL_ACTIONS", &host.game, 0));
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedAllTurns"], false);
+        assert_eq!(p0["passedTurn"], false);
+    }
+
+    #[test]
+    fn start_of_game_f9_with_inari_stops_does_not_skip_turn_1_main_phase_1() {
+        use super::{Call, HostedGame, SeatStart, Start};
+        use std::time::{Duration, Instant};
+        let db = playmat_engine::cards();
+        let inari_user_data = json!({
+            "userSkipPrioritySteps": {
+                "yourTurn": {
+                    "upkeep": true, "draw": false, "main1": true,
+                    "beforeCombat": false, "endOfCombat": false, "main2": true, "endOfTurn": true
+                },
+                "opponentTurn": {
+                    "upkeep": true, "draw": false, "main1": true,
+                    "beforeCombat": false, "endOfCombat": false, "main2": true, "endOfTurn": true
+                },
+                "stopOnAllEndPhases": true
+            }
+        });
+        let start = Start {
+            game_id: "inari-f9-test".into(),
+            seed: 42,
+            seats: vec![
+                SeatStart {
+                    player_id: "p0".into(),
+                    name: "Inari".into(),
+                    human: true,
+                    deck: vec!["Forest".to_string(); 60],
+                    user_data: Some(inari_user_data),
+                    ..SeatStart::default()
+                },
+                SeatStart {
+                    player_id: "p1".into(),
+                    name: "Bot".into(),
+                    human: false,
+                    deck: vec!["Forest".to_string(); 60],
+                    ..SeatStart::default()
+                },
+            ],
+            rules: TableRules { ai_skill: Some(1), ..TableRules::default() },
+            timer: crate::Timer::default(),
+            chooser: Some("p0".into()),
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: true,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let game = HostedGame::start(start, std::sync::Arc::new(db)).expect("start game");
+        game.call(Call::Join);
+
+        let mut logs: Vec<String> = Vec::new();
+        let mut kept_mulligan = false;
+        let mut saw_turn1_upkeep = false;
+        let mut saw_turn1_main1 = false;
+        let deadline = Instant::now() + Duration::from_secs(30);
+
+        while Instant::now() < deadline {
+            let ev = game.events.recv_timeout(Duration::from_secs(10)).expect("game event");
+            if ev.method == "CHATMESSAGE" {
+                if let Some(msg) = ev.data["message"].as_str() {
+                    logs.push(msg.to_string());
+                }
+            }
+            if ev.method == "GAME_TARGET" {
+                // Seat 0 chooses to go first so Turn 1 is "Turn 1 · You".
+                let first_id = ev.data["targets"][0].as_str().expect("starting player target").to_string();
+                game.call(Call::Uuid(Some(first_id)));
+            }
+            if ev.method == "GAME_ASK" && ev.data["options"]["webPrompt"].as_str() == Some("mulligan") {
+                // Keep opening hand, then immediately queue F9 before Turn 1 starts.
+                game.call(Call::Bool(false));
+                game.call(Call::Action("PASS_PRIORITY_UNTIL_MY_NEXT_TURN".into(), None));
+                kept_mulligan = true;
+            }
+            if ev.method == "GAME_SELECT" && kept_mulligan {
+                let turn = ev.data["gameView"]["turn"].as_u64().unwrap_or(0);
+                let step = ev.data["gameView"]["step"].as_str().unwrap_or("");
+                let active = ev.data["gameView"]["activePlayerName"].as_str().unwrap_or("");
+                if turn == 1 && active == "Inari" && step == "UPKEEP" && !saw_turn1_upkeep {
+                    saw_turn1_upkeep = true;
+                    // Pass Turn 1 Upkeep normally.
+                    game.call(Call::Bool(false));
+                } else if turn == 1 && active == "Inari" && step == "PRECOMBAT_MAIN" {
+                    saw_turn1_main1 = true;
+                    break;
+                } else {
+                    panic!("unexpected GAME_SELECT after start-of-game F9: turn={turn} active={active} step={step}");
+                }
+            }
+        }
+
+        assert!(saw_turn1_upkeep, "must stop at Turn 1 Upkeep with Inari stops");
+        assert!(saw_turn1_main1, "must stop at Turn 1 Main Phase 1 instead of skipping straight to combat");
+        assert!(
+            logs.iter().any(|l| l.contains("skips Draw step")),
+            "starting player still skips Turn 1 Draw step per rules: {logs:?}"
+        );
+        assert!(
+            !logs.iter().any(|l| l.contains("skips attack")),
+            "must NOT have skipped Main Phase 1 into Declare Attackers (`skips attack`): {logs:?}"
+        );
+
+        game.call(Call::Quit);
+        let _ = game.join();
     }
 }

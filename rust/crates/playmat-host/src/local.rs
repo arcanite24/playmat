@@ -13,7 +13,7 @@ use playmat_engine::decide::{Answer, Decider, Query};
 use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
-use playmat_engine::view::{game_view, only_payment_objects};
+use playmat_engine::view::{game_view_with_passes, only_payment_objects, PassFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -212,8 +212,12 @@ impl LocalSoloSession {
 
     fn render_view(&mut self, game: &Game, include_events: bool) -> Value {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
+        let mut passes = vec![PassFlags::default(); game.seats()];
+        if let Some(slot) = passes.get_mut(self.human_seat) {
+            *slot = self.passing.pass_flags(game, self.human_seat);
+        }
         self.open_ids.clear();
-        let mut v = game_view(game, self.human_seat, &names);
+        let mut v = game_view_with_passes(game, self.human_seat, &names, &passes);
         only_payment_objects(game, &mut v);
         let mut v = self.open_ids.map(game, v);
         v["engine"] = json!("rust-browser-offline");
@@ -400,9 +404,10 @@ impl LocalSoloSession {
                 | "PASS_PRIORITY_UNTIL_END_OF_TURN"
                 | "PASS_PRIORITY_UNTIL_STACK_RESOLVED"
                 | "PASS_PRIORITY_UNTIL_NEXT_MAIN_PHASE"
-                | "PASS_PRIORITY_UNTIL_NEXT_TURN_SKIP_STACK" => {
+                | "PASS_PRIORITY_UNTIL_NEXT_TURN_SKIP_STACK"
+                | "PASS_PRIORITY_UNTIL_END_STEP_BEFORE_MY_NEXT_TURN" => {
                     let game = self.replay_to_current(db);
-                    if self.passing.press(action.as_str(), &game)
+                    if self.passing.press(action.as_str(), &game, self.human_seat)
                         && matches!(self.open_kind, Some(OpenKind::Engine(Query::Priority { .. })))
                     {
                         self.human_answers.push(Answer::Bool(false));
