@@ -33,19 +33,19 @@ const BASIC_NAMES = new Set(['Plains', 'Island', 'Swamp', 'Mountain', 'Forest', 
 
 /**
  * How many copies of a card a constructed deck may hold (basic lands and "any number" cards are unlimited);
- * singleton formats allow one.
+ * singleton formats allow one, except cards sets a limit (like Nazgul or Seven Dwarves)
  */
 export function copyLimit(card: Pick<CardView, 'name' | 'rules' | 'superTypes'> | undefined, name: string, singleton = false): number {
   if (BASIC_NAMES.has(name) || (card?.superTypes ?? []).includes('BASIC')) return Infinity;
   const rules = (card?.rules ?? []).join(' ');
   if (/a deck can have any number of cards named/i.test(rules)) return Infinity;
-  if (singleton) return 1;
+
   const limited = /a deck can have up to (\w+) cards named/i.exec(rules);
   if (limited) {
     const words: Record<string, number> = { seven: 7, nine: 9 };
-    return words[limited[1].toLowerCase()] ?? (Number(limited[1]) || 4);
+    return words[limited[1].toLowerCase()] ?? (Number(limited[1]) || (singleton ? 1 : 4));
   }
-  return 4;
+  return singleton ? 1 : 4;
 }
 
 /** Copies of a card by name in the deck and sideboard (the copy limit counts every printing; the maybeboard never counts). */
