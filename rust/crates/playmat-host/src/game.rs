@@ -12,7 +12,7 @@ use playmat_engine::decide::{Answer, Decider, Query};
 use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
-use playmat_engine::view::game_view;
+use playmat_engine::view::{game_view, only_payment_objects};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -1888,7 +1888,8 @@ impl Host {
 
     fn view(&mut self, seat: Seat) -> Value {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-        let v = game_view(&self.game, seat, &names);
+        let mut v = game_view(&self.game, seat, &names);
+        only_payment_objects(&self.game, &mut v);
         let mut v = self.seats[seat].ids.map(&self.game, v);
         // which engine plays the game (Java's views have none): the client shows that the Rust engine does
         v["engine"] = json!("rust");
@@ -4596,6 +4597,7 @@ mod tests {
             game.player_mut(1).hand.push(spell);
             creature(&mut game, &db, "Temple Garden", 1);
             creature(&mut game, &db, "Forest", 1);
+            creature(&mut game, &db, "Misty Rainforest", 1);
             game.turn = 2;
             game.active = Some(1);
             game.priority = Some(1);
@@ -4640,10 +4642,17 @@ mod tests {
                     assert!(v["myHand"].as_object().unwrap().is_empty(), "the controller's own hand is theirs");
                     let playable = &v["canPlayObjects"]["objects"][&id]["basicCastAbilities"][0]["value"];
                     assert_eq!(playable, "Cast Call of the Conclave", "{}", v["canPlayObjects"]);
+                    let fetch = land("Misty Rainforest").unwrap().0;
+                    assert!(v["canPlayObjects"]["objects"].get(&fetch).is_some(), "{}", v["canPlayObjects"]);
                     cast = Some(id.clone());
                     calls.send((0, Call::Uuid(Some(id)))).unwrap();
                 }
                 "GAME_PLAY_MANA" => {
+                    // only what can pay is offered: the lands still untapped, not the fetch land
+                    let offered = v["canPlayObjects"]["objects"].as_object().unwrap();
+                    let fetch = land("Misty Rainforest").unwrap().0;
+                    assert!(!offered.contains_key(&fetch), "{}", v["canPlayObjects"]);
+                    assert!(offered.contains_key(&land("Forest").unwrap().0), "{}", v["canPlayObjects"]);
                     let (garden, tapped) = land("Temple Garden").unwrap();
                     let next = if tapped { land("Forest").unwrap().0 } else { garden };
                     calls.send((0, Call::Uuid(Some(next)))).unwrap();

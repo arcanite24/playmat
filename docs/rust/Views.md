@@ -16,6 +16,8 @@ Rust engine renders for the same seat at the same point.
   and maps keyed by id are matched by reference, not by position.
 - Fields that can't match by design are left out of the comparison and listed in `view::IGNORED` with the reason (the
   priority timer, cache counters).
+- While mana is paid, Java's `canPlayObjects` still lists everything playable. The Rust hosts trim it to the mana
+  abilities before sending the view (`view::only_payment_objects`), after `game_view`, so the comparison doesn't see it.
 
 Building a view must not change the game. `prepareGameView` asks each card whether it's playable, and some of those
 checks draw from the game's random numbers, so a client that got views played a different game from one that didn't.
