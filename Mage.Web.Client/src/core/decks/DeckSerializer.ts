@@ -47,9 +47,8 @@ export class DeckSerializer {
             .replace(/—/g, "")
             .replace(/\s*\*F\*\s*/g, ""); // Remove *F* foil marker
 
-        // Fix split card "//" spacing: "Fire/Ice" -> "Fire // Ice"
-        // Use regex replacement that looks for / surrounded by non-space or single space
-        n = n.replace(/(?<=[^/])\s*\/\s*(?=[^/])/g, " // ");
+        // Fix split card "//" spacing: "Fire/Ice" -> "Fire // Ice" without lookbehind for Safari < 16.4
+        n = n.replace(/([^/])\s*\/\s*(?=[^/])/g, "$1 // ");
 
         return n.trim();
     }

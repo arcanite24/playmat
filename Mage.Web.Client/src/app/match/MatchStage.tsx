@@ -36,7 +36,7 @@ import { useT } from '../i18n';
 import { useEvents } from '../stores/events';
 import { useGames } from '../stores/games';
 import { usePlay } from '../stores/play';
-import { clampAiActionDelay, useAutomation, useSettings } from '../stores/settings';
+import { clampAiActionDelay, clampStackScale, useAutomation, useSettings } from '../stores/settings';
 import { useManaPaymentSettings } from './useManaPaymentSettings';
 import { progressionShown } from '../career/progressionEvents';
 import { notify } from '../stores/toasts';
@@ -77,6 +77,7 @@ import { Hand } from './Hand';
 import './matchMessages';
 import { useMatchUi } from './matchUi';
 import { isTriggerOrderPrompt } from '../../core/game/autoAnswer';
+import { isProliferate, proliferateMyTargets } from '../../core/game/autoChoice';
 import { promptSourceId } from '../../core/game/promptSource';
 import { abilityChooserSource } from '../../core/game/prompt';
 import { useGameCues } from './useGameCues';
@@ -217,6 +218,8 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const matchSize = useSettings((settings) => settings.settings.matchSize);
   const aiActionDelay = useSettings((settings) => settings.settings.aiActionDelay);
   const fastResolveStack = useSettings((settings) => settings.settings.fastResolveStack);
+  const holdUnreactableStack = useSettings((settings) => settings.settings.holdUnreactableStack);
+  const stackScale = useSettings((settings) => settings.settings.stackScale);
   // the browser's zoom keys and a trackpad pinch step the match size: zoom alone cancels out (#147)
   useMatchZoomKeys(true);
   useEffect(() => {
@@ -225,11 +228,11 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   }, [session, mode, broadcastDelay]);
   useEffect(() => {
     // while the table is drawn, the server's views are shown at its pace: each waits for the last one's swings and
-    // hits, AI spell pacing when set, and the result for the final board (beats.ts). Replays step through frames of their own.
+    // hits, AI spell pacing when set, unreactable action holds when on, and the result for the final board (beats.ts). Replays step through frames of their own.
     if (mode === 'replay') return;
-    session.setStage(createTablePlayback({ aiDelayMs: clampAiActionDelay(aiActionDelay) * 1000, fastResolveStack }));
+    session.setStage(createTablePlayback({ aiDelayMs: clampAiActionDelay(aiActionDelay) * 1000, fastResolveStack, holdUnreactableStack }));
     return () => session.setStage(null);
-  }, [session, mode, aiActionDelay, fastResolveStack]);
+  }, [session, mode, aiActionDelay, fastResolveStack, holdUnreactableStack]);
   const viewer = useMatchUi((ui) => ui.viewer);
   const openViewer = useMatchUi((ui) => ui.openViewer);
   const deckSleeves = useSleeves();
@@ -712,6 +715,11 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   const showMixedPicker = mixedPromptKey !== null && mixedPickerKey === mixedPromptKey && mixedOffBoard.length > 0 && !awaitingServer;
   const activePickerCards = pickerCards ?? (showMixedPicker ? mixedOffBoard : null);
   const canAct = mode === 'play' && !state.gameOver;
+  const proliferatePrompt = canAct && interaction.mode === 'target' && !activePickerCards && isProliferate(prompt);
+  const proliferateMine = useMemo(
+    () => (proliferatePrompt ? proliferateMyTargets(prompt, view, myId) : []),
+    [proliferatePrompt, prompt, view, myId],
+  );
   const batchOrder = useBatchOrder(session, state, activePickerCards, canAct);
   const onTriggerOrderCommand = useCallback((command: Command) => {
     batchOrder.cancel();
@@ -862,7 +870,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
           return activeIndex >= 0 ? { index: activeIndex, count: livingOpponents.length } : null;
         };
         return (
-          <div className={styles.layout} data-phone={layout.actionRow > 0 ? '' : undefined} data-warming={imagesReady ? undefined : ''} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
+          <div className={styles.layout} translate="no" data-phone={layout.actionRow > 0 ? '' : undefined} data-warming={imagesReady ? undefined : ''} style={{ ['--seam' as string]: `${layout.seam}px`, ['--hand-raise' as string]: `${layout.handRaise}px` }}>
             {/* an opponent's own cloth dyes their half of the table (B295); several opponents dye their columns */}
             {theirCloths.map((cloth, index) => {
               const opponent = board.opponents[index];
@@ -978,7 +986,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
             )}
 
             <Reveals groups={reveals} myPlayerId={myId} opponentIds={opponentIds} autoDismiss={autoDismissReveals} />
-            <StackZone items={stack} view={view} clickable={clickable} selected={interaction.selected} sleeveOf={sleeveOf} onClick={onTableClick} originOf={originOf} />
+            <StackZone items={stack} view={view} scale={clampStackScale(stackScale)} clickable={clickable} selected={interaction.selected} sleeveOf={sleeveOf} onClick={onTableClick} originOf={originOf} />
             <PhaseLadder
               step={view?.step}
               myTurn={!spectating && !!myId && view?.activePlayerId === myId}
@@ -1049,9 +1057,24 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
                 extra={
                   prompt?.kind === 'ask'
                     ? <AlwaysAnswerMenu gameId={state.gameId} prompt={prompt} onCommand={onCommand} />
-                    : canAct && interaction.mode === 'target' && !activePickerCards && mixedOffBoard.length > 0
-                      ? <Button variant="print" size="md" onClick={() => setMixedPickerKey(mixedPromptKey)}>{`Exile / graveyard (${mixedOffBoard.length})`}</Button>
-                      : undefined
+                    : proliferatePrompt && (proliferateMine.length > 0 || interaction.selected.size > 0)
+                      ? (
+                        <>
+                          {proliferateMine.length > 0 && (
+                            <Button variant="print" size="md" onClick={() => onBatchSelect(proliferateMine)}>
+                              {`All mine (${proliferateMine.length})`}
+                            </Button>
+                          )}
+                          {interaction.selected.size > 0 && (
+                            <Button variant="quiet" size="md" onClick={() => onBatchSelect([...interaction.selected])}>
+                              {`Clear (${interaction.selected.size})`}
+                            </Button>
+                          )}
+                        </>
+                      )
+                      : canAct && interaction.mode === 'target' && !activePickerCards && mixedOffBoard.length > 0
+                        ? <Button variant="print" size="md" onClick={() => setMixedPickerKey(mixedPromptKey)}>{`Exile / graveyard (${mixedOffBoard.length})`}</Button>
+                        : undefined
                 }
                 fullControl={fullControl}
                 onFullControl={onFullControl}

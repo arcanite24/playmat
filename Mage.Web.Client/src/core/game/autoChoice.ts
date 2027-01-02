@@ -153,6 +153,23 @@ export function proliferatePicks(prompt: Prompt | null | undefined, view: GameVi
   return prompt.targets.filter((id) => picks.has(id));
 }
 
+/**
+ * All remaining legal targets in a proliferate prompt that are you or permanents you control (excluding ones
+ * already chosen), for bulk selection when proliferating repeatedly.
+ */
+export function proliferateMyTargets(prompt: Prompt | null | undefined, view: GameView | null | undefined, myId: string | null): string[] {
+  if (!isProliferate(prompt) || !myId) return [];
+  const mine = new Set<string>();
+  for (const player of view?.players ?? []) {
+    if (player.playerId === myId) mine.add(myId);
+    for (const [id, permanent] of Object.entries(player.battlefield ?? {})) {
+      if ((permanent.controllerId ?? player.playerId) === myId) mine.add(id);
+    }
+  }
+  const chosen = new Set(prompt.chosen);
+  return prompt.targets.filter((id) => mine.has(id) && !chosen.has(id));
+}
+
 const OBJECT_ID_RE = /object_id='([^']+)'/;
 const OPTIONAL_OR_MULTI_TARGET = /\b(up to|any number|or more|or fewer|two target|three target|four target|each)\b/i;
 const ATTACK_OR_BLOCK_PROMPT = /\b(to attack|attacker to block)\b/i;

@@ -11,6 +11,43 @@ export interface ClientErrorPayload {
   context?: string;
 }
 
+const IGNORED_ERROR_RE = /^(?:script error\.?|resizeobserver loop (?:completed with undelivered notifications|limit exceeded)\.?)$/i;
+const STALE_CHUNK_RE = /importing a module script failed|failed to fetch dynamically imported module|loading chunk \S+ failed|error loading dynamically imported module/i;
+const CHUNK_RELOAD_KEY = 'playmat.chunkReload';
+const CHUNK_RELOAD_COOLDOWN_MS = 30_000;
+
+/** External/browser-injected noise that does not originate from Playmat code. */
+export function isIgnoredClientError(message: string): boolean {
+  const trimmed = message.trim();
+  return IGNORED_ERROR_RE.test(trimmed) || trimmed.includes('window.__firefox__');
+}
+
+/** Dynamic import failures caused by a tab running an older bundle after a deploy. */
+export function isStaleChunkError(message: string): boolean {
+  return STALE_CHUNK_RE.test(message);
+}
+
+/**
+ * Reloads the page once per cooldown window after a stale-chunk import error so users pick up the new deploy without
+ * entering a reload loop when offline or if a chunk is genuinely missing. Returns true when a reload was triggered.
+ */
+export function recoverStaleChunk(
+  storage: Pick<Storage, 'getItem' | 'setItem'> | null | undefined = typeof sessionStorage !== 'undefined' ? sessionStorage : null,
+  reload: () => void = () => window.location.reload(),
+  now = Date.now(),
+): boolean {
+  if (!storage) return false;
+  try {
+    const last = Number(storage.getItem(CHUNK_RELOAD_KEY) ?? 0);
+    if (Number.isFinite(last) && last > 0 && now - last < CHUNK_RELOAD_COOLDOWN_MS) return false;
+    storage.setItem(CHUNK_RELOAD_KEY, String(now));
+  } catch {
+    return false;
+  }
+  reload();
+  return true;
+}
+
 /**
  * A reporter that also sends each error to the game server (self-hosted crash reporting; nothing goes to third
  * parties). Sending is best effort: offline or refused reports are dropped, and the same message is sent once per
@@ -18,10 +55,12 @@ export interface ClientErrorPayload {
  */
 export function serverReporter(
   send: (payload: ClientErrorPayload) => Promise<unknown>,
-  environment: { path(): string; userAgent?: string; appVersion?: string; now?(): number },
+  environment: { path(): string; userAgent?: string; appVersion?: string; now?(): number; onStaleChunk?(): boolean },
 ): Reporter {
   const lastSent = new Map<string, number>();
   return (report: ErrorReport) => {
+    if (isIgnoredClientError(report.message)) return;
+    if (isStaleChunkError(report.message) && environment.onStaleChunk?.()) return;
     consoleReporter(report);
     const now = environment.now?.() ?? Date.now();
     const key = `${report.source}:${report.message}`;

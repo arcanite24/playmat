@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GameView } from '../../protocol/generated/views';
-import { changeIn, createTablePlayback, isAiActionBeat, lifeStepsIn, noteBeats, tablePlayback } from './beats';
+import type { GameView, PlayerView } from '../../protocol/generated/views';
+import { changeIn, createTablePlayback, isAiActionBeat, isUnreactableStackBeat, lifeStepsIn, noteBeats, tablePlayback, UNREACTABLE_HOLD_MS } from './beats';
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
@@ -195,5 +195,69 @@ describe('AI action pacing', () => {
     expect(singleReady).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(singleReady).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('unreactable stack holds', () => {
+  const players = (myPriority: boolean): PlayerView[] => [
+    { playerId: 'me', name: 'You', isHuman: true, hasPriority: myPriority, battlefield: { a: { id: 'a' }, b: { id: 'b' } } },
+    { playerId: 'opp', name: 'Opp', isHuman: true, hasPriority: !myPriority, battlefield: { c: { id: 'c' } } },
+  ];
+
+  it('detects counterspells and board wipes while keeping repeated fast-batch copies snappy', () => {
+    const counter = { id: 'cs', name: 'Counterspell', rules: ['Counter target spell.'] };
+    const bolt = { id: 'b1', name: 'Lightning Bolt', rules: ['Deal 3 damage to any target.'] };
+    const wipe = { id: 'w1', name: 'Wrath of God', rules: ['Destroy all creatures.'] };
+
+    // Counterspell cast while local player does not have priority
+    const empty: GameView = { myPlayerId: 'me', players: players(false), stack: {} };
+    const counterCast: GameView = { myPlayerId: 'me', players: players(false), stack: { cs: counter, b1: bolt } };
+    expect(isUnreactableStackBeat(empty, counterCast, true)).toBe(true);
+
+    // Same spell cast while player DOES have priority: no delay before showing Resolve button
+    const counterPriority: GameView = { myPlayerId: 'me', players: players(true), stack: { cs: counter, b1: bolt } };
+    expect(isUnreactableStackBeat(empty, counterPriority, true)).toBe(false);
+
+    // Resolution removes both counterspell and countered spell
+    expect(isUnreactableStackBeat(counterCast, empty, true)).toBe(true);
+
+    // Board wipe leaves stack
+    const wipeOnStack: GameView = { myPlayerId: 'me', players: players(false), stack: { w1: wipe } };
+    expect(isUnreactableStackBeat(wipeOnStack, empty, true)).toBe(true);
+
+    // Repeated identical triggers skip the unreactable hold when fastResolveStack is on
+    const trig = (id: string) => ({
+      id,
+      name: 'Ability',
+      mageObjectType: 'ABILITY_STACK_FROM_CARD' as const,
+      isAbility: true,
+      controllerId: 'opp',
+      rules: ['Deal 2 damage to each opponent.'],
+      sourceCard: { name: 'Purphoros' },
+    });
+    const beforeBurst: GameView = { myPlayerId: 'me', players: players(false), stack: { t1: trig('t1'), t2: trig('t2') } };
+    const afterBurst: GameView = { myPlayerId: 'me', players: players(false), stack: { t2: trig('t2') } };
+    expect(isUnreactableStackBeat(beforeBurst, afterBurst, true)).toBe(false);
+    expect(isUnreactableStackBeat(beforeBurst, afterBurst, false)).toBe(true);
+  });
+
+  it('holds unreactable stack resolution for UNREACTABLE_HOLD_MS when enabled', () => {
+    const stage = createTablePlayback({ holdUnreactableStack: true, fastResolveStack: true });
+    const wipeView: GameView = {
+      myPlayerId: 'me',
+      players: players(true),
+      stack: { w1: { id: 'w1', name: 'Wrath of God', rules: ['Destroy all creatures.'] } },
+    };
+    const resolvedView: GameView = { myPlayerId: 'me', players: players(false), stack: {} };
+    noteBeats(wipeView, { impact: 0, land: 0, settle: 0 });
+    stage.present(wipeView, vi.fn());
+
+    noteBeats(resolvedView, { impact: 0, land: 0, settle: 0 });
+    const ready = vi.fn();
+    stage.present(resolvedView, ready);
+    vi.advanceTimersByTime(UNREACTABLE_HOLD_MS - 1);
+    expect(ready).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(ready).toHaveBeenCalledTimes(1);
   });
 });

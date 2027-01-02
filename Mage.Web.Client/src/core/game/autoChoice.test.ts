@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameView, PermanentView } from '../../protocol/generated/views';
-import { autoPlayerTargetPick, identicalPick, proliferatePicks, singleChoice } from './autoChoice';
+import { autoPlayerTargetPick, identicalPick, proliferateMyTargets, proliferatePicks, singleChoice } from './autoChoice';
 import type { Prompt } from './prompt';
 
 const base = { message: '', options: {} };
@@ -103,6 +103,25 @@ describe('proliferatePicks', () => {
       ],
     } as unknown as GameView;
     expect(proliferatePicks(prompt, view, 'me')).toEqual(['opp', 'walker', 'hydra']);
+  });
+
+  it('proliferateMyTargets returns only unselected player-controlled targets', () => {
+    const prompt = target(['me', 'opp', 'walker', 'hydra', 'theirs', 'mixed'], {
+      text: 'Select player or permanent with counters on them',
+      required: false,
+      chosen: ['hydra'],
+    });
+    const view = {
+      players: [
+        { playerId: 'me', counters: [{ name: 'experience', count: 2 }], battlefield: {
+          walker: { counters: [{ name: 'loyalty', count: 3 }] },
+          hydra: { counters: [{ name: '+1/+1', count: 2 }] },
+          mixed: { counters: [{ name: '+1/+1', count: 1 }, { name: '-1/-1', count: 1 }] },
+        } },
+        { playerId: 'opp', counters: [{ name: 'poison', count: 4 }], battlefield: { theirs: { counters: [{ name: '+1/+1', count: 1 }] } } },
+      ],
+    } as unknown as GameView;
+    expect(proliferateMyTargets(prompt, view, 'me')).toEqual(['me', 'walker', 'mixed']);
   });
 });
 

@@ -25,6 +25,8 @@ export interface PlaySettings {
   autoOrderTriggers: boolean;
   /** resolve repeated copies of the same spell or ability on the stack faster (sent to the server) */
   fastResolveStack: boolean;
+  /** pause briefly (~1s) on unreactable stack actions such as counterspells and board wipes before resolving (local only) */
+  holdUnreactableStack: boolean;
   /** tap the creatures that crew a Vehicle when only one group of them makes sense (local only) */
   autoCrew: boolean;
   /** auto-pay also covers hybrid, two-or-color, snow and Phyrexian symbols (Phyrexian with mana only; local only) */
@@ -122,6 +124,8 @@ export interface PlaySettings {
   bigZoom: boolean;
   /** playing: the creatures and the hand drawn bigger than the fitted layout, for a laptop screen (#147, local only) */
   matchSize: MatchSize;
+  /** playing: stack card scale multiplier (0.8 to 1.6 in 0.1 steps; local only) */
+  stackScale: number;
   /** playing vs AI: pause on AI spells, resolutions and combat declarations in seconds (0 = instant, up to 5s in 0.5s steps; local only) */
   aiActionDelay: number;
   /** Career: the player chose to try it (local only; a server Career profile counts too) */
@@ -168,6 +172,7 @@ export const DEFAULT_SETTINGS: PlaySettings = {
   confirmEmptyManaPool: true,
   autoOrderTriggers: true,
   fastResolveStack: true,
+  holdUnreactableStack: true,
   autoCrew: true,
   autoPayHybrid: true,
   autoPayAnyColor: true,
@@ -214,6 +219,7 @@ export const DEFAULT_SETTINGS: PlaySettings = {
   largeZoom: false,
   bigZoom: false,
   matchSize: 'fit',
+  stackScale: 1,
   aiActionDelay: 0,
   careerOptIn: false,
   careerMusic: true,
@@ -274,17 +280,28 @@ export function toUserData(settings: PlaySettings, fullControl = false): UserDat
   };
 }
 
+const clamp = (value: unknown, min: number, max: number, step: number, fallback: number): number => {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  return Math.min(max, Math.max(min, Math.round(n * step) / step));
+};
+
 export const AI_ACTION_DELAY_MAX = 5;
+export const STACK_SCALE_MIN = 0.8;
+export const STACK_SCALE_MAX = 1.6;
 
 /** Clamps the AI action pacing delay to 0..5 seconds in 0.5-second steps. */
-export function clampAiActionDelay(value: unknown): number {
-  const n = typeof value === 'number' && Number.isFinite(value) ? value : 0;
-  return Math.min(AI_ACTION_DELAY_MAX, Math.max(0, Math.round(n * 2) / 2));
-}
+export const clampAiActionDelay = (value: unknown): number => clamp(value, 0, AI_ACTION_DELAY_MAX, 2, 0);
+
+/** Clamps the stack card scale to 0.8..1.6 in 0.1 steps. */
+export const clampStackScale = (value: unknown): number => clamp(value, STACK_SCALE_MIN, STACK_SCALE_MAX, 10, 1);
 
 function loadSettings(): PlaySettings {
   const loaded = { ...DEFAULT_SETTINGS, ...readJson<Partial<PlaySettings>>(SETTINGS_KEY, {}) };
-  return { ...loaded, aiActionDelay: clampAiActionDelay(loaded.aiActionDelay) };
+  return {
+    ...loaded,
+    aiActionDelay: clampAiActionDelay(loaded.aiActionDelay),
+    stackScale: clampStackScale(loaded.stackScale),
+  };
 }
 
 export const useSettings = create<SettingsState>((set, get) => ({
@@ -298,7 +315,11 @@ export const useSettings = create<SettingsState>((set, get) => ({
   },
 
   update(patch) {
-    const nextPatch = patch.aiActionDelay !== undefined ? { ...patch, aiActionDelay: clampAiActionDelay(patch.aiActionDelay) } : patch;
+    const nextPatch = {
+      ...patch,
+      ...(patch.aiActionDelay !== undefined ? { aiActionDelay: clampAiActionDelay(patch.aiActionDelay) } : {}),
+      ...(patch.stackScale !== undefined ? { stackScale: clampStackScale(patch.stackScale) } : {}),
+    };
     const settings = { ...get().settings, ...nextPatch };
     writeJson(SETTINGS_KEY, settings);
     set({ settings });

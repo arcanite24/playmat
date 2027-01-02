@@ -56,8 +56,8 @@ function extractTargetClauses(rules: readonly string[]): string[] {
   for (const raw of rules) {
     const line = withoutReminder(raw);
     if (!line || CHOSEN_MODE.test(line) || META_LINE.test(line)) continue;
-    // split sentences first, then split coordinated clauses only when both sides mention a target
-    const sentences = line.split(/(?<=[.;])\s+/).map((part) => part.replace(/[.;]+$/, '').trim()).filter(Boolean);
+    // split sentences first (no lookbehind for Safari < 16.4), then split coordinated clauses only when both sides mention a target
+    const sentences = line.split(/[.;]+\s+/).map((part) => part.replace(/[.;]+$/, '').trim()).filter(Boolean);
     for (const sentence of sentences) {
       if (!TARGET_WORD.test(sentence)) continue;
       const parts = splitCoordinatedTargets(sentence);

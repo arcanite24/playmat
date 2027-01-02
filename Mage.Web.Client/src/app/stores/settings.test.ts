@@ -58,3 +58,17 @@ test('fastResolveStack defaults to on and full control disables it', async () =>
   expect(toUserData(DEFAULT_SETTINGS, true).fastResolveStack).toBe(false);
   expect(toUserData({ ...DEFAULT_SETTINGS, fastResolveStack: false }).fastResolveStack).toBe(false);
 });
+
+test('holdUnreactableStack defaults to on and stackScale clamps to 0.8..1.6 in 0.1 steps', async () => {
+  const { clampStackScale, DEFAULT_SETTINGS, useSettings } = await import('./settings');
+  expect(DEFAULT_SETTINGS.holdUnreactableStack).toBe(true);
+  expect(DEFAULT_SETTINGS.stackScale).toBe(1);
+  expect(clampStackScale(0.2)).toBe(0.8);
+  expect(clampStackScale(2.5)).toBe(1.6);
+  expect(clampStackScale(1.24)).toBe(1.2);
+  expect(clampStackScale(Number.NaN)).toBe(1);
+
+  useSettings.getState().update({ stackScale: 1.9, holdUnreactableStack: false });
+  expect(useSettings.getState().settings.stackScale).toBe(1.6);
+  expect(useSettings.getState().settings.holdUnreactableStack).toBe(false);
+});

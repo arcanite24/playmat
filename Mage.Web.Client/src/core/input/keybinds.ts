@@ -282,14 +282,18 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
   Minus: '-',
 };
 
+const str = (v: unknown): string => (typeof v === 'string' ? v : '');
+
 function keyLabel(bind: KeyBind): string {
-  if (KEY_LABELS[bind.code]) return KEY_LABELS[bind.code];
-  if (KEY_LABELS[bind.key]) return KEY_LABELS[bind.key];
-  const letter = /^Key([A-Z])$/.exec(bind.code);
+  const code = str(bind.code);
+  const key = str(bind.key);
+  if (KEY_LABELS[code]) return KEY_LABELS[code];
+  if (KEY_LABELS[key]) return KEY_LABELS[key];
+  const letter = /^Key([A-Z])$/.exec(code);
   if (letter) return letter[1];
-  const digit = /^Digit(\d)$/.exec(bind.code);
+  const digit = /^Digit(\d)$/.exec(code);
   if (digit) return digit[1];
-  return bind.key.length === 1 ? bind.key.toUpperCase() : bind.key;
+  return key.length === 1 ? key.toUpperCase() : key;
 }
 
 function mouseLabel(button: number): string {
@@ -360,15 +364,19 @@ export function matchesKeyBind(
 ): boolean {
   if (!bind || bind.kind !== 'key') return false;
   if (!modifiersMatch(bind, event)) return false;
-  if (bind.code && event.code) {
-    if (event.code === bind.code) return true;
+  const eventCode = typeof event.code === 'string' ? event.code : '';
+  const eventKey = typeof event.key === 'string' ? event.key : '';
+  const bindCode = typeof bind.code === 'string' ? bind.code : '';
+  const bindKey = typeof bind.key === 'string' ? bind.key : '';
+  if (bindCode && eventCode) {
+    if (eventCode === bindCode) return true;
     // Allow matching '=' / '+' or '-' / '_' regardless of Shift when using shifted punctuation keys, and Space/Enter
-    if (bind.code === 'Space' && (event.key === ' ' || event.code === 'Space')) return true;
+    if (bindCode === 'Space' && (eventKey === ' ' || eventCode === 'Space')) return true;
   }
-  if (!bind.key) return false;
-  if (bind.key === '+' && event.key === '=') return true;
-  if (bind.key === '=' && event.key === '+') return true;
-  return event.key.toLowerCase() === bind.key.toLowerCase();
+  if (!bindKey || !eventKey) return false;
+  if (bindKey === '+' && eventKey === '=') return true;
+  if (bindKey === '=' && eventKey === '+') return true;
+  return eventKey.toLowerCase() === bindKey.toLowerCase();
 }
 
 export function matchesMouseBind(
@@ -415,7 +423,9 @@ export function isSameBind(a: PointerOrKeyBind | null | undefined, b: PointerOrK
       && Boolean(a.meta) === Boolean(b.meta);
   }
   if (a.kind === 'key' && b.kind === 'key') {
-    const codeMatch = a.code && b.code ? a.code === b.code : a.key.toLowerCase() === b.key.toLowerCase();
+    const aKey = typeof a.key === 'string' ? a.key.toLowerCase() : '';
+    const bKey = typeof b.key === 'string' ? b.key.toLowerCase() : '';
+    const codeMatch = a.code && b.code ? a.code === b.code : Boolean(aKey) && aKey === bKey;
     return codeMatch
       && Boolean(a.mod) === Boolean(b.mod)
       && Boolean(a.ctrl) === Boolean(b.ctrl)
@@ -447,7 +457,7 @@ export function modifierChordFromEvent(
 export function bindFromKeyboardEvent(
   event: Pick<KeyboardEvent, 'code' | 'key' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'metaKey'>,
 ): KeyBind | null {
-  if (MODIFIER_KEYS.has(event.key)) return null;
+  if (typeof event.key !== 'string' || !event.key || MODIFIER_KEYS.has(event.key)) return null;
   const mod = event.ctrlKey || event.metaKey ? true : undefined;
   return {
     kind: 'key',
@@ -563,7 +573,9 @@ export function ariaKeyShortcuts(binding: ActionBinding): string | undefined {
     if (item.meta) mods.push('Meta');
     if (item.alt) mods.push('Alt');
     if (item.shift) mods.push('Shift');
-    const key = item.key === ' ' ? 'Space' : item.key.length === 1 ? item.key.toUpperCase() : item.key;
+    const keyRaw = typeof item.key === 'string' ? item.key : '';
+    if (!keyRaw) continue;
+    const key = keyRaw === ' ' ? 'Space' : keyRaw.length === 1 ? keyRaw.toUpperCase() : keyRaw;
     parts.push([...mods, key].join('+'));
   }
   return parts.length > 0 ? parts.join(' ') : undefined;
