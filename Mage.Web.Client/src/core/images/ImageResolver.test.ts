@@ -354,4 +354,28 @@ describe('ImageResolver', () => {
       expect(delver).toHaveBeenCalled();
     });
   });
+
+  describe('tokenPicturesInSet', () => {
+    test('returns null until links load, then matches single and multi-variant keys case-insensitively', async () => {
+      const fetchImpl = vi.fn(async () => jsonResponse({
+        cards: {},
+        tokens: {
+          'ELD/Food/2': 'https://api.scryfall.com/cards/teld/16/en?format=image',
+          'ELD/Food/1': 'https://api.scryfall.com/cards/teld/15/en?format=image',
+          'ELD/Food/3': 'https://api.scryfall.com/cards/teld/17/en?format=image',
+          'ELD/Food/4': 'https://api.scryfall.com/cards/teld/18/en?format=image',
+          'ELD/Foodie': 'https://api.scryfall.com/cards/teld/99/en?format=image',
+          'M13/Goblin': 'https://api.scryfall.com/cards/tm13/6/en?format=image',
+        },
+      })) as unknown as typeof fetch;
+      const resolver = createResolver(fetchImpl);
+      expect(resolver.tokenPicturesInSet('Food', 'eld')).toBeNull();
+      await vi.waitFor(() => expect(resolver.linksLoaded()).toBe(true));
+      expect(resolver.tokenPicturesInSet('Food', 'eld')).toEqual([
+        'ELD/Food/1', 'ELD/Food/2', 'ELD/Food/3', 'ELD/Food/4',
+      ]);
+      expect(resolver.tokenPicturesInSet('Goblin', 'M13')).toEqual(['M13/Goblin']);
+      expect(resolver.tokenPicturesInSet('Goblin', 'JMP')).toEqual([]);
+    });
+  });
 });

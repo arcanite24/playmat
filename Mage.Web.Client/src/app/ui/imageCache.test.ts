@@ -172,6 +172,27 @@ describe('deckPictures', () => {
     ]);
     expect(loads.every((load) => load.fetchPriority === 'low')).toBe(true);
   });
+
+  it('keeps distinct imageNumber token variants separate and warms deck tokenArt in warmDeck', async () => {
+    const cache = await freshCache();
+    resolver.resolve.mockImplementation((card: CardImageRef, face: string, size: ImageSize) =>
+      `/img/${card.expansionSetCode ?? card.setCode ?? ''}-${card.name}-${card.imageNumber ?? 0}-${face}-${size}.jpg`);
+    cache.warmCards([
+      { name: 'Food', expansionSetCode: 'ELD', imageNumber: 1, isToken: true, mageObjectType: 'TOKEN' },
+      { name: 'Food', expansionSetCode: 'ELD', imageNumber: 2, isToken: true, mageObjectType: 'TOKEN' },
+    ], ['normal']);
+    cache.warmDeck({ cards: [{ cardName: 'Gilded Goose' }], tokenArt: { Goblin: 'M10/Goblin' } });
+    await settle();
+    expect(loads.map((load) => load.src)).toEqual([
+      '/img/ELD-Food-1-front-normal.jpg',
+      '/img/ELD-Food-2-front-normal.jpg',
+      '/img/-Gilded Goose-0-front-normal.jpg',
+      '/img/-Gilded Goose-0-front-large.jpg',
+      '/img/M10-Goblin-0-front-normal.jpg',
+      '/img/M10-Goblin-0-front-large.jpg',
+    ]);
+    resolver.resolve.mockImplementation((card: CardImageRef, face: string, size: ImageSize) => `/img/${card.name}-${face}-${size}.jpg`);
+  });
 });
 
 describe('resolveDecodedFallback', () => {

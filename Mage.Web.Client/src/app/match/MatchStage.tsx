@@ -517,8 +517,6 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     (player: PlayerView) => commanderDamageTo(player, commanders, nextCmdrMemory).map((hit) => ({ name: hit.commander.name, amount: hit.amount })),
     [commanders, nextCmdrMemory],
   );
-  useWarmImages(view);
-  const imagesReady = useInitialImagesReady(view);
   useAutoPay(session, state, actingBoard, autoPay && !fullControl && mode === 'play', {
     hybrid: automation.autoPayHybrid,
     anyColor: automation.autoPayAnyColor,
@@ -808,6 +806,12 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     const lands = pairsOf(landKey);
     return lands.size > 0 ? (playerId: string) => lands.get(playerId) : null;
   }, [landKey]);
+  const playerTokenChoices = useMemo(
+    () => (JSON.parse(tokenKey) as [string, TokenChoices | null][]).map(([, choices]) => choices).filter((choices): choices is TokenChoices => !!choices),
+    [tokenKey],
+  );
+  useWarmImages(view, { tokenArtOf, landStyleOf, playerTokenChoices });
+  const imagesReady = useInitialImagesReady(view, 1200, { tokenArtOf, landStyleOf });
   // card styles (capsule machines): each player's worn paintings, keyed by text like the land styles
   const cardStylesSetting = useSettings((state) => state.settings.cardStyles);
   const styleKey = JSON.stringify(seated.map((one) => [
