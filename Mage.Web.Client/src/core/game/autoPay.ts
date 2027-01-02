@@ -5,7 +5,8 @@ import type { PermanentView } from '../../protocol/generated/views';
  * auto-tap for human players. Sources that make one color, or a few colors from plain "Add {W} or {U}" abilities
  * and basic land types (shocklands, guildgates, triomes), are tapped only while the whole remaining cost can still be
  * covered. Sources that make any color, or that cost life or deal damage, are tapped only when the player allows them
- * (see ManaReach), and then after every other source; anything else that needs a real choice is left to the player.
+ * (see ManaReach), and then after every other source; lands that are also creatures are tapped only when the rest can't
+ * pay; anything else that needs a real choice is left to the player.
  */
 
 export type ManaColor = 'W' | 'U' | 'B' | 'R' | 'G' | 'C';
@@ -15,7 +16,10 @@ export interface ManaSource {
   /** the kinds of mana one activation can add, one of them per activation; null when auto-pay can't decide for it */
   colors: ManaColor[] | null;
   isLand: boolean;
-  /** 0 plain, 1 any color, 2 costs life or deals damage: higher tiers are tapped only when lower ones can't pay */
+  /**
+   * 0 plain, 1 any color, 2 a land that's also a creature (it could attack or block), 3 costs life or deals damage:
+   * higher tiers are tapped only when lower ones can't pay
+   */
   tier?: number;
   /** how much mana one activation adds (Sol Ring: 2); 1 when left out */
   amount?: number;
@@ -206,10 +210,12 @@ export function manaAmount(permanent: ManaPermanent): number {
 export function manaTier(permanent: ManaPermanent, reach?: ManaReach): number {
   const mana = readMana(permanent);
   if (!mana) return 0;
-  if (reach && !reach.painful && mana.painful && mana.painlessColors.length > 0) {
-    return mana.painlessAnyColor ? 1 : 0;
-  }
-  return mana.painful ? 2 : mana.anyColor ? 1 : 0;
+  const free = !!reach && !reach.painful && mana.painlessColors.length > 0;
+  if (mana.painful && !free) return 3;
+  // an earthbent land, an animated manland, Dryad Arbor: tapped for mana, it can't attack or block
+  const types = permanent.cardTypes ?? [];
+  if (types.includes('LAND') && types.includes('CREATURE')) return 2;
+  return (mana.painful ? mana.painlessAnyColor : mana.anyColor) ? 1 : 0;
 }
 
 /** Whether tapping this permanent can prompt the server's any-color `chooseChoice` dialog. */
@@ -312,7 +318,7 @@ function afterPaying(cost: ManaCostParts, color: ManaColor | 'generic', amount: 
 export function nextTap(cost: ManaCostParts, sources: ManaSource[], keep: Partial<Record<ManaColor, number>> = {}): ManaTap | null {
   const usable = sources.filter((source) => source.colors !== null);
   if (!canPay(cost, usable)) return null;
-  // any-color and painful sources only when the plainer ones can't make the next tap
+  // any-color sources, creature lands and painful sources only when the plainer ones can't make the next tap
   const tiers = [...new Set(usable.map((source) => source.tier ?? 0))].sort((a, b) => a - b);
   for (const tier of tiers) {
     const tap = tapFrom(cost, usable, usable.filter((source) => (source.tier ?? 0) <= tier), keep);
