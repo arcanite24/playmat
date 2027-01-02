@@ -13,7 +13,7 @@ import { CardFace } from '../ui/CardFace';
 import { useResolvedCardStyle } from '../ui/cardStyles';
 import { useCardStyleFxMode } from '../ui/cardTreatments/TableLightContext';
 import { CounterBadges } from './CounterBadges';
-import { ATTACHMENT_OFFSET_RATIO, cardKey, groupUnits, stackBadge, stackOffsetRatio, type PermanentGroup } from './boardModel';
+import { ATTACHMENT_OFFSET_RATIO, cardKey, drawnCount, groupUnits, stackBadge, stackOffsetRatio, type PermanentGroup } from './boardModel';
 import { useFlip } from './flip';
 import './matchMessages';
 import { useMatchUi } from './matchUi';
@@ -121,8 +121,32 @@ export const PermanentStack = memo(function PermanentStack(props: PermanentStack
   const chosenInStack = eligible.filter((member) => selected.has(member.id!));
   const unselectedInStack = eligible.filter((member) => !selected.has(member.id!));
 
+  // a pile draws a few of its cards: the next one to pick on top, and under them one that's chosen, to let go of; the
+  // rest are where the top one is, for the arrows and effects that look for them
+  const drawn = drawnCount(group);
+  const hides = group.members.length > drawn;
+  const members = hides ? pileOrder(group.members, clickable, selected, drawn) : group.members;
+  const top = members[0];
+
+  // the keyboard's focus goes on to the pile's top card when its own goes out of sight
+  const slot = useRef<HTMLDivElement>(null);
+  const focused = useRef<string | null>(null);
+  useEffect(() => {
+    if (!hides || !focused.current || document.activeElement !== document.body) return;
+    if (members.slice(0, drawn).some((member) => member.id === focused.current)) return;
+    const next = [...(slot.current?.querySelectorAll<HTMLElement>('[data-object-id][tabindex="0"]') ?? [])];
+    next.find((element) => element.dataset.objectId === top.id)?.focus({ preventScroll: true });
+  });
+
   return (
-    <div className={styles.slot} style={{ width: width * units.width, height: width * units.height }}>
+    <div
+      ref={slot}
+      className={styles.slot}
+      style={{ width: width * units.width, height: width * units.height }}
+      onFocus={(event) => { focused.current = (event.target as HTMLElement).dataset.objectId ?? null; }}
+      // (React doesn't say so for a card taken off the board: that one is still remembered)
+      onBlur={() => { focused.current = null; }}
+    >
       {group.attachments.map((attachment, index) => (
         <PlacedCard
           key={cardKey(attachment)}
@@ -133,7 +157,17 @@ export const PermanentStack = memo(function PermanentStack(props: PermanentStack
           depth={index}
         />
       ))}
-      {[...group.members].reverse().map((permanent, index, reversed) => (
+      {hides && members.slice(drawn).map((member) => (
+        <span
+          key={member.id}
+          className={styles.hidden}
+          style={{ width, height: width * CARD_RATIO, left: top.tapped ? (width * CARD_RATIO - width) / 2 : 0 }}
+          data-object-id={member.id}
+          data-hidden=""
+          aria-hidden="true"
+        />
+      ))}
+      {members.slice(0, drawn).reverse().map((permanent, index, reversed) => (
         <PlacedCard
           key={cardKey(permanent)}
           permanent={permanent}
@@ -142,6 +176,7 @@ export const PermanentStack = memo(function PermanentStack(props: PermanentStack
           top={group.attachments.length > 0 ? attachOffset : 0}
           depth={group.attachments.length + index}
           count={index === reversed.length - 1 ? count : null}
+          pile={hides && index === reversed.length - 1 ? group.members.length : undefined}
         />
       ))}
       {eligible.length >= 2 && onBatchSelect && (
@@ -203,15 +238,28 @@ export const PermanentStack = memo(function PermanentStack(props: PermanentStack
   );
 });
 
+/** A pile's members, those drawn first: the ones to pick next, with a chosen one kept among them. */
+function pileOrder(members: readonly PermanentView[], clickable: ReadonlySet<string>, selected: ReadonlySet<string>, drawn: number): PermanentView[] {
+  const chosen = members.filter((member) => selected.has(member.id!));
+  const next = members.filter((member) => !selected.has(member.id!) && clickable.has(member.id!));
+  const rest = members.filter((member) => !selected.has(member.id!) && !clickable.has(member.id!));
+  // (the last one chosen: that's the one just tapped)
+  const shown = chosen.slice(-1);
+  const before = next.slice(0, drawn - shown.length);
+  return [...before, ...shown, ...next.slice(before.length), ...chosen.slice(0, -1), ...rest];
+}
+
 interface PlacedCardProps extends PermanentStackProps {
   permanent: PermanentView;
   left: number;
   top: number;
   depth: number;
   count?: string | null;
+  /** the top card of a pile: how many it stands for */
+  pile?: number;
 }
 
-function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, blocking, forward, targeting, onClick, onBlockDrop, dropTargets, pending, left, top, depth, count }: PlacedCardProps) {
+function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, blocking, forward, targeting, onClick, onBlockDrop, dropTargets, pending, left, top, depth, count, pile }: PlacedCardProps) {
   const ref = useRef<HTMLDivElement>(null);
   const foilStageRef = useRef<HTMLDivElement>(null);
   const id = permanent.id!;
@@ -348,7 +396,7 @@ function PlacedCard({ permanent, width, sleeve, clickable, selected, attacking, 
       role={isClickable ? 'button' : undefined}
       tabIndex={isClickable ? 0 : -1}
       onMouseDown={preventMatchObjectMouseFocus}
-      aria-label={describe(permanent, { tapped, asleep, isAttacking, isBlocking, isSelected, keywords: keywords.map((mark) => (mark.gained ? `${mark.name.toLowerCase()} (gained)` : mark.name.toLowerCase())) }) + (isClickable && targeting && !isSelected ? ', can be targeted' : '') + (isSource ? ', source of the ability' : '')}
+      aria-label={describe(permanent, { tapped, asleep, isAttacking, isBlocking, isSelected, keywords: keywords.map((mark) => (mark.gained ? `${mark.name.toLowerCase()} (gained)` : mark.name.toLowerCase())) }) + (isClickable && targeting && !isSelected ? ', can be targeted' : '') + (isSource ? ', source of the ability' : '') + (pile ? `, one of ${pile}` : '')}
       aria-pressed={isClickable ? isSelected : undefined}
       onClick={() => {
         if (suppressClick.current) {

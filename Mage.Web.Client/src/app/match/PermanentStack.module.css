@@ -363,6 +363,8 @@
 
 .count {
   position: absolute;
+  /* over the card's ring, which would run through a second digit */
+  z-index: 1;
   top: -10px;
   right: -10px;
   padding: 1px 7px;
@@ -376,6 +378,14 @@
   white-space: nowrap;
   transform: scale(var(--badge, 1));
   transform-origin: top right;
+}
+
+/* a card of a pile that isn't drawn: only its place */
+.hidden {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 /* quick multi-select controls on a stack of identical targetable permanents (tokens, sacrifices) */

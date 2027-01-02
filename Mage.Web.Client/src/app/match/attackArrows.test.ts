@@ -33,8 +33,14 @@ describe('bundleAttacks', () => {
     expect(bundles.map((bundle) => [bundle.defender, bundle.sources.map((source) => source.id)])).toEqual([['p1', ['a', 'c']], ['p2', ['b']]]);
   });
 
-  it('joins a horde into one trunk: 48 goblins in 12 stacks', () => {
+  it('draws one arrow for a pile of 48 goblins', () => {
     const board = buildPlayerBoard(player('me', Array.from({ length: 48 }, (_, i) => goblin(`g${i}`, { tapped: true }))), true);
+    const [bundle] = bundleAttacks(Array.from({ length: 48 }, (_, i) => [`g${i}`, 'opponent'] as [string, string]), stackLeads([board]));
+    expect(bundle).toEqual({ defender: 'opponent', count: 48, sources: [{ id: 'g0', count: 48 }] });
+  });
+
+  it('joins a horde into one trunk: 48 goblins of three kinds in 12 stacks', () => {
+    const board = buildPlayerBoard(player('me', Array.from({ length: 48 }, (_, i) => goblin(`g${i}`, { tapped: true, power: `${1 + Math.floor(i / 16)}` }))), true);
     const attacks = Array.from({ length: 48 }, (_, i) => [`g${i}`, 'opponent'] as [string, string]);
     const [bundle] = bundleAttacks(attacks, stackLeads([board]));
     expect(bundle.sources).toHaveLength(12);
