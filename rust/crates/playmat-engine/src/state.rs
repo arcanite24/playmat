@@ -962,6 +962,36 @@ pub enum Target {
     Obj(ObjId),
 }
 
+/// A target as a player tells it from others (`Game::target_looks`)
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TargetLook {
+    Itself(Target),
+    Permanent {
+        name: String,
+        def: LookDef,
+        token: bool,
+        controller: Seat,
+        tapped: bool,
+        /// the player or permanent it attacks
+        attacking: (Option<Seat>, Option<(ObjId, u32)>),
+        /// power, toughness and damage
+        size: (i32, i32, i32),
+        counters: Vec<(String, i32)>,
+    },
+}
+
+/// A permanent's abilities, colors and types: two Goblin tokens may be different cards
+#[derive(Clone, Debug)]
+pub struct LookDef(pub(crate) Arc<CardDef>);
+
+impl PartialEq for LookDef {
+    fn eq(&self, other: &LookDef) -> bool {
+        Arc::ptr_eq(&self.0, &other.0) || self.0 == other.0
+    }
+}
+
+impl Eq for LookDef {}
+
 /// Cards revealed while an object resolves (`GameState.revealed`, cleared at priority): its source, the source's zone
 /// change count, whether the title has it in parentheses (`DiscardCardYouChooseTargetEffect`) and the cards with the
 /// zones they were revealed from
@@ -2058,6 +2088,12 @@ pub struct Game {
     /// choosing the targets of a triggered ability as it goes on the stack (`put_triggers`): the host names the
     /// trigger's source in the prompt
     pub targeting_trigger: bool,
+    /// the triggers a player is asked to order (`Query::PickTrigger`) differ only in which of several permanents that
+    /// look the same each is about (`target_looks`): the host needn't ask
+    pub picking_alike: bool,
+    /// triggers about permanents that look the same count as copies (`target_looks`). Off for a game recorded before
+    /// they did: its player answered for each one.
+    pub alike_runs: bool,
     /// choosing a single required target (`min == 1 && max == 1`), so the host can expose `targetOutcome`
     pub targeting_single: bool,
     /// custom button labels for the open `Query::YesNo` (`UI.left.btn.text`, `UI.right.btn.text`): `OrCost`'s two
@@ -3021,6 +3057,8 @@ impl Game {
             asking_defender: false,
             targeting_optional_trigger: false,
             targeting_trigger: false,
+            picking_alike: false,
+            alike_runs: false,
             targeting_single: false,
             yes_no_buttons: None,
             yes_no_second_message: None,
@@ -9025,6 +9063,53 @@ impl Game {
             }
             _ => (0, 0),
         }
+    }
+
+    /// What a stack object points at, as a player sees it. A trigger nobody chose targets for ("whenever another
+    /// creature enters, its controller…") is about a permanent: those that look the same are the same here, so a
+    /// trigger for each of 100 tokens is 100 copies of one. Chosen targets are always themselves.
+    pub fn target_looks(&self, item: &StackItem) -> Vec<Vec<TargetLook>> {
+        let about = self.alike_runs
+            && item.delayed.is_none()
+            && item.ability.and_then(|(i, _)| self.item_def(item).abilities.get(i)).is_some_and(|a| {
+                a.triggered().is_some_and(|(_, _, targets, _)| targets.is_empty()) && a.trigger_modes().is_empty()
+            });
+        let look = |t: &Target, zcc: Option<&u32>| match t {
+            // (one that left and came back isn't what the trigger is about any more)
+            Target::Obj(id) if about && zcc == Some(&self.obj(*id).zcc) => {
+                self.permanent_look(*id).unwrap_or(TargetLook::Itself(*t))
+            }
+            _ => TargetLook::Itself(*t),
+        };
+        let zccs = |g: usize, i: usize| item.target_zcc.get(g).and_then(|z| z.get(i));
+        let groups = item.targets.iter().enumerate();
+        groups.map(|(g, group)| group.iter().enumerate().map(|(i, t)| look(t, zccs(g, i))).collect()).collect()
+    }
+
+    /// None for a permanent that isn't like any other: with attachments, blocked or blocking, face down (its
+    /// controller knows which it is), or not on the battlefield any more
+    fn permanent_look(&self, id: ObjId) -> Option<TargetLook> {
+        let o = self.obj(id);
+        if o.zone != Zone::Battlefield
+            || o.phased_out
+            || o.face_down
+            || o.blocked
+            || !o.blocking.is_empty()
+            || self.battlefield.iter().any(|b| self.obj(*b).attached_to.is_some_and(|(host, _)| host == id))
+        {
+            return None;
+        }
+        let (power, toughness) = self.power_toughness(id);
+        Some(TargetLook::Permanent {
+            name: o.def.name.clone(),
+            def: LookDef(o.def.clone()),
+            token: o.token,
+            controller: o.controller,
+            tapped: o.tapped,
+            attacking: (o.attacking, o.attacking_pw),
+            size: (power, toughness, o.damage),
+            counters: o.counters.clone(),
+        })
     }
 
     /// A stack object's name as Java gives it: the card's, or `stack ability (<rule text>)`.
