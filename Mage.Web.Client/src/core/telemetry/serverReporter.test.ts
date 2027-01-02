@@ -61,6 +61,11 @@ describe('serverReporter', () => {
     expect(recoverStaleChunk(storage, reload, 45_000)).toBe(true);
     expect(reload).toHaveBeenCalledTimes(2);
 
+    // Unavailable storage refuses to reload so it can never enter a reload loop
+    expect(recoverStaleChunk(null, reload, 100_000)).toBe(false);
+    expect(recoverStaleChunk(undefined, reload, 100_000)).toBe(false);
+    expect(reload).toHaveBeenCalledTimes(2);
+
     // Reporter suppresses server send when reload was triggered, reports when guard blocked it
     const send = vi.fn(() => Promise.resolve(true));
     const onStaleChunk = vi.fn(() => true).mockImplementationOnce(() => true).mockImplementationOnce(() => false);

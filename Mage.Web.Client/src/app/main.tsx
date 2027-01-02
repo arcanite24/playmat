@@ -103,7 +103,7 @@ void import('../core/telemetry/serverReporter').then(({ recoverStaleChunk, serve
   );
   setReporter(forward);
   for (const report of recentErrors()) forward(report);
-});
+}).catch(() => undefined);
 
 // installable app with an offline shell; the dev server has no service worker, and the Android app ships its shell
 if (import.meta.env.PROD && !NATIVE_APP && 'serviceWorker' in navigator) {

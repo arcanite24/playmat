@@ -36,10 +36,11 @@ export function recoverStaleChunk(
   reload: () => void = () => window.location.reload(),
   now = Date.now(),
 ): boolean {
+  if (!storage) return false;
   try {
-    const last = Number(storage?.getItem(CHUNK_RELOAD_KEY) ?? 0);
+    const last = Number(storage.getItem(CHUNK_RELOAD_KEY) ?? 0);
     if (Number.isFinite(last) && last > 0 && now - last < CHUNK_RELOAD_COOLDOWN_MS) return false;
-    storage?.setItem(CHUNK_RELOAD_KEY, String(now));
+    storage.setItem(CHUNK_RELOAD_KEY, String(now));
   } catch {
     return false;
   }
