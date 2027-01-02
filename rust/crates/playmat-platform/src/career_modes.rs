@@ -3621,6 +3621,15 @@ impl CareerModesManager {
                 let id = p.get("id").and_then(Value::as_str).unwrap_or("");
                 if let Some(obj) = v.as_object_mut() {
                     obj.insert("beaten".into(), json!(beaten_set.contains(&format!("thg_{id}"))));
+                    if let Some(enemies) = p.get("enemies").and_then(Value::as_array) {
+                        let names: Vec<Value> = enemies
+                            .iter()
+                            .filter_map(|e| {
+                                e.as_str().or_else(|| e.get("name").and_then(Value::as_str)).map(|s| json!(s))
+                            })
+                            .collect();
+                        obj.insert("enemies".into(), Value::Array(names));
+                    }
                 }
                 v
             })
@@ -5082,11 +5091,19 @@ impl CareerModesManager {
             Ok(d) => d,
             Err(err) => return err,
         };
-        let commander = deck_has_commanders(&player_deck);
-        let (horde_name, survive, flip, ramp_every, life, horde_deck) =
+        let meta_is_commander = deck_file.is_some_and(|f| {
+            data.meta_library.iter().any(|m| {
+                m.get("file").and_then(Value::as_str) == Some(f)
+                    && m.get("deckType")
+                        .and_then(Value::as_str)
+                        .is_some_and(|dt| dt.to_ascii_lowercase().contains("commander"))
+            }) || f.to_ascii_lowercase().contains("commander")
+        });
+        let commander = deck_has_commanders(&player_deck) || meta_is_commander;
+        let (horde_name, survive, flip, ramp_every, life, mut horde_deck) =
             if let Some(h) = data.find_horde(horde_id).or_else(|| data.hordes.first()) {
                 let name = h.get("name").and_then(Value::as_str).unwrap_or("The Shambling Tide").to_string();
-                let surv = if endless { 999 } else { h.get("survive").and_then(Value::as_i64).unwrap_or(8) };
+                let surv = if endless { 0 } else { h.get("survive").and_then(Value::as_i64).unwrap_or(8) };
                 let flip = h.get("flip").and_then(Value::as_i64).unwrap_or(1);
                 let ramp = h.get("rampEvery").and_then(Value::as_i64).unwrap_or(2);
                 let life = h.get("life").and_then(Value::as_i64).unwrap_or(20);
@@ -5097,14 +5114,24 @@ impl CareerModesManager {
                 let (name, surv, flip, ramp, life, deck) = horde_encounter_spec(horde_id, endless);
                 (name.to_string(), surv, flip, ramp, life, deck)
             };
+        if commander {
+            if let Some(cards) = horde_deck.get_mut("cards").and_then(Value::as_array_mut) {
+                for entry in cards.iter_mut() {
+                    if let Some(amt) = entry.get("amount").and_then(Value::as_i64) {
+                        entry["amount"] = json!(amt.saturating_mul(2));
+                    }
+                }
+            }
+        }
         let eff_survive = if endless {
-            999
+            0
         } else if commander {
-            survive.max(12)
+            (survive + 3).max(12)
         } else {
             survive
         };
-        let eff_life = if commander { life.max(40) } else { life };
+        let eff_flip = if commander { flip + 1 } else { flip };
+        let eff_life = if commander { life * 2 } else { life };
         let game_type = if commander { "Commander Two Player Duel" } else { "Two Player Duel" };
         let deck_type = if commander { "Constructed - Commander" } else { "Constructed - Freeform" };
         let options = json!({
@@ -5122,7 +5149,7 @@ impl CareerModesManager {
                 "horde": {
                     "name": horde_name,
                     "survive": eff_survive,
-                    "flip": flip,
+                    "flip": eff_flip,
                     "rampEvery": ramp_every,
                     "life": eff_life,
                     "playerLife": if commander { 40 } else { 20 },
@@ -5729,8 +5756,31 @@ fn deck_has_cards(deck: &Value) -> bool {
     deck.get("cards").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
 }
 
+fn deck_section_count(deck: &Value, section: &str) -> i64 {
+    deck.get(section)
+        .and_then(Value::as_array)
+        .map(|arr| {
+            arr.iter()
+                .map(|item| {
+                    if item.is_string() {
+                        1
+                    } else {
+                        item.get("amount").or_else(|| item.get("count")).and_then(Value::as_i64).unwrap_or(1).max(0)
+                    }
+                })
+                .sum()
+        })
+        .unwrap_or(0)
+}
+
 fn deck_has_commanders(deck: &Value) -> bool {
-    deck.get("commanders").and_then(Value::as_array).is_some_and(|a| !a.is_empty())
+    if deck.get("commanders").and_then(Value::as_array).is_some_and(|a| !a.is_empty()) {
+        return true;
+    }
+    // Wire/XMage Commander decks put 98-99 cards in `cards` and 1-2 commanders in `sideboard` (`CareerHordes.java`).
+    let main_count = deck_section_count(deck, "cards");
+    let sb_count = deck_section_count(deck, "sideboard");
+    main_count >= 98 && (1..=2).contains(&sb_count)
 }
 
 fn ensure_deck_commander(mut deck: Value, fallback_cmdr: &str) -> Value {
@@ -7752,5 +7802,79 @@ mod tests {
             cm.call(&alice, &req("careerState", vec![]), None).await,
             Outcome::Error { code, .. } if code == INVALID_PARAMS
         ));
+    }
+
+    #[tokio::test]
+    async fn horde_detects_wire_commander_deck_and_thg_normalizes_enemies() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = crate::event::EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions.clone()).await.unwrap().with_lobby(lobby.clone());
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(42, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 42, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s42")])).await;
+
+        // Wire-format Commander deck from web client: 99 cards in `cards`, 1 commander in `sideboard`, no `commanders` key.
+        let wire_cmdr_deck = json!({
+            "name": "Ghalta Stompy",
+            "cards": [{"cardName": "Forest", "setCode": "FDN", "cardNumber": "280", "amount": 99}],
+            "sideboard": [{"cardName": "Ghalta, Primal Hunger", "setCode": "RIX", "cardNumber": "130", "amount": 1}],
+        });
+        assert!(deck_has_commanders(&wire_cmdr_deck));
+
+        let Outcome::Result(horde) = cm
+            .call(
+                &alice,
+                &req("careerHordePlay", vec![json!("shamblers"), Value::Null, wire_cmdr_deck, json!(false)]),
+                None,
+            )
+            .await
+        else {
+            panic!("expected careerHordePlay result");
+        };
+        let gid = horde["gameId"].as_str().unwrap();
+        let table = lobby.table_for_game(gid).expect("table exists");
+        assert_eq!(table.game_type, "Commander Two Player Duel");
+        assert_eq!(table.options["setup"]["horde"]["playerLife"], json!(40));
+        assert_eq!(table.options["setup"]["horde"]["life"], json!(40));
+        assert_eq!(table.options["setup"]["horde"]["survive"], json!(12));
+        assert_eq!(table.options["setup"]["horde"]["flip"], json!(2));
+
+        // Verify the HOST_GAME event gives Alice her commander in `seats[0]["commanders"]`.
+        let mut host_start = None;
+        while let Ok(crate::session::PushEvent::Event(ev)) = rx.try_recv() {
+            if ev["method"] == "HOST_GAME" {
+                host_start = Some(ev);
+            }
+        }
+        let host_start = host_start.expect("HOST_GAME event");
+        assert_eq!(host_start["data"]["seats"][0]["commanders"], json!(["Ghalta, Primal Hunger"]));
+
+        // Endless horde sets survive=0 so the engine reshuffles the graveyard.
+        let Outcome::Result(endless) = cm
+            .call(
+                &alice,
+                &req("careerHordePlay", vec![json!("shamblers"), Value::Null, Value::Null, json!(true)]),
+                None,
+            )
+            .await
+        else {
+            panic!("expected endless careerHordePlay");
+        };
+        let egid = endless["gameId"].as_str().unwrap();
+        assert_eq!(lobby.table_for_game(egid).unwrap().options["setup"]["horde"]["survive"], json!(0));
+
+        // #688: careerThg returns `enemies` as string array of enemy names, not raw objects.
+        let Outcome::Result(thg) = cm.call(&alice, &req("careerThg", vec![]), None).await else {
+            panic!("expected careerThg");
+        };
+        let pairs = thg["pairs"].as_array().unwrap();
+        assert!(!pairs.is_empty());
+        for pair in pairs {
+            let enemies = pair["enemies"].as_array().expect("enemies array");
+            assert!(!enemies.is_empty());
+            assert!(enemies.iter().all(|e| e.is_string()), "enemies must be strings, got: {enemies:?}");
+        }
     }
 }
