@@ -19051,7 +19051,7 @@ fn ask_choice_bool(
     right: impl Into<String>,
 ) -> Option<bool> {
     let q = Query::YesNo { message };
-    game.yes_no_buttons = Some((left.into(), right.into()));
+    let prev = game.yes_no_buttons.replace((left.into(), right.into()));
     let out = loop {
         match ask(game, d, seat, &q) {
             Answer::Bool(b) => break Some(b),
@@ -19059,7 +19059,7 @@ fn ask_choice_bool(
             _ => {}
         }
     };
-    game.yes_no_buttons = None;
+    game.yes_no_buttons = prev;
     out
 }
 
@@ -38545,18 +38545,18 @@ fn apply_each_effect(
             }
             EffectDef::RiotEffect => {
                 let (o, zcc) = source;
-                let q = Query::YesNo {
-                    message: format!(
+                let Some(counter) = ask_choice_bool(
+                    game,
+                    d,
+                    controller,
+                    format!(
                         "Have {} enter the battlefield with a +1/+1 counter on it or with haste?",
                         game.obj(o).name()
                     ),
-                };
-                let counter = loop {
-                    match ask(game, d, controller, &q) {
-                        Answer::Bool(b) => break b,
-                        Answer::Stop => return,
-                        _ => {}
-                    }
+                    "+1/+1 counter",
+                    "Haste",
+                ) else {
+                    return;
                 };
                 if counter {
                     put_counters(game, o, "+1/+1", 1, controller);
@@ -50784,22 +50784,23 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
             add_entering_counters_by(game, id, &c.name, c.amount, Some(controller));
         }
         if riot {
-            let q = Query::YesNo {
-                message: format!(
+            let Some(counter) = ask_choice_bool(
+                game,
+                d,
+                controller,
+                format!(
                     "Have {} enter the battlefield with a +1/+1 counter on it or with haste?",
                     game.obj(id).name()
                 ),
-            };
-            let counter = loop {
-                match ask(game, d, controller, &q) {
-                    Answer::Bool(b) => break b,
-                    Answer::Stop => return,
-                    _ => {}
-                }
+                "+1/+1 counter",
+                "Haste",
+            ) else {
+                return;
             };
             if counter {
                 add_entering_counters_by(game, id, "+1/+1", 1, Some(controller));
             } else {
+                let zcc = game.obj(id).zcc;
                 Arc::make_mut(&mut game.grants).push(Grant {
                     target: id,
                     zcc,
@@ -65956,5 +65957,85 @@ mod tests {
         assert_eq!(game.power_toughness(bear), (6, 6), "enchanted 2/2 creature must get +4/+4");
         assert!(game.has_ability(bear, &AbilityDef::ReachAbility));
         assert!(game.has_ability(bear, &AbilityDef::TrampleAbility));
+    }
+
+    #[test]
+    fn riot_prompts_counter_or_haste_and_applies_chosen_option() {
+        struct RiotDecider {
+            choose_counter: bool,
+            seen_prompts: Vec<serde_json::Value>,
+        }
+        impl Decider for RiotDecider {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                if let Query::YesNo { .. } = query {
+                    if let Some(p) = crate::prompt::prompt_view(game, seat, query) {
+                        self.seen_prompts.push(p);
+                    }
+                    return Answer::Bool(self.choose_counter);
+                }
+                Passer.answer(game, seat, query)
+            }
+        }
+
+        let db = crate::cards();
+
+        // 1. Rhythm of the Wild grants riot to nontoken creatures entering under your control.
+        for choose_counter in [true, false] {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let rhythm = game.create_obj(db.get("Rhythm of the Wild").unwrap(), 0, Zone::Hand);
+            game.move_to(rhythm, Zone::Battlefield);
+
+            let bear = game.create_obj(db.get("Grizzly Bears").unwrap(), 0, Zone::Stack);
+            let mut d = RiotDecider { choose_counter, seen_prompts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, bear, 0, false);
+
+            assert_eq!(d.seen_prompts.len(), 1, "Rhythm of the Wild should ask riot once");
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.left.btn.text"], "+1/+1 counter");
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.right.btn.text"], "Haste");
+
+            if choose_counter {
+                assert_eq!(game.obj(bear).counter("+1/+1"), 1);
+                assert!(!game.has_ability(bear, &AbilityDef::HasteAbility));
+                assert!(!can_attack(&game, 0, bear));
+            } else {
+                assert_eq!(game.obj(bear).counter("+1/+1"), 0);
+                assert!(game.has_ability(bear, &AbilityDef::HasteAbility));
+                assert!(can_attack(&game, 0, bear));
+                let gv = crate::view::game_view(&game, 0, &["A", "B"]);
+                let bf = gv["players"][0]["battlefield"].as_object().unwrap();
+                let bear_view = bf.values().find(|c| c["name"] == "Grizzly Bears").unwrap();
+                assert_eq!(bear_view["summoningSickness"], false);
+                assert!(
+                    bear_view["rules"].as_array().unwrap().iter().any(|r| r == "Haste"),
+                    "granted Haste should appear in permanent rules"
+                );
+            }
+        }
+
+        // 2. Native RiotEffect (Zhur-Taa Goblin) also uses +1/+1 counter / Haste buttons.
+        for choose_counter in [true, false] {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let goblin = game.create_obj(db.get("Zhur-Taa Goblin").unwrap(), 0, Zone::Stack);
+            let mut d = RiotDecider { choose_counter, seen_prompts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, goblin, 0, false);
+
+            assert_eq!(d.seen_prompts.len(), 1);
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.left.btn.text"], "+1/+1 counter");
+            assert_eq!(d.seen_prompts[0]["data"]["options"]["UI.right.btn.text"], "Haste");
+            if choose_counter {
+                assert_eq!(game.obj(goblin).counter("+1/+1"), 1);
+                assert!(!game.has_ability(goblin, &AbilityDef::HasteAbility));
+            } else {
+                assert_eq!(game.obj(goblin).counter("+1/+1"), 0);
+                assert!(game.has_ability(goblin, &AbilityDef::HasteAbility));
+                assert!(can_attack(&game, 0, goblin));
+            }
+        }
     }
 }

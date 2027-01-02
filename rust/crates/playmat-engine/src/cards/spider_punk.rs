@@ -30,7 +30,7 @@ fn riot_applies(game: &Game, cx: &StaticCx, ev: &Event) -> bool {
 fn riot_replace(game: &mut Game, d: &mut dyn Decider, cx: &StaticCx, ev: &mut Event) -> Option<bool> {
     let Some(id) = ev.target else { return Some(false) };
     let msg = format!("Have {} enter the battlefield with a +1/+1 counter on it or with haste?", game.obj(id).name());
-    if choose_use(game, d, cx.controller, &msg)? {
+    if ask_choice_bool(game, d, cx.controller, msg, "+1/+1 counter", "Haste")? {
         put_counters(game, id, "+1/+1", 1, cx.controller);
     } else {
         let zcc = game.obj(id).zcc;
