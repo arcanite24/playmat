@@ -2365,6 +2365,21 @@ impl CareerModesManager {
         turns: u32,
         now: i64,
     ) {
+        self.record_mode_outcome_with_summary(user, kind, opponent, won, turns, &Value::Null, now).await;
+    }
+
+    /// Updates mode progress using optional host end-of-game summary metadata (such as Horde turns survived).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_mode_outcome_with_summary(
+        &self,
+        user: &str,
+        kind: &str,
+        opponent: Option<&str>,
+        won: bool,
+        turns: u32,
+        summary: &Value,
+        now: i64,
+    ) {
         let key = user_key(user);
         let data = self.content();
         match kind {
@@ -2648,17 +2663,63 @@ impl CareerModesManager {
             }
             "horde" => {
                 let horde_id = opp.strip_prefix("horde:").unwrap_or(opp);
-                let t = turns as i64;
-                self.record_solo_score("horde", horde_id, &key, Some(t), None, false, now).await;
-                if won {
+                // Prefer completed Horde turns from the host summary instead of total game turns (#713).
+                let horde_turns = summary.get("hordeTurns").and_then(Value::as_i64).unwrap_or(turns as i64).max(0);
+                let challenge_won = summary.get("challengeWon").and_then(Value::as_bool).unwrap_or(false);
+                let effective_won = won || challenge_won;
+                let life_at_end = summary
+                    .get("players")
+                    .and_then(Value::as_array)
+                    .and_then(|arr| arr.first())
+                    .and_then(|p| p.get("life"))
+                    .and_then(Value::as_i64)
+                    .map(|l| l.max(0));
+                self.record_solo_score("horde", horde_id, &key, Some(horde_turns), life_at_end, false, now).await;
+                let mut bonus_coins = 0i64;
+                let mut bonus_xp = 0i64;
+                if effective_won {
                     let stat = format!("horde_{horde_id}");
-                    let Ok(mut tx) = self.pool.begin().await else { return };
-                    let first = self.claim_first_win_stat_tx(&mut tx, &key, &stat).await;
-                    self.add_stat_tx(&mut tx, &key, "horde_wins", 1).await;
-                    if first {
-                        self.grant_coins_xp_tx(&mut tx, &key, HORDE_FIRST_WIN_COINS, HORDE_FIRST_WIN_XP).await;
+                    if let Ok(mut tx) = self.pool.begin().await {
+                        let first = self.claim_first_win_stat_tx(&mut tx, &key, &stat).await;
+                        self.add_stat_tx(&mut tx, &key, "horde_wins", 1).await;
+                        if first {
+                            bonus_coins = HORDE_FIRST_WIN_COINS;
+                            bonus_xp = HORDE_FIRST_WIN_XP;
+                            self.grant_coins_xp_tx(&mut tx, &key, bonus_coins, bonus_xp).await;
+                        }
+                        let _ = tx.commit().await;
                     }
-                    let _ = tx.commit().await;
+                }
+                if let Some(game_key) = summary.get("gameKey").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+                    let horde_entry = data.find_horde(horde_id);
+                    let title =
+                        horde_entry.and_then(|h| h.get("name")).and_then(Value::as_str).unwrap_or(horde_id).to_string();
+                    let horde_goal = summary
+                        .get("hordeGoal")
+                        .and_then(Value::as_i64)
+                        .or_else(|| horde_entry.and_then(|h| h.get("survive")).and_then(Value::as_i64))
+                        .unwrap_or(8);
+                    let player_died = summary.get("playerDied").and_then(Value::as_bool).unwrap_or(false);
+                    let line = if effective_won && player_died && horde_goal > 0 {
+                        format!("You survived {horde_turns} of the horde's turns (goal: {horde_goal}).")
+                    } else if effective_won {
+                        let life = life_at_end.unwrap_or(0);
+                        format!("You lived through the horde with {life} life left.")
+                    } else {
+                        let noun = if horde_turns == 1 { "turn" } else { "turns" };
+                        format!("The horde got you after {horde_turns} of its {noun}.")
+                    };
+                    self.enrich_horde_game_result(
+                        &key,
+                        game_key,
+                        horde_id,
+                        &title,
+                        effective_won,
+                        &line,
+                        bonus_coins,
+                        bonus_xp,
+                    )
+                    .await;
                 }
             }
             "archenemy" if won => {
@@ -2685,6 +2746,62 @@ impl CareerModesManager {
             }
             _ => {}
         }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn enrich_horde_game_result(
+        &self,
+        key: &str,
+        game_key: &str,
+        horde_id: &str,
+        title: &str,
+        won: bool,
+        line: &str,
+        bonus_coins: i64,
+        bonus_xp: i64,
+    ) {
+        let existing: Option<String> =
+            sqlx::query_scalar("SELECT `details` FROM `progress_games` WHERE `game_key` = ? AND `user` = ?")
+                .bind(game_key)
+                .bind(key)
+                .fetch_optional(&self.pool)
+                .await
+                .ok()
+                .flatten();
+        let Some(raw) = existing else { return };
+        let Ok(mut details) = serde_json::from_str::<Value>(&raw) else { return };
+        if let Some(obj) = details.as_object_mut() {
+            obj.insert("won".into(), json!(won));
+            if bonus_coins > 0 {
+                let prev = obj.get("coins").and_then(Value::as_i64).unwrap_or(0);
+                obj.insert("coins".into(), json!(prev + bonus_coins));
+            }
+            if bonus_xp > 0 {
+                let prev = obj.get("xp").and_then(Value::as_i64).unwrap_or(0);
+                obj.insert("xp".into(), json!(prev + bonus_xp));
+            }
+            obj.insert(
+                "mode".into(),
+                json!({
+                    "kind": "horde",
+                    "title": title,
+                    "ref": horde_id,
+                    "lines": [line],
+                    "coins": bonus_coins,
+                    "xp": bonus_xp,
+                    "stars": 0,
+                    "trial": false,
+                    "cosmetics": [],
+                }),
+            );
+        }
+        let _ = sqlx::query("UPDATE `progress_games` SET `details` = ?, `won` = ? WHERE `game_key` = ? AND `user` = ?")
+            .bind(details.to_string())
+            .bind(i64::from(won))
+            .bind(game_key)
+            .bind(key)
+            .execute(&self.pool)
+            .await;
     }
 
     async fn career_secret(&self) -> Result<String, Outcome> {
@@ -3542,6 +3659,17 @@ impl CareerModesManager {
                 );
             }
         }
+        let stat_rows =
+            sqlx::query("SELECT `counter`, `value` FROM `stats` WHERE `user` = ? AND `counter` LIKE 'horde_%'")
+                .bind(&key)
+                .fetch_all(&self.pool)
+                .await
+                .unwrap_or_default();
+        let beaten_stats: HashSet<String> = stat_rows
+            .iter()
+            .filter(|r| r.try_get::<i64, _>(1).unwrap_or(0) > 0)
+            .map(|r| r.try_get::<String, _>(0).unwrap_or_default())
+            .collect();
         let out: Vec<Value> = data
             .hordes
             .iter()
@@ -3550,7 +3678,7 @@ impl CareerModesManager {
                 let id = h.get("id").and_then(Value::as_str).unwrap_or("");
                 let survive = h.get("survive").and_then(Value::as_i64).unwrap_or(8);
                 let (attempts, best_turns, best_life) = scores.get(id).copied().unwrap_or((0, None, None));
-                let beaten = best_turns.is_some_and(|t| t > survive);
+                let beaten = beaten_stats.contains(&format!("horde_{id}")) || best_turns.is_some_and(|t| t >= survive);
                 if let Some(obj) = v.as_object_mut() {
                     obj.insert("attempts".into(), json!(attempts));
                     obj.insert("beaten".into(), json!(beaten));
@@ -5123,13 +5251,8 @@ impl CareerModesManager {
                 }
             }
         }
-        let eff_survive = if endless {
-            0
-        } else if commander {
-            (survive + 3).max(12)
-        } else {
-            survive
-        };
+        let challenge_survive = if commander { (survive + 3).max(12) } else { survive };
+        let eff_survive = if endless { 0 } else { challenge_survive };
         let eff_flip = if commander { flip + 1 } else { flip };
         let eff_life = if commander { life * 2 } else { life };
         let game_type = if commander { "Commander Two Player Duel" } else { "Two Player Duel" };
@@ -5149,6 +5272,7 @@ impl CareerModesManager {
                 "horde": {
                     "name": horde_name,
                     "survive": eff_survive,
+                    "challengeSurvive": challenge_survive,
                     "flip": eff_flip,
                     "rampEvery": ramp_every,
                     "life": eff_life,
@@ -7876,5 +8000,135 @@ mod tests {
             assert!(!enemies.is_empty());
             assert!(enemies.iter().all(|e| e.is_string()), "enemies must be strings, got: {enemies:?}");
         }
+    }
+
+    #[tokio::test]
+    async fn horde_progress_counts_horde_turns_not_total_turns() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let cm = CareerModesManager::in_memory(sessions.clone()).await.unwrap();
+        let solo = SqlitePoolOptions::new()
+            .max_connections(1)
+            .connect_with(SqliteConnectOptions::new().in_memory(true).shared_cache(false))
+            .await
+            .unwrap();
+        sqlx::query(
+            "CREATE TABLE `scores` (`mode` TEXT NOT NULL, `board` TEXT NOT NULL, `user` TEXT NOT NULL, \
+             `v1` INTEGER, `v2` INTEGER, `attempts` INTEGER NOT NULL DEFAULT 0, `detail` TEXT, `at` INTEGER NOT NULL, \
+             PRIMARY KEY (`mode`, `board`, `user`))",
+        )
+        .execute(&solo)
+        .await
+        .unwrap();
+        cm.set_solo_pool(solo);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        cm.ensure_profile("Alice").await;
+
+        let now = now_ms();
+        // GH #713 scenarios: total turns exceed survive threshold, but Horde turns survived do not.
+        cm.record_mode_outcome_with_summary(
+            "Alice",
+            "horde",
+            Some("horde:goblin-rush"),
+            false,
+            8,
+            &json!({"hordeTurns": 3, "hordeGoal": 7, "players": [{"life": 0}]}),
+            now,
+        )
+        .await;
+        cm.record_mode_outcome_with_summary(
+            "Alice",
+            "horde",
+            Some("horde:elf-stampede"),
+            false,
+            14,
+            &json!({"hordeTurns": 6, "hordeGoal": 10, "players": [{"life": 0}]}),
+            now,
+        )
+        .await;
+        cm.record_mode_outcome_with_summary(
+            "Alice",
+            "horde",
+            Some("horde:vampire-bloodmoon"),
+            false,
+            11,
+            &json!({"hordeTurns": 5, "hordeGoal": 9, "players": [{"life": 0}]}),
+            now,
+        )
+        .await;
+
+        let Outcome::Result(Value::Array(hordes)) = cm.call(&alice, &req("careerHordes", vec![]), None).await else {
+            panic!("expected careerHordes");
+        };
+        let find = |id: &str| hordes.iter().find(|h| h["id"] == id).unwrap().clone();
+        assert_eq!(find("goblin-rush")["beaten"], json!(false));
+        assert_eq!(find("goblin-rush")["bestTurns"], json!(3));
+        assert_eq!(find("elf-stampede")["beaten"], json!(false));
+        assert_eq!(find("elf-stampede")["bestTurns"], json!(6));
+        assert_eq!(find("vampire-bloodmoon")["beaten"], json!(false));
+        assert_eq!(find("vampire-bloodmoon")["bestTurns"], json!(5));
+
+        // Surviving all 7 Horde turns marks Goblin Rush beaten.
+        cm.record_mode_outcome_with_summary(
+            "Alice",
+            "horde",
+            Some("horde:goblin-rush"),
+            true,
+            16,
+            &json!({"hordeTurns": 7, "hordeGoal": 7, "players": [{"life": 12}]}),
+            now + 1,
+        )
+        .await;
+        let Outcome::Result(Value::Array(hordes_after)) = cm.call(&alice, &req("careerHordes", vec![]), None).await
+        else {
+            panic!("expected careerHordes");
+        };
+        let goblin = hordes_after.iter().find(|h| h["id"] == "goblin-rush").unwrap();
+        assert_eq!(goblin["beaten"], json!(true));
+        assert_eq!(goblin["bestTurns"], json!(7));
+        assert_eq!(goblin["bestLife"], json!(12));
+
+        // GH #712: meeting survival goal in Endless mode marks CareerGameResult won with mode summary even if player later died.
+        let endless_key = "horde-endless-712";
+        sqlx::query(
+            "INSERT INTO `progress_games` (`game_key`, `user`, `at`, `details`, `kind`, `won`, `coins`, `xp`, `reason`) \
+             VALUES (?, 'alice', ?, ?, 'career', 0, 5, 25, 'horde')",
+        )
+        .bind(endless_key)
+        .bind(now + 2)
+        .bind(json!({"gameKey": endless_key, "kind": "career", "won": false, "coins": 5, "xp": 25}).to_string())
+        .execute(&cm.pool)
+        .await
+        .unwrap();
+        cm.record_mode_outcome_with_summary(
+            "Alice",
+            "horde",
+            Some("horde:elf-stampede"),
+            false,
+            24,
+            &json!({
+                "gameKey": endless_key,
+                "hordeTurns": 11,
+                "hordeGoal": 10,
+                "challengeWon": true,
+                "playerDied": true,
+                "players": [{"life": 0}]
+            }),
+            now + 2,
+        )
+        .await;
+        let updated_details: String = sqlx::query_scalar("SELECT `details` FROM `progress_games` WHERE `game_key` = ?")
+            .bind(endless_key)
+            .fetch_one(&cm.pool)
+            .await
+            .unwrap();
+        let parsed: Value = serde_json::from_str(&updated_details).unwrap();
+        assert_eq!(parsed["won"], json!(true));
+        assert_eq!(parsed["mode"]["kind"], json!("horde"));
+        assert_eq!(parsed["mode"]["ref"], json!("elf-stampede"));
+        assert!(
+            parsed["mode"]["lines"][0].as_str().unwrap().contains("You survived 11 of the horde's turns (goal: 10)."),
+            "unexpected horde mode line: {}",
+            parsed["mode"]["lines"]
+        );
     }
 }

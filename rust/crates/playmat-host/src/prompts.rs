@@ -97,10 +97,31 @@ fn active_item(game: &Game) -> Option<&playmat_engine::state::StackItem> {
 }
 
 fn about(game: &Game) -> String {
+    if let Some((scheme_name, _)) = &game.active_scheme {
+        return format!(" (Scheme: {scheme_name})");
+    }
     match active_item(game) {
         Some(item) => format!(" ({})", object_html(game, item.card)),
         None => String::new(),
     }
+}
+
+fn attach_scheme_meta(game: &Game, options: &mut Map<String, Value>) {
+    if let Some((name, text)) = &game.active_scheme {
+        options.insert("scheme".into(), json!({"name": name, "text": text}));
+        options.entry("secondMessage".to_string()).or_insert_with(|| json!(text));
+    }
+}
+
+fn resolve_this(game: &Game, text: &str, fallback_card: Option<ObjId>) -> String {
+    if !text.contains("{this}") {
+        return text.to_string();
+    }
+    let name = fallback_card
+        .or_else(|| active_item(game).map(|item| item.card))
+        .map(|id| game.name(id))
+        .unwrap_or_else(|| "this".to_string());
+    text.replace("{this}", &name)
 }
 
 /// Whether a single-target player prompt is beneficial ("good") or harmful ("bad") to the target player,
@@ -457,7 +478,10 @@ fn relevant_choice_hints(
 
 /// `{method, data}` for a question, ids as references
 pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
-    if let Some(p) = prompt_view(game, seat, q) {
+    if let Some(mut p) = prompt_view(game, seat, q) {
+        if let Some(opts) = p.pointer_mut("/data/options").and_then(Value::as_object_mut) {
+            attach_scheme_meta(game, opts);
+        }
         return p;
     }
     match q {
@@ -498,6 +522,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                     options.insert("UI.right.btn.text".into(), json!("Done"));
                 }
             }
+            attach_scheme_meta(game, &mut options);
             json!({"method": "GAME_TARGET", "data": {
                 "message": format!("Select {kind}{}", about(game)), "flag": required,
                 "cardsView1": cards_view(game, &off), "targets": targets, "min": 0, "max": 0,
@@ -528,8 +553,9 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                     "message": text, "flag": required, "targets": targets, "min": 0, "max": 0,
                     "options": options}});
             }
-            let text = if game.step == Some(playmat_engine::state::Step::Cleanup) {
-                "Select a card to discard".to_string()
+            let text = if game.step == Some(playmat_engine::state::Step::Cleanup) || game.hand_action == Some("discard")
+            {
+                format!("Select a card to discard{}", about(game))
             } else {
                 format!("Select a card{}", about(game))
             };
@@ -564,8 +590,10 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 if !*required {
                     options.insert("UI.right.btn.text".into(), json!("Done"));
                 }
+                attach_scheme_meta(game, &mut options);
+                let msg = resolve_this(game, &cp.message, None);
                 return json!({"method": "GAME_TARGET", "data": {
-                    "message": format!("{}{}", cp.message, about(game)), "flag": required,
+                    "message": format!("{msg}{}", about(game)), "flag": required,
                     "cardsView1": cards_view(game, shown), "targets": refs(game, &possible),
                     "min": 0, "max": 0, "options": options}});
             }
@@ -586,6 +614,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                         options.insert("UI.right.btn.text".into(), json!("Done"));
                     }
                 }
+                attach_scheme_meta(game, &mut options);
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": text, "flag": required, "targets": targets, "min": 0, "max": 0,
                     "options": options}});
@@ -610,6 +639,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                         options.insert("UI.right.btn.text".into(), json!("Done"));
                     }
                 }
+                attach_scheme_meta(game, &mut options);
                 return json!({"method": "GAME_TARGET", "data": {
                     "message": format!("Select {kind}{}", about(game)), "flag": required, "targets": targets,
                     "min": 0, "max": 0,
@@ -625,6 +655,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                     options.insert("UI.right.btn.text".into(), json!("Done"));
                 }
             }
+            attach_scheme_meta(game, &mut options);
             json!({"method": "GAME_TARGET", "data": {
                 "message": text, "flag": required, "cardsView1": cards_view(game, objs),
                 "targets": refs(game, objs), "min": 0, "max": 0, "options": options}})
@@ -662,9 +693,11 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 (i, _) => (i, i.map(|i| playmat_engine::view::stack_ref(game, i.card)).unwrap_or_else(|| "S0".into())),
             };
             let texts = item.map(|i| playmat_engine::view::mode_texts(game, i)).unwrap_or_default();
+            let card_id = item.map(|i| i.card);
             let mut choices = Map::new();
             for k in modes {
-                let text = texts.get(*k).cloned().unwrap_or_else(|| format!("Mode {}", k + 1));
+                let text =
+                    texts.get(*k).map(|t| resolve_this(game, t, card_id)).unwrap_or_else(|| format!("Mode {}", k + 1));
                 choices.insert(format!("{r}sm{k}"), json!(text));
             }
             let message = match &game.mode_prompt {
@@ -757,8 +790,9 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
             let (hint_data, sort_data) =
                 if mana_color { (Map::new(), Map::new()) } else { relevant_choice_hints(game, seat, m, &resolved) };
             let search = resolved.len() > 12;
+            let display_msg = resolve_this(game, m, None);
             let mut choice_obj = Map::new();
-            choice_obj.insert("message".into(), json!(m));
+            choice_obj.insert("message".into(), json!(display_msg));
             choice_obj.insert("choices".into(), json!(resolved));
             choice_obj.insert("required".into(), json!(true));
             choice_obj.insert("searchEnabled".into(), json!(search));
@@ -767,9 +801,12 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 choice_obj.insert("hintData".into(), Value::Object(hint_data));
                 choice_obj.insert("sortData".into(), Value::Object(sort_data));
             }
+            let mut opts = Map::new();
+            opts.insert("queryType".into(), json!("CHOOSE_CHOICE"));
+            attach_scheme_meta(game, &mut opts);
             json!({"method": "GAME_CHOOSE_CHOICE", "data": {
                 "choice": Value::Object(choice_obj),
-                "message": m, "options": {"queryType": "CHOOSE_CHOICE"}}})
+                "message": display_msg, "options": opts}})
         }
         Query::ChooseAbility { .. }
         | Query::Priority { .. }
@@ -1239,5 +1276,51 @@ mod tests {
         let msgs: Vec<&str> =
             p["data"]["messages"].as_array().unwrap().iter().map(|m| m["message"].as_str().unwrap()).collect();
         assert_eq!(msgs, vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]);
+    }
+
+    #[test]
+    fn archenemy_discard_prompt_names_discard_action_and_scheme_metadata() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        let hand = game.players[0].hand.clone();
+        game.active_scheme = Some(("Your Fate Is Thrice Sealed".into(), "Each opponent discards a card.".into()));
+        game.hand_action = Some("discard");
+        let p = prompt(&game, 0, &Query::Cards { objs: hand, required: true });
+        assert_eq!(p["method"], "GAME_TARGET");
+        assert_eq!(p["data"]["message"], "Select a card to discard (Scheme: Your Fate Is Thrice Sealed)");
+        assert_eq!(
+            p["data"]["options"]["scheme"],
+            json!({"name": "Your Fate Is Thrice Sealed", "text": "Each opponent discards a card."})
+        );
+        assert_eq!(p["data"]["options"]["secondMessage"], "Each opponent discards a card.");
+        assert_eq!(p["data"]["options"]["targetZone"], "HAND");
+    }
+
+    #[test]
+    fn prompt_replaces_this_placeholder_in_card_prompt_and_choice() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        let elf = *game.players[0].library.iter().find(|c| game.obj(**c).name() == "Llanowar Elves").unwrap();
+        game.resolving_item = Some(playmat_engine::state::StackItem::spell(elf, 0));
+
+        game.set_card_prompt("Choose a card exiled with {this}", &[elf]);
+        let p = prompt(&game, 0, &Query::Cards { objs: vec![elf], required: true });
+        let msg = p["data"]["message"].as_str().unwrap();
+        assert!(msg.contains("Choose a card exiled with Llanowar Elves"), "got {msg}");
+        assert!(!msg.contains("{this}"), "got {msg}");
+        game.card_prompt = None;
+
+        let cp = prompt(
+            &game,
+            0,
+            &Query::Choice {
+                message: "Choose a color for {this}".into(),
+                choices: vec!["White".into(), "Green".into()],
+            },
+        );
+        assert_eq!(cp["data"]["message"], "Choose a color for Llanowar Elves");
+        assert_eq!(cp["data"]["choice"]["message"], "Choose a color for Llanowar Elves");
     }
 }

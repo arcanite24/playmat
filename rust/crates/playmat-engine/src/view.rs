@@ -3,7 +3,7 @@
 
 use crate::card::{Amount, CardDef, CardType, HintDef};
 use crate::replay::reference;
-use crate::state::{Game, ObjId, Seat, Step, Zone};
+use crate::state::{Game, ObjId, Seat, StackItem, Step, TargetLook, Zone};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -91,12 +91,28 @@ impl AttachmentIndex {
     }
 }
 
+/// Per-seat standing priority pass flags exposed on `PlayerView` (`passed*` fields).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PassFlags {
+    pub passed_turn: bool,
+    pub passed_until_end_of_turn: bool,
+    pub passed_until_next_main: bool,
+    pub passed_until_stack_resolved: bool,
+    pub passed_all_turns: bool,
+    pub passed_until_end_step_before_my_turn: bool,
+}
+
 /// The view `seat`'s client gets of the game, as Java's `GameSessionPlayer.prepareGameView` builds it and `JsonCodec`
 /// writes it, with ids as decision-log references. `names` are the players' names, by seat.
 pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
+    game_view_with_passes(game, seat, names, &[])
+}
+
+/// Like `game_view`, with per-seat standing pass flags (`PassFlags`, indexed by seat) for `PlayerView`.
+pub fn game_view_with_passes(game: &Game, seat: Seat, names: &[&str], passes: &[PassFlags]) -> Value {
     // a card entering from a hand while its as-enters choices are asked is still in the hand in Java
     if let Some(g) = as_java(game) {
-        return game_view(&g, seat, names);
+        return game_view_with_passes(&g, seat, names, passes);
     }
     let attachments = AttachmentIndex::build(game);
     let name = |s: Option<Seat>| s.and_then(|s| names.get(s)).map(|n| n.to_string()).unwrap_or_default();
@@ -104,7 +120,9 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
     // (which walks backwards from `meIndex`) seats opponents clockwise matching `next_living_seat` (+1 mod n).
     let n = game.seats();
     let seat_order = std::iter::once(0).chain((1..n).rev());
-    let players: Vec<Value> = seat_order.map(|p| player_view(game, p, seat, names, &attachments)).collect();
+    let players: Vec<Value> = seat_order
+        .map(|p| player_view(game, p, seat, names, &attachments, passes.get(p).copied().unwrap_or_default()))
+        .collect();
     let mut v = json!({
         "players": players,
         "myPlayerId": format!("P{}", seat),
@@ -146,6 +164,9 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
             let owner_name = names.get(*owner).map(|n| n.to_string()).unwrap_or_default();
             v["watchedHands"][owner_name] = cards_view_named(game, &game.player(*owner).hand, names);
         }
+    }
+    if let Some((scheme_name, scheme_text)) = &game.active_scheme {
+        v["activeScheme"] = json!({"name": scheme_name, "text": scheme_text});
     }
     face_down_exiles(game, seat, names, &mut v);
     face_down_objects(game, seat, names, &mut v);
@@ -689,7 +710,14 @@ fn zone_name(z: Zone) -> &'static str {
 }
 
 /// `PlayerView`: seat `p` as `viewer` sees it
-fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str], attachments: &AttachmentIndex) -> Value {
+fn player_view(
+    game: &Game,
+    p: Seat,
+    viewer: Seat,
+    names: &[&str],
+    attachments: &AttachmentIndex,
+    pass: PassFlags,
+) -> Value {
     let pl = game.player(p);
     let exile = crate::replay::exile_order(game);
     let mut pool = pl.mana_pool;
@@ -727,12 +755,12 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str], attachments: 
         "designationNames": [],
         "helperCards": {},
         "sideboard": {},
-        "passedTurn": false,
-        "passedUntilEndOfTurn": false,
-        "passedUntilNextMain": false,
-        "passedUntilStackResolved": false,
-        "passedAllTurns": false,
-        "passedUntilEndStepBeforeMyTurn": false,
+        "passedTurn": pass.passed_turn,
+        "passedUntilEndOfTurn": pass.passed_until_end_of_turn,
+        "passedUntilNextMain": pass.passed_until_next_main,
+        "passedUntilStackResolved": pass.passed_until_stack_resolved,
+        "passedAllTurns": pass.passed_all_turns,
+        "passedUntilEndStepBeforeMyTurn": pass.passed_until_end_step_before_my_turn,
         "monarch": game.monarch == Some(p),
         "initiative": game.initiative == Some(p),
     });
@@ -1000,7 +1028,8 @@ fn card_view(
                 && !o.def.cost.unpayable
                 && !(o.def.cost.is_empty() && o.def.cost.text.is_empty())
             {
-                let effective = crate::rules::modified_cost_of(game, o.controller, id, &o.def, o.def.cost.clone());
+                let effective =
+                    crate::rules::modified_cost_for_preview(game, o.controller, id, &o.def, o.def.cost.clone());
                 if !effective.same_cost(&o.def.cost) {
                     let base_mv = o.def.cost.mana_value();
                     let eff_mv = effective.mana_value();
@@ -1773,6 +1802,10 @@ fn combat_view(game: &Game, names: &[&str], attachments: &AttachmentIndex) -> Va
 /// `StackAbilityView`s with their source's view
 fn stack_view(game: &Game, names: &[&str], attachments: &AttachmentIndex) -> Value {
     let mut out = Map::new();
+    // an ability's source, made once for all its abilities here: 100 triggers of one permanent are 100 copies of it
+    let mut sources: HashMap<(ObjId, String), Value> = HashMap::new();
+    let mut source_icons: HashMap<ObjId, Vec<Value>> = HashMap::new();
+    let mut defs: HashMap<*const CardDef, u64> = HashMap::new();
     for (i, (item, at)) in view_stack(game).into_iter().rev().enumerate() {
         let r = format!("S{}", i);
         // a step's trigger with no targets points at the step's player (`AtStepTriggeredAbility`)
@@ -1842,7 +1875,7 @@ fn stack_view(game: &Game, names: &[&str], attachments: &AttachmentIndex) -> Val
                 };
         if !spell && o.zone == Zone::Battlefield {
             // an ability's view shows its source's icons while it's a permanent
-            icons = permanent_icons(game, item.card);
+            icons = source_icons.entry(item.card).or_insert_with(|| permanent_icons(game, item.card)).clone();
         }
         if source_x {
             icons.push(x_icon(item.x));
@@ -1910,19 +1943,25 @@ fn stack_view(game: &Game, names: &[&str], attachments: &AttachmentIndex) -> Val
                 }
                 r => r,
             };
-            let mut source = card_view(game, item.card, &source_ref, true, names, Some(attachments));
-            source["mageObjectType"] = json!(kind);
-            // (a permanent's card view: `CardView(Permanent)`)
-            // (a permanent's, or its last known one's: a token gone)
-            if o.zone == Zone::Battlefield || o.token && source_ref == "?" {
-                source["bandedCards"] = json!([]);
-                source["controlledByOwner"] = json!(o.owner == o.controller);
-                if o.zone == Zone::Battlefield {
-                    if let Value::Object(m) = &mut source {
-                        permanent_info(game, item.card, names, m);
+            let source = sources
+                .entry((item.card, source_ref))
+                .or_insert_with_key(|(_, source_ref)| {
+                    let mut source = card_view(game, item.card, source_ref, true, names, Some(attachments));
+                    source["mageObjectType"] = json!(kind);
+                    // (a permanent's card view: `CardView(Permanent)`)
+                    // (a permanent's, or its last known one's: a token gone)
+                    if o.zone == Zone::Battlefield || o.token && source_ref == "?" {
+                        source["bandedCards"] = json!([]);
+                        source["controlledByOwner"] = json!(o.owner == o.controller);
+                        if o.zone == Zone::Battlefield {
+                            if let Value::Object(m) = &mut source {
+                                permanent_info(game, item.card, names, m);
+                            }
+                        }
                     }
-                }
-            }
+                    source
+                })
+                .clone();
             v["id"] = json!(r);
             let mut rules = vec![rule];
             // what its effects point at when it doesn't target (`StackAbilityView.updateTargets`)
@@ -1978,11 +2017,43 @@ fn stack_view(game: &Game, names: &[&str], attachments: &AttachmentIndex) -> Val
                 v["targets"] = Value::Array(t);
             }
             v["sourceCard"] = source;
+            if let Some(key) = alike_key(game, item, &mut defs) {
+                v["alikeKey"] = json!(key);
+            }
             v
         };
         out.insert(r, v);
     }
     Value::Object(out)
+}
+
+/// A trigger about permanents that look like others: the same for each trigger of this ability whose permanents look
+/// the same (`Game::target_looks`), for the client to count copies as the host does. `defs` has the cards hashed so far.
+fn alike_key(game: &Game, item: &StackItem, defs: &mut HashMap<*const CardDef, u64>) -> Option<String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let looks = game.target_looks(item);
+    if !looks.iter().flatten().any(|l| matches!(l, TargetLook::Permanent { .. })) {
+        return None;
+    }
+    let mut h = DefaultHasher::new();
+    for group in &looks {
+        group.len().hash(&mut h);
+        for look in group {
+            match look {
+                TargetLook::Itself(t) => format!("{t:?}").hash(&mut h),
+                TargetLook::Permanent { name, def, token, controller, tapped, attacking, size, counters } => {
+                    let card = *defs.entry(Arc::as_ptr(&def.0)).or_insert_with(|| {
+                        let mut h = DefaultHasher::new();
+                        format!("{:?}", def.0).hash(&mut h);
+                        h.finish()
+                    });
+                    let look = (name, card, token, controller, tapped, attacking, size, counters);
+                    format!("{look:?}").hash(&mut h);
+                }
+            }
+        }
+    }
+    Some(format!("{:x}", h.finish()))
 }
 
 /// The restriction hints of a permanent (`PermanentImpl.getRules`): what its restriction effects stop it from
@@ -2991,8 +3062,8 @@ mod tests {
         game.player_mut(1).library.push(opp_card);
 
         let att = AttachmentIndex::build(&game);
-        let own = player_view(&game, 0, 0, &["A", "B"], &att);
-        let opp = player_view(&game, 1, 0, &["A", "B"], &att);
+        let own = player_view(&game, 0, 0, &["A", "B"], &att, PassFlags::default());
+        let opp = player_view(&game, 1, 0, &["A", "B"], &att, PassFlags::default());
         assert_eq!(own["libraryCount"], 3);
         assert_eq!(own["libraryCards"], json!({"Forest": 2, "Lightning Bolt": 1, "Mountain": 1}));
         assert!(opp.get("libraryCards").is_none());
@@ -3328,6 +3399,51 @@ mod tests {
         assert!(plain_view.get("costChange").is_none());
     }
 
+    #[test]
+    fn target_conditional_cost_reduction_does_not_preview_reduced_off_stack() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+
+        // Savage Stomp ({2}{G}, costs {2} less if it targets a Dinosaur you control) in hand.
+        let stomp = game.create_obj(db.get("Savage Stomp").unwrap().clone(), 0, crate::state::Zone::Hand);
+        game.player_mut(0).hand.push(stomp);
+        let stomp_ref = crate::replay::reference(&game, stomp);
+
+        // Player has Brindle Shoat (Boar) on battlefield and Drowsing Tyrannodon (Dinosaur) in hand only.
+        let shoat = game.create_obj(db.get("Brindle Shoat").unwrap().clone(), 0, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(shoat);
+        let dino = game.create_obj(db.get("Drowsing Tyrannodon").unwrap().clone(), 0, crate::state::Zone::Hand);
+        game.player_mut(0).hand.push(dino);
+
+        let v = game_view(&game, 0, &["Alice", "Bob"]);
+        let stomp_view = &v["myHand"][&stomp_ref];
+        assert!(
+            stomp_view.get("modifiedManaCostStr").is_none(),
+            "Savage Stomp must not preview reduced cost with Dinosaur only in hand: {stomp_view}"
+        );
+        assert!(stomp_view.get("costChange").is_none());
+
+        // Even with a Dinosaur on the battlefield, target-conditional reduction must not preview before targeting.
+        game.move_to(dino, crate::state::Zone::Battlefield);
+        let stomp_ref2 = crate::replay::reference(&game, stomp);
+        let v2 = game_view(&game, 0, &["Alice", "Bob"]);
+        let stomp_view2 = &v2["myHand"][&stomp_ref2];
+        assert!(
+            stomp_view2.get("modifiedManaCostStr").is_none(),
+            "Savage Stomp must not preview target-conditional discount before target selection: {stomp_view2}"
+        );
+        assert!(stomp_view2.get("costChange").is_none());
+
+        // Unconditional green cost reduction (Emerald Medallion) still previews reduced cost {1}{G}.
+        let medallion =
+            game.create_obj(db.get("Emerald Medallion").unwrap().clone(), 0, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(medallion);
+        let v3 = game_view(&game, 0, &["Alice", "Bob"]);
+        let stomp_view3 = &v3["myHand"][&stomp_ref2];
+        assert_eq!(stomp_view3["modifiedManaCostStr"], json!(["{1}", "{G}"]));
+        assert_eq!(stomp_view3["costChange"], "reduced");
+    }
+
     fn legacy_attached_to(game: &Game, host: ObjId) -> Vec<ObjId> {
         let mut attached: Vec<ObjId> =
             game.battlefield.iter().copied().filter(|a| game.attached(*a) == Some(host)).collect();
@@ -3649,5 +3765,52 @@ mod tests {
         assert_eq!(foe1["isAlly"], false);
         assert_eq!(foe2["team"], 1);
         assert_eq!(foe2["isAlly"], false);
+    }
+
+    #[test]
+    fn game_view_with_passes_populates_live_passed_flags_by_seat() {
+        let game = Game::new(4, 1);
+        let names = ["P0", "P1", "P2", "P3"];
+        let passes = [
+            PassFlags { passed_turn: true, passed_until_end_of_turn: true, ..Default::default() },
+            PassFlags { passed_until_next_main: true, passed_until_stack_resolved: true, ..Default::default() },
+            PassFlags { passed_all_turns: true, ..Default::default() },
+            PassFlags { passed_until_end_step_before_my_turn: true, ..Default::default() },
+        ];
+        let v = game_view_with_passes(&game, 0, &names, &passes);
+        let by_id =
+            |id: &str| v["players"].as_array().unwrap().iter().find(|p| p["playerId"] == id).expect("player present");
+
+        let p0 = by_id("P0");
+        assert_eq!(p0["passedTurn"], true);
+        assert_eq!(p0["passedUntilEndOfTurn"], true);
+        assert_eq!(p0["passedUntilNextMain"], false);
+        assert_eq!(p0["passedUntilStackResolved"], false);
+        assert_eq!(p0["passedAllTurns"], false);
+        assert_eq!(p0["passedUntilEndStepBeforeMyTurn"], false);
+
+        let p1 = by_id("P1");
+        assert_eq!(p1["passedTurn"], false);
+        assert_eq!(p1["passedUntilNextMain"], true);
+        assert_eq!(p1["passedUntilStackResolved"], true);
+
+        let p2 = by_id("P2");
+        assert_eq!(p2["passedAllTurns"], true);
+        assert_eq!(p2["passedTurn"], false);
+
+        let p3 = by_id("P3");
+        assert_eq!(p3["passedUntilEndStepBeforeMyTurn"], true);
+        assert_eq!(p3["passedAllTurns"], false);
+
+        // Plain `game_view` still defaults every flag to false.
+        let plain = game_view(&game, 0, &names);
+        for p in plain["players"].as_array().unwrap() {
+            assert_eq!(p["passedTurn"], false);
+            assert_eq!(p["passedUntilEndOfTurn"], false);
+            assert_eq!(p["passedUntilNextMain"], false);
+            assert_eq!(p["passedUntilStackResolved"], false);
+            assert_eq!(p["passedAllTurns"], false);
+            assert_eq!(p["passedUntilEndStepBeforeMyTurn"], false);
+        }
     }
 }

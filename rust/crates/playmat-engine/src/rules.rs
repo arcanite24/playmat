@@ -2017,6 +2017,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             }));
             let mut fired = game.triggers(sources, |g, src, you, t| {
                 let suspended_card = g.obj(src).zone == Zone::Exile && g.obj(src).suspended;
+                let is_delayed = g.delayed_triggers.iter().any(|d| d.holder == src);
                 if matches!(t, Trigger::YourMainPhaseCarpet) {
                     return (name == "main1" || name == "main2")
                         && you == active
@@ -2042,7 +2043,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         }
                         && *suspended == suspended_card
                         && *graveyard == (g.obj(src).zone == Zone::Graveyard)
-                        && *command == (g.obj(src).zone == Zone::Command))
+                        && *command == (g.obj(src).zone == Zone::Command && !is_delayed))
                     || matches!(t, Trigger::StepBeginsZone { step, who, zones }
                         if step == name
                             && Game::whose(who, you, active)
@@ -13359,7 +13360,20 @@ fn face_matches(game: &Game, filter: &crate::card::Filter, you: Seat, src: ObjId
 }
 
 pub(crate) fn modified_cost_of(game: &Game, seat: Seat, id: ObjId, face: &CardDef, cost: ManaCost) -> ManaCost {
-    modified_cost_of_inner(game, seat, id, face, cost, true)
+    modified_cost_of_inner(game, seat, id, face, cost, true, true)
+}
+
+/// Effective mana cost for UI card preview off the stack: skips target-conditional (`stack_only`)
+/// reductions before targets are chosen so spells like Savage Stomp do not display reduced costs
+/// unconditionally in hand.
+pub(crate) fn modified_cost_for_preview(
+    game: &Game,
+    seat: Seat,
+    id: ObjId,
+    face: &CardDef,
+    cost: ManaCost,
+) -> ManaCost {
+    modified_cost_of_inner(game, seat, id, face, cost, true, false)
 }
 
 fn modified_cost_interactive(
@@ -13371,7 +13385,7 @@ fn modified_cost_interactive(
 ) -> Option<ManaCost> {
     cost.generic += game.obj(id).pay_tax;
     let def = game.obj(id).def.clone();
-    let mut out = modified_cost_of_inner(game, seat, id, &def, cost, false);
+    let mut out = modified_cost_of_inner(game, seat, id, &def, cost, false, true);
     let mut up_tos: Vec<u32> = Vec::new();
     for src in game.battlefield.iter() {
         let s = game.obj(*src);
@@ -13431,6 +13445,7 @@ fn modified_cost_of_inner(
     face: &CardDef,
     mut cost: ManaCost,
     include_up_to: bool,
+    assume_stack_only: bool,
 ) -> ManaCost {
     cost.generic += game.obj(id).play_tax;
     if game.commander_rules.enabled && game.obj(id).is_commander {
@@ -13782,8 +13797,14 @@ fn modified_cost_of_inner(
             for e in effects {
                 if let EffectDef::SpellCostReductionSourceEffect { amount, condition, stack_only, mana } = e {
                     // a condition that only works on the stack is skipped while checking what's playable
-                    // (`canWorksOnStackOnly`): the card can go on the stack anyway
-                    if (*stack_only && o.zone != Zone::Stack) || game.condition_holds(condition.as_ref(), seat, id) {
+                    // (`canWorksOnStackOnly`): the card can go on the stack anyway, but card previews
+                    // (`assume_stack_only == false`) must not show target-conditional discounts off the stack
+                    let applies = if *stack_only && o.zone != Zone::Stack {
+                        assume_stack_only
+                    } else {
+                        game.condition_holds(condition.as_ref(), seat, id)
+                    };
+                    if applies {
                         cost.generic = cost.generic.saturating_sub(*amount as u32);
                         if let Some(less) = mana.as_deref().and_then(|m| ManaCost::parse(m).ok()) {
                             reduce_by_mana(&mut cost, &less);
@@ -18318,7 +18339,9 @@ fn pay_cost_att(
         CostDef::BaronHelmutZemoBoastCost => {
             let cands: Vec<ObjId> =
                 game.player(seat).graveyard.iter().copied().filter(|&c| game.colors(c).contains(&Color::B)).collect();
-            let Some(chosen) = choose_cards(
+            let prev_prompt = game.card_prompt.take();
+            game.set_card_prompt("Exile black cards from your graveyard with 15+ black mana symbols", &cands);
+            let chosen = choose_cards(
                 game,
                 d,
                 seat,
@@ -18327,7 +18350,9 @@ fn pay_cost_att(
                 1,
                 cands.len(),
                 "black cards from your graveyard with 15+ black mana symbols",
-            ) else {
+            );
+            game.card_prompt = prev_prompt;
+            let Some(chosen) = chosen else {
                 return false;
             };
             let total: u32 = chosen.iter().map(|&c| black_mana_symbols(&game.obj(c).def.cost)).sum();
@@ -19144,7 +19169,10 @@ pub(crate) fn discard(game: &mut Game, d: &mut dyn Decider, seat: Seat, amount: 
     let chosen = if hand.len() <= amount {
         hand
     } else {
-        match choose_cards(game, d, seat, &hand, &hand, amount, amount, "discard") {
+        let prev_action = game.hand_action.replace("discard");
+        let picked = choose_cards(game, d, seat, &hand, &hand, amount, amount, "discard");
+        game.hand_action = prev_action;
+        match picked {
             Some(c) => c,
             None => return Vec::new(),
         }
@@ -45876,20 +45904,29 @@ fn apply_each_effect(
                     if game.obj(c).zone == Zone::Exile {
                         let def = game.obj(c).def.clone();
                         let copy = game.create_obj(def, controller, Zone::Exile);
+                        Arc::make_mut(&mut game.exile).push(copy);
                         game.obj_mut(copy).token = true;
                         copies.push(copy);
                     }
                 }
-                for _ in 0..3 {
+                let mut cast_count = 0usize;
+                let mut skipped: Vec<ObjId> = Vec::new();
+                while cast_count < 3 {
                     let rem: Vec<ObjId> = copies
                         .iter()
                         .copied()
-                        .filter(|&c| game.obj(c).zone == Zone::Exile && !game.obj(c).def.is(CardType::Land))
+                        .filter(|&c| {
+                            game.obj(c).zone == Zone::Exile
+                                && !game.obj(c).def.is(CardType::Land)
+                                && !skipped.contains(&c)
+                        })
                         .collect();
                     if rem.is_empty() {
                         break;
                     }
-                    let Some(chosen) = choose_cards(
+                    let prev_prompt = game.card_prompt.take();
+                    game.set_card_prompt("Choose a copy to cast without paying its mana cost", &rem);
+                    let chosen = choose_cards(
                         game,
                         d,
                         controller,
@@ -45898,11 +45935,28 @@ fn apply_each_effect(
                         0,
                         1,
                         "copy to cast without paying its mana cost",
-                    ) else {
-                        return;
+                    );
+                    game.card_prompt = prev_prompt;
+                    let Some(chosen) = chosen else {
+                        break;
                     };
                     let Some(&card) = chosen.first() else { break };
-                    cast_free(game, d, controller, card);
+                    if cast_free(game, d, controller, card) {
+                        cast_count += 1;
+                    } else if d.stopped() {
+                        break;
+                    } else {
+                        skipped.push(card);
+                    }
+                }
+                for copy in copies {
+                    if game.obj(copy).zone == Zone::Exile {
+                        game.remove_from_zone(copy);
+                        game.obj_mut(copy).zone = Zone::Outside;
+                    }
+                }
+                if d.stopped() {
+                    return;
                 }
             }
             EffectDef::DualNatureCreateTokenEffect => {
@@ -48514,6 +48568,19 @@ fn explore_once(game: &mut Game, d: &mut dyn Decider, seat: Seat, explorer: ObjI
         }
         return true;
     };
+    let zcc = game.obj(explorer).zcc;
+    game.revealed.push(crate::state::Revealed {
+        source: explorer,
+        zcc,
+        paren: false,
+        cards: vec![(card, Zone::Library)],
+    });
+    if log::kept(game) {
+        log::inform(
+            game,
+            format!("{} reveals {} ({})", log::player(seat), log::object(game, card), log::object(game, explorer)),
+        );
+    }
     if game.obj(card).is(CardType::Land) {
         game.move_to(card, Zone::Hand);
         return true;
@@ -48521,11 +48588,18 @@ fn explore_once(game: &mut Game, d: &mut dyn Decider, seat: Seat, explorer: ObjI
     if on_battlefield(game) {
         add_counters_by(game, explorer, "+1/+1", 1, Some(seat));
     }
-    let message = format!("Put {} in your graveyard?", game.obj(card).name());
+    let message = format!("Put {} in your graveyard?", log::object(game, card));
     match ask(game, d, seat, &Query::YesNo { message }) {
         Answer::Bool(true) => game.move_to(card, Zone::Graveyard),
         Answer::Stop => return false,
-        _ => {}
+        _ => {
+            if log::kept(game) {
+                log::inform(
+                    game,
+                    format!("{} leaves {} on top of their library.", log::player(seat), log::object(game, card)),
+                );
+            }
+        }
     }
     true
 }
@@ -52419,9 +52493,12 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                 refetch = !mine.is_empty();
             }
             let mut picked = 0;
+            // (still so when one is taken away)
+            let mut alike = false;
             let mut homogeneous = false;
             loop {
                 if refetch && picked > 0 {
+                    alike = false;
                     let arrived = take_seat(game, seat);
                     if !arrived.is_empty() {
                         mine.extend(waiting(game, arrived));
@@ -52442,7 +52519,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                         0
                     } else {
                         let triggers = mine.iter().map(|t| (t.card, crate::view::item_rule(game, t))).collect();
-                        match ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers }) {
+                        alike = alike || alike_triggers(game, &mine);
+                        game.picking_alike = alike;
+                        let answer = ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers });
+                        game.picking_alike = false;
+                        match answer {
                             Answer::Trigger(i) if i < mine.len() => i,
                             Answer::Stop => return happened,
                             _ => continue,
@@ -53109,6 +53190,23 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
         true
     });
     pending
+}
+
+/// Whether these triggers are one source's ability, each about a permanent that looks like the others'
+fn alike_triggers<'a>(game: &Game, triggers: impl IntoIterator<Item = &'a StackItem>) -> bool {
+    let triggers: Vec<&StackItem> = triggers.into_iter().collect();
+    let Some((first, rest)) = triggers.split_first().filter(|_| game.alike_runs) else { return false };
+    let same = |t: &&StackItem| {
+        t.delayed.is_none()
+            && t.card == first.card
+            && t.ability == first.ability
+            && t.targets.len() == first.targets.len()
+    };
+    if first.delayed.is_some() || first.ability.is_none() || !rest.iter().all(same) {
+        return false;
+    }
+    let (name, looks) = (game.stack_name(first), game.target_looks(first));
+    rest.iter().all(|t| game.stack_name(t) == name && game.target_looks(t) == looks)
 }
 
 #[derive(PartialEq, Eq)]
@@ -64788,6 +64886,96 @@ mod tests {
         assert_eq!(game.obj(yuriko).attacking, Some(1), "Yuriko must enter attacking");
     }
 
+    /// A trigger for each of several creatures that look the same: one trigger many times, unless one stands out or
+    /// its targets are chosen
+    #[test]
+    fn triggers_about_lookalikes_are_alike() {
+        struct Asked(Vec<bool>);
+        impl Decider for Asked {
+            fn answer(&mut self, game: &Game, seat: Seat, q: &Query) -> Answer {
+                if let Query::PickTrigger { .. } = q {
+                    self.0.push(game.picking_alike);
+                    return Answer::Trigger(0);
+                }
+                Passer.answer(game, seat, q)
+            }
+        }
+        let db = crate::cards();
+        let setup = |source: &str| {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.alike_runs = true;
+            (game.turn, game.active, game.priority) = (1, Some(0), Some(0));
+            game.step = Some(Step::PrecombatMain);
+            let source = on_battlefield(&mut game, &db, source, 0);
+            let bears: Vec<ObjId> = (0..3).map(|_| on_battlefield(&mut game, &db, "Grizzly Bears", 0)).collect();
+            game.pending.clear();
+            let i = game.obj(source).def.abilities.iter().position(|a| a.triggered().is_some()).expect("a trigger");
+            let about = |game: &Game, bear: ObjId| StackItem {
+                ability: Some((i, game.obj(source).zcc)),
+                targets: vec![vec![Target::Obj(bear)]],
+                target_zcc: vec![vec![game.obj(bear).zcc]],
+                ..StackItem::spell(source, 0)
+            };
+            let triggers: Vec<StackItem> = bears.iter().map(|b| about(&game, *b)).collect();
+            (game, bears, triggers)
+        };
+        let (game, bears, triggers) = setup("Selvala, Heart of the Wilds");
+        let alike = |game: &Game| game.target_looks(&triggers[0]) == game.target_looks(&triggers[1]);
+        assert!(alike(&game));
+        let changes: [fn(&mut Game, ObjId); 8] = [
+            |g, id| g.obj_mut(id).tapped = true,
+            |g, id| g.obj_mut(id).attacking = Some(1),
+            |g, id| g.obj_mut(id).blocked = true,
+            |g, id| g.obj_mut(id).face_down = true,
+            // (it left and came back)
+            |g, id| g.obj_mut(id).zcc += 1,
+            |g, id| g.obj_mut(id).damage = 1,
+            |g, id| g.obj_mut(id).counters.push(("+1/+1".into(), 1)),
+            |g, id| g.move_to(id, Zone::Graveyard),
+        ];
+        for change in changes {
+            let mut game = game.clone();
+            change(&mut game, bears[1]);
+            assert!(!alike(&game));
+        }
+        // the player is asked as before, and the host told that it needn't
+        let ask = |mut game: Game, triggers: &[StackItem]| {
+            let mut d = Asked(Vec::new());
+            game.pending = triggers.to_vec();
+            check_state_and_triggered(&mut game, &mut d);
+            assert!(!game.picking_alike);
+            (d.0, game)
+        };
+        let (asked, on_stack) = ask(game.clone(), &triggers);
+        assert_eq!(asked, [true, true]);
+        // each has its source's whole view
+        let view = crate::view::game_view(&on_stack, 0, &["A", "B"]);
+        assert!(view["stack"]["S0"]["sourceCard"]["name"].is_string());
+        assert_eq!(view["stack"]["S0"]["sourceCard"], view["stack"]["S2"]["sourceCard"]);
+        // and the client's told they're alike
+        assert!(view["stack"]["S0"]["alikeKey"].is_string());
+        assert_eq!(view["stack"]["S0"]["alikeKey"], view["stack"]["S2"]["alikeKey"]);
+        let mut grown = on_stack.clone();
+        grown.obj_mut(bears[0]).tapped = true;
+        let view = crate::view::game_view(&grown, 0, &["A", "B"]);
+        assert_ne!(view["stack"]["S0"]["alikeKey"], view["stack"]["S2"]["alikeKey"]);
+        // two sources: which one's goes first may matter
+        let mut pair = game.clone();
+        let mut two = triggers.clone();
+        two[0].card = on_battlefield(&mut pair, &db, "Selvala, Heart of the Wilds", 0);
+        assert!(alike_triggers(&pair, &triggers) && !alike_triggers(&pair, &two));
+        // a game recorded before this
+        let mut old = game.clone();
+        old.alike_runs = false;
+        assert!(!alike_triggers(&old, &triggers) && !alike(&old));
+        let mut odd = game.clone();
+        odd.obj_mut(bears[2]).tapped = true;
+        assert_eq!(ask(odd, &triggers).0, [false, false]);
+        // a target that was chosen is that one
+        let (game, _, triggers) = setup("Flametongue Kavu");
+        assert_ne!(game.target_looks(&triggers[0]), game.target_looks(&triggers[1]));
+    }
+
     #[test]
     fn pick_trigger_choice_flips_stack_and_resolution_order() {
         fn run_with_pick(pick_first: usize) -> (Vec<String>, Vec<String>) {
@@ -66532,5 +66720,436 @@ mod tests {
             let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
             assert_eq!(stack_sources, vec![scutes[1], cobra, scutes[0], scutes[2]]);
         }
+    }
+
+    #[test]
+    fn protean_hydra_delayed_end_step_triggers_add_counters() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.turn = 2;
+        game.active = Some(1);
+        game.step = Some(Step::CombatDamage);
+
+        let hydra = game.create_obj(db.get("Protean Hydra").unwrap(), 0, Zone::Hand);
+        game.obj_mut(hydra).cast_x = 4;
+        enter_battlefield(&mut game, &mut Passer, hydra, 0, false);
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 4);
+        assert_eq!(game.power_toughness(hydra), (4, 4));
+
+        let attacker = game.create_obj(db.get("Grizzly Bears").unwrap(), 1, Zone::Hand);
+        game.move_to(attacker, Zone::Battlefield);
+
+        // 3 damage to Protean Hydra is prevented and removes 3 +1/+1 counters, triggering its third ability 3 times.
+        let dealt = deal_damage(&mut game, attacker, Target::Obj(hydra), 3, true);
+        assert_eq!(dealt, 0);
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 1);
+
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert_eq!(game.stack.len(), 3, "removing 3 counters must queue 3 Protean Hydra triggers");
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut Passer);
+        }
+        assert_eq!(game.delayed_triggers.len(), 3, "each resolved trigger creates a delayed end-step trigger");
+
+        // At the beginning of the next end step, all 3 delayed triggers fire once and add 2 +1/+1 counters each.
+        game.step = Some(Step::EndTurn);
+        begin_step(&mut game, &mut Passer, Step::EndTurn);
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert_eq!(game.stack.len(), 3, "all 3 delayed end-step triggers must go on the stack");
+        assert!(game.delayed_triggers.is_empty(), "once-only delayed triggers must be consumed when they trigger");
+
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut Passer);
+        }
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 7);
+        assert_eq!(game.power_toughness(hydra), (7, 7));
+
+        // Passing another end step must not add any more counters.
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::EndTurn);
+        begin_step(&mut game, &mut Passer, Step::EndTurn);
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert!(game.stack.is_empty());
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 7);
+    }
+
+    #[test]
+    fn explore_reveals_top_card_in_view_prompt_and_log() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.log = Some(Vec::new());
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Top of library: Grizzly Bears (nonland), followed by Island (land).
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap(), 0, Zone::Library);
+        let island = game.create_obj(db.get("Island").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library.insert(0, island);
+        game.player_mut(0).library.insert(0, bear);
+
+        let ranger = game.create_obj(db.get("Jadelight Ranger").unwrap(), 0, Zone::Hand);
+        enter_battlefield(&mut game, &mut Passer, ranger, 0, false);
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert_eq!(game.stack.len(), 1);
+
+        struct ExploreSpy {
+            ask_messages: Vec<String>,
+            revealed_ids: Vec<Vec<String>>,
+            prompt_messages: Vec<String>,
+            answer: bool,
+        }
+        impl Decider for ExploreSpy {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                if let Query::YesNo { message } = query {
+                    self.ask_messages.push(message.clone());
+                    let v = crate::view::game_view(game, seat, &["Alice", "Bob"]);
+                    let ids: Vec<String> = v["revealed"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|g| g["cards"].as_object().into_iter().flat_map(|m| m.keys().cloned()))
+                        .collect();
+                    self.revealed_ids.push(ids);
+                    let pv = crate::prompt::prompt_view(game, seat, query).expect("YesNo prompt_view");
+                    self.prompt_messages.push(pv["data"]["message"].as_str().unwrap_or("").to_string());
+                    return Answer::Bool(self.answer);
+                }
+                Answer::Bool(false)
+            }
+        }
+
+        // Put Grizzly Bears into graveyard on first explore, then reveal Island and put it into hand on second explore.
+        let mut spy = ExploreSpy {
+            ask_messages: Vec::new(),
+            revealed_ids: Vec::new(),
+            prompt_messages: Vec::new(),
+            answer: true,
+        };
+        resolve_top(&mut game, &mut spy);
+
+        assert_eq!(spy.ask_messages.len(), 1, "should prompt once for nonland Grizzly Bears");
+        assert!(
+            spy.ask_messages[0].contains("object_id='L0.0'") && spy.ask_messages[0].contains("Grizzly Bears"),
+            "explore prompt must carry object_id for the explored card: {}",
+            spy.ask_messages[0]
+        );
+        assert_eq!(spy.prompt_messages[0], spy.ask_messages[0]);
+        assert!(
+            spy.revealed_ids[0].iter().any(|r| r == "L0.0"),
+            "GameView.revealed must contain explored card ref L0.0 during YesNo prompt: {:?}",
+            spy.revealed_ids[0]
+        );
+        assert_eq!(game.obj(bear).zone, Zone::Graveyard);
+        assert_eq!(game.obj(island).zone, Zone::Hand);
+        assert_eq!(game.obj(ranger).counter("+1/+1"), 1);
+
+        let logs = game.log.as_ref().unwrap();
+        assert!(
+            logs.iter().any(|l| l.contains("reveals") && l.contains("Grizzly Bears")),
+            "log must record nonland explore reveal: {logs:?}"
+        );
+        assert!(
+            logs.iter().any(|l| l.contains("reveals") && l.contains("Island")),
+            "log must record land explore reveal: {logs:?}"
+        );
+    }
+
+    #[test]
+    fn celebrate_the_mountain_king_enters_as_enchantment_not_creature() {
+        let db = crate::cards();
+        // Verify case-insensitive lookup finds Celebrate the Mountain-king as an Enchantment.
+        let def = db.get("Celebrate the Mountain-King").expect("case-insensitive lookup");
+        assert_eq!(def.name, "Celebrate the Mountain-king");
+        assert_eq!(def.types, vec![CardType::Enchantment]);
+
+        let mut game = game_with(&db, &[("Plains", 10)]);
+        game.turn = 4;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        let warden = game.create_obj(db.get("Soul Warden").unwrap(), 0, Zone::Hand);
+        game.move_to(warden, Zone::Battlefield);
+        let orb = game.create_obj(db.get("Torpor Orb").unwrap(), 1, Zone::Hand);
+        game.move_to(orb, Zone::Battlefield);
+        let eidolon = game.create_obj(db.get("Eidolon of Blossoms").unwrap(), 0, Zone::Hand);
+        game.move_to(eidolon, Zone::Battlefield);
+
+        let celebrate = game.create_obj(def, 0, Zone::Hand);
+        enter_battlefield(&mut game, &mut Passer, celebrate, 0, false);
+
+        assert!(game.has_type(celebrate, CardType::Enchantment));
+        assert!(!game.has_type(celebrate, CardType::Creature), "Celebrate the Mountain-king must not be a creature");
+
+        let r = crate::replay::reference(&game, celebrate);
+        let view = crate::view::game_view(&game, 0, &["Alice", "Bob"]);
+        assert_eq!(view["players"][0]["battlefield"][&r]["cardTypes"], serde_json::json!(["ENCHANTMENT"]));
+
+        // Soul Warden (creature ETB) must NOT trigger; Torpor Orb must NOT suppress Celebrate's ETBs;
+        // Eidolon of Blossoms (enchantment ETB) MUST trigger.
+        let pending_sources: Vec<ObjId> = game.pending.iter().map(|t| t.card).collect();
+        assert!(!pending_sources.contains(&warden), "Soul Warden must not trigger when Celebrate enters");
+        assert!(pending_sources.contains(&eidolon), "Eidolon of Blossoms must trigger when Celebrate enters");
+        assert_eq!(
+            pending_sources.iter().filter(|&&c| c == celebrate).count(),
+            2,
+            "Torpor Orb must not suppress Celebrate the Mountain-king's own two ETB triggers"
+        );
+    }
+
+    #[test]
+    fn troop_of_ponies_is_castable_with_two_colorless_mana() {
+        let db = crate::cards();
+        let ponies_def = db.get("Troop of Ponies").unwrap();
+        assert_eq!(ponies_def.cost.generic, 2);
+        assert_eq!(ponies_def.cost.colorless, 0);
+        assert_eq!(ponies_def.cost.colored, [0; 5]);
+
+        struct ClickSeq(Vec<Answer>);
+        impl Decider for ClickSeq {
+            fn answer(&mut self, _game: &Game, _seat: Seat, _query: &Query) -> Answer {
+                if !self.0.is_empty() {
+                    self.0.remove(0)
+                } else {
+                    Answer::Bool(false)
+                }
+            }
+        }
+
+        // 1. Two Wastes ({T}: Add {C} each)
+        {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let w1 = game.create_obj(db.get("Wastes").unwrap(), 0, Zone::Hand);
+            let w2 = game.create_obj(db.get("Wastes").unwrap(), 0, Zone::Hand);
+            game.move_to(w1, Zone::Battlefield);
+            game.move_to(w2, Zone::Battlefield);
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with 2 Wastes");
+            let mut d = ClickSeq(vec![Answer::Obj(w1), Answer::Obj(w2)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with 2 Wastes");
+        }
+
+        // 2. One Sol Ring ({T}: Add {C}{C})
+        {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let ring = game.create_obj(db.get("Sol Ring").unwrap(), 0, Zone::Hand);
+            game.move_to(ring, Zone::Battlefield);
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with Sol Ring");
+            let mut d = ClickSeq(vec![Answer::Obj(ring)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with Sol Ring");
+        }
+
+        // 3. Two floating colorless mana in restricted, manual, and unrestricted pool modes
+        for (manual, unrestricted) in [(false, false), (true, false), (false, true)] {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.set_pool_mode(0, manual, unrestricted);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            game.player_mut(0).add_pool_mana(Mana { colorless: 2, ..Mana::default() }, false, false);
+            game.player_mut(0).mana_stock = game.player(0).mana_pool;
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with floating {{C}}{{C}}");
+            let mut d = ClickSeq(vec![Answer::ManaType("COLORLESS".into()), Answer::ManaType("COLORLESS".into())]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(
+                game.stack.iter().any(|i| i.card == ponies),
+                "cast with floating {{C}}{{C}} (manual={manual}, unrestricted={unrestricted})"
+            );
+            assert_eq!(game.player(0).mana_pool.colorless, 0);
+        }
+
+        // 4. Dynamic colorless mana ability (The Notary Hobbits with 2 Halflings)
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 5;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let hobbits = game.create_obj(db.get("The Notary Hobbits").unwrap(), 0, Zone::Hand);
+            let halfling2 = game.create_obj(db.get("The Notary Hobbits").unwrap(), 0, Zone::Hand);
+            game.move_to(hobbits, Zone::Battlefield);
+            game.move_to(halfling2, Zone::Battlefield);
+            game.obj_mut(hobbits).sick = false;
+            game.obj_mut(halfling2).sick = false;
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with The Notary Hobbits (2 Halflings)");
+            let mut d = ClickSeq(vec![Answer::Obj(hobbits)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with The Notary Hobbits");
+        }
+
+        // 5. Conditional colorless mana ability (Shrine of the Forsaken Gods with 7 lands)
+        {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let shrine = game.create_obj(db.get("Shrine of the Forsaken Gods").unwrap(), 0, Zone::Hand);
+            game.move_to(shrine, Zone::Battlefield);
+            for _ in 0..6 {
+                let w = game.create_obj(db.get("Wastes").unwrap(), 0, Zone::Hand);
+                game.move_to(w, Zone::Battlefield);
+                game.obj_mut(w).tapped = true;
+            }
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with Shrine of the Forsaken Gods");
+            let mut d = ClickSeq(vec![Answer::Obj(shrine), Answer::Ability(shrine, 2)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with Shrine of the Forsaken Gods");
+        }
+    }
+
+    #[test]
+    fn riddle_of_lightning_logs_revealed_top_card_before_damage() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.log = Some(Vec::new());
+        game.turn = 5;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Place Hill Giant (MV 4) among the top 3 cards; scry puts the two Mountains on bottom, leaving Hill Giant on top.
+        let giant = game.create_obj(db.get("Hill Giant").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library.insert(0, giant);
+
+        let riddle = game.create_obj(db.get("Riddle of Lightning").unwrap(), 0, Zone::Stack);
+        let mut item = StackItem::spell(riddle, 0);
+        item.targets = vec![vec![Target::Player(1)]];
+        item.target_zcc = vec![vec![0]];
+        Arc::make_mut(&mut game.stack).push(item);
+
+        struct ScryKeepGiant(ObjId);
+        impl Decider for ScryKeepGiant {
+            fn answer(&mut self, _game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Cards { objs, required: false } => {
+                        objs.iter().copied().find(|&o| o != self.0).map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    Query::Cards { objs, required: true } => {
+                        objs.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+        let mut d = ScryKeepGiant(giant);
+        resolve_top(&mut game, &mut d);
+
+        assert_eq!(game.player(1).life, 16, "Riddle of Lightning must deal 4 damage for Hill Giant");
+        let logs = game.log.as_ref().unwrap();
+        let reveal_idx = logs
+            .iter()
+            .position(|l| l.contains("reveals") && l.contains("Hill Giant") && l.contains("Riddle of Lightning"))
+            .unwrap_or_else(|| panic!("expected reveal log line for Hill Giant, got: {logs:?}"));
+        let dmg_idx = logs
+            .iter()
+            .position(|l| l.contains("loses 4 life") && l.contains("Riddle of Lightning"))
+            .unwrap_or_else(|| panic!("expected life loss log line, got: {logs:?}"));
+        assert!(reveal_idx < dmg_idx, "reveal log must appear before damage log: {logs:?}");
+    }
+
+    #[test]
+    fn baron_helmut_zemo_boast_copies_are_selectable_in_exile_and_enter_as_tokens() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Swamp", 10)]);
+        game.turn = 4;
+        game.active = Some(0);
+        game.step = Some(Step::PostcombatMain);
+
+        let zemo = game.create_obj(db.get("Baron Helmut Zemo").unwrap(), 0, Zone::Hand);
+        game.move_to(zemo, Zone::Battlefield);
+        let turn = game.turn;
+        game.obj_mut(zemo).sick = false;
+        game.obj_mut(zemo).marks.push(format!("attacked{turn}"));
+
+        // 5 Geralf's Messenger ({B}{B}{B} each = 15 black mana symbols) in graveyard.
+        let mut gy_cards = Vec::new();
+        for _ in 0..5 {
+            let c = game.create_obj(db.get("Geralf's Messenger").unwrap(), 0, Zone::Graveyard);
+            game.player_mut(0).graveyard.push(c);
+            gy_cards.push(c);
+        }
+
+        let boast_idx = game
+            .obj(zemo)
+            .def
+            .abilities
+            .iter()
+            .position(|a| {
+                a.activated().is_some_and(|(_, _, _, costs, _)| {
+                    costs.iter().any(|c| matches!(c, CostDef::BaronHelmutZemoBoastCost))
+                })
+            })
+            .expect("Baron Helmut Zemo boast ability");
+
+        struct BoastDecider {
+            phase: &'static str,
+            resolved_refs_checked: usize,
+        }
+        impl Decider for BoastDecider {
+            fn answer(&mut self, game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Cards { objs, .. } => {
+                        if self.phase == "copy" {
+                            for &o in objs {
+                                let r = crate::replay::reference(game, o);
+                                assert!(r.starts_with('E'), "copy in exile must have an E<n> reference, got {r}");
+                                assert_eq!(
+                                    crate::replay::resolve(game, &r),
+                                    Some(Answer::Obj(o)),
+                                    "copy reference {r} must round-trip through replay::resolve"
+                                );
+                                self.resolved_refs_checked += 1;
+                            }
+                        }
+                        objs.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let mut d = BoastDecider { phase: "cost", resolved_refs_checked: 0 };
+        assert!(activate(&mut game, &mut d, 0, zemo, boast_idx), "Boast ability should activate");
+        assert_eq!(game.exile.len(), 5, "all 5 graveyard cards must be exiled for the Boast cost");
+        assert_eq!(game.stack.len(), 1);
+        assert_eq!(game.stack[0].cost_exiled.len(), 5);
+
+        d.phase = "copy";
+        resolve_top(&mut game, &mut d);
+        assert!(d.resolved_refs_checked >= 3, "must have verified resolvable E<n> refs for the copies");
+        assert_eq!(game.stack.len(), 3, "up to 3 free copies should be cast onto the stack");
+        assert_eq!(game.exile.len(), 5, "uncast copies must be cleaned up from exile, leaving only the 5 exiled cards");
+
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut Passer);
+        }
+        let tokens: Vec<ObjId> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|&b| game.obj(b).token && game.obj(b).def.name == "Geralf's Messenger")
+            .collect();
+        assert_eq!(tokens.len(), 3, "3 token copies of Geralf's Messenger must enter the battlefield");
     }
 }

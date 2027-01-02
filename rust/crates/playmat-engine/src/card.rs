@@ -13230,6 +13230,7 @@ fn face_down_info(disguise: bool) -> Vec<AbilityDef> {
 #[derive(Clone, Debug, Default)]
 pub struct CardDb {
     cards: HashMap<String, Arc<CardDef>>,
+    by_lower: HashMap<String, Arc<CardDef>>,
 }
 
 impl Trigger {
@@ -13258,7 +13259,9 @@ impl CardDb {
             let name = value.get("name").and_then(|n| n.as_str()).unwrap_or("?").to_string();
             match serde_json::from_value::<CardJson>(value).map_err(|e| e.to_string()).and_then(CardDef::from_json) {
                 Ok(def) => {
-                    db.cards.insert(def.name.clone(), Arc::new(def));
+                    let def = Arc::new(def);
+                    db.by_lower.insert(def.name.to_ascii_lowercase(), Arc::clone(&def));
+                    db.cards.insert(def.name.clone(), def);
                 }
                 Err(e) => errors.push(format!("{}: {}", name, e)),
             }
@@ -13283,13 +13286,20 @@ impl CardDb {
         // Fallback for accented/diacritic card names imported from Scryfall (e.g. "Nazgûl" -> "Nazgul").
         let folded = fold_ascii_diacritics(name);
         if folded.as_ref() != name {
-            return self
+            if let Some(card) = self
                 .cards
                 .get(folded.as_ref())
                 .or_else(|| folded.split_once(" // ").and_then(|(front, _)| self.cards.get(front)))
-                .cloned();
+            {
+                return Some(card.clone());
+            }
         }
-        None
+        // Case-insensitive fallback (e.g. "Celebrate the Mountain-King" -> "Celebrate the Mountain-king").
+        let lower = folded.to_ascii_lowercase();
+        self.by_lower
+            .get(&lower)
+            .or_else(|| lower.split_once(" // ").and_then(|(front, _)| self.by_lower.get(front)))
+            .cloned()
     }
 
     pub fn len(&self) -> usize {

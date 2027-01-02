@@ -290,7 +290,14 @@ impl Table {
 
     /// Whether the game was cut off by `max_answers` or `deadline`
     pub fn stopped_early(&self) -> bool {
-        self.stop || self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl)
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.stop || self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.stop
+        }
     }
 
     /// Notes an answer given by someone else (a mirrored game's other seat), so later searches can replay it.
@@ -726,7 +733,14 @@ impl Decider for Table {
     }
 
     fn stopped(&self) -> bool {
-        self.stop || self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl)
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.stop || self.deadline.is_some_and(|dl| std::time::Instant::now() >= dl)
+        }
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.stop
+        }
     }
 }
 

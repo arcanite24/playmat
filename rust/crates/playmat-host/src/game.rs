@@ -12,7 +12,7 @@ use playmat_engine::decide::{Answer, Decider, Query};
 use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
-use playmat_engine::view::{game_view, only_payment_objects};
+use playmat_engine::view::{game_view_with_passes, only_payment_objects};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -297,6 +297,9 @@ pub struct TableRules {
     pub per_player_emblems: Vec<String>,
     /// global table emblem card names (`MatchOptions.globalEmblemCards`)
     pub global_emblems: Vec<String>,
+    /// triggers about permanents that look the same are copies of one (`Game::alike_runs`): a new game's; records
+    /// from before it don't say so, and are played again with a question for each
+    pub alike_runs: bool,
     /// adaptive human-like think-time pacing for live AI seats (`"off"` | `"fast"` | `"natural"`)
     pub bot_pacing: BotPacing,
     /// allow conservative deterministic bot concession in 1v1 games when hopelessly dead on board
@@ -635,6 +638,7 @@ impl PuzzleSetup {
 pub struct HordeSetup {
     pub name: Option<String>,
     pub survive: i32,
+    pub challenge_survive: Option<i32>,
     pub flip: i32,
     pub ramp_every: i32,
     pub life: Option<i32>,
@@ -649,6 +653,7 @@ impl HordeSetup {
         Some(Self {
             name: v["name"].as_str().map(String::from),
             survive: v["survive"].as_i64().unwrap_or(8) as i32,
+            challenge_survive: v["challengeSurvive"].as_i64().map(|n| n as i32),
             flip: v["flip"].as_i64().unwrap_or(1) as i32,
             ramp_every: v["rampEvery"].as_i64().unwrap_or(2) as i32,
             life: v["life"].as_i64().map(|n| n as i32),
@@ -656,10 +661,17 @@ impl HordeSetup {
         })
     }
 
+    pub fn goal_survive(&self) -> u32 {
+        self.challenge_survive.unwrap_or(self.survive).max(0) as u32
+    }
+
     fn json(&self) -> Value {
         let mut v = json!({"survive": self.survive, "flip": self.flip, "rampEvery": self.ramp_every});
         if let Some(n) = &self.name {
             v["name"] = json!(n);
+        }
+        if let Some(c) = self.challenge_survive {
+            v["challengeSurvive"] = json!(c);
         }
         if let Some(l) = self.life {
             v["life"] = json!(l);
@@ -1031,6 +1043,7 @@ impl Default for TableRules {
             mulligan_kind: "London".into(),
             per_player_emblems: Vec::new(),
             global_emblems: Vec::new(),
+            alike_runs: false,
             bot_pacing: BotPacing::Off,
             smart_concede: false,
             bot_emotes: false,
@@ -1075,6 +1088,7 @@ impl TableRules {
                 .unwrap_or(d.mulligan_kind),
             per_player_emblems: strs(&v["perPlayerEmblems"]),
             global_emblems: strs(&v["globalEmblems"]),
+            alike_runs: v["alikeRuns"].as_bool().unwrap_or(d.alike_runs),
             bot_pacing: v["botPacing"].as_str().map(BotPacing::parse).unwrap_or(d.bot_pacing),
             smart_concede: v["smartConcede"].as_bool().unwrap_or(d.smart_concede),
             bot_emotes: v["botEmotes"].as_bool().unwrap_or(d.bot_emotes),
@@ -1129,6 +1143,9 @@ impl TableRules {
         }
         if !self.global_emblems.is_empty() {
             v["globalEmblems"] = json!(self.global_emblems);
+        }
+        if self.alike_runs {
+            v["alikeRuns"] = json!(true);
         }
         if self.bot_pacing != BotPacing::Off {
             v["botPacing"] = json!(self.bot_pacing.as_str());
@@ -1498,6 +1515,12 @@ fn live_ai_max_turn_ms(n_seats: usize) -> u64 {
 /// each is the whole board, which grows with every token the run makes.
 const RUN_UPDATE_GAP: Duration = Duration::from_millis(150);
 
+/// The gap after a board that took `cost` to make: with hundreds of permanents that alone takes longer than
+/// `RUN_UPDATE_GAP`, and the run would mostly wait for boards. A quarter of the time, but never more than a second apart.
+fn run_update_gap(cost: Duration) -> Duration {
+    (cost * 3).clamp(RUN_UPDATE_GAP, Duration::from_secs(1))
+}
+
 /// A prelude being played: its calls left, and the turn the game goes live at
 struct Replaying {
     calls: std::collections::VecDeque<(Seat, Call)>,
@@ -1578,6 +1601,7 @@ struct Host {
     ai_runs: crate::ai_runs::AiRuns,
     /// when the board was last sent, and whether it has changed since (`RUN_UPDATE_GAP`)
     updated_at: Option<Instant>,
+    update_gap: Duration,
     update_due: bool,
     /// the AI's personality: the seed of its dice (the first game's, so a carried-on game rolls them again the same),
     /// the turn it last leaned on, and the answers it gives in the AI's place
@@ -1632,6 +1656,7 @@ impl Host {
         let n_seats = first.seats.len();
         let mut game = Game::new(n_seats, JavaRandom::new(first.seed).state());
         game.starting_life = first.rules.starting_life;
+        game.alike_runs = first.rules.alike_runs;
         if let Some(gt) = &first.rules.game_type {
             game.commander_rules = playmat_engine::state::CommanderRules::from_game_type(gt);
         }
@@ -1860,6 +1885,7 @@ impl Host {
             ai_last_update: None,
             ai_runs: Default::default(),
             updated_at: None,
+            update_gap: RUN_UPDATE_GAP,
             update_due: false,
             lean_seed: first.seed,
             leaned_turn: 0,
@@ -1906,7 +1932,8 @@ impl Host {
 
     fn view(&mut self, seat: Seat) -> Value {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-        let mut v = game_view(&self.game, seat, &names);
+        let passes: Vec<_> = self.seats.iter().enumerate().map(|(s, p)| p.passing.pass_flags(&self.game, s)).collect();
+        let mut v = game_view_with_passes(&self.game, seat, &names, &passes);
         only_payment_objects(&self.game, &mut v);
         let mut v = self.seats[seat].ids.map(&self.game, v);
         // which engine plays the game (Java's views have none): the client shows that the Rust engine does
@@ -2108,8 +2135,10 @@ impl Host {
 
     /// `GAME_UPDATE` to each player whose board is out of date
     fn update(&mut self) {
+        let started = Instant::now();
         self.update_except(None);
         self.updated_at = Some(Instant::now());
+        self.update_gap = run_update_gap(started.elapsed());
         self.update_due = false;
     }
 
@@ -2117,7 +2146,7 @@ impl Host {
     fn update_can_wait(&self) -> bool {
         self.drop_stale
             && !self.game.over
-            && self.updated_at.is_some_and(|t| t.elapsed() < RUN_UPDATE_GAP)
+            && self.updated_at.is_some_and(|t| t.elapsed() < self.update_gap)
             && self.seats.iter().enumerate().any(|(s, p)| p.human && p.passing.resolving_run(&self.game, s))
     }
 
@@ -2340,6 +2369,30 @@ impl Host {
         answer
     }
 
+    /// Drains queued `PASS_PRIORITY_*` actions against the current `self.game` before advancing to a new
+    /// turn or step, so an F9/F5/F4 pressed during mulligans or while an AI thinks is stamped with the
+    /// turn/state it was sent in rather than firing late inside `Host::wait` on the player's next turn.
+    fn drain_live_pass_actions(&mut self) {
+        if !self.drop_stale || self.replaying.is_some() {
+            return;
+        }
+        while let Ok(c) = self.calls.try_recv() {
+            self.held.push_back(c);
+        }
+        let mut keep = std::collections::VecDeque::new();
+        while let Some((from, call)) = self.held.pop_front() {
+            if let Call::Action(ref action, _) = call {
+                if self.seats.get(from).is_some_and(|p| p.human) && crate::skips::is_pass_action(action) {
+                    let game = &self.game;
+                    self.seats[from].passing.press(action, game, from);
+                    continue;
+                }
+            }
+            keep.push_back((from, call));
+        }
+        self.held = keep;
+    }
+
     /// The answers already sent, before the question about to be asked: for an earlier one, so dropped (Java's
     /// `HumanPlayer` drops a response nobody waits for). The other calls wait for the question.
     /// Changed settings apply at once (`at`: see `change_settings`).
@@ -2428,8 +2481,12 @@ impl Host {
                 a if a.starts_with("TRIGGER_AUTO_ORDER_") => self.trigger_order(from, a, data.as_ref()),
                 a if self.seats[from].settings.press(a) => pool_payment(&self.game, from, &self.seats[from].settings),
                 a => {
+                    let before = self.seats[from].passing.pass_flags(&self.game, from);
                     let game = &self.game;
-                    self.seats[from].passing.press(a, game);
+                    self.seats[from].passing.press(a, game, from);
+                    if self.seats[from].passing.pass_flags(&self.game, from) != before {
+                        self.update_except(self.asking);
+                    }
                 }
             },
             // an answer from a player nobody asked: dropped (Java's `HumanPlayer` drops it)
@@ -2618,13 +2675,17 @@ impl Host {
                         continue;
                     }
                     a => {
+                        let before = self.seats[seat].passing.pass_flags(&self.game, seat);
                         let game = &self.game;
-                        let pass_now = self.seats[seat].passing.press(a, game);
+                        let pass_now = self.seats[seat].passing.press(a, game, seat);
                         if pass_now {
                             if let Some(answer) = accept(self, &Call::Int(0)) {
                                 self.seats[seat].open = None;
                                 return Some(answer);
                             }
+                        }
+                        if self.seats[seat].passing.pass_flags(&self.game, seat) != before {
+                            self.update_except(self.asking);
                         }
                         continue;
                     }
@@ -3163,6 +3224,7 @@ impl Host {
                 return self.finish();
             }
         }
+        self.drain_live_pass_actions();
         self.apply_table_emblems(db);
         self.apply_setup(db);
         for seat in 0..n {
@@ -3179,6 +3241,7 @@ impl Host {
             let mut d = HostDecider { host: self };
             // the opening hands' actions (Devourer of Destiny's reveal, Gemstone Caverns), then the first turn
             if rules::opening_hand_actions(&mut game, &mut d, first) {
+                d.host.drain_live_pass_actions();
                 if !is_puzzle {
                     game.step = Some(Step::Untap);
                 }
@@ -3381,6 +3444,10 @@ impl Host {
         let summary = self.summary();
         self.log();
         let n = self.seats.len();
+        let horde_info = self.horde_turns_survived();
+        let first_human = self.humans().into_iter().next();
+        let mut challenge_won = false;
+        let mut player_died = false;
         let (winner, reason) = if let Some(loser) = self.conceded {
             self.inform(format!("<font color='#20B2AA'>{}</font> has conceded.", self.names[loser]));
             let other = (0..n).find(|s| *s != loser && !self.game.player(*s).lost);
@@ -3396,7 +3463,7 @@ impl Host {
             }
         } else if self.game.over {
             let alive: Vec<Seat> = (0..n).filter(|s| !self.game.player(*s).lost).collect();
-            let winner = if alive.len() == 1 {
+            let mut winner = if alive.len() == 1 {
                 Some(alive[0])
             } else if !self.game.ally_teams.is_empty() && !alive.is_empty() {
                 let first_team = self.game.ally_teams.get(alive[0]);
@@ -3408,13 +3475,27 @@ impl Host {
             } else {
                 None
             };
+            // GH #712: when the Horde survival goal is met (e.g. in Endless mode or dying after surviving
+            // N Horde turns), mark the challenge as won by the human seat even if the player later died.
+            if let (Some((survived, goal)), Some(human)) = (horde_info, first_human) {
+                player_died = self.game.player(human).lost;
+                if goal > 0 && survived >= goal {
+                    challenge_won = true;
+                    winner = Some(human);
+                }
+            }
             (winner, "over".to_string())
         } else {
             (None, "stopped".to_string())
         };
-        let message = match winner {
-            Some(w) => format!("Player {} is the winner", self.names[w]),
-            None => "Game is a draw".to_string(),
+        let message = if challenge_won && player_died {
+            let survived = horde_info.map(|(s, _)| s).unwrap_or(0);
+            format!("Challenge Victory: survived {survived} of the horde's turns")
+        } else {
+            match winner {
+                Some(w) => format!("Player {} is the winner", self.names[w]),
+                None => "Game is a draw".to_string(),
+            }
         };
         if self.conceded.is_none() && self.game.over {
             self.maybe_emit_finish_gg();
@@ -3424,6 +3505,10 @@ impl Host {
         self.clock.pause(now);
         let time_left: Vec<Option<u32>> = (0..n).map(|s| self.clock.left_secs(s, now)).collect();
         let mut summary = summary;
+        if horde_info.is_some() {
+            summary["challengeWon"] = json!(challenge_won);
+            summary["playerDied"] = json!(player_died);
+        }
         // the replay is complete: Java lists it
         summary["replayEvents"] = json!(self.replay.as_mut().map(|r| r.finish()).unwrap_or(0));
         // publicly revealed cards of human seats (battlefield, graveyard, exile, stack) for Bo3 AI sideboarding
@@ -3448,6 +3533,13 @@ impl Host {
             summary["revealedHumanCards"] = json!(revealed);
         }
         Ended { winner, turns: self.game.turn, reason, time_left, summary }
+    }
+
+    fn horde_turns_survived(&self) -> Option<(u32, u32)> {
+        let horde = self.setup.as_ref()?.horde.as_ref()?;
+        let human = self.humans().into_iter().next().unwrap_or(0);
+        let horde_seat = (0..self.seats.len()).find(|&s| s != human)?;
+        Some((self.game.horde_turns_survived(horde_seat), horde.goal_survive()))
     }
 
     /// The end's `summary` (`Ended`), each human's tally counted from the game's whole history
@@ -3476,6 +3568,10 @@ impl Host {
         }
         if self.hints_given > 0 {
             summary["hints"] = json!(self.hints_given);
+        }
+        if let Some((horde_turns, horde_goal)) = self.horde_turns_survived() {
+            summary["hordeTurns"] = json!(horde_turns);
+            summary["hordeGoal"] = json!(horde_goal);
         }
         summary
     }
@@ -4114,6 +4210,7 @@ impl Decider for HostDecider<'_> {
         // a human is now being asked: reset the consecutive AI thinking stretch timer
         h.ai_stretch_started = None;
         h.ai_last_update = None;
+        h.drain_live_pass_actions();
         // the host's game is the engine's game while it asks
         h.game = game.clone();
         if let Query::Priority { .. } = q {
@@ -4173,6 +4270,11 @@ impl Decider for HostDecider<'_> {
                 let open = match auto_order(&h.seats[me].order_first, &h.seats[me].order_last, &rules) {
                     Ok(i) => {
                         let a = Answer::Trigger(i);
+                        h.table.record(game, q, &a);
+                        return a;
+                    }
+                    Err(open) if game.picking_alike && h.seats[me].settings.auto_order_triggers => {
+                        let a = Answer::Trigger(open[0]);
                         h.table.record(game, q, &a);
                         return a;
                     }
@@ -4244,6 +4346,7 @@ impl Decider for HostDecider<'_> {
     fn traced(&mut self, game: &Game) {
         // the AI's plays and what resolves show as they happen
         let h = &mut *self.host;
+        h.drain_live_pass_actions();
         h.game = game.clone();
         if h.update_can_wait() {
             h.update_due = true;
@@ -4698,6 +4801,25 @@ mod tests {
         assert!(answers.iter().all(|a| *a == answers[0]), "{answers:?}");
     }
 
+    /// Triggers the engine calls alike go on the stack without a question (`calls` is closed: one would never be
+    /// answered)
+    #[test]
+    fn alike_triggers_are_not_asked_about() {
+        use playmat_engine::decide::{Answer, Decider};
+        let (mut host, mut game) = run_of_triggers(true, 1);
+        let source = game.stack[0].card;
+        game.picking_alike = true;
+        let q = Query::PickTrigger { count: 2, triggers: vec![(source, "Rule A".into()), (source, "Rule A".into())] };
+        assert!(host.seats[0].settings.auto_order_triggers, "on by default");
+        assert_eq!(super::HostDecider { host: &mut host }.answer(&game, 0, &q), Answer::Trigger(0));
+        // an order the player set comes first
+        host.seats[0].order_last = s(&["Rule B"]);
+        let q = Query::PickTrigger { count: 2, triggers: vec![(source, "Rule B".into()), (source, "Rule A".into())] };
+        assert_eq!(super::HostDecider { host: &mut host }.answer(&game, 0, &q), Answer::Trigger(1));
+        let off = json!({"userSkipPrioritySteps": {}, "autoOrderTrigger": false});
+        assert!(!crate::skips::Settings::parse(Some(&off)).auto_order_triggers);
+    }
+
     #[test]
     fn the_board_waits_only_while_a_run_resolves() {
         use playmat_engine::decide::Decider;
@@ -4713,6 +4835,7 @@ mod tests {
         let traced = |host: &mut super::Host, game: &Game| {
             // (the test may be slow)
             host.updated_at = host.updated_at.map(|_| Instant::now());
+            host.update_gap = super::RUN_UPDATE_GAP;
             super::HostDecider { host }.traced(game);
             host.update_due
         };
@@ -4725,6 +4848,7 @@ mod tests {
         host.ai_answer(&game, 1, &Query::Priority { playable: Vec::new() });
         assert!(!host.update_due);
         // long enough after the last one
+        host.update_gap = super::RUN_UPDATE_GAP;
         host.updated_at = Instant::now().checked_sub(super::RUN_UPDATE_GAP);
         super::HostDecider { host: &mut host }.traced(&game);
         assert!(!host.update_due);
@@ -4737,6 +4861,9 @@ mod tests {
         // a record's replay sends every one
         let (mut host, game) = run(false);
         assert!(!traced(&mut host, &game));
+        // a board that takes long to make is sent less often, but every second still
+        let gap = |ms| super::run_update_gap(std::time::Duration::from_millis(ms)).as_millis();
+        assert_eq!([gap(5), gap(200), gap(900)], [150, 600, 1000]);
     }
 
     /// Settings changed during the game count from the next priority on, and a game's line has them where they applied
@@ -4836,6 +4963,10 @@ mod tests {
         let plain = TableRules::of(&json!({}));
         assert!(plain.setup.is_none() && plain.hints_left.is_none());
         assert!(plain.json().get("setup").is_none());
+        // (records from before it keep their questions)
+        assert!(!plain.alike_runs && plain.json().get("alikeRuns").is_none());
+        let new = TableRules { alike_runs: true, ..plain };
+        assert_eq!(TableRules::of(&new.json()), new);
         let _ = (CareerSetup::default(), Edge::default());
     }
 
@@ -5837,5 +5968,153 @@ mod tests {
             nat_complex <= Duration::from_millis(600),
             "natural complex target (700-1400ms) minus 800ms compute leaves at most 600ms, got {nat_complex:?}"
         );
+    }
+
+    #[test]
+    fn host_view_exposes_live_passed_flags_for_stack_priority_chips() {
+        let (mut host, game) = run_of_triggers(false, 1);
+        host.game = game;
+        let player_by_name = |v: &serde_json::Value, name: &str| {
+            v["players"].as_array().unwrap().iter().find(|p| p["name"] == name).expect("player present").clone()
+        };
+
+        // Initially no player has a standing pass flag set.
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedTurn"], false);
+        assert_eq!(p0["passedUntilEndOfTurn"], false);
+        assert_eq!(p0["passedUntilNextMain"], false);
+        assert_eq!(p0["passedUntilStackResolved"], false);
+        assert_eq!(p0["passedAllTurns"], false);
+        assert_eq!(p0["passedUntilEndStepBeforeMyTurn"], false);
+
+        // Seat 0 sets F10 (resolve stack) while stack is non-empty -> visible in seat 0's view.
+        assert!(host.seats[0].passing.press("PASS_PRIORITY_UNTIL_STACK_RESOLVED", &host.game, 0));
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedUntilStackResolved"], true);
+        assert_eq!(p0["passedAllTurns"], false);
+
+        // Seat 0 switches to F9 -> passedAllTurns becomes true and passedUntilStackResolved clears.
+        assert!(host.seats[0].passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &host.game, 0));
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedAllTurns"], true);
+        assert_eq!(p0["passedUntilStackResolved"], false);
+
+        // Cancel clears every flag in the view.
+        assert!(!host.seats[0].passing.press("PASS_PRIORITY_CANCEL_ALL_ACTIONS", &host.game, 0));
+        let v = host.view(0);
+        let p0 = player_by_name(&v, "Me");
+        assert_eq!(p0["passedAllTurns"], false);
+        assert_eq!(p0["passedTurn"], false);
+    }
+
+    #[test]
+    fn start_of_game_f9_with_inari_stops_does_not_skip_turn_1_main_phase_1() {
+        use super::{Call, HostedGame, SeatStart, Start};
+        use std::time::{Duration, Instant};
+        let db = playmat_engine::cards();
+        let inari_user_data = json!({
+            "userSkipPrioritySteps": {
+                "yourTurn": {
+                    "upkeep": true, "draw": false, "main1": true,
+                    "beforeCombat": false, "endOfCombat": false, "main2": true, "endOfTurn": true
+                },
+                "opponentTurn": {
+                    "upkeep": true, "draw": false, "main1": true,
+                    "beforeCombat": false, "endOfCombat": false, "main2": true, "endOfTurn": true
+                },
+                "stopOnAllEndPhases": true
+            }
+        });
+        let start = Start {
+            game_id: "inari-f9-test".into(),
+            seed: 42,
+            seats: vec![
+                SeatStart {
+                    player_id: "p0".into(),
+                    name: "Inari".into(),
+                    human: true,
+                    deck: vec!["Forest".to_string(); 60],
+                    user_data: Some(inari_user_data),
+                    ..SeatStart::default()
+                },
+                SeatStart {
+                    player_id: "p1".into(),
+                    name: "Bot".into(),
+                    human: false,
+                    deck: vec!["Forest".to_string(); 60],
+                    ..SeatStart::default()
+                },
+            ],
+            rules: TableRules { ai_skill: Some(1), ..TableRules::default() },
+            timer: crate::Timer::default(),
+            chooser: Some("p0".into()),
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: true,
+            prelude: None,
+            lines: false,
+            allow_unverified: true,
+        };
+        let game = HostedGame::start(start, std::sync::Arc::new(db)).expect("start game");
+        game.call(Call::Join);
+
+        let mut logs: Vec<String> = Vec::new();
+        let mut kept_mulligan = false;
+        let mut saw_turn1_upkeep = false;
+        let mut saw_turn1_main1 = false;
+        let deadline = Instant::now() + Duration::from_secs(30);
+
+        while Instant::now() < deadline {
+            let ev = game.events.recv_timeout(Duration::from_secs(10)).expect("game event");
+            if ev.method == "CHATMESSAGE" {
+                if let Some(msg) = ev.data["message"].as_str() {
+                    logs.push(msg.to_string());
+                }
+            }
+            if ev.method == "GAME_TARGET" {
+                // Seat 0 chooses to go first so Turn 1 is "Turn 1 · You".
+                let first_id = ev.data["targets"][0].as_str().expect("starting player target").to_string();
+                game.call(Call::Uuid(Some(first_id)));
+            }
+            if ev.method == "GAME_ASK" && ev.data["options"]["webPrompt"].as_str() == Some("mulligan") {
+                // Keep opening hand, then immediately queue F9 before Turn 1 starts.
+                game.call(Call::Bool(false));
+                game.call(Call::Action("PASS_PRIORITY_UNTIL_MY_NEXT_TURN".into(), None));
+                kept_mulligan = true;
+            }
+            if ev.method == "GAME_SELECT" && kept_mulligan {
+                let turn = ev.data["gameView"]["turn"].as_u64().unwrap_or(0);
+                let step = ev.data["gameView"]["step"].as_str().unwrap_or("");
+                let active = ev.data["gameView"]["activePlayerName"].as_str().unwrap_or("");
+                if turn == 1 && active == "Inari" && step == "UPKEEP" && !saw_turn1_upkeep {
+                    saw_turn1_upkeep = true;
+                    // Pass Turn 1 Upkeep normally.
+                    game.call(Call::Bool(false));
+                } else if turn == 1 && active == "Inari" && step == "PRECOMBAT_MAIN" {
+                    saw_turn1_main1 = true;
+                    break;
+                } else {
+                    panic!("unexpected GAME_SELECT after start-of-game F9: turn={turn} active={active} step={step}");
+                }
+            }
+        }
+
+        assert!(saw_turn1_upkeep, "must stop at Turn 1 Upkeep with Inari stops");
+        assert!(saw_turn1_main1, "must stop at Turn 1 Main Phase 1 instead of skipping straight to combat");
+        assert!(
+            logs.iter().any(|l| l.contains("skips Draw step")),
+            "starting player still skips Turn 1 Draw step per rules: {logs:?}"
+        );
+        assert!(
+            !logs.iter().any(|l| l.contains("skips attack")),
+            "must NOT have skipped Main Phase 1 into Declare Attackers (`skips attack`): {logs:?}"
+        );
+
+        game.call(Call::Quit);
+        let _ = game.join();
     }
 }

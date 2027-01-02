@@ -980,7 +980,8 @@ impl Hosts {
             prune(dir, self.keep.saturating_sub(1));
             dir.join(format!("{game_id}.jsonl"))
         });
-        let rules = playmat_host::TableRules::of(data);
+        // (a saved game carried on keeps its own: `Host` plays it by its first game's rules)
+        let rules = playmat_host::TableRules { alike_runs: true, ..playmat_host::TableRules::of(data) };
         // the replay goes where Java keeps its games' (XMAGE_RUST_HOST_REPLAYS: its xmage.replays.dir), listed at the end
         let replay = self.replays.as_ref().map(|dir| dir.join(format!("{game_id}.ndjson.gz.part")));
         // a saved game carried on: the earlier game's line to the turn
@@ -1248,13 +1249,14 @@ async fn report(
         let outcome = match lobby_ref {
             Some(lobby) => {
                 lobby
-                    .record_game_result(
+                    .record_game_result_with_summary(
                         &game_id,
                         winner_name.as_deref(),
                         &end.reason,
                         end.turns,
                         Some(&end.time_left),
                         &extra_watchers,
+                        Some(&end.summary),
                     )
                     .await
             }
