@@ -23075,8 +23075,8 @@ fn pay_from_pool(
         };
         while paid < want {
             // (`ManaPool.pay`: with automatic payment off, only an unlocked type pays)
-            let fresh = !manual
-                && (unrestricted || (0..6).any(|k| *kind(pool, k) > *kind(stock, k)) || *fresh_conditional > 0);
+            let fresh =
+                !manual && (unrestricted || (0..6).any(|k| *kind(pool, k) > *kind(stock, k)) || *fresh_conditional > 0);
             // a type the player unlocked (clicked in the pool) pays with conditional mana the spell can spend first,
             // made before the payment or not (`ManaPool.pay`: `unlockedManaType` passes, then `getConditional`)
             let unlocked_kind = *kind(unlocked, k) > 0;
@@ -50797,10 +50797,7 @@ fn enter_battlefield_now(game: &mut Game, d: &mut dyn Decider, id: ObjId, contro
                 game,
                 d,
                 controller,
-                format!(
-                    "Have {} enter the battlefield with a +1/+1 counter on it or with haste?",
-                    game.obj(id).name()
-                ),
+                format!("Have {} enter the battlefield with a +1/+1 counter on it or with haste?", game.obj(id).name()),
                 "+1/+1 counter",
                 "Haste",
             ) else {
@@ -66302,10 +66299,7 @@ mod tests {
         let mut d = CaptureMulti { seen_labels: Vec::new(), seen_title: None, seen_header: None };
         play(&mut game, &mut d, 0, rivaz);
 
-        assert_eq!(
-            d.seen_labels,
-            vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]
-        );
+        assert_eq!(d.seen_labels, vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]);
         assert_eq!(d.seen_title.as_deref(), Some("Add mana"));
         assert_eq!(d.seen_header.as_deref(), Some("Distribute mana among colors"));
         assert_eq!(game.player(0).conditional_pool.len(), 1);
