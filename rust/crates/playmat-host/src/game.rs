@@ -4684,6 +4684,74 @@ mod tests {
         assert!(!traced(&mut host, &game));
     }
 
+    /// Settings changed during the game count from the next priority on, and a game's line has them where they applied
+    #[test]
+    fn changed_settings_reach_the_game() {
+        use super::{Call, Host, Replaying, SeatStart, Start};
+        use serde_json::Value;
+        use std::sync::mpsc::channel;
+        let start = |drop_stale: bool| Start {
+            game_id: "57095000-0000-0000-0000-000000000000".into(),
+            seed: 5,
+            seats: [true, false]
+                .map(|human| SeatStart {
+                    player_id: format!("00000000-0000-0000-0000-00000000000{}", u8::from(!human)),
+                    name: if human { "Me" } else { "Computer" }.into(),
+                    human,
+                    deck: vec!["Forest".to_string(); 20],
+                    ..SeatStart::default()
+                })
+                .to_vec(),
+            rules: TableRules::default(),
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale,
+            prelude: None,
+            lines: true,
+            allow_unverified: false,
+        };
+        let db = playmat_engine::cards();
+        let host = |drop_stale: bool| {
+            let (calls, calls_in) = channel();
+            // (the events' receiver may be gone: nobody reads them here)
+            (Host::new(start(drop_stale), &db, "chat".into(), calls_in, channel().0, Default::default()), calls)
+        };
+        let fast = |on: bool| json!({"passPriorityCast": on});
+        let set = |h: &Host| h.seats[0].settings.pass_after_cast;
+        let lines = |h: &Host| -> Vec<Value> { h.line_calls.iter().map(|c| crate::record::call_json(&c.1)).collect() };
+
+        // nobody is being asked: it applies at the next priority, and the line says which
+        let (mut h, calls) = host(true);
+        h.settle_settings();
+        calls.send((0, Call::Settings(fast(true), None))).unwrap();
+        // settings that change nothing in the game leave no trace, nor does an AI's seat
+        calls.send((0, Call::Settings(fast(true), None))).unwrap();
+        calls.send((1, Call::Settings(fast(true), None))).unwrap();
+        calls.send((0, Call::Resync)).unwrap();
+        h.settle_settings();
+        assert!(set(&h));
+        assert!(!h.seats[1].settings.pass_after_cast);
+        assert_eq!(lines(&h), [json!({"settings": fast(true), "at": 2})]);
+        assert_eq!(h.held.len(), 1, "the other calls wait for the question");
+
+        // played again, from a line or from a record: the same priority, not before
+        let line = h.line_calls.clone();
+        let (mut again, _calls) = host(true);
+        let live = Box::new(start(true));
+        again.replaying = Some(Replaying { calls: line.clone().into(), ai_answers: Default::default(), turn: 9, live });
+        let (record, calls) = host(false);
+        line.into_iter().for_each(|c| calls.send(c).unwrap());
+        for mut h in [again, record] {
+            h.settle_settings();
+            assert!(!set(&h));
+            h.settle_settings();
+            assert!(set(&h));
+        }
+    }
+
     #[test]
     fn owed_replacement_choice_is_not_shown() {
         let owed = Query::Choice { message: "Choose a replacement effect to apply first".into(), choices: Vec::new() };

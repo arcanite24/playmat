@@ -286,10 +286,12 @@ answers in one turn). 150 games across seeds 2, 3 and 11 finished with none lock
 
 Each hosted game leaves a record, so a game a player reports can be played again exactly
 (`playmat-host/src/record.rs`). The record is one JSON object a line: the start (seed, seats, decks, the player's
-settings, the timer), every call the player's client sent, in the order the host took them, the game log, and the
-end. The engine is deterministic and the AI's search is bounded by answers, not time. The client's ids are made from
-the game id and the engine's objects. So the start and the calls play the same game again. Timers are left out of a
-replay (they only end games): a game that timed out replays to its last answer, then ends as a player who left.
+settings, the timer), every call the player's client sent, in the order the host took them, the game log, and the end.
+Stops and passing settings a player changes during the game reach the running game (`Hosts::change_settings`) and are
+recorded with the priority they took effect at. The engine is deterministic and the AI's search is bounded by answers,
+not time. The client's ids are made from the game id and the engine's objects. So the start and the calls play the
+same game again. Timers are left out of a replay (they only end games): a game that timed out replays to its last
+answer, then ends as a player who left.
 
 The gateway writes records to `XMAGE_RUST_HOST_RECORDS` (in the image, `saved/host-games` on the `xmage-saved`
 volume) and keeps the newest `XMAGE_RUST_HOST_RECORDS_KEEP` (500). Records are only written for Rust-hosted games. To

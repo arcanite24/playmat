@@ -5,7 +5,7 @@ use playmat_engine::state::{Game, Seat, Step};
 use serde_json::Value;
 
 /// `SkipPrioritySteps`: the steps a player stops in, on one side of the turns
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Stops {
     upkeep: bool,
     draw: bool,
@@ -62,7 +62,7 @@ impl Stops {
 }
 
 /// The parts of a player's `UserData` the host uses
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     your_turn: Stops,
     opponent_turn: Stops,
@@ -97,6 +97,27 @@ impl Settings {
             _ => return false,
         }
         true
+    }
+
+    /// The player changed their settings during the game: the stops and what passes by itself follow; false when
+    /// those stay the same. The mana pool has its own actions (`press`), and the rest waits for the next game.
+    pub fn change(&mut self, user_data: &Value) -> bool {
+        let new = Settings::parse(Some(user_data));
+        let changed = Settings {
+            your_turn: new.your_turn,
+            opponent_turn: new.opponent_turn,
+            stop_on_all_end_phases: new.stop_on_all_end_phases,
+            stop_on_stack_new_objects: new.stop_on_stack_new_objects,
+            stop_on_blockers_any: new.stop_on_blockers_any,
+            stop_on_blockers_zero: new.stop_on_blockers_zero,
+            pass_after_cast: new.pass_after_cast,
+            pass_after_activation: new.pass_after_activation,
+            fast_resolve_stack: new.fast_resolve_stack,
+            ..self.clone()
+        };
+        let differs = changed != *self;
+        *self = changed;
+        differs
     }
 
     pub fn parse(user_data: Option<&Value>) -> Settings {
