@@ -250,6 +250,14 @@ struct Result_ {
     opened: Vec<String>,
     mode: Option<Mode>,
     assisted: Option<String>,
+    // Ranked/League rich presentation fields (emitted only when present)
+    opponent_avatar: Option<String>,
+    opponent_colors: Option<String>,
+    opponent_title: Option<String>,
+    opponent_cover: Option<Value>,
+    opponent_kind: Option<String>,
+    ghost_owner: Option<String>,
+    ranked: Option<Value>,
 }
 
 /// `CareerModeResult`
@@ -317,6 +325,27 @@ impl Result_ {
         }
         if let Some(assisted) = &self.assisted {
             out.insert("assisted".into(), json!(assisted));
+        }
+        if let Some(v) = &self.opponent_avatar {
+            out.insert("opponentAvatar".into(), json!(v));
+        }
+        if let Some(v) = &self.opponent_colors {
+            out.insert("opponentColors".into(), json!(v));
+        }
+        if let Some(v) = &self.opponent_title {
+            out.insert("opponentTitle".into(), json!(v));
+        }
+        if let Some(v) = &self.opponent_cover {
+            out.insert("opponentCover".into(), v.clone());
+        }
+        if let Some(v) = &self.opponent_kind {
+            out.insert("opponentKind".into(), json!(v));
+        }
+        if let Some(v) = &self.ghost_owner {
+            out.insert("ghostOwner".into(), json!(v));
+        }
+        if let Some(v) = &self.ranked {
+            out.insert("ranked".into(), v.clone());
         }
         Value::Object(out)
     }
@@ -936,6 +965,35 @@ impl Pay<'_, '_> {
 
     async fn match_ended(&mut self, event: &Event) -> Result<bool, Stop> {
         let table = event.career.as_ref().ok_or(Stop::Decline)?;
+        if matches!(table.kind.as_str(), "ladder" | "league") {
+            let ranked_input = RankedPayoutInput {
+                user: table.user.clone(),
+                table_id: event.key.clone(),
+                game_id: event.key.clone(),
+                at: event.at,
+                day: event.day.clone(),
+                kind: table.kind.clone(),
+                won: event.won,
+                turns: event.turns,
+                bo3: false,
+                pvp: false,
+                format: String::new(),
+                queue: if table.kind == "league" { "league".into() } else { "open".into() },
+                opponent_id: table.opponent.clone().unwrap_or_default(),
+                opponent_name: table.opponent.clone().unwrap_or_else(|| "Opponent".into()),
+                opponent_avatar: None,
+                opponent_colors: None,
+                opponent_title: None,
+                opponent_cover: None,
+                opponent_kind: "pilot".into(),
+                ghost_owner: None,
+                ranked_result: None,
+                counters: event.counters.clone(),
+                moments: event.moments.clone(),
+            };
+            let gk = format!("{}/{}", event.key, key(&table.user));
+            return self.ranked_match_ended(&ranked_input, &gk).await;
+        }
         let (won, turns, now) = (event.won, event.turns, event.at);
         let opponent = table.opponent.clone().unwrap_or_default();
         // CareerRules.reward, then assistedReward
@@ -1019,6 +1077,131 @@ impl Pay<'_, '_> {
             }
         }
         let reason = note.unwrap_or_else(|| format!("{} {opponent}", table.kind));
+        self.set_game(&result, &reason).await?;
+        Ok(true)
+    }
+
+    async fn ranked_match_ended(&mut self, input: &RankedPayoutInput, game_key: &str) -> Result<bool, Stop> {
+        let (won, turns, now) = (input.won, input.turns, input.at);
+        let user = input.user.as_str();
+        self.ensure_profile(user, now).await?;
+        let Some(xp_before) = self.xp(user).await? else { return Ok(false) };
+
+        let turn_floor = self.turn_floor();
+        let rk = self.rewards().get("kinds").and_then(|k| k.get("ranked"));
+        let rk_int = |field: &str, default: i64| -> i64 {
+            rk.and_then(|o| o.get(field)).and_then(Value::as_i64).unwrap_or(default)
+        };
+        let mut bonuses = Vec::new();
+        let (mut coins, mut xp, note) = if !won && turns < turn_floor {
+            (0, 0, Some(format!("The game ended before turn {turn_floor}, so it paid nothing.")))
+        } else if won {
+            let base_coins = self.scale_coins(rk_int("winCoins", 15));
+            let base_xp = self.scale_xp(rk_int("winXp", 70));
+            let mut c = base_coins;
+            let mut x = base_xp;
+            if input.bo3 {
+                let bc = self.scale_coins(rk_int("bo3BonusCoins", 15));
+                let bx = self.scale_xp(rk_int("bo3BonusXp", 40));
+                if bc > 0 || bx > 0 {
+                    c += bc;
+                    x += bx;
+                    bonuses.push(bonus("Best-of-3 match win", bx, bc, 0));
+                }
+            }
+            if input.pvp {
+                let hc = self.scale_coins(rk_int("humanBonusCoins", 10));
+                let hx = self.scale_xp(rk_int("humanBonusXp", 25));
+                if hc > 0 || hx > 0 {
+                    c += hc;
+                    x += hx;
+                    bonuses.push(bonus("PvP Ranked win", hx, hc, 0));
+                }
+            }
+            (c, x, None)
+        } else {
+            (self.scale_coins(rk_int("lossCoins", 5)), self.scale_xp(rk_int("lossXp", 28)), None)
+        };
+
+        let _ = sqlx::query(
+            "CREATE TABLE IF NOT EXISTS ranked_games (table_id TEXT PRIMARY KEY, game_id TEXT NOT NULL, at INTEGER NOT NULL)",
+        )
+        .execute(&mut *self.db)
+        .await;
+        let _ = sqlx::query("INSERT OR REPLACE INTO ranked_games (table_id, game_id, at) VALUES (?, ?, ?)")
+            .bind(&input.table_id)
+            .bind(&input.game_id)
+            .bind(now)
+            .execute(&mut *self.db)
+            .await;
+
+        if !self.claim_game(game_key, user, now).await? {
+            return Ok(false);
+        }
+
+        if coins > 0 || xp > 0 || won || turns >= turn_floor {
+            self.exec(
+                "UPDATE profile SET coins = coins + ?, xp = xp + ?, wins = wins + ?, losses = losses + ? WHERE user = ?",
+                &[
+                    Bind::Int(coins),
+                    Bind::Int(xp),
+                    Bind::Int(i64::from(won)),
+                    Bind::Int(i64::from(!won)),
+                    Bind::Text(&key(user)),
+                ],
+            )
+            .await?;
+        } else {
+            coins = 0;
+            xp = 0;
+        }
+
+        let mut result = Result_ {
+            game_key: game_key.to_string(),
+            kind: input.kind.clone(),
+            career: true,
+            won,
+            opponent: Some(input.opponent_name.clone()),
+            coins,
+            xp,
+            bonuses,
+            note: note.clone(),
+            xp_before,
+            opponent_avatar: input.opponent_avatar.clone(),
+            opponent_colors: input.opponent_colors.clone(),
+            opponent_title: input.opponent_title.clone(),
+            opponent_cover: input.opponent_cover.clone(),
+            opponent_kind: Some(input.opponent_kind.clone()),
+            ghost_owner: input.ghost_owner.clone(),
+            ranked: input.ranked_result.clone(),
+            ..Result_::default()
+        };
+
+        if turns >= turn_floor {
+            let bonus_kind = if input.pvp { "person" } else { "career" };
+            self.daily_bonuses(user, bonus_kind, won, &mut result).await?;
+        }
+
+        let mut tally = input.counters.clone();
+        if turns >= turn_floor || won {
+            *tally.entry("games".into()).or_insert(0) += 1;
+            *tally.entry("ranked_games".into()).or_insert(0) += 1;
+            if won {
+                *tally.entry("wins".into()).or_insert(0) += 1;
+                *tally.entry("ranked_wins".into()).or_insert(0) += 1;
+                if input.bo3 {
+                    *tally.entry("ranked_bo3_wins".into()).or_insert(0) += 1;
+                }
+                if input.pvp {
+                    *tally.entry("ranked_human_wins".into()).or_insert(0) += 1;
+                }
+            }
+            if !input.format.is_empty() {
+                *tally.entry(format!("games_format_{}", input.format)).or_insert(0) += 1;
+            }
+        }
+        self.apply(user, &tally, &input.moments, &mut result, xp_before, now).await?;
+        let reason = note.unwrap_or_else(|| format!("{} vs {}", input.kind, input.opponent_name));
         self.set_game(&result, &reason).await?;
         Ok(true)
     }
@@ -1828,6 +2011,221 @@ impl crate::admin::AdminStores {
         }
         Some(state.as_deref() == Some("paid"))
     }
+
+    /// Pays a Ranked/League match directly with rich opponent persona, origin badge, and rank movement.
+    /// Returns `None` if career content/views are not configured on `AdminStores`.
+    pub async fn pay_ranked_standalone(&self, input: &RankedPayoutInput) -> Option<bool> {
+        let (Some(pool), Some(content), Some(views)) = (&self.career, &self.career_content, &self.career_views) else {
+            return None;
+        };
+        let Ok(mut conn) = pool.acquire().await else { return Some(false) };
+        let secret = sqlx::query_scalar::<_, String>("SELECT value FROM meta WHERE key = 'secret'")
+            .fetch_optional(&mut *conn)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        let (Some(quests), Some(achievements), Some(roster), Some(cosmetics)) =
+            (views.view("quests"), views.view("achievements"), views.view("opponents"), views.view("cosmetics"))
+        else {
+            return Some(false);
+        };
+        let book = Book {
+            content,
+            quests: &quests,
+            achievements: &achievements,
+            roster: &roster,
+            cosmetics: &cosmetics,
+            secret: &secret,
+        };
+        let mut nemeses = match self.solo.as_ref() {
+            Some(p) => Nemeses::Solo(p.clone()),
+            None => Nemeses::Copy(HashMap::new()),
+        };
+        let game_key = format!("{}/{}", input.game_id, key(&input.user));
+        let millis = days_from_iso(&input.day).unwrap_or(0) * 86_400_000;
+        let (day, week) = career::utc_day_and_week(millis);
+        let Ok(mut tx) = pool.begin().await else { return Some(false) };
+        let mut pay =
+            Pay { db: &mut tx, book: &book, nemeses: &mut nemeses, day, week, xp_percent: 100, coin_percent: 100 };
+        match pay.ranked_match_ended(input, &game_key).await {
+            Ok(paid) => {
+                if tx.commit().await.is_ok() {
+                    Some(paid)
+                } else {
+                    Some(false)
+                }
+            }
+            Err(_) => Some(false),
+        }
+    }
+}
+
+/// Structured Ranked/League payout payload passed from `LadderManager` / `Platform` so
+/// `CareerResultsScreen` receives real opponent persona, origin badge, and rank movement.
+#[derive(Debug, Clone)]
+pub struct RankedPayoutInput {
+    pub user: String,
+    pub table_id: String,
+    pub game_id: String,
+    pub at: i64,
+    pub day: String,
+    pub kind: String, // "ladder" | "league"
+    pub won: bool,
+    pub turns: i64,
+    pub bo3: bool,
+    pub pvp: bool,
+    pub format: String,
+    pub queue: String,
+    pub opponent_id: String,
+    pub opponent_name: String,
+    pub opponent_avatar: Option<String>,
+    pub opponent_colors: Option<String>,
+    pub opponent_title: Option<String>,
+    pub opponent_cover: Option<Value>,
+    pub opponent_kind: String, // "pilot" | "ghost" | "human"
+    pub ghost_owner: Option<String>,
+    pub ranked_result: Option<Value>,
+    pub counters: BTreeMap<String, i64>,
+    pub moments: Vec<Moment>,
+}
+
+/// Standalone fallback Ranked/League payout directly against `career.db` when `AdminStores`
+/// career views are not loaded (e.g. minimal standalone mode or integration tests).
+pub async fn pay_ranked_standalone_fallback(pool: &sqlx::SqlitePool, input: &RankedPayoutInput) -> bool {
+    let user_key = key(&input.user);
+    let game_key = format!("{}/{}", input.game_id, user_key);
+    let now = input.at;
+
+    let _ = sqlx::query(
+        "CREATE TABLE IF NOT EXISTS ranked_games (table_id TEXT PRIMARY KEY, game_id TEXT NOT NULL, at INTEGER NOT NULL)",
+    )
+    .execute(pool)
+    .await;
+    let _ = sqlx::query("INSERT OR REPLACE INTO ranked_games (table_id, game_id, at) VALUES (?, ?, ?)")
+        .bind(&input.table_id)
+        .bind(&input.game_id)
+        .bind(now)
+        .execute(pool)
+        .await;
+
+    let _ = sqlx::query("INSERT OR IGNORE INTO profile (user, created, starter, coins) VALUES (?, ?, '', 0)")
+        .bind(&user_key)
+        .bind(now)
+        .execute(pool)
+        .await;
+
+    let inserted = sqlx::query("INSERT OR IGNORE INTO progress_games (game_key, user, at) VALUES (?, ?, ?)")
+        .bind(&game_key)
+        .bind(&user_key)
+        .bind(now)
+        .execute(pool)
+        .await
+        .map(|r| r.rows_affected())
+        .unwrap_or(0);
+    if inserted == 0 {
+        return false;
+    }
+
+    let xp_before: i64 = sqlx::query_scalar("SELECT xp FROM profile WHERE user = ?")
+        .bind(&user_key)
+        .fetch_optional(pool)
+        .await
+        .ok()
+        .flatten()
+        .unwrap_or(0);
+
+    let mut bonuses = Vec::new();
+    let (coins, xp, note) = if !input.won && input.turns < MIN_TURN_FOR_REWARD {
+        (0, 0, Some(format!("The game ended before turn {MIN_TURN_FOR_REWARD}, so it paid nothing.")))
+    } else if input.won {
+        let mut c = 15i64;
+        let mut x = 70i64;
+        if input.bo3 {
+            c += 15;
+            x += 40;
+            bonuses.push(bonus("Best-of-3 match win", 40, 15, 0));
+        }
+        if input.pvp {
+            c += 10;
+            x += 25;
+            bonuses.push(bonus("PvP Ranked win", 25, 10, 0));
+        }
+        (c, x, None)
+    } else {
+        (5, 28, None)
+    };
+
+    let _ = sqlx::query(
+        "UPDATE profile SET coins = coins + ?, xp = xp + ?, wins = wins + ?, losses = losses + ? WHERE user = ?",
+    )
+    .bind(coins)
+    .bind(xp)
+    .bind(i64::from(input.won))
+    .bind(i64::from(!input.won))
+    .bind(&user_key)
+    .execute(pool)
+    .await;
+
+    let xp_after = xp_before + xp;
+    let (level_before, _, _) = career::xp_into_level(xp_before);
+    let (level_after, xp_into_level, xp_for_next) = career::xp_into_level(xp_after);
+
+    let result = Result_ {
+        game_key: game_key.clone(),
+        kind: input.kind.clone(),
+        xp_before,
+        bonuses,
+        career: true,
+        won: input.won,
+        opponent: Some(input.opponent_name.clone()),
+        coins,
+        xp,
+        note: note.clone(),
+        level_before,
+        level_after,
+        xp_into_level,
+        xp_for_next,
+        opponent_avatar: input.opponent_avatar.clone(),
+        opponent_colors: input.opponent_colors.clone(),
+        opponent_title: input.opponent_title.clone(),
+        opponent_cover: input.opponent_cover.clone(),
+        opponent_kind: Some(input.opponent_kind.clone()),
+        ghost_owner: input.ghost_owner.clone(),
+        ranked: input.ranked_result.clone(),
+        ..Result_::default()
+    };
+    let details = result.json().to_string();
+    let reason = note.unwrap_or_else(|| format!("{} vs {}", input.kind, input.opponent_name));
+    let _ = sqlx::query(
+        "UPDATE progress_games SET details = ?, kind = ?, won = ?, coins = ?, xp = ?, reason = ? WHERE game_key = ?",
+    )
+    .bind(&details)
+    .bind(&result.kind)
+    .bind(i64::from(result.won))
+    .bind(result.coins)
+    .bind(result.xp)
+    .bind(&reason)
+    .bind(&game_key)
+    .execute(pool)
+    .await;
+    true
+}
+
+/// Resolves a finished Ranked/League match's stored `CareerGameResult` JSON via `ranked_games` -> `progress_games`.
+pub async fn lookup_ranked_game_result(pool: &sqlx::SqlitePool, table_id: &str, user: &str) -> Option<Value> {
+    let ukey = key(user);
+    let gid: String = sqlx::query_scalar("SELECT game_id FROM ranked_games WHERE table_id = ?")
+        .bind(table_id)
+        .fetch_optional(pool)
+        .await
+        .ok()??;
+    let raw: String = sqlx::query_scalar("SELECT details FROM progress_games WHERE game_key = ?")
+        .bind(format!("{gid}/{ukey}"))
+        .fetch_optional(pool)
+        .await
+        .ok()??;
+    serde_json::from_str(&raw).ok()
 }
 
 /// Awards pet bond XP on `PayoutRoute::Rust`, matching `CareerPets.recordGame` and `CareerService.awardPetBond`.
@@ -2130,5 +2528,74 @@ mod tests {
                 .unwrap();
             assert_eq!(paid_by.as_deref(), Some(opponent));
         }
+    }
+
+    #[tokio::test]
+    async fn ranked_payout_computes_bonuses_and_populates_opponent_fields() {
+        let pool = sqlx::sqlite::SqlitePoolOptions::new().max_connections(1).connect("sqlite::memory:").await.unwrap();
+        sqlx::query(
+            "CREATE TABLE profile (user TEXT PRIMARY KEY, created INTEGER NOT NULL, starter TEXT NOT NULL, \
+             coins INTEGER NOT NULL DEFAULT 0, xp INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0, \
+             losses INTEGER NOT NULL DEFAULT 0)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        sqlx::query(
+            "CREATE TABLE progress_games (game_key TEXT PRIMARY KEY, user TEXT NOT NULL, at INTEGER NOT NULL, \
+             details TEXT, kind TEXT, won INTEGER, coins INTEGER, xp INTEGER, reason TEXT)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+
+        let input = RankedPayoutInput {
+            user: "Alice".into(),
+            table_id: "tbl-1".into(),
+            game_id: "game-1".into(),
+            at: 1_790_000_000_000,
+            day: "2026-11-15".into(),
+            kind: "ladder".into(),
+            won: true,
+            turns: 7,
+            bo3: true,
+            pvp: true,
+            format: "modern".into(),
+            queue: "bo3".into(),
+            opponent_id: "bob".into(),
+            opponent_name: "Bob".into(),
+            opponent_avatar: Some("chandra".into()),
+            opponent_colors: Some("WR".into()),
+            opponent_title: Some("Challenger".into()),
+            opponent_cover: Some(json!({"name": "Guide of Souls", "set": "MH3", "number": "29"})),
+            opponent_kind: "human".into(),
+            ghost_owner: None,
+            ranked_result: Some(json!({"status": "won", "delta": 1, "rank": "Silver 4"})),
+            counters: Default::default(),
+            moments: Vec::new(),
+        };
+        assert!(pay_ranked_standalone_fallback(&pool, &input).await);
+        // Idempotent: second call for same game_key returns false
+        assert!(!pay_ranked_standalone_fallback(&pool, &input).await);
+
+        let (coins, xp, wins): (i64, i64, i64) =
+            sqlx::query_as("SELECT coins, xp, wins FROM profile WHERE user = 'alice'").fetch_one(&pool).await.unwrap();
+        assert_eq!(coins, 40); // 15 win + 15 bo3 + 10 pvp
+        assert_eq!(xp, 135); // 70 win + 40 bo3 + 25 pvp
+        assert_eq!(wins, 1);
+
+        let details_raw: String =
+            sqlx::query_scalar("SELECT details FROM progress_games WHERE game_key = 'game-1/alice'")
+                .fetch_one(&pool)
+                .await
+                .unwrap();
+        let details: Value = serde_json::from_str(&details_raw).unwrap();
+        assert_eq!(details["career"], true);
+        assert_eq!(details["kind"], "ladder");
+        assert_eq!(details["opponent"], "Bob");
+        assert_eq!(details["opponentKind"], "human");
+        assert_eq!(details["opponentAvatar"], "chandra");
+        assert_eq!(details["opponentColors"], "WR");
+        assert_eq!(details["ranked"]["rank"], "Silver 4");
     }
 }

@@ -289,7 +289,7 @@ pub(crate) fn sample_games_weighted(
     // When opponent has no hidden hand cards (hellbent / fully revealed), cap world count to 2 so
     // multi-tree search focuses depth instead of splitting iters across 16 near-identical trees.
     let eff_k = if opp_unseen_hand == 0 { k.clamp(1, 2) } else { k.max(1) };
-    if net.has_belief() && opp_unseen_hand > 0 {
+    if root.snapshot.players.len() == 2 && net.has_belief() && opp_unseen_hand > 0 {
         let buckets = net.buckets();
         let seen = |id: ObjId| h.seat_saw(id);
         let unseen_list = unseen(&root.snapshot, d.seat, seen);
@@ -334,7 +334,7 @@ pub(crate) fn sample_games_weighted(
             ll: f32,
             tmask: u16,
         }
-        let pool_cards: Vec<PoolCard> = opp_hand_orig
+        let mut pool_cards: Vec<PoolCard> = opp_hand_orig
             .iter()
             .filter(|id| !fixed_in_hand(id))
             .chain(opp_lib_orig.iter().filter(|id| !fixed_in_lib(id)))
@@ -346,6 +346,8 @@ pub(crate) fn sample_games_weighted(
                 PoolCard { id, cid, ll, tmask }
             })
             .collect();
+        // Match Root::sample's canonical ObjId ordering for strict information-set invariance.
+        pool_cards.sort_unstable_by_key(|pc| pc.id);
         if pool_cards.len() < 2 {
             return (0..eff_k).map(|j| (root.sample(seed.wrapping_add(j as u64 * 0x9E37)), 1.0)).collect();
         }

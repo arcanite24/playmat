@@ -1,23 +1,41 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
-import type { LadderState } from '../../protocol/generated/views';
+import { create } from 'zustand';
+import type {
+  DeckCardLists as WireDeck,
+  LadderMatch,
+  LadderMatchFound,
+  LadderPlayOptions,
+  LadderPrefs,
+  LadderState,
+} from '../../protocol/generated/views';
 import { toWire } from '../decks/deckModel';
 import { useT } from '../i18n';
-import { useCeremonies } from './ceremonies';
-import { isRankedCandidate, rankedDeckType, seasonSeenKey } from './rankedModel';
-import type { DeckCardLists as WireDeck } from '../../protocol/generated/views';
-import { api } from '../connection';
+import { api, events } from '../connection';
 import { queryClient } from '../queries';
 import { useDecks, type RosterDeck } from '../stores/decks';
 import { useEvents } from '../stores/events';
 import { useGames } from '../stores/games';
+import { readJson, writeJson } from '../stores/persist';
 import { usePlay } from '../stores/play';
 import { useSession } from '../stores/session';
 import { warmMatch } from './careerData';
 import { warmDeck } from '../ui/imageCache';
+import { useCeremonies } from './ceremonies';
+import type { ArtCard } from './Portraits';
 import { rewardsPath } from './progressModel';
+import {
+  DEFAULT_LADDER_PREFS,
+  isRankedCandidate,
+  normalizeLadderPrefs,
+  rankedDeckType,
+  seasonSeenKey,
+  type ResolvedLadderPrefs,
+} from './rankedModel';
 
-/** Ranked (#431) from the server: a format's standing, the picked opponent, starting a game and what it did. */
+/** Ranked (#431) from the server: a format's standing, matchmaking queue, preferences, starting a game and what it did. */
+
+const PREFS_STORAGE_KEY = 'playmat.ladderPrefs';
 
 const KEY = {
   state: (format: string, queue: string) => ['career', 'ranked', 'state', format, queue],
@@ -26,6 +44,7 @@ const KEY = {
   gameDeck: (gameId: string) => ['career', 'ranked', 'gameDeck', gameId],
   mythic: (format: string, queue: string, includeBots: boolean) => ['career', 'ranked', 'mythic', format, queue, includeBots],
   legalDecks: (format: string, signature: string) => ['career', 'ranked', 'legalDecks', format, signature],
+  prefs: ['career', 'ranked', 'prefs'],
 } as const;
 
 export const RANKED_PATH = '/career/ranked';
@@ -37,12 +56,77 @@ export function rankedPath(format: string, tableId?: string | null, queue: Ranke
   return `${RANKED_PATH}?${params.toString()}`;
 }
 
+function leagueReturnPath(format: string, tableId?: string | null): string {
+  const params = new URLSearchParams({ format });
+  if (tableId) params.set('table', tableId);
+  return `/career/league?${params.toString()}`;
+}
+
 function useSignedIn(): boolean {
   return useSession((state) => state.phase === 'signedIn');
 }
 
 /** the ranked queues: Open (Bo1 / 1v1), Bo3 (#435), 4-Player Commander Pod, and the Career League (#433) */
 export type RankedQueue = 'open' | 'bo3' | 'pod' | 'league';
+
+export function readStoredLadderPrefs(): ResolvedLadderPrefs {
+  return normalizeLadderPrefs(readJson<LadderPrefs>(PREFS_STORAGE_KEY, DEFAULT_LADDER_PREFS));
+}
+
+function writeStoredLadderPrefs(prefs: ResolvedLadderPrefs): void {
+  writeJson(PREFS_STORAGE_KEY, prefs);
+}
+
+/** Persisted Ranked / League player toggles with server RPC sync and localStorage fallback. */
+export function useLadderPrefs(statePrefs?: LadderPrefs | null) {
+  const signedIn = useSignedIn();
+  const stored = useMemo(() => readStoredLadderPrefs(), []);
+  const query = useQuery({
+    queryKey: KEY.prefs,
+    queryFn: async () => {
+      try {
+        const fromServer = await api.ladderPrefsGet();
+        const resolved = normalizeLadderPrefs(fromServer);
+        writeStoredLadderPrefs(resolved);
+        return resolved;
+      } catch {
+        return readStoredLadderPrefs();
+      }
+    },
+    enabled: signedIn,
+    initialData: () => (statePrefs ? normalizeLadderPrefs(statePrefs) : stored),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (!statePrefs) return;
+    const resolved = normalizeLadderPrefs(statePrefs);
+    writeStoredLadderPrefs(resolved);
+    queryClient.setQueryData(KEY.prefs, resolved);
+  }, [statePrefs]);
+
+  return {
+    prefs: query.data ?? stored,
+    isPending: query.isPending,
+    update: saveLadderPrefs,
+  };
+}
+
+export async function saveLadderPrefs(patch: Partial<ResolvedLadderPrefs>): Promise<ResolvedLadderPrefs> {
+  const current = queryClient.getQueryData<ResolvedLadderPrefs>(KEY.prefs) ?? readStoredLadderPrefs();
+  const optimistic: ResolvedLadderPrefs = { ...current, ...patch };
+  writeStoredLadderPrefs(optimistic);
+  queryClient.setQueryData(KEY.prefs, optimistic);
+  try {
+    const saved = await api.ladderPrefsSet(patch);
+    const resolved = normalizeLadderPrefs({ ...optimistic, ...saved });
+    writeStoredLadderPrefs(resolved);
+    queryClient.setQueryData(KEY.prefs, resolved);
+    return resolved;
+  } catch {
+    return optimistic;
+  }
+}
 
 export function useRankedState(format: string, enabled = true, queue: RankedQueue = 'open') {
   return useQuery({
@@ -150,13 +234,278 @@ export function useRankedResult(tableId: string | null) {
   });
 }
 
+export interface LadderQueueDeckInfo {
+  name: string;
+  art?: ArtCard | null;
+  colors?: string;
+}
+
+export interface LadderQueueStoreState {
+  phase: 'idle' | 'searching' | 'matched';
+  format: string | null;
+  queue: RankedQueue | null;
+  pod: boolean;
+  waitSecs: number;
+  elapsedSecs: number;
+  startedAt: number | null;
+  matched: LadderMatchFound | null;
+  deck: LadderQueueDeckInfo | null;
+  stakes: string[];
+  kicker: string;
+  error: string | null;
+  reset(): void;
+}
+
+const IDLE_QUEUE = {
+  phase: 'idle' as const,
+  format: null,
+  queue: null,
+  pod: false,
+  waitSecs: 10,
+  elapsedSecs: 0,
+  startedAt: null,
+  matched: null,
+  deck: null,
+  stakes: [] as string[],
+  kicker: '',
+  error: null,
+};
+
+export const useLadderQueue = create<LadderQueueStoreState>((set) => ({
+  ...IDLE_QUEUE,
+  reset() {
+    set(IDLE_QUEUE);
+  },
+}));
+
+function matchReturnPath(format: string, queue: RankedQueue, tableId: string | null): string {
+  const back = queue === 'league'
+    ? leagueReturnPath(format, tableId)
+    : rankedPath(format, tableId, queue);
+  return rewardsPath(tableId, true, back);
+}
+
+function applyMatchFound(found: LadderMatchFound): void {
+  const current = useLadderQueue.getState();
+  const format = found.format ?? current.format ?? 'standard';
+  const queue = (found.queue as RankedQueue | undefined) ?? current.queue ?? 'open';
+  const tableId = found.tableId ?? null;
+  warmMatch(found);
+  usePlay.setState({
+    phase: 'waitingForGame',
+    tableId,
+    returnPath: matchReturnPath(format, queue, tableId),
+  });
+  useLadderQueue.setState({
+    phase: 'matched',
+    format,
+    queue,
+    matched: found,
+    error: null,
+  });
+  void queryClient.invalidateQueries({ queryKey: ['career', 'ranked'] });
+}
+
+function matchToFound(match: LadderMatch, format: string, queue: RankedQueue): LadderMatchFound {
+  return {
+    tableId: match.tableId,
+    gameId: match.gameId,
+    format,
+    queue,
+    opponent: match.opponent,
+    podOpponents: match.podOpponents,
+    opponentKind: match.opponentKind ?? match.opponent?.opponentKind,
+    ghostOwner: match.ghostOwner ?? match.opponent?.ghostOwner,
+    warm: match.warm,
+  };
+}
+
+events.on('LADDER_QUEUE_STATUS', (status) => {
+  if (!status) return;
+  const current = useLadderQueue.getState();
+  if (status.state === 'cancelled') {
+    useLadderQueue.getState().reset();
+    usePlay.setState({ phase: 'idle', tableId: null });
+    return;
+  }
+  if (status.state === 'searching') {
+    useLadderQueue.setState({
+      phase: 'searching',
+      format: status.format ?? current.format,
+      queue: (status.queue as RankedQueue | undefined) ?? current.queue,
+      elapsedSecs: status.elapsedSecs ?? current.elapsedSecs,
+      waitSecs: status.waitSecs ?? current.waitSecs,
+      startedAt: current.startedAt ?? Date.now(),
+      error: null,
+    });
+  }
+});
+
+events.on('LADDER_MATCH_FOUND', (found) => {
+  if (!found) return;
+  applyMatchFound(found);
+});
+
+events.on('START_GAME', () => {
+  if (useLadderQueue.getState().phase !== 'idle') {
+    useLadderQueue.getState().reset();
+  }
+});
+
+function isMissingQueueRpc(error: unknown): boolean {
+  const text = error instanceof Error ? error.message : String(error ?? '');
+  return /unknown method|not found|not implemented|ladderQueueJoin/i.test(text);
+}
+
+/** Joins the Ranked live matchmaking queue (Human-First with live timer, or Instant Bot with blind Versus reveal). */
+export async function joinRankedQueue(input: {
+  format: string;
+  queue: 'open' | 'bo3' | 'pod';
+  deck: WireDeck;
+  deckInfo: LadderQueueDeckInfo;
+  stakes: string[];
+  kicker: string;
+  prefs: ResolvedLadderPrefs;
+}): Promise<void> {
+  const { format, queue, deck, deckInfo, stakes, kicker, prefs } = input;
+  const pod = queue === 'pod';
+  const waitForHumans = prefs.preferHumans && !pod;
+  useEvents.setState({ currentTournamentId: null });
+  usePlay.setState({ phase: 'waitingForGame', error: null, deckId: null, returnPath: rankedPath(format, null, queue) });
+  useLadderQueue.setState({
+    phase: waitForHumans ? 'searching' : 'idle',
+    format,
+    queue,
+    pod,
+    waitSecs: 10,
+    elapsedSecs: 0,
+    startedAt: waitForHumans ? Date.now() : null,
+    matched: null,
+    deck: deckInfo,
+    stakes,
+    kicker,
+    error: null,
+  });
+
+  const options: LadderPlayOptions = {
+    preferHumans: waitForHumans,
+    fastPacing: prefs.fastPacing,
+    pod,
+  };
+
+  try {
+    let joined;
+    try {
+      joined = await api.ladderQueueJoin(format, deck, queue, options);
+    } catch (error) {
+      if (!isMissingQueueRpc(error)) throw error;
+      const match = await api.ladderPlay(format, deck, queue, options);
+      applyMatchFound(matchToFound(match, format, queue));
+      return;
+    }
+
+    if (joined?.queued) {
+      useLadderQueue.setState((prev) => ({
+        ...prev,
+        phase: 'searching',
+        waitSecs: joined.waitSecs ?? prev.waitSecs,
+        startedAt: prev.startedAt ?? Date.now(),
+      }));
+      return;
+    }
+
+    if (joined?.match) {
+      applyMatchFound(matchToFound(joined.match, format, queue));
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    usePlay.setState({ phase: 'idle', tableId: null });
+    useLadderQueue.setState({ ...IDLE_QUEUE, error: message });
+    throw error;
+  }
+}
+
+/** Joins the League matchmaking queue (Human-First or Instant Bot with blind Versus reveal). */
+export async function joinLeagueQueue(input: {
+  format: string;
+  deckId: string;
+  pod: boolean;
+  deckInfo: LadderQueueDeckInfo;
+  stakes: string[];
+  kicker: string;
+  prefs: ResolvedLadderPrefs;
+}): Promise<void> {
+  const { format, deckId, pod, deckInfo, stakes, kicker, prefs } = input;
+  const waitForHumans = prefs.preferHumans && !pod;
+  useEvents.setState({ currentTournamentId: null });
+  usePlay.setState({ phase: 'waitingForGame', error: null, deckId: null, returnPath: leagueReturnPath(format) });
+  useLadderQueue.setState({
+    phase: waitForHumans ? 'searching' : 'idle',
+    format,
+    queue: 'league',
+    pod,
+    waitSecs: 10,
+    elapsedSecs: 0,
+    startedAt: waitForHumans ? Date.now() : null,
+    matched: null,
+    deck: deckInfo,
+    stakes,
+    kicker,
+    error: null,
+  });
+
+  const options: LadderPlayOptions = {
+    preferHumans: waitForHumans,
+    fastPacing: prefs.fastPacing,
+    pod,
+  };
+
+  try {
+    let joined;
+    try {
+      joined = await api.ladderQueueJoin(format, deckId, 'league', options);
+    } catch (error) {
+      if (!isMissingQueueRpc(error)) throw error;
+      const match = await api.leaguePlay(format, deckId, pod, options);
+      applyMatchFound(matchToFound(match, format, 'league'));
+      return;
+    }
+
+    if (joined?.queued) {
+      useLadderQueue.setState((prev) => ({
+        ...prev,
+        phase: 'searching',
+        waitSecs: joined.waitSecs ?? prev.waitSecs,
+        startedAt: prev.startedAt ?? Date.now(),
+      }));
+      return;
+    }
+
+    if (joined?.match) {
+      applyMatchFound(matchToFound(joined.match, format, 'league'));
+    }
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    usePlay.setState({ phase: 'idle', tableId: null });
+    useLadderQueue.setState({ ...IDLE_QUEUE, error: message });
+    throw error;
+  }
+}
+
+/** Cancels an active Ranked / League queue search. */
+export async function cancelLadderQueue(): Promise<void> {
+  useLadderQueue.getState().reset();
+  usePlay.setState({ phase: 'idle', tableId: null });
+  await api.ladderQueueCancel().catch(() => false);
+}
+
 /** Starts a ranked game; leaving it shows Career's rewards, then the ranked screen with the result. */
-export async function playRanked(format: string, deck: WireDeck, queue: 'open' | 'bo3' | 'pod' = 'open'): Promise<void> {
+export async function playRanked(format: string, deck: WireDeck, queue: 'open' | 'bo3' | 'pod' = 'open', options?: LadderPlayOptions): Promise<void> {
   useEvents.setState({ currentTournamentId: null });
   usePlay.setState({ phase: 'waitingForGame', error: null, deckId: null, returnPath: rankedPath(format, null, queue) });
   warmDeck(deck);
   try {
-    const match = await api.ladderPlay(format, deck, queue);
+    const match = await api.ladderPlay(format, deck, queue, options);
     warmMatch(match);
     const tableId = match?.tableId ?? null;
     usePlay.setState({ tableId, returnPath: rewardsPath(tableId, true, rankedPath(format, tableId, queue)) });
@@ -224,7 +573,7 @@ export async function concedeRankedGame(state: LadderState): Promise<void> {
 
 /**
  * The end of a season (#434), shown once per format and queue: the season's best rank, where the new one starts, and
- * for the League what its end paid. Remembered in this browser only; another device shows it once too.
+ * what its end paid (coins, capsule tokens, League packs, mythic wildcards). Remembered in this browser only.
  */
 export function useSeasonEnd(state: LadderState | undefined) {
   const t = useT();
@@ -241,6 +590,8 @@ export function useSeasonEnd(state: LadderState | undefined) {
       return;
     }
     const pay = [
+      last.coins ? t('career.coins', { count: last.coins }) : null,
+      last.tokens ? t('career.ranked.tokens', { count: last.tokens }) : null,
       last.packs ? t('career.season.packs', { count: last.packs }) : null,
       last.mythicWildcards ? t('career.season.mythic', { count: last.mythicWildcards }) : null,
     ].filter(Boolean).join(' · ');

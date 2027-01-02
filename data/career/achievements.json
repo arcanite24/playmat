@@ -3571,5 +3571,181 @@
         }
       }
     ]
+  },
+  {
+    "id": "ranked-first-win",
+    "name": "On the ladder",
+    "text": "Win your first Ranked match",
+    "scope": "total",
+    "counter": "ranked_wins",
+    "target": 1,
+    "secret": false,
+    "coins": 40,
+    "xp": 150,
+    "family": "career"
+  },
+  {
+    "id": "ranked-bo3-first",
+    "name": "Sideboard ready",
+    "text": "Win a Best-of-Three Ranked match",
+    "scope": "total",
+    "counter": "ranked_bo3_wins",
+    "target": 1,
+    "secret": false,
+    "coins": 60,
+    "xp": 200,
+    "family": "career"
+  },
+  {
+    "id": "ranked-human-first",
+    "name": "Live challenger",
+    "text": "Defeat a human opponent in Ranked",
+    "scope": "total",
+    "counter": "ranked_human_wins",
+    "target": 1,
+    "secret": false,
+    "coins": 60,
+    "xp": 200,
+    "family": "social"
+  },
+  {
+    "id": "t-ranked-games",
+    "family": "career",
+    "name": "Ladder regular",
+    "text": "Finish {n} Ranked games.",
+    "scope": "total",
+    "counter": "ranked_games",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 10,
+        "coins": 30,
+        "xp": 100,
+        "points": 5
+      },
+      {
+        "target": 50,
+        "coins": 75,
+        "xp": 200,
+        "points": 10
+      },
+      {
+        "target": 150,
+        "coins": 125,
+        "xp": 300,
+        "points": 25
+      },
+      {
+        "target": 400,
+        "coins": 200,
+        "xp": 500,
+        "points": 50
+      }
+    ]
+  },
+  {
+    "id": "t-ranked-wins",
+    "family": "career",
+    "name": "Climber",
+    "text": "Win {n} Ranked games.",
+    "scope": "total",
+    "counter": "ranked_wins",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 40,
+        "xp": 120,
+        "points": 5
+      },
+      {
+        "target": 25,
+        "coins": 90,
+        "xp": 220,
+        "points": 10
+      },
+      {
+        "target": 100,
+        "coins": 150,
+        "xp": 350,
+        "points": 25
+      },
+      {
+        "target": 250,
+        "coins": 250,
+        "xp": 600,
+        "points": 50
+      }
+    ]
+  },
+  {
+    "id": "t-ranked-bo3",
+    "family": "career",
+    "name": "Match tactician",
+    "text": "Win {n} Best-of-Three Ranked matches.",
+    "scope": "total",
+    "counter": "ranked_bo3_wins",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 3,
+        "coins": 50,
+        "xp": 150,
+        "points": 5
+      },
+      {
+        "target": 15,
+        "coins": 100,
+        "xp": 250,
+        "points": 10
+      },
+      {
+        "target": 50,
+        "coins": 175,
+        "xp": 400,
+        "points": 25
+      },
+      {
+        "target": 125,
+        "coins": 275,
+        "xp": 650,
+        "points": 50
+      }
+    ]
+  },
+  {
+    "id": "t-ranked-human",
+    "family": "social",
+    "name": "Table contender",
+    "text": "Defeat {n} human opponents in Ranked.",
+    "scope": "total",
+    "counter": "ranked_human_wins",
+    "secret": false,
+    "tiers": [
+      {
+        "target": 5,
+        "coins": 50,
+        "xp": 150,
+        "points": 5
+      },
+      {
+        "target": 20,
+        "coins": 100,
+        "xp": 250,
+        "points": 10
+      },
+      {
+        "target": 60,
+        "coins": 175,
+        "xp": 400,
+        "points": 25
+      },
+      {
+        "target": 150,
+        "coins": 275,
+        "xp": 650,
+        "points": 50
+      }
+    ]
   }
 ]

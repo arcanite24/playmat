@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Coins, Gift, GraduationCap, Package, Sparkles, Trophy, Unlock } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import type { CareerGameResult } from '../../protocol/generated/views';
+import type { CareerGameResult, LadderResult } from '../../protocol/generated/views';
 import { api } from '../connection';
-import { formatNumber, registerMessages, useT } from '../i18n';
+import { formatNumber, registerMessages, useT, type MessageKey } from '../i18n';
 import messages from '../i18n/en/career';
 import { useSession } from '../stores/session';
 import { Button } from '../ui/Button';
@@ -15,12 +15,14 @@ import { achievementFact, markSeen } from './hubModel';
 import { useSceneArt } from './careerScene';
 import { playCareerCue } from './careerSound';
 import { useLook } from '../support/supportData';
-import { DoneMark, CareerAvatar, ProgressBar, WeeklyGoal } from './CareerScreen';
+import { CareerAvatar, DoneMark, ProgressBar, WeeklyGoal } from './CareerScreen';
+import { Emblem, OpponentOriginBadge, PipRow } from './CareerRankedScreen';
 import { Art } from './Art';
 import { dealStyle, useCountUp, useSequence, useStill } from './motion';
-import { PortraitCard, type ArtCard } from './Portraits';
+import { Pips, PortraitCard, type ArtCard } from './Portraits';
 import { TokenIcon } from './capsules/TokenIcon';
 import { describePay, describeReward, fetchResult, fraction, momentLine, resultIsEmpty, resultTier, rewardParts, safeBack, xpSweep } from './progressModel';
+import { formatKey, movement, pipRow, rankAt, rankKey, titleWords } from './rankedModel';
 import motion from './motion.module.css';
 import modeStyles from './CareerModes.module.css';
 import styles from './Results.module.css';
@@ -80,8 +82,9 @@ function ContinueButton({ back }: { back: string }) {
 
 /** Who the game was against, as a face and their last word: a campaign duel, roster opponent, or ranked/league bot. */
 function useFoe(result: CareerGameResult, back: string): { name: string; avatar?: string | null; colors?: string; cover?: ArtCard | null; line?: string } | null {
-  const roster = useCareerOpponents(!!result.career && !!result.opponent);
-  const commanderRoster = useCareerCommanderOpponents(!!result.career && !!result.opponent);
+  const isRanked = result.kind === 'ladder' || result.kind === 'league' || !!result.ranked;
+  const roster = useCareerOpponents(!isRanked && !!result.career && !!result.opponent);
+  const commanderRoster = useCareerCommanderOpponents(!isRanked && !!result.career && !!result.opponent);
   const campaign = result.mode?.kind === 'campaign';
   const campaigns = useCampaigns(campaign);
   const wantsLadder = !!result.career && !!result.gameKey && !campaign
@@ -106,6 +109,7 @@ function useFoe(result: CareerGameResult, back: string): { name: string; avatar?
         return { name: node.opponentName ?? node.name ?? '', colors, cover: node.cover, line: result.won ? node.after : undefined };
       }
     }
+    if (isRanked) return null;
     const opponent = roster.data?.find((candidate) => candidate.id === result.opponent)
       ?? commanderRoster.data?.find((candidate) => candidate.id === result.opponent);
     if (opponent) return { name: opponent.name ?? '', colors: opponent.colors, cover: opponent.cover, line: result.won ? opponent.lines?.lose : opponent.lines?.win };
@@ -124,13 +128,42 @@ function useFoe(result: CareerGameResult, back: string): { name: string; avatar?
       }
     }
     return null;
-  }, [campaign, campaigns.data, commanderRoster.data, ladder.data, ladderLook?.avatar, roster.data, result]);
+  }, [campaign, campaigns.data, commanderRoster.data, isRanked, ladder.data, ladderLook?.avatar, roster.data, result]);
+}
+
+interface RankedFoe {
+  name: string;
+  avatar?: string;
+  cover?: ArtCard | null;
+  colors?: string;
+  title?: string;
+  originKind?: string;
+  ghostOwner?: string;
+  podNames: string[];
+}
+
+function resolveRankedFoe(result: CareerGameResult): RankedFoe | null {
+  const isRanked = result.kind === 'ladder' || result.kind === 'league' || !!result.ranked;
+  if (!isRanked) return null;
+  const opp = result.ranked?.opponent;
+  const name = opponentName(result.opponent, opp?.name) ?? '';
+  const podNames = (result.ranked?.podOpponents ?? []).map((item) => item.name ?? '').filter(Boolean);
+  return {
+    name: name || podNames[0] || '',
+    avatar: result.opponentAvatar ?? opp?.avatar,
+    cover: result.opponentCover ?? null,
+    colors: result.opponentColors ?? opp?.colors,
+    title: result.opponentTitle ?? opp?.title,
+    originKind: result.opponentKind ?? result.ranked?.opponentKind ?? opp?.opponentKind,
+    ghostOwner: result.ghostOwner ?? result.ranked?.ghostOwner ?? opp?.ghostOwner,
+    podNames,
+  };
 }
 
 // how long each beat holds before the next one deals in: verdict, coins, XP, quests, rewards
 const BEATS = [900, 900, 1200, 700, 700] as const;
 
-function Results({ result, back }: { result: CareerGameResult; back: string }) {
+export function Results({ result, back }: { result: CareerGameResult; back: string }) {
   const t = useT();
   const navigate = useNavigate();
   const reduced = useStill();
@@ -138,7 +171,9 @@ function Results({ result, back }: { result: CareerGameResult; back: string }) {
   const still = reduced || skipped;
   const { step, done, skip } = useSequence(BEATS, reduced);
   const foe = useFoe(result, back);
-  useSceneArt(foe?.cover);
+  const rankedFoe = useMemo(() => resolveRankedFoe(result), [result]);
+  const isRanked = result.kind === 'ladder' || result.kind === 'league' || !!result.ranked;
+  useSceneArt(foe?.cover ?? rankedFoe?.cover);
   const won = !!result.won;
   const quests = result.quests ?? [];
   const moments = result.moments ?? [];
@@ -149,6 +184,7 @@ function Results({ result, back }: { result: CareerGameResult; back: string }) {
   const cosmetics = useMemo(() => result.mode?.cosmetics ?? [], [result.mode]);
   const packs = result.packs ?? 0;
   const coins = useCountUp(result.coins ?? 0, { run: step >= 1, still });
+  const rankedCeremonyFired = useRef(false);
 
   const skipAll = useCallback(() => {
     setSkipped(true);
@@ -173,6 +209,28 @@ function Results({ result, back }: { result: CareerGameResult; back: string }) {
     useCeremonies.getState().show(achievements.map((achievement) => achievementMoment(t, achievement)));
   }, [done, achievements, user, t]);
 
+  // Ranked tier-up and rank promotion ceremonies fire once the result beats settle
+  useEffect(() => {
+    if (!done || !result.ranked || rankedCeremonyFired.current) return;
+    const moved = movement(result.ranked);
+    if (moved !== 'rankUp' && moved !== 'tierUp') return;
+    rankedCeremonyFired.current = true;
+    const after = rankAt(result.ranked.stepAfter ?? 0);
+    const id = `ranked-promo:${result.gameKey ?? result.ranked.tableId ?? 'latest'}:${result.ranked.stepAfter ?? 0}`;
+    const isRankUp = moved === 'rankUp';
+    useCeremonies.getState().show([{
+      id,
+      kicker: t(isRankUp ? 'career.ranked.ceremony.rankUpKicker' : 'career.ranked.ceremony.tierUpKicker'),
+      title: result.ranked.labelAfter ?? t(rankKey(after.rank)),
+      text: t(isRankUp ? 'career.ranked.ceremony.rankUpText' : 'career.ranked.ceremony.tierUpText', {
+        from: result.ranked.labelBefore ?? '',
+        to: result.ranked.labelAfter ?? t(rankKey(after.rank)),
+      }),
+      crest: { name: after.rank, colors: isRankUp ? 'WUBRG' : 'C' },
+      cue: isRankUp ? 'levelUp' : 'unlock',
+    }]);
+  }, [done, result.gameKey, result.ranked, t]);
+
   // Space or Enter tells the rest at once, before the Continue button takes them
   useEffect(() => {
     if (done) return;
@@ -190,13 +248,15 @@ function Results({ result, back }: { result: CareerGameResult; back: string }) {
     return () => window.removeEventListener('keydown', onKey);
   }, [done, skipAll]);
 
-  // a game against people names them, never "the AI" (#160); older results carry no kind and were AI games
-  const named = opponentName(foe?.name, result.opponent);
+  // a game against people or ranked opponents names them, never "the AI" (#160); older results carry no kind and were AI games
+  const named = opponentName(foe?.name ?? rankedFoe?.name, result.opponent);
   const againstPeople = result.kind === 'person' || result.kind === 'pod' || result.kind === 'event';
   const headline = result.mode?.trial
     ? t(won ? 'career.rewards.trialWon' : 'career.rewards.trialLost', { trial: foe?.name ?? '' })
-    : (result.career || againstPeople) && named
+    : (result.career || againstPeople || isRanked) && named
     ? t(won ? 'career.rewards.won' : 'career.rewards.lost', { opponent: named })
+    : isRanked
+    ? t(won ? 'career.rewards.wonRanked' : 'career.rewards.lostRanked')
     : againstPeople
     ? t(won ? 'career.rewards.wonPeople' : 'career.rewards.lostPeople')
     : t(won ? 'career.rewards.wonAi' : 'career.rewards.lostAi');
@@ -204,20 +264,40 @@ function Results({ result, back }: { result: CareerGameResult; back: string }) {
   return (
     <section className={[styles.results, still ? motion.still : ''].join(' ')} aria-labelledby="career-results-title">
       <header className={[styles.banner, won ? styles.won : styles.lost].join(' ')}>
-        {foe && (foe.avatar ? (
+        {foe ? (foe.avatar ? (
           <div className={[styles.foe, styles.foeAvatar, won ? styles.foeBeaten : ''].join(' ')}>
             <CareerAvatar id={foe.avatar} name={foe.name} size={132} />
           </div>
         ) : (
           <PortraitCard name={foe.name} colors={foe.colors} cover={foe.cover} size="sm" className={[styles.foe, won ? styles.foeBeaten : ''].join(' ')} />
-        ))}
+        )) : rankedFoe && rankedFoe.name ? (
+          rankedFoe.cover?.name ? (
+            <PortraitCard name={rankedFoe.name} colors={rankedFoe.colors} cover={rankedFoe.cover} size="sm" className={[styles.foe, won ? styles.foeBeaten : ''].join(' ')} />
+          ) : (
+            <div className={[styles.foe, styles.rankedFoeCard, won ? styles.foeBeaten : ''].join(' ')}>
+              <CareerAvatar id={rankedFoe.avatar} name={rankedFoe.name} size={84} />
+              {rankedFoe.colors && <Pips colors={rankedFoe.colors} size="sm" />}
+            </div>
+          )
+        ) : null}
         <div className={styles.verdict}>
           <h1 id="career-results-title" className={[styles.stamp, motion.stamp].join(' ')}>{t(won ? 'career.results.victory' : 'career.results.defeat')}</h1>
           <p className={styles.headline}>{headline}</p>
+          {rankedFoe && (rankedFoe.originKind || rankedFoe.title) && (
+            <div className={styles.rankedMeta}>
+              <OpponentOriginBadge kind={rankedFoe.originKind} ghostOwner={rankedFoe.ghostOwner} />
+              {rankedFoe.title && <span className={styles.note}>{titleWords(rankedFoe.title)}</span>}
+            </div>
+          )}
+          {rankedFoe && rankedFoe.podNames.length > 1 && (
+            <p className={styles.note}>{t('career.ranked.podOpponents', { names: rankedFoe.podNames.join(', ') })}</p>
+          )}
           {foe?.line && <blockquote className={styles.line}>“{foe.line}”</blockquote>}
-          {result.note ? <p className={styles.note}>{result.note}</p> : !result.career && <p className={styles.note}>{t('career.rewards.aiNote')}</p>}
+          {result.note ? <p className={styles.note}>{result.note}</p> : (!result.career && !isRanked) && <p className={styles.note}>{t('career.rewards.aiNote')}</p>}
         </div>
       </header>
+
+      {step >= 1 && result.ranked && <RankedMovementBlock ranked={result.ranked} />}
 
       {/* a roster duel's or a horde's own summary: the nemesis paid back, the turns lived */}
       {step >= 1 && (result.mode?.kind === 'duel' || result.mode?.kind === 'horde') && ((result.mode.lines ?? []).length > 0 || result.mode.title) && (
@@ -347,6 +427,57 @@ function Results({ result, back }: { result: CareerGameResult; back: string }) {
           <Button variant="quiet" onClick={skipAll}>{t('career.results.skip')}</Button>
         )}
       </footer>
+    </section>
+  );
+}
+
+function RankedMovementBlock({ ranked }: { ranked: LadderResult }) {
+  const t = useT();
+  const moved = movement(ranked);
+  const after = rankAt(ranked.stepAfter ?? 0);
+  const reached = ranked.reached ?? [];
+  const queueLabel = ranked.queue === 'bo3'
+    ? t('career.ranked.queue.bo3')
+    : ranked.queue === 'pod'
+      ? t('career.ranked.queue.pod')
+      : ranked.queue === 'league'
+        ? t('career.hub.leagueTitle')
+        : t('career.ranked.queue.bo1');
+  const rewardsLine = [
+    (ranked.cosmetics ?? []).length > 0 ? t('career.ranked.cosmetics', { count: (ranked.cosmetics ?? []).length }) : null,
+    (ranked.tokens ?? 0) > 0 ? t('career.ranked.tokens', { count: ranked.tokens ?? 0 }) : null,
+    (ranked.packs ?? 0) > 0 ? t('career.ranked.packs', { count: ranked.packs ?? 0 }) : null,
+    ...Object.entries(ranked.wildcards ?? {}).filter(([, count]) => count > 0)
+      .map(([rarity, count]) => t('career.ranked.wildcard', {
+        count,
+        rarity: t((rarity === 'mythic' ? 'career.rarity.mythic' : rarity === 'rare' ? 'career.rarity.rare' : rarity === 'uncommon' ? 'career.rarity.uncommon' : 'career.rarity.common') as MessageKey),
+      })),
+    (ranked.contractsCompleted ?? []).length > 0
+      ? t('career.ranked.contractsCompleted', { count: (ranked.contractsCompleted ?? []).length })
+      : null,
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <section className={[styles.rankedPanel, motion.deal].join(' ')} aria-label={t('career.ranked.resultSection')}>
+      <Emblem rank={after.rank} size="sm" />
+      <div className={styles.rankedBody}>
+        <p className={styles.note}>
+          {[ranked.format ? t(formatKey(ranked.format)) : null, queueLabel].filter(Boolean).join(' · ')}
+        </p>
+        <h2 className={styles.rankedRank}>{ranked.labelAfter ?? t(rankKey(after.rank))}</h2>
+        <PipRow pips={pipRow(ranked.stepAfter ?? 0, ranked.stepBefore ?? 0)} label={ranked.labelAfter ?? ''} />
+        <p className={styles.note}>
+          {t(`career.ranked.moved.${moved}`, { from: ranked.labelBefore ?? '', to: ranked.labelAfter ?? '' })}
+          {ranked.bonus ? ` · ${t('career.ranked.bonus')}` : ''}
+          {ranked.mythicRating != null ? ` · ${t('career.ranked.mythicRating', { rating: ranked.mythicRating })}` : ''}
+        </p>
+        {reached.map((rank) => (
+          <p key={rank} className={styles.rankedReached}>
+            <Trophy size={14} aria-hidden="true" /> {t('career.ranked.reached', { rank: t(rankKey(rank)) })}
+          </p>
+        ))}
+        {rewardsLine && <p className={styles.note}>{rewardsLine}</p>}
+      </div>
     </section>
   );
 }

@@ -588,6 +588,7 @@ export interface CareerGameResult {
     career?: boolean;
     coins?: number;
     gameKey?: string;
+    ghostOwner?: string;
     kind?: string;
     levelAfter?: number;
     levelBefore?: number;
@@ -598,9 +599,15 @@ export interface CareerGameResult {
     note?: string;
     opened?: string[];
     opponent?: string;
+    opponentAvatar?: string;
+    opponentColors?: string;
+    opponentCover?: CareerCover;
+    opponentKind?: string;
+    opponentTitle?: string;
     packs?: number;
     petBond?: CareerPetBondResult;
     quests?: CareerQuestProgress[];
+    ranked?: LadderResult;
     renownAfter?: number;
     renownBefore?: number;
     tokens?: number;
@@ -1802,10 +1809,14 @@ export interface LadderArchetypeStat {
 }
 
 export interface LadderContract {
+    claimed?: boolean;
+    coins?: number;
     done?: boolean;
     id?: string;
     progress?: number;
     target?: number;
+    tokens?: number;
+    xp?: number;
 }
 
 export interface LadderDeckCard {
@@ -1834,9 +1845,12 @@ export interface LadderGame {
     delta?: number;
     ended?: number;
     gameScore?: string;
+    ghostOwner?: string;
     id?: string;
     inspectable?: boolean;
     opponent?: LadderOpponent;
+    opponentKind?: string;
+    podOpponents?: LadderOpponent[];
     started?: number;
     status?: string;
     stepAfter?: number;
@@ -1845,8 +1859,23 @@ export interface LadderGame {
 }
 
 export interface LadderMatch {
+    gameId?: string;
+    ghostOwner?: string;
     opponent?: LadderOpponent;
+    opponentKind?: string;
     podOpponents?: LadderOpponent[];
+    tableId?: string;
+    warm?: CareerCover[];
+}
+
+export interface LadderMatchFound {
+    format?: string;
+    gameId?: string;
+    ghostOwner?: string;
+    opponent?: LadderOpponent;
+    opponentKind?: string;
+    podOpponents?: LadderOpponent[];
+    queue?: string;
     tableId?: string;
     warm?: CareerCover[];
 }
@@ -1871,8 +1900,10 @@ export interface LadderOpponent {
     deckHidden?: boolean;
     deckName?: string;
     frame?: string;
+    ghostOwner?: string;
     keyCards?: string[];
     name?: string;
+    opponentKind?: string;
     playmat?: string;
     search?: string;
     sleeve?: string;
@@ -1889,13 +1920,17 @@ export interface LadderOpponentDeck {
     colors?: string;
     deckName?: string;
     gameId?: string;
+    ghostOwner?: string;
     main?: LadderDeckCard[];
+    opponentKind?: string;
     opponentName?: string;
+    podDecks?: LadderOpponentDeck[];
     sideboard?: LadderDeckCard[];
     tagline?: string;
 }
 
 export interface LadderPastSeason {
+    coins?: number;
     endLabel?: string;
     mythicWildcards?: number;
     packs?: number;
@@ -1905,17 +1940,50 @@ export interface LadderPastSeason {
     placedLabel?: string;
     season?: number;
     seasonName?: string;
+    tokens?: number;
+}
+
+export interface LadderPlayOptions {
+    fastPacing?: boolean;
+    pod?: boolean;
+    preferHumans?: boolean;
+}
+
+export interface LadderPrefs {
+    fastPacing?: boolean;
+    preferHumans?: boolean;
+    shareRankedGhosts?: boolean;
+}
+
+export interface LadderQueueJoinResult {
+    format?: string;
+    match?: LadderMatch;
+    queue?: string;
+    queued?: boolean;
+    waitSecs?: number;
+}
+
+export interface LadderQueueStatus {
+    elapsedSecs?: number;
+    format?: string;
+    queue?: string;
+    state?: string;
+    waitSecs?: number;
 }
 
 export interface LadderResult {
     bonus?: boolean;
+    coins?: number;
+    contractsCompleted?: string[];
     cosmetics?: CareerCosmetic[];
     delta?: number;
     format?: string;
+    ghostOwner?: string;
     labelAfter?: string;
     labelBefore?: string;
     mythicRating?: number;
     opponent?: LadderOpponent;
+    opponentKind?: string;
     packs?: number;
     placement?: number;
     podOpponents?: LadderOpponent[];
@@ -1928,6 +1996,13 @@ export interface LadderResult {
     tableId?: string;
     tokens?: number;
     wildcards?: { [index: string]: number };
+}
+
+export interface LadderSeasonEndPreview {
+    coins?: number;
+    mythicWildcards?: number;
+    packs?: number;
+    tokens?: number;
 }
 
 export interface LadderState {
@@ -1944,6 +2019,8 @@ export interface LadderState {
     lost?: number;
     mythicRating?: number;
     mythicStep?: number;
+    nextRewardCoins?: number;
+    nextRewardPacks?: number;
     nextRewardRank?: string;
     nextRewardToken?: boolean;
     peakLabel?: string;
@@ -1953,6 +2030,7 @@ export interface LadderState {
     playing?: boolean;
     playingGameId?: string;
     playingTableId?: string;
+    prefs?: LadderPrefs;
     promotionNext?: boolean;
     promotionTarget?: string;
     queue?: string;
@@ -1960,6 +2038,7 @@ export interface LadderState {
     recent?: LadderGame[];
     season?: number;
     seasonDaysLeft?: number;
+    seasonEndPreview?: LadderSeasonEndPreview;
     seasonEnds?: number;
     seasonName?: string;
     seasons?: LadderPastSeason[];

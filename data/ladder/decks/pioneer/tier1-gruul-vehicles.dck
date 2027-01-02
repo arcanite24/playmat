@@ -1,6 +1,6 @@
 NAME:Gruul Vehicles
-4 [FDN:227] Llanowar Elves
-4 [M15:173] Elvish Mystic
+4 [M19:314] Llanowar Elves
+4 [M14:169] Elvish Mystic
 4 [ELD:115] Bonecrusher Giant
 4 [ELD:165] Lovestruck Beast
 4 [MID:157] Reckless Stormseeker
@@ -10,7 +10,7 @@ NAME:Gruul Vehicles
 2 [ELD:120] Embercleave
 4 [MID:154] Play with Fire
 2 [FDN:188] Abrade
-4 [TRK:299] Stomping Ground
+4 [EOE:258] Stomping Ground
 4 [ONE:249] Copperline Gorge
 4 [DSK:270] Thornspire Verge
 6 [FDN:281] Forest
@@ -18,5 +18,5 @@ NAME:Gruul Vehicles
 SB: 2 [FDN:188] Abrade
 SB: 3 [DTK:150] Rending Volley
 SB: 3 [MKM:170] Pick Your Poison
-SB: 3 [FDN:232] Scavenging Ooze
+SB: 3 [M21:204] Scavenging Ooze
 SB: 4 [SNC:246] Unlicensed Hearse

@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest';
+import { deckTypeOf } from './leagueBuild';
 import { leagueFormat, requiredStarters, startReady, toggleStarter } from './leagueModel';
 
 describe('leagueModel', () => {
@@ -20,11 +21,22 @@ describe('leagueModel', () => {
   });
 
   test('the format shown is the one asked for, else the first started', () => {
-    const formats = [{ format: 'standard', started: false }, { format: 'pioneer', started: true }, { format: 'commander', started: false }];
+    const formats = [{ format: 'standard', started: false }, { format: 'pioneer', started: true }, { format: 'modern', started: false }, { format: 'commander', started: false }];
     expect(leagueFormat(formats, 'standard')).toBe('standard');
+    expect(leagueFormat(formats, 'modern')).toBe('modern');
     expect(leagueFormat(formats, 'commander')).toBe('commander');
-    expect(leagueFormat(formats, 'modern')).toBe('pioneer');
+    expect(leagueFormat(formats, 'legacy')).toBe('pioneer');
     expect(leagueFormat(formats, null)).toBe('pioneer');
     expect(leagueFormat([], null)).toBe('standard');
+  });
+
+  test('maps league formats including modern to XMage deck types', () => {
+    expect(deckTypeOf('standard')).toBe('Constructed - Standard');
+    expect(deckTypeOf('pioneer')).toBe('Constructed - Pioneer');
+    expect(deckTypeOf('modern')).toBe('Constructed - Modern');
+    expect(deckTypeOf('pauper')).toBe('Constructed - Pauper');
+    expect(deckTypeOf('commander')).toBe('Variant Magic - Commander');
+    expect(deckTypeOf('brawl')).toBe('Variant Magic - Brawl');
+    expect(deckTypeOf('legacy')).toBe('Constructed - Legacy');
   });
 });

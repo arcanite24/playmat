@@ -1,0 +1,1790 @@
+{
+  "version": 1,
+  "pilots": [
+    {
+      "id": "pilot-001",
+      "name": "Corwin Stormcall",
+      "avatar": "griffin",
+      "sleeve": "scene-sun-moon",
+      "playmat": "starlit-orrery",
+      "frame": "frame-filigree",
+      "title": "questing-knight",
+      "emoteStyle": "playful",
+      "colors": "W",
+      "archetypes": [
+        "aggro",
+        "tribal"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "pauper"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "modern/tier2-mono-white-taxes.dck",
+        "standard/rogue-hare-apparent-tokens.dck",
+        "pauper/tier2-mono-white-heroic.dck",
+        "standard/rogue-mono-white-lifegain.dck",
+        "modern/rogue-soul-sisters.dck"
+      ]
+    },
+    {
+      "id": "pilot-002",
+      "name": "Marisol Redcliff",
+      "avatar": "hound",
+      "sleeve": "guild-azorius",
+      "playmat": "aurora",
+      "frame": "frame-filigree",
+      "title": "banisher",
+      "emoteStyle": "stoic",
+      "colors": "W",
+      "archetypes": [
+        "control",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/act2-humans.dck",
+        "pioneer/act2-mono-white-humans.dck",
+        "standard/act3-angels.dck",
+        "standard/act2-opp-weenie.dck",
+        "standard/tier2-mono-white-tokens.dck"
+      ]
+    },
+    {
+      "id": "pilot-003",
+      "name": "Soren Marrowind",
+      "avatar": "griffin",
+      "sleeve": "silver",
+      "playmat": "aurora",
+      "frame": "frame-filigree",
+      "title": "lightbringer",
+      "emoteStyle": "playful",
+      "colors": "W",
+      "archetypes": [
+        "aggro",
+        "tribal"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "pauper",
+        "commander"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "commander/meta-giada.dck",
+        "pioneer/rogue-mono-white-lifegain.dck",
+        "commander/act2-humans.dck",
+        "commander/tier1-sram-auras.dck",
+        "pioneer/tier1-mono-white-humans.dck"
+      ]
+    },
+    {
+      "id": "pilot-004",
+      "name": "Kael Vantreth",
+      "avatar": "kraken",
+      "sleeve": "scene-stormsea",
+      "playmat": "frost",
+      "frame": "frame-silver",
+      "title": "denier",
+      "emoteStyle": "competitive",
+      "colors": "U",
+      "archetypes": [
+        "tempo",
+        "control"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "pauper"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "standard/rogue-mono-blue-tempo.dck",
+        "standard/tier2-mono-blue-terror.dck",
+        "pauper/tier1-blue-terror.dck",
+        "modern/tier2-mono-blue-merfolk.dck",
+        "standard/tier1-jeskai-control.dck"
+      ]
+    },
+    {
+      "id": "pilot-005",
+      "name": "Varo Ironvale",
+      "avatar": "heron",
+      "sleeve": "foil",
+      "playmat": "starlit-orrery",
+      "frame": "frame-star",
+      "title": "scholar",
+      "emoteStyle": "competitive",
+      "colors": "U",
+      "archetypes": [
+        "tempo",
+        "tribal"
+      ],
+      "formats": [
+        "standard",
+        "modern",
+        "pauper",
+        "legacy"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "pauper/tier1-blue-terror.dck",
+        "standard/tier2-mono-blue-terror.dck",
+        "modern/tier2-mono-blue-merfolk.dck",
+        "standard/rogue-mono-blue-tempo.dck",
+        "standard/tier2-azorius-enchantments.dck"
+      ]
+    },
+    {
+      "id": "pilot-006",
+      "name": "Selka Marrowind",
+      "avatar": "sphinx",
+      "sleeve": "guild-izzet",
+      "playmat": "indigo",
+      "frame": "frame-frost",
+      "title": "scholar",
+      "emoteStyle": "stoic",
+      "colors": "U",
+      "archetypes": [
+        "control",
+        "combo"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "commander/tier1-talrand-control.dck",
+        "commander/meta-kinnan.dck",
+        "pioneer/rogue-dimir-mill.dck",
+        "commander/act2-combo.dck",
+        "pioneer/tier1-dimir-control.dck"
+      ]
+    },
+    {
+      "id": "pilot-007",
+      "name": "Ezra Silverthorn",
+      "avatar": "cat",
+      "sleeve": "wine",
+      "playmat": "obsidian-forge",
+      "frame": "frame-chain",
+      "title": "closer",
+      "emoteStyle": "competitive",
+      "colors": "B",
+      "archetypes": [
+        "midrange",
+        "sacrifice"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "pauper"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "standard/act1-boss-vampires.dck",
+        "standard/tier1-mono-black-demons.dck",
+        "modern/rogue-mono-black-midrange.dck",
+        "pioneer/tier2-mono-black-devotion.dck",
+        "pauper/act1-boss.dck"
+      ]
+    },
+    {
+      "id": "pilot-008",
+      "name": "Quill Ravensmark",
+      "avatar": "bog-witch",
+      "sleeve": "ash",
+      "playmat": "velvet-command",
+      "frame": "frame-thorn",
+      "title": "rival",
+      "emoteStyle": "stoic",
+      "colors": "B",
+      "archetypes": [
+        "graveyard",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "pioneer/act1-mono-black-devotion.dck",
+        "modern/budget-mono-black.dck",
+        "standard/tier2-mono-black-reanimator.dck",
+        "pioneer/tier2-mono-black-devotion.dck",
+        "modern/rogue-mono-black-midrange.dck"
+      ]
+    },
+    {
+      "id": "pilot-009",
+      "name": "Wren Starling",
+      "avatar": "serpent",
+      "sleeve": "scene-vault",
+      "playmat": "velvet-command",
+      "frame": "frame-chain",
+      "title": "gravecaller",
+      "emoteStyle": "stoic",
+      "colors": "B",
+      "archetypes": [
+        "control",
+        "tribal"
+      ],
+      "formats": [
+        "standard",
+        "pauper",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "commander/meta-sephiroth.dck",
+        "pauper/tier2-mono-black-devotion.dck",
+        "commander/tier2-ghoulcaller-gisa.dck",
+        "standard/tier2-golgari-squirrels.dck",
+        "commander/act1-lifegain.dck"
+      ]
+    },
+    {
+      "id": "pilot-010",
+      "name": "Corwin Fairhollow",
+      "avatar": "minotaur",
+      "sleeve": "guild-rakdos",
+      "playmat": "tavern-oak",
+      "frame": "frame-molten",
+      "title": "devastator",
+      "emoteStyle": "competitive",
+      "colors": "R",
+      "archetypes": [
+        "burn",
+        "aggro"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "pauper"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "modern/budget-burn.dck",
+        "pioneer/meta-mono-red-prowess.dck",
+        "standard/tier1-mono-red-burn.dck",
+        "pioneer/act2-red-burn.dck",
+        "pauper/act1-goblins.dck"
+      ]
+    },
+    {
+      "id": "pilot-011",
+      "name": "Inka Thornfield",
+      "avatar": "fox",
+      "sleeve": "guild-rakdos",
+      "playmat": "tavern-oak",
+      "frame": "frame-mythic",
+      "title": "contender",
+      "emoteStyle": "competitive",
+      "colors": "R",
+      "archetypes": [
+        "burn",
+        "tempo"
+      ],
+      "formats": [
+        "standard",
+        "modern",
+        "pauper",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "standard/tier1-mono-red-burn.dck",
+        "modern/budget-burn.dck",
+        "modern/act1-moon.dck",
+        "legacy/act2-burn.dck",
+        "legacy/meta-eldrazi.dck"
+      ]
+    },
+    {
+      "id": "pilot-012",
+      "name": "Wren Larkspur",
+      "avatar": "phoenix",
+      "sleeve": "copper",
+      "playmat": "obsidian-forge",
+      "frame": "frame-bronze",
+      "title": "machine-breaker",
+      "emoteStyle": "playful",
+      "colors": "R",
+      "archetypes": [
+        "aggro",
+        "tribal"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "standard/rogue-mono-red-goblins.dck",
+        "commander/act2-dragons.dck",
+        "modern/rogue-mono-red-goblins.dck",
+        "commander/act1-goblins.dck",
+        "commander/meta-krenko.dck"
+      ]
+    },
+    {
+      "id": "pilot-013",
+      "name": "Vessa Holloway",
+      "avatar": "hare",
+      "sleeve": "clay",
+      "playmat": "lotus-pond",
+      "frame": "frame-grove",
+      "title": "summit",
+      "emoteStyle": "friendly",
+      "colors": "G",
+      "archetypes": [
+        "ramp",
+        "tribal"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "commander/tier2-ayula-bears.dck",
+        "commander/tier2-ghalta-stompy.dck",
+        "standard/meta-mono-green-landfall.dck",
+        "modern/tier2-mono-green-elves.dck",
+        "standard/tier2-mono-green-elves.dck"
+      ]
+    },
+    {
+      "id": "pilot-014",
+      "name": "Ezra Ember",
+      "avatar": "hydra",
+      "sleeve": "guild-golgari",
+      "playmat": "sand",
+      "frame": "frame-verdigris",
+      "title": "summit",
+      "emoteStyle": "playful",
+      "colors": "G",
+      "archetypes": [
+        "aggro",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "pauper",
+        "brawl"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "pauper/meta-elves.dck",
+        "standard/budget-mono-green-landfall.dck",
+        "pioneer/act1-green-stompy.dck",
+        "pauper/starter.dck",
+        "standard/act1-stompy.dck"
+      ]
+    },
+    {
+      "id": "pilot-015",
+      "name": "Odile Brightwell",
+      "avatar": "hare",
+      "sleeve": "jade",
+      "playmat": "tavern-oak",
+      "frame": "frame-laurel",
+      "title": "summit",
+      "emoteStyle": "friendly",
+      "colors": "G",
+      "archetypes": [
+        "ramp",
+        "midrange"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/tier2-eldrazi-aggro.dck",
+        "brawl/meta-tifa.dck",
+        "commander/starter.dck",
+        "commander/tier2-ghalta-stompy.dck",
+        "pioneer/act1-green-stompy.dck"
+      ]
+    },
+    {
+      "id": "pilot-016",
+      "name": "Rook Grimsby",
+      "avatar": "octopus",
+      "sleeve": "silver",
+      "playmat": "sand",
+      "frame": "frame-silver",
+      "title": "lifebinder",
+      "emoteStyle": "stoic",
+      "colors": "WU",
+      "archetypes": [
+        "control",
+        "tempo"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/tier1-azorius-control.dck",
+        "pioneer/tier1-azorius-spirits.dck",
+        "standard/meta-azorius-control.dck",
+        "pioneer/meta-azorius-control.dck",
+        "modern/budget-azorius-tempo.dck"
+      ]
+    },
+    {
+      "id": "pilot-017",
+      "name": "Odile Blackwood",
+      "avatar": "owl",
+      "sleeve": "scene-book-tower",
+      "playmat": "aurora",
+      "frame": "frame-laurel",
+      "title": "denier",
+      "emoteStyle": "competitive",
+      "colors": "WU",
+      "archetypes": [
+        "tempo",
+        "aggro"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "pauper"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "modern/budget-azorius-tempo.dck",
+        "pioneer/tier1-azorius-spirits.dck",
+        "standard/tier2-azorius-enchantments.dck",
+        "standard/act1-skies.dck",
+        "standard/act2-control.dck"
+      ]
+    },
+    {
+      "id": "pilot-018",
+      "name": "Garrick Starling",
+      "avatar": "octopus",
+      "sleeve": "guild-izzet",
+      "playmat": "aurora",
+      "frame": "frame-star",
+      "title": "tactician",
+      "emoteStyle": "stoic",
+      "colors": "WU",
+      "archetypes": [
+        "control",
+        "combo"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "pauper",
+        "commander"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "standard/meta-azorius-control.dck",
+        "pioneer/meta-azorius-control.dck",
+        "pioneer/budget-azorius-control.dck",
+        "standard/budget-azorius-control.dck",
+        "pioneer/act3-azorius-spirits.dck"
+      ]
+    },
+    {
+      "id": "pilot-019",
+      "name": "Mireille Ember",
+      "avatar": "djinn",
+      "sleeve": "scene-stormsea",
+      "playmat": "velvet-command",
+      "frame": "frame-tide",
+      "title": "u-champion",
+      "emoteStyle": "competitive",
+      "colors": "UB",
+      "archetypes": [
+        "tempo",
+        "control"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/tier1-dimir-tempo.dck",
+        "pioneer/tier2-dimir-rogues.dck",
+        "standard/meta-dimir-midrange.dck",
+        "pioneer/tier1-dimir-control.dck",
+        "standard/tier2-dimir-reanimator.dck"
+      ]
+    },
+    {
+      "id": "pilot-020",
+      "name": "Brann Quillmoor",
+      "avatar": "kraken",
+      "sleeve": "scene-vault",
+      "playmat": "obsidian-forge",
+      "frame": "frame-silver",
+      "title": "tidecaller",
+      "emoteStyle": "stoic",
+      "colors": "UB",
+      "archetypes": [
+        "graveyard",
+        "combo"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/rogue-dimir-mill.dck",
+        "pioneer/rogue-dimir-mill.dck",
+        "standard/tier2-dimir-reanimator.dck",
+        "pioneer/budget-dimir-aggro.dck",
+        "standard/budget-dimir-midrange.dck"
+      ]
+    },
+    {
+      "id": "pilot-021",
+      "name": "Liora Oakhart",
+      "avatar": "serpent",
+      "sleeve": "guild-rakdos",
+      "playmat": "starlit-orrery",
+      "frame": "frame-thorn",
+      "title": "mindbreaker",
+      "emoteStyle": "competitive",
+      "colors": "UB",
+      "archetypes": [
+        "tempo",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pauper",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "commander/meta-yuriko.dck",
+        "legacy/meta-dimir-tempo.dck",
+        "pauper/meta-dimir-control.dck",
+        "standard/act2-combo.dck",
+        "pauper/meta-affinity.dck"
+      ]
+    },
+    {
+      "id": "pilot-022",
+      "name": "Vessa Mistral",
+      "avatar": "boar",
+      "sleeve": "guild-rakdos",
+      "playmat": "obsidian-forge",
+      "frame": "frame-storm",
+      "title": "closer",
+      "emoteStyle": "competitive",
+      "colors": "BR",
+      "archetypes": [
+        "midrange",
+        "sacrifice"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "commander/tier2-judith-sacrifice.dck",
+        "commander/act1-rakdos.dck",
+        "pioneer/act3-rakdos-graveyard.dck",
+        "modern/act2-rakdos.dck",
+        "standard/tier2-rakdos-midrange.dck"
+      ]
+    },
+    {
+      "id": "pilot-023",
+      "name": "Brann Stormcall",
+      "avatar": "wolf",
+      "sleeve": "ember",
+      "playmat": "obsidian-forge",
+      "frame": "frame-ember",
+      "title": "rival",
+      "emoteStyle": "playful",
+      "colors": "BR",
+      "archetypes": [
+        "aggro",
+        "burn"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "pauper",
+        "brawl"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "standard/meta-rakdos-lizards.dck",
+        "brawl/act2-aggro.dck",
+        "brawl/opp-krenko.dck",
+        "pauper/act2-rakdos.dck",
+        "standard/budget-rakdos-lizards.dck"
+      ]
+    },
+    {
+      "id": "pilot-024",
+      "name": "Wren Mistral",
+      "avatar": "wyvern",
+      "sleeve": "scene-anvil",
+      "playmat": "obsidian-forge",
+      "frame": "frame-bronze",
+      "title": "rival",
+      "emoteStyle": "playful",
+      "colors": "BR",
+      "archetypes": [
+        "sacrifice",
+        "graveyard"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "pioneer/tier1-rakdos-sacrifice.dck",
+        "modern/tier1-rakdos-sacrifice.dck",
+        "commander/tier2-judith-sacrifice.dck",
+        "pioneer/tier1-rakdos-midrange.dck",
+        "pioneer/act2-rakdos-midrange.dck"
+      ]
+    },
+    {
+      "id": "pilot-025",
+      "name": "Oriel Copperfield",
+      "avatar": "badger",
+      "sleeve": "pine",
+      "playmat": "lotus-pond",
+      "frame": "frame-storm",
+      "title": "machine-breaker",
+      "emoteStyle": "playful",
+      "colors": "RG",
+      "archetypes": [
+        "aggro",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "brawl"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "modern/budget-gruul-stompy.dck",
+        "modern/tier2-gruul-midrange.dck",
+        "pioneer/act2-gruul-midrange.dck",
+        "brawl/opp-halana.dck",
+        "standard/signature.dck"
+      ]
+    },
+    {
+      "id": "pilot-026",
+      "name": "Rook Marrowind",
+      "avatar": "chimera",
+      "sleeve": "rust",
+      "playmat": "jade",
+      "frame": "frame-molten",
+      "title": "contender",
+      "emoteStyle": "friendly",
+      "colors": "RG",
+      "archetypes": [
+        "ramp",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "standard/tier2-gruul-dragons.dck",
+        "pioneer/tier1-gruul-vehicles.dck",
+        "pioneer/starter.dck",
+        "standard/act2-opp-gruul.dck",
+        "brawl/meta-roxanne.dck"
+      ]
+    },
+    {
+      "id": "pilot-027",
+      "name": "Vessa Kestrel",
+      "avatar": "tortoise",
+      "sleeve": "rust",
+      "playmat": "rose",
+      "frame": "frame-verdigris",
+      "title": "devastator",
+      "emoteStyle": "playful",
+      "colors": "RG",
+      "archetypes": [
+        "aggro",
+        "burn"
+      ],
+      "formats": [
+        "standard",
+        "modern",
+        "pauper",
+        "legacy"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "pauper/tier2-mono-green-stompy.dck",
+        "standard/tier1-gruul-prowess.dck",
+        "modern/budget-gruul-stompy.dck",
+        "pauper/meta-red-deck-wins.dck",
+        "modern/act2-stompy.dck"
+      ]
+    },
+    {
+      "id": "pilot-028",
+      "name": "Maren Holloway",
+      "avatar": "angel",
+      "sleeve": "scene-banner",
+      "playmat": "tavern-oak",
+      "frame": "frame-crown",
+      "title": "questing-knight",
+      "emoteStyle": "friendly",
+      "colors": "GW",
+      "archetypes": [
+        "tribal",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "standard/tier1-selesnya-tokens.dck",
+        "pioneer/tier1-selesnya-angels.dck",
+        "pioneer/budget-selesnya-company.dck",
+        "standard/act3-boss-vigorbloom.dck",
+        "pioneer/meta-selesnya-company.dck"
+      ]
+    },
+    {
+      "id": "pilot-029",
+      "name": "Delphine Fairhollow",
+      "avatar": "badger",
+      "sleeve": "clay",
+      "playmat": "sand",
+      "frame": "frame-crown",
+      "title": "oathkeeper",
+      "emoteStyle": "playful",
+      "colors": "GW",
+      "archetypes": [
+        "aggro",
+        "tribal"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "pauper"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "pauper/rogue-slivers.dck",
+        "pioneer/tier1-selesnya-angels.dck",
+        "modern/budget-elves.dck",
+        "modern/tier1-selesnya-company.dck",
+        "standard/rogue-mono-white-lifegain.dck"
+      ]
+    },
+    {
+      "id": "pilot-030",
+      "name": "Mirela Penhallow",
+      "avatar": "badger",
+      "sleeve": "silver",
+      "playmat": "aurora",
+      "frame": "frame-grove",
+      "title": "pathfinder",
+      "emoteStyle": "competitive",
+      "colors": "GW",
+      "archetypes": [
+        "midrange",
+        "ramp"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "brawl/act2-midrange.dck",
+        "pioneer/budget-selesnya-company.dck",
+        "pioneer/meta-selesnya-company.dck",
+        "brawl/meta-seriema.dck",
+        "modern/tier1-selesnya-company.dck"
+      ]
+    },
+    {
+      "id": "pilot-031",
+      "name": "Ezra Redcliff",
+      "avatar": "raven",
+      "sleeve": "obsidian",
+      "playmat": "aurora",
+      "frame": "frame-thorn",
+      "title": "oathkeeper",
+      "emoteStyle": "stoic",
+      "colors": "WB",
+      "archetypes": [
+        "control",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "legacy/meta-death-and-taxes.dck",
+        "standard/tier1-orzhov-control.dck",
+        "legacy/starter.dck",
+        "standard/rogue-orzhov-lifegain.dck",
+        "pioneer/tier2-orzhov-humans.dck"
+      ]
+    },
+    {
+      "id": "pilot-032",
+      "name": "Lysandra Fairhollow",
+      "avatar": "griffin",
+      "sleeve": "guild-azorius",
+      "playmat": "sand",
+      "frame": "frame-rune",
+      "title": "w-champion",
+      "emoteStyle": "friendly",
+      "colors": "WB",
+      "archetypes": [
+        "tribal",
+        "sacrifice"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "standard/rogue-orzhov-lifegain.dck",
+        "commander/act1-lifegain.dck",
+        "pioneer/tier2-orzhov-humans.dck",
+        "pioneer/rogue-mono-black-zombies.dck",
+        "brawl/opp-arahbo.dck"
+      ]
+    },
+    {
+      "id": "pilot-033",
+      "name": "Thane Marrowind",
+      "avatar": "wolf",
+      "sleeve": "guild-rakdos",
+      "playmat": "sand",
+      "frame": "frame-thorn",
+      "title": "closer",
+      "emoteStyle": "competitive",
+      "colors": "WB",
+      "archetypes": [
+        "midrange",
+        "control"
+      ],
+      "formats": [
+        "standard",
+        "pauper",
+        "legacy",
+        "commander"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "pauper/act2-midrange.dck",
+        "legacy/meta-death-and-taxes.dck",
+        "pauper/act1-weenie.dck",
+        "standard/tier1-orzhov-control.dck",
+        "standard/act3-angels.dck"
+      ]
+    },
+    {
+      "id": "pilot-034",
+      "name": "Fiora Fairhollow",
+      "avatar": "heron",
+      "sleeve": "rust",
+      "playmat": "indigo",
+      "frame": "frame-frost",
+      "title": "contender",
+      "emoteStyle": "competitive",
+      "colors": "UR",
+      "archetypes": [
+        "tempo",
+        "burn"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "standard/tier1-izzet-prowess-meta.dck",
+        "standard/meta-izzet-spellementals.dck",
+        "modern/meta-ruby-storm.dck",
+        "legacy/meta-izzet-delver.dck",
+        "modern/tier1-izzet-phoenix.dck"
+      ]
+    },
+    {
+      "id": "pilot-035",
+      "name": "Kael Blackwood",
+      "avatar": "fox",
+      "sleeve": "rust",
+      "playmat": "amber",
+      "frame": "frame-mythic",
+      "title": "mindbreaker",
+      "emoteStyle": "stoic",
+      "colors": "UR",
+      "archetypes": [
+        "graveyard",
+        "combo"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "brawl/act2-combo.dck",
+        "pioneer/meta-izzet-phoenix.dck",
+        "commander/act2-combo.dck",
+        "modern/tier1-izzet-phoenix.dck",
+        "pioneer/act3-izzet-phoenix.dck"
+      ]
+    },
+    {
+      "id": "pilot-036",
+      "name": "Kesta Halloway",
+      "avatar": "sphinx",
+      "sleeve": "scene-book-tower",
+      "playmat": "sunken-reef",
+      "frame": "frame-molten",
+      "title": "u-champion",
+      "emoteStyle": "competitive",
+      "colors": "UR",
+      "archetypes": [
+        "tempo",
+        "aggro"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "pauper",
+        "commander"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "commander/tier1-balmor-tempo.dck",
+        "pioneer/rogue-izzet-ensoul.dck",
+        "standard/tier1-izzet-prowess-meta.dck",
+        "standard/meta-izzet-spellementals.dck",
+        "pioneer/tier2-izzet-control.dck"
+      ]
+    },
+    {
+      "id": "pilot-037",
+      "name": "Hask Greaves",
+      "avatar": "frog",
+      "sleeve": "guild-golgari",
+      "playmat": "lotus-pond",
+      "frame": "frame-verdigris",
+      "title": "closer",
+      "emoteStyle": "competitive",
+      "colors": "BG",
+      "archetypes": [
+        "midrange",
+        "graveyard"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "pauper"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "pioneer/meta-golgari-midrange.dck",
+        "pioneer/budget-golgari-midrange.dck",
+        "standard/act2-midrange.dck",
+        "pauper/act2-combo.dck",
+        "pauper/act2-golgari.dck"
+      ]
+    },
+    {
+      "id": "pilot-038",
+      "name": "Tobiah Starling",
+      "avatar": "bull",
+      "sleeve": "jade",
+      "playmat": "obsidian-forge",
+      "frame": "frame-chain",
+      "title": "kingslayer",
+      "emoteStyle": "friendly",
+      "colors": "BG",
+      "archetypes": [
+        "tribal",
+        "sacrifice"
+      ],
+      "formats": [
+        "standard",
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "brawl/opp-lathril.dck",
+        "commander/meta-lathril.dck",
+        "commander/meta-chatterfang.dck",
+        "modern/tier2-golgari-elves.dck",
+        "standard/tier2-golgari-squirrels.dck"
+      ]
+    },
+    {
+      "id": "pilot-039",
+      "name": "Lark Holloway",
+      "avatar": "treant",
+      "sleeve": "scene-vault",
+      "playmat": "midnight",
+      "frame": "frame-thorn",
+      "title": "swarmlord",
+      "emoteStyle": "competitive",
+      "colors": "BG",
+      "archetypes": [
+        "midrange",
+        "control"
+      ],
+      "formats": [
+        "pioneer",
+        "pauper",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "commander/act2-midrange.dck",
+        "commander/tier2-hapatra-counters.dck",
+        "legacy/act2-depths.dck",
+        "pioneer/act2-golgari-midrange.dck",
+        "pauper/meta-golgari-garden.dck"
+      ]
+    },
+    {
+      "id": "pilot-040",
+      "name": "Lucan Greaves",
+      "avatar": "tiger",
+      "sleeve": "silver",
+      "playmat": "tavern-oak",
+      "frame": "frame-crown",
+      "title": "warlord",
+      "emoteStyle": "playful",
+      "colors": "RW",
+      "archetypes": [
+        "aggro",
+        "burn"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/tier1-boros-aggro.dck",
+        "pioneer/tier1-boros-convoke.dck",
+        "pioneer/tier1-boros-heroic.dck",
+        "standard/tier2-boros-convoke.dck",
+        "standard/budget-boros-dragons.dck"
+      ]
+    },
+    {
+      "id": "pilot-041",
+      "name": "Hask Mistral",
+      "avatar": "ram",
+      "sleeve": "scene-war-table",
+      "playmat": "starlit-orrery",
+      "frame": "frame-sun",
+      "title": "blitz",
+      "emoteStyle": "playful",
+      "colors": "RW",
+      "archetypes": [
+        "aggro",
+        "tribal"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "brawl/opp-arabella.dck",
+        "brawl/meta-anim-pakal.dck",
+        "pioneer/tier1-boros-convoke.dck",
+        "pioneer/tier1-boros-heroic.dck",
+        "standard/tier2-boros-convoke.dck"
+      ]
+    },
+    {
+      "id": "pilot-042",
+      "name": "Roan Halloway",
+      "avatar": "sun-paladin",
+      "sleeve": "guild-izzet",
+      "playmat": "aurora",
+      "frame": "frame-sun",
+      "title": "questing-knight",
+      "emoteStyle": "competitive",
+      "colors": "RW",
+      "archetypes": [
+        "burn",
+        "midrange"
+      ],
+      "formats": [
+        "standard",
+        "modern",
+        "pauper",
+        "brawl"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "pauper/act3-boss.dck",
+        "modern/meta-boros-burn.dck",
+        "standard/starter.dck",
+        "modern/meta-boros-energy.dck",
+        "pauper/act2-boros.dck"
+      ]
+    },
+    {
+      "id": "pilot-043",
+      "name": "Soren Wyndham",
+      "avatar": "sphinx",
+      "sleeve": "indigo",
+      "playmat": "tavern-oak",
+      "frame": "frame-tide",
+      "title": "g-champion",
+      "emoteStyle": "competitive",
+      "colors": "GU",
+      "archetypes": [
+        "tempo",
+        "ramp"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "pioneer/tier1-mono-green-devotion.dck",
+        "standard/rogue-simic-ramp.dck",
+        "pioneer/tier2-simic-flash.dck",
+        "standard/tier1-simic-tempo.dck",
+        "brawl/opp-tatyova.dck"
+      ]
+    },
+    {
+      "id": "pilot-044",
+      "name": "Wren Kestrel",
+      "avatar": "heron",
+      "sleeve": "scene-archive",
+      "playmat": "jade",
+      "frame": "frame-laurel",
+      "title": "cultivator",
+      "emoteStyle": "friendly",
+      "colors": "GU",
+      "archetypes": [
+        "ramp",
+        "combo"
+      ],
+      "formats": [
+        "standard",
+        "pauper",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "commander/tier1-tatyova-landfall.dck",
+        "brawl/opp-tatyova.dck",
+        "commander/meta-kinnan.dck",
+        "standard/rogue-simic-ramp.dck",
+        "commander/meta-hakbal.dck"
+      ]
+    },
+    {
+      "id": "pilot-045",
+      "name": "Sabine Ironvale",
+      "avatar": "bull",
+      "sleeve": "guild-golgari",
+      "playmat": "sand",
+      "frame": "frame-tide",
+      "title": "tidecaller",
+      "emoteStyle": "competitive",
+      "colors": "GU",
+      "archetypes": [
+        "tempo",
+        "tribal"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        1,
+        5
+      ],
+      "decks": [
+        "modern/budget-merfolk.dck",
+        "pioneer/tier2-simic-flash.dck",
+        "commander/meta-hakbal.dck",
+        "modern/act2-infect.dck",
+        "legacy/opp-merfolk.dck"
+      ]
+    },
+    {
+      "id": "pilot-046",
+      "name": "Roan Ravensmark",
+      "avatar": "pegasus",
+      "sleeve": "guild-rakdos",
+      "playmat": "midnight",
+      "frame": "frame-bronze",
+      "title": "closer",
+      "emoteStyle": "stoic",
+      "colors": "WUB",
+      "archetypes": [
+        "control",
+        "tempo"
+      ],
+      "formats": [
+        "standard",
+        "modern",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "standard/tier1-esper-midrange.dck",
+        "modern/tier1-esper-control.dck",
+        "commander/act2-control.dck",
+        "commander/meta-yshtola.dck",
+        "modern/meta-esper-blink.dck"
+      ]
+    },
+    {
+      "id": "pilot-047",
+      "name": "Sabine Oakhart",
+      "avatar": "phoenix",
+      "sleeve": "scene-arena",
+      "playmat": "starlit-orrery",
+      "frame": "frame-silver",
+      "title": "spellslinger",
+      "emoteStyle": "stoic",
+      "colors": "URW",
+      "archetypes": [
+        "control",
+        "aggro"
+      ],
+      "formats": [
+        "standard",
+        "pioneer",
+        "modern",
+        "brawl"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/tier1-jeskai-control.dck",
+        "pioneer/tier2-jeskai-ensoul.dck",
+        "standard/tier1-boros-auras.dck",
+        "standard/tier1-jeskai-control.dck",
+        "modern/tier1-affinity-meta.dck"
+      ]
+    },
+    {
+      "id": "pilot-048",
+      "name": "Nadira Ashgrove",
+      "avatar": "basilisk",
+      "sleeve": "scene-anvil",
+      "playmat": "velvet-command",
+      "frame": "frame-storm",
+      "title": "sparring-partner",
+      "emoteStyle": "competitive",
+      "colors": "BRG",
+      "archetypes": [
+        "midrange",
+        "sacrifice"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "pioneer/tier1-jund-sacrifice.dck",
+        "modern/tier1-jund-midrange.dck",
+        "legacy/act2-jund.dck",
+        "commander/meta-korvold.dck",
+        "modern/act2-jund.dck"
+      ]
+    },
+    {
+      "id": "pilot-049",
+      "name": "Ezra Coldwater",
+      "avatar": "sun-paladin",
+      "sleeve": "wine",
+      "playmat": "jade",
+      "frame": "frame-filigree",
+      "title": "enchanter",
+      "emoteStyle": "competitive",
+      "colors": "WBG",
+      "archetypes": [
+        "midrange",
+        "graveyard"
+      ],
+      "formats": [
+        "pioneer",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "pioneer/tier2-abzan-midrange.dck",
+        "modern/act2-abzan.dck",
+        "pioneer/act2-abzan-greasefang.dck",
+        "modern/tier2-abzan-midrange.dck",
+        "modern/act2-humans.dck"
+      ]
+    },
+    {
+      "id": "pilot-050",
+      "name": "Hollis Larkspur",
+      "avatar": "otter",
+      "sleeve": "storm",
+      "playmat": "sunken-reef",
+      "frame": "frame-frost",
+      "title": "questing-knight",
+      "emoteStyle": "competitive",
+      "colors": "GWU",
+      "archetypes": [
+        "tempo",
+        "aggro"
+      ],
+      "formats": [
+        "modern",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/tier2-selesnya-bogles.dck",
+        "modern/tier2-bant-spirits.dck",
+        "commander/tier1-rafiq-exalted.dck",
+        "commander/tier1-sram-auras.dck",
+        "modern/act2-uw-control.dck"
+      ]
+    },
+    {
+      "id": "pilot-051",
+      "name": "Mireille Larkspur",
+      "avatar": "boar",
+      "sleeve": "guild-golgari",
+      "playmat": "obsidian-forge",
+      "frame": "frame-mythic",
+      "title": "bulwark",
+      "emoteStyle": "competitive",
+      "colors": "RWB",
+      "archetypes": [
+        "midrange",
+        "aggro"
+      ],
+      "formats": [
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "commander/signature.dck",
+        "commander/meta-kaalia.dck",
+        "commander/meta-isshin.dck",
+        "commander/act2-boros.dck",
+        "brawl/opp-aurelia.dck"
+      ]
+    },
+    {
+      "id": "pilot-052",
+      "name": "Talia Greaves",
+      "avatar": "heron",
+      "sleeve": "guild-rakdos",
+      "playmat": "starlit-orrery",
+      "frame": "frame-mythic",
+      "title": "kingslayer",
+      "emoteStyle": "competitive",
+      "colors": "UBR",
+      "archetypes": [
+        "midrange",
+        "control"
+      ],
+      "formats": [
+        "pauper",
+        "modern",
+        "commander"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "modern/act3-gravedancers.dck",
+        "pauper/tier1-grixis-affinity.dck",
+        "pauper/meta-madness-burn.dck",
+        "pauper/act2-control.dck",
+        "modern/meta-affinity.dck"
+      ]
+    },
+    {
+      "id": "pilot-053",
+      "name": "Tamsin Ashgrove",
+      "avatar": "wyvern",
+      "sleeve": "guild-azorius",
+      "playmat": "amber",
+      "frame": "frame-filigree",
+      "title": "machine-breaker",
+      "emoteStyle": "friendly",
+      "colors": "RGW",
+      "archetypes": [
+        "ramp",
+        "aggro"
+      ],
+      "formats": [
+        "standard",
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        3,
+        7
+      ],
+      "decks": [
+        "commander/meta-pantlaza.dck",
+        "modern/starter.dck",
+        "commander/meta-cloud.dck",
+        "commander/act3-tokens.dck",
+        "brawl/opp-krenko.dck"
+      ]
+    },
+    {
+      "id": "pilot-054",
+      "name": "Ivo Copperfield",
+      "avatar": "serpent",
+      "sleeve": "guild-golgari",
+      "playmat": "midnight",
+      "frame": "frame-tide",
+      "title": "denier",
+      "emoteStyle": "friendly",
+      "colors": "BGU",
+      "archetypes": [
+        "ramp",
+        "midrange"
+      ],
+      "formats": [
+        "pioneer",
+        "commander",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "pioneer/meta-dimir-aggro.dck",
+        "pioneer/act2-dimir-control.dck",
+        "pioneer/budget-golgari-midrange.dck",
+        "commander/starter.dck",
+        "legacy/act2-depths.dck"
+      ]
+    },
+    {
+      "id": "pilot-055",
+      "name": "Wren Saltmarsh",
+      "avatar": "drake",
+      "sleeve": "scene-archive",
+      "playmat": "rose",
+      "frame": "frame-frost",
+      "title": "sparring-partner",
+      "emoteStyle": "stoic",
+      "colors": "GUR",
+      "archetypes": [
+        "combo",
+        "ramp"
+      ],
+      "formats": [
+        "modern",
+        "commander",
+        "brawl"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "commander/act3-dragons.dck",
+        "modern/act3-rhinos.dck",
+        "modern/meta-izzet-prowess.dck",
+        "brawl/act2-combo.dck",
+        "brawl/meta-tifa.dck"
+      ]
+    },
+    {
+      "id": "pilot-056",
+      "name": "Junia Starling",
+      "avatar": "eldrazi-seer",
+      "sleeve": "scene-hourglass",
+      "playmat": "midnight",
+      "frame": "frame-astral",
+      "title": "grand-artificer",
+      "emoteStyle": "friendly",
+      "colors": "C",
+      "archetypes": [
+        "ramp",
+        "aggro"
+      ],
+      "formats": [
+        "modern",
+        "pauper",
+        "legacy"
+      ],
+      "skillBand": [
+        5,
+        7
+      ],
+      "decks": [
+        "pauper/tier2-mono-white-heroic.dck",
+        "legacy/opp-stompy.dck",
+        "modern/rogue-mono-black-rats.dck",
+        "legacy/meta-red-stompy.dck",
+        "modern/act1-burn.dck"
+      ]
+    }
+  ]
+}

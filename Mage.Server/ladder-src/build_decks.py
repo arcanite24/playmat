@@ -1,25 +1,48 @@
 #!/usr/bin/env python3
-"""Generates the dedicated AI Ranked ladder deck pool under
-Mage.Server/src/main/resources/ladder/decks/{standard,pioneer,modern}/ and merges their
-playbooks into rust/crates/playmat-ai/src/playbooks.json and
-Mage.Server/src/main/resources/ladder/playbooks.json.
+"""Generates the canonical Rust-served ladder deck pool under data/ladder/:
+  - data/ladder/decks/<format>/*.dck (all 7 formats: migrated school decks with
+    verified-card fixes and 15-card sideboards, curated Gen 2 ladder decks,
+    unused verified meta-decks, and Modern budget decks for League)
+  - data/ladder/brews/<format>/*.dck (30 procedural Karsten-manabase FNM brews
+    per Constructed priority format: standard, modern, pioneer, pauper)
+  - data/ladder/brews/index.json (brew manifest)
+  - data/ladder/playbooks.json (profiles + per-deck playbooks with full 5-matchup
+    Bo3 sideboard plans including vs_midrange and vs_artifacts_enchantments)
 
-Every card is looked up in rust/crates/playmat-engine/cards/views.json and checked against
-rust/crates/playmat-engine/cards/verified.txt so 100% of ladder decks run natively on the Rust host.
+Every card is checked against rust/crates/playmat-engine/cards/verified.txt and
+exact format legality from data/formats/*.toml, data/boosters/*.toml, and
+Mage.Sets/src/mage/sets/*.java.
 """
+import glob
 import gzip
+import hashlib
 import json
 import os
+import random
+import re
 import sys
+import tomllib
+from collections import Counter, defaultdict
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SERVER = os.path.dirname(HERE)
 REPO = os.path.dirname(SERVER)
 VIEWS_PATH = os.path.join(REPO, "rust", "crates", "playmat-engine", "cards", "views.json.gz")
 VERIFIED_PATH = os.path.join(REPO, "rust", "crates", "playmat-engine", "cards", "verified.txt")
-LADDER_DECKS = os.path.join(SERVER, "src", "main", "resources", "ladder", "decks")
-RUST_PLAYBOOKS = os.path.join(REPO, "rust", "crates", "playmat-ai", "src", "playbooks.json")
-JAVA_PLAYBOOKS = os.path.join(SERVER, "src", "main", "resources", "ladder", "playbooks.json")
+CAREER_DECKS = os.path.join(REPO, "data", "career", "campaigns", "decks")
+META_DECKS_DIR = os.path.join(REPO, "Mage.Web.Client", "public", "meta-decks")
+LADDER_DIR = os.path.join(REPO, "data", "ladder")
+LADDER_DECKS = os.path.join(LADDER_DIR, "decks")
+LADDER_BREWS = os.path.join(LADDER_DIR, "brews")
+BASE_PLAYBOOKS = os.path.join(SERVER, "src", "main", "resources", "ladder", "playbooks.json")
+OUT_PLAYBOOKS = os.path.join(LADDER_DIR, "playbooks.json")
+FORMATS_DIR = os.path.join(REPO, "data", "formats")
+BOOSTERS_DIR = os.path.join(REPO, "data", "boosters")
+MAGE_SETS_DIR = os.path.join(REPO, "Mage.Sets", "src", "mage", "sets")
+
+ALL_FORMATS = ["standard", "pioneer", "modern", "pauper", "commander", "brawl", "legacy"]
+CONSTRUCTED_FORMATS = ["standard", "pioneer", "modern", "pauper", "legacy"]
+BREW_FORMATS = ["standard", "modern", "pioneer", "pauper"]
 
 # Preferred printings for basic lands (FDN / TRK are universally Standard+Pioneer+Modern legal)
 BASIC_PRINTINGS = {
@@ -1135,29 +1158,1056 @@ DECKS = [
 ]
 
 
+# Modern League budget decks (60+15, verified, format-legal, low-rarity focused)
+MODERN_BUDGET_DECKS = [
+    (
+        "modern", "budget-burn", "Budget Mono-Red Burn", "budget", "burn", "burn",
+        "Low-cost red haste creatures and direct damage spells",
+        [
+            (4, "Monastery Swiftspear"), (4, "Soul-Scar Mage"), (4, "Goblin Guide"),
+            (4, "Ghitu Lavarunner"), (4, "Lightning Bolt"), (4, "Lava Spike"),
+            (4, "Rift Bolt"), (4, "Skewer the Critics"), (4, "Searing Blaze"),
+            (4, "Burst Lightning"), (2, "Light Up the Stage"), (18, "Mountain"),
+        ],
+        [(4, "Smash to Smithereens"), (4, "Tormod's Crypt"), (4, "Roiling Vortex"), (3, "Skullcrack")],
+        {"keyCards": ["Lightning Bolt", "Monastery Swiftspear", "Lava Spike", "Rift Bolt"]},
+    ),
+    (
+        "modern", "budget-merfolk", "Budget Mono-Blue Merfolk", "budget", "tribal", "tempo",
+        "Classic Merfolk lords and tempo bounce on a budget",
+        [
+            (4, "Kumena's Speaker"), (4, "Cursecatcher"), (4, "Silvergill Adept"),
+            (4, "Lord of Atlantis"), (4, "Master of the Pearl Trident"), (4, "Merfolk Trickster"),
+            (4, "Harbinger of the Tides"), (4, "Merrow Reejerey"), (4, "Consider"),
+            (4, "Vapor Snag"), (2, "Spell Pierce"), (18, "Island"),
+        ],
+        [(4, "Negate"), (4, "Relic of Progenitus"), (4, "Hurkyl's Recall"), (3, "Dismember")],
+        {"keyCards": ["Lord of Atlantis", "Master of the Pearl Trident", "Silvergill Adept", "Merfolk Trickster"]},
+    ),
+    (
+        "modern", "budget-elves", "Budget Mono-Green Elves", "budget", "tribal", "aggro",
+        "Mana-dork Elf swarm snowballing into lords and overrun",
+        [
+            (4, "Llanowar Elves"), (4, "Elvish Mystic"), (4, "Nettle Sentinel"),
+            (4, "Heritage Druid"), (4, "Dwynen's Elite"), (4, "Elvish Visionary"),
+            (4, "Elvish Archdruid"), (4, "Elvish Clancaller"), (4, "Ezuri, Renegade Leader"),
+            (4, "Lead the Stampede"), (2, "Collected Company"), (18, "Forest"),
+        ],
+        [(4, "Reclamation Sage"), (4, "Scavenging Ooze"), (4, "Damping Sphere"), (3, "Heroic Intervention")],
+        {"keyCards": ["Elvish Archdruid", "Ezuri, Renegade Leader", "Heritage Druid", "Llanowar Elves"]},
+    ),
+    (
+        "modern", "budget-mono-black", "Budget Mono-Black Devotion", "budget", "midrange", "midrange",
+        "Discard, removal, and Gray Merchant of Asphodel drain",
+        [
+            (4, "Duress"), (4, "Fatal Push"), (4, "Gifted Aetherborn"),
+            (4, "Sign in Blood"), (4, "Gatekeeper of Malakir"), (4, "Geralf's Messenger"),
+            (4, "Phyrexian Obliterator"), (4, "Gray Merchant of Asphodel"), (4, "Go for the Throat"),
+            (2, "Languish"), (22, "Swamp"),
+        ],
+        [(4, "Nihil Spellbomb"), (4, "Feed the Swarm"), (4, "Damping Sphere"), (3, "Inquisition of Kozilek")],
+        {"keyCards": ["Gray Merchant of Asphodel", "Gifted Aetherborn", "Fatal Push", "Geralf's Messenger"]},
+    ),
+    (
+        "modern", "budget-azorius-tempo", "Budget Azorius Flyers", "budget", "tempo", "tempo",
+        "Cheap evasive spirits and countermagic",
+        [
+            (4, "Mausoleum Wanderer"), (4, "Spectral Sailor"), (4, "Rattlechains"),
+            (4, "Supreme Phantom"), (4, "Empyrean Eagle"), (4, "Spell Queller"),
+            (4, "Remand"), (4, "Path to Exile"), (4, "Opt"),
+            (2, "Mana Leak"), (4, "Glacial Fortress"), (4, "Seachrome Coast"),
+            (7, "Island"), (7, "Plains"),
+        ],
+        [(4, "Rest in Peace"), (4, "Disenchant"), (4, "Negate"), (3, "Stony Silence")],
+        {"keyCards": ["Spell Queller", "Supreme Phantom", "Remand", "Path to Exile"]},
+    ),
+    (
+        "modern", "budget-gruul-stompy", "Budget Gruul Stompy", "budget", "aggro", "aggro",
+        "Fast green creatures backed by red burn and haste",
+        [
+            (4, "Experiment One"), (4, "Pelt Collector"), (4, "Burning-Tree Emissary"),
+            (4, "Strangleroot Geist"), (4, "Steel Leaf Champion"), (4, "Bloodbraid Elf"),
+            (4, "Bonecrusher Giant"), (4, "Lightning Bolt"), (4, "Atarka's Command"),
+            (2, "Rancor"), (4, "Rootbound Crag"), (4, "Copperline Gorge"),
+            (9, "Forest"), (5, "Mountain"),
+        ],
+        [(4, "Abrade"), (4, "Scavenging Ooze"), (4, "Destructive Revelry"), (3, "Damping Sphere")],
+        {"keyCards": ["Bloodbraid Elf", "Burning-Tree Emissary", "Atarka's Command", "Lightning Bolt"]},
+    ),
+]
+
+# Clean verified, format-legal replacements for unverified cards in migrated school decks
+UNVERIFIED_REPLACEMENTS = {
+    "Palace Jailer": ["Skyclave Apparition", "Banishing Light", "Generous Gift"],
+    "Moraug, Fury of Akoum": ["Hellkite Charger", "Aurelia, the Warleader", "Etali, Primal Storm"],
+    "Sylvan Library": ["Harmonize", "Abundant Harvest", "Beast Whisperer", "Rishkar's Expertise"],
+    "Victimize": ["Dread Return", "Reanimate", "Unburial Rites"],
+    "Ripples of Potential": ["Heroic Intervention", "Arcane Denial", "Counterspell"],
+    "Regal Behemoth": ["Ghalta, Stampede Tyrant", "Etali, Primal Storm", "Beast Whisperer"],
+    "Welcome to . . .": ["Rhythm of the Wild", "Heroic Intervention", "Fervor"],
+    "Professor Hojo": ["Swords to Plowshares", "Path to Exile", "Generous Gift"],
+    "Ultimate Magic: Holy": ["Teferi's Protection", "Flawless Maneuver", "Austere Command"],
+    "Zurgo Stormrender": ["Boros Charm", "Anguished Unmaking", "Vindicate"],
+    "Firebender Ascension": ["Fervor", "Chandra, Torch of Defiance", "Boros Charm"],
+    "Grenzo, Havoc Raiser": ["Goblin Chieftain", "Pashalik Mons", "Fervor"],
+    "New Blood": ["Vampire Nocturnus", "Anguished Unmaking", "Go for the Throat"],
+    "Master of Cruelties": ["Aurelia, the Warleader", "Gisela, Blade of Goldnight", "Vindicate"],
+    "Emet-Selch of the Third Seat": ["Baleful Strix", "Fact or Fiction", "Night's Whisper"],
+    "Lethal Scheme": ["Go for the Throat", "Deadly Rollick", "Anguished Unmaking"],
+    "The Ur-Dragon": ["Tiamat", "Scion of the Ur-Dragon", "Ramos, Dragon Engine"],
+    "Yuriko, the Tiger's Shadow": ["Satoru, the Infiltrator", "Baleful Strix"],
+    "Pyromancer's Goggles": ["Chandra, Flameshaper", "Stock Up", "Burst Lightning"],
+    "Carpet of Flowers": ["Veil of Summer", "Abundant Harvest", "Nature's Claim"],
+    "Snow-Covered Plains": ["Plains"],
+    "Snow-Covered Swamp": ["Swamp"],
+    "Snow-Covered Wastes": ["Wastes"],
+    "Nethergoyf": ["Psychic Frog", "Barrowgoyf", "Murktide Regent", "Ledger Shredder"],
+}
+
+# Verified, format-legal sideboard staples by format and color (used to give every 60-card deck a legal 15-card SB)
+SIDEBOARD_POOLS = {
+    "standard": {
+        "W": ["Rest in Peace", "Get Lost", "Authority of the Consuls", "Elspeth's Smite", "Day of Judgment", "Disenchant", "Sheltered by Ghosts"],
+        "U": ["Negate", "Disdainful Stroke", "Essence Scatter", "Spell Pierce", "Into the Flood Maw", "Unsummon", "Stock Up"],
+        "B": ["Duress", "Pilfer", "Strategic Betrayal", "Stab", "Bitter Triumph", "Withering Torment", "Deadly Cover-Up", "Shoot the Sheriff"],
+        "R": ["Abrade", "Torch the Tower", "Scorching Dragonfire", "Sunspine Lynx", "Burst Lightning", "Pyroclasm"],
+        "G": ["Pick Your Poison", "Keen-Eyed Curator", "Pawpatch Formation", "Snakeskin Veil", "Scavenging Ooze"],
+        "C": ["Soul-Guide Lantern", "Ghost Vacuum", "Demolition Field"],
+    },
+    "pioneer": {
+        "W": ["Rest in Peace", "Portable Hole", "Get Lost", "Authority of the Consuls", "Disenchant", "Deafening Silence"],
+        "U": ["Mystical Dispute", "Negate", "Disdainful Stroke", "Aether Gust", "Spell Pierce", "Narset, Parter of Veils"],
+        "B": ["Thoughtseize", "Duress", "Go Blank", "Fatal Push", "Feed the Swarm", "Extinction Event", "Bitter Triumph"],
+        "R": ["Abrade", "Rending Volley", "Anger of the Gods", "Roiling Vortex", "Fry", "Brotherhood's End"],
+        "G": ["Pick Your Poison", "Scavenging Ooze", "Keen-Eyed Curator", "Back to Nature", "Knight of Autumn"],
+        "C": ["Unlicensed Hearse", "Damping Sphere", "Pithing Needle", "Soul-Guide Lantern", "Grafdigger's Cage"],
+    },
+    "modern": {
+        "W": ["Rest in Peace", "Stony Silence", "Path to Exile", "Wear // Tear", "Disenchant", "Wrath of God", "Dovin's Veto"],
+        "U": ["Mystical Dispute", "Force of Negation", "Negate", "Spell Pierce", "Hurkyl's Recall", "Flusterstorm"],
+        "B": ["Thoughtseize", "Duress", "Leyline of the Void", "Fatal Push", "Dismember", "Feed the Swarm", "Nihil Spellbomb"],
+        "R": ["Abrade", "Smash to Smithereens", "Blood Moon", "Pyroclasm", "Roiling Vortex", "Alpine Moon", "Wear // Tear"],
+        "G": ["Veil of Summer", "Force of Vigor", "Pick Your Poison", "Scavenging Ooze", "Reclamation Sage", "Nature's Claim"],
+        "C": ["Damping Sphere", "Unlicensed Hearse", "Relic of Progenitus", "Tormod's Crypt", "Grafdigger's Cage", "Pithing Needle"],
+    },
+    "pauper": {
+        "W": ["Dust to Dust", "Standard Bearer", "Prismatic Strands", "Destroy Evil", "Dawnbringer Cleric", "Revoke Existence"],
+        "U": ["Blue Elemental Blast", "Hydroblast", "Dispel", "Annul", "Negate", "Spell Pierce", "Turn Aside"],
+        "B": ["Duress", "Nihil Spellbomb", "Cast Down", "Suffocating Fumes", "Arms of Hadar", "Chainer's Edict", "Diabolic Edict"],
+        "R": ["Pyroblast", "Red Elemental Blast", "Gorilla Shaman", "Cast into the Fire", "Electrickery", "Fiery Cannonade", "Smash to Smithereens"],
+        "G": ["Weather the Storm", "Deglamer", "Gleeful Sabotage", "Scattershot Archer", "Moment's Peace", "Naturalize"],
+        "C": ["Relic of Progenitus", "Tormod's Crypt", "Faerie Macabre"],
+    },
+    "legacy": {
+        "W": ["Swords to Plowshares", "Rest in Peace", "Deafening Silence", "Containment Priest", "Disenchant", "Surgical Extraction"],
+        "U": ["Flusterstorm", "Hydroblast", "Blue Elemental Blast", "Submerge", "Force of Negation", "Spell Pierce", "Mystical Dispute"],
+        "B": ["Thoughtseize", "Duress", "Surgical Extraction", "Faerie Macabre", "Leyline of the Void", "Fatal Push", "Plague Engineer"],
+        "R": ["Pyroblast", "Red Elemental Blast", "Meltdown", "Abrade", "Blood Moon", "Pyroclasm"],
+        "G": ["Veil of Summer", "Force of Vigor", "Endurance", "Nature's Claim", "Scavenging Ooze", "Pick Your Poison"],
+        "C": ["Grafdigger's Cage", "Tormod's Crypt", "Pithing Needle", "Damping Sphere", "Relic of Progenitus"],
+    },
+}
+
+# Unused verified meta-decks to ingest from Mage.Web.Client/public/meta-decks/
+# (source_filename, target_format, target_slug, kind, archetype)
+INGEST_META_DECKS = [
+    # Standard (+7)
+    ("standard-golgari-squirrels.dck", "standard", "tier2-golgari-squirrels", "tier2", "tribal"),
+    ("standard-gruul-dragons.dck", "standard", "tier2-gruul-dragons", "tier2", "midrange"),
+    ("standard-hare-apparent-tokens.dck", "standard", "rogue-hare-apparent-tokens", "rogue", "tribal"),
+    ("standard-izzet-prowess.dck", "standard", "tier1-izzet-prowess-meta", "tier1", "tempo"),
+    ("standard-mono-black-reanimator.dck", "standard", "tier2-mono-black-reanimator", "tier2", "graveyard"),
+    ("standard-mono-blue-terror.dck", "standard", "tier2-mono-blue-terror", "tier2", "tempo"),
+    ("standard-mono-white-lifegain.dck", "standard", "rogue-mono-white-lifegain", "rogue", "tribal"),
+    # Modern (+7)
+    ("modern-affinity.dck", "modern", "tier1-affinity-meta", "tier1", "aggro"),
+    ("modern-eldrazi-ramp.dck", "modern", "tier1-eldrazi-ramp", "tier1", "ramp"),
+    ("modern-eldrazi.dck", "modern", "tier2-eldrazi-aggro", "tier2", "midrange"),
+    ("modern-mono-black-rats.dck", "modern", "rogue-mono-black-rats", "rogue", "tribal"),
+    ("modern-mono-green-elves.dck", "modern", "tier2-mono-green-elves", "tier2", "tribal"),
+    ("modern-mono-white-soul-sisters.dck", "modern", "rogue-soul-sisters", "rogue", "tribal"),
+    ("modern-selesnya-bogles.dck", "modern", "tier2-selesnya-bogles", "tier2", "aggro"),
+    # Pioneer (+6)
+    ("pioneer-gruul-dinosaurs.dck", "pioneer", "tier2-gruul-dinosaurs", "tier2", "ramp"),
+    ("pioneer-jeskai-ensoul.dck", "pioneer", "tier2-jeskai-ensoul", "tier2", "aggro"),
+    ("pioneer-jund-sacrifice.dck", "pioneer", "tier1-jund-sacrifice", "tier1", "sacrifice"),
+    ("pioneer-mono-black-zombies.dck", "pioneer", "rogue-mono-black-zombies", "rogue", "tribal"),
+    ("pioneer-mono-white-humans.dck", "pioneer", "tier1-mono-white-humans", "tier1", "tribal"),
+    ("pioneer-nykthos-ramp.dck", "pioneer", "tier2-nykthos-ramp", "tier2", "ramp"),
+    # Pauper (+9)
+    ("pauper-blue-terror.dck", "pauper", "tier1-blue-terror", "tier1", "tempo"),
+    ("pauper-grixis-affinity.dck", "pauper", "tier1-grixis-affinity", "tier1", "midrange"),
+    ("pauper-mono-black-devotion.dck", "pauper", "tier2-mono-black-devotion", "tier2", "midrange"),
+    ("pauper-mono-green-stompy.dck", "pauper", "tier2-mono-green-stompy", "tier2", "aggro"),
+    ("pauper-mono-white-heroic.dck", "pauper", "tier2-mono-white-heroic", "tier2", "aggro"),
+    ("pauper-selesnya-bogles.dck", "pauper", "tier1-selesnya-bogles", "tier1", "aggro"),
+    ("pauper-slivers.dck", "pauper", "rogue-slivers", "rogue", "tribal"),
+    ("pauper-tron.dck", "pauper", "tier1-tron-control", "tier1", "control"),
+    ("pauper-walls-combo.dck", "pauper", "tier1-walls-combo", "tier1", "combo"),
+    # Commander (+11 verified commanders from commander + duel_commander)
+    ("commander-ayula-queen-among-bears.dck", "commander", "tier2-ayula-bears", "tier2", "tribal"),
+    ("commander-ghalta-primal-hunger.dck", "commander", "tier2-ghalta-stompy", "tier2", "ramp"),
+    ("commander-ghoulcaller-gisa.dck", "commander", "tier2-ghoulcaller-gisa", "tier2", "sacrifice"),
+    ("commander-sram-senior-edificer.dck", "commander", "tier1-sram-auras", "tier1", "aggro"),
+    ("commander-talrand-sky-summoner.dck", "commander", "tier1-talrand-control", "tier1", "control"),
+    ("commander-tatyova-benthic-druid.dck", "commander", "tier1-tatyova-landfall", "tier1", "ramp"),
+    ("duel_commander-balmor-battlemage-captain.dck", "commander", "tier1-balmor-tempo", "tier1", "tempo"),
+    ("duel_commander-hapatra-vizier-of-poisons.dck", "commander", "tier2-hapatra-counters", "tier2", "midrange"),
+    ("duel_commander-judith-the-scourge-diva.dck", "commander", "tier2-judith-sacrifice", "tier2", "sacrifice"),
+    ("duel_commander-rafiq-of-the-many.dck", "commander", "tier1-rafiq-exalted", "tier1", "aggro"),
+    ("duel_commander-torbran-thane-of-red-fell.dck", "commander", "tier2-torbran-burn", "tier2", "burn"),
+]
+
+BASICS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
+BASIC_TO_COLOR = {"Plains": "W", "Island": "U", "Swamp": "B", "Mountain": "R", "Forest": "G"}
+COLOR_MAP = {"white": "W", "blue": "U", "black": "B", "red": "R", "green": "G"}
+
+
+def load_legality_index():
+    """Builds exact format legality and printing tables matching playmat-catalog-build."""
+    sets = {}
+    for p in glob.glob(os.path.join(BOOSTERS_DIR, "*.toml")):
+        d = tomllib.load(open(p, "rb"))
+        for s in d.get("sets", []):
+            sets[s["code"]] = s
+    as_of = "2026-12-31"
+    rot_sets = sorted(
+        [s for s in sets.values() if s.get("rotation_set") and s.get("release_date", "") <= as_of],
+        key=lambda s: s["release_date"],
+        reverse=True,
+    )
+    std_earliest = rot_sets[2]["release_date"] if len(rot_sets) >= 3 else "2023-09-08"
+    base_bans = set(tomllib.load(open(os.path.join(FORMATS_DIR, "base.toml"), "rb")).get("banned", []))
+
+    def load_fmt(toml_name):
+        f = tomllib.load(open(os.path.join(FORMATS_DIR, toml_name), "rb"))
+        banned = set(f.get("banned", []))
+        if f.get("include_constructed_base_bans"):
+            banned |= base_bans
+        rule = f.get("set_rule", "")
+        since = f.get("set_since", "")
+        if rule == "standard_rotation":
+            ls = {c for c, s in sets.items() if s.get("set_type") in ("EXPANSION", "CORE", "SUPPLEMENTAL_STANDARD_LEGAL") and s.get("release_date", "") >= std_earliest}
+        elif rule == "standard_since":
+            ls = {c for c, s in sets.items() if s.get("set_type") in ("EXPANSION", "CORE", "SUPPLEMENTAL_STANDARD_LEGAL") and s.get("release_date", "") >= since}
+        elif rule == "modern_since":
+            ls = {c for c, s in sets.items() if s.get("set_type") in ("EXPANSION", "CORE", "SUPPLEMENTAL_STANDARD_LEGAL", "SUPPLEMENTAL_MODERN_LEGAL") and s.get("release_date", "") >= since}
+        elif rule == "eternal":
+            ls = {c for c, s in sets.items() if s.get("set_type") not in ("JOKE_SET", "CUSTOM_SET", "MAGIC_ARENA", "REMIX")}
+        else:
+            ls = set(sets.keys())
+        ls |= set(f.get("extra_sets", []))
+        return ls, banned
+
+    fmt_rules = {
+        "standard": load_fmt("constructed-standard.toml"),
+        "pioneer": load_fmt("constructed-pioneer.toml"),
+        "modern": load_fmt("constructed-modern.toml"),
+        "pauper": load_fmt("constructed-pauper.toml"),
+        "commander": load_fmt("variant-magic-commander.toml"),
+        "brawl": load_fmt("variant-magic-brawl.toml"),
+        "legacy": load_fmt("constructed-legacy.toml"),
+    }
+
+    card_sets = defaultdict(set)
+    card_rarities = defaultdict(set)
+    card_printings = defaultdict(list)
+    code_re = re.compile(r'super\("[^"]+",\s*"([A-Z0-9]+)"')
+    card_re = re.compile(r'cards\.add\(new SetCardInfo\("([^"]+)",\s*"?([^",]+)"?,\s*Rarity\.([A-Z]+)')
+    for jp in sorted(glob.glob(os.path.join(MAGE_SETS_DIR, "*.java"))):
+        txt = open(jp, errors="ignore").read()
+        cm = code_re.search(txt)
+        if not cm:
+            continue
+        sc = cm.group(1)
+        for m in card_re.finditer(txt):
+            cname, cnum, rar = m.group(1), m.group(2).strip(), m.group(3)
+            card_sets[cname].add(sc)
+            card_rarities[cname].add((sc, rar))
+            card_printings[cname].append((sc, cnum, rar))
+
+    return fmt_rules, card_sets, card_rarities, card_printings
+
+
+def is_card_legal(card, fmt, fmt_rules, card_sets, card_rarities):
+    if card in ("Plains", "Island", "Swamp", "Mountain", "Forest", "Wastes"):
+        return True
+    legal_sets, banned = fmt_rules[fmt]
+    if card in banned:
+        return False
+    if not (card_sets.get(card, set()) & legal_sets):
+        return False
+    if fmt == "pauper":
+        if not any(sc in legal_sets and r in ("COMMON", "LAND") for sc, r in card_rarities.get(card, ())):
+            return False
+    return True
+
+
+def printing_for(card, views, fmt=None, fmt_rules=None, card_printings=None):
+    if card in BASIC_PRINTINGS:
+        return BASIC_PRINTINGS[card]
+    if fmt and fmt_rules and card_printings:
+        legal_sets, _ = fmt_rules[fmt]
+        for sc, num, rar in card_printings.get(card, ()):
+            if sc in legal_sets and (fmt != "pauper" or rar in ("COMMON", "LAND")):
+                return (sc, num)
+    v = views.get(card)
+    if v and v.get("expansionSetCode") and v.get("cardNumber"):
+        return (v["expansionSetCode"], str(v["cardNumber"]))
+    if card_printings and card in card_printings:
+        sc, num, _ = card_printings[card][0]
+        return (sc, num)
+    return ("FDN", "1")
+
+
+def parse_dck(path):
+    name = os.path.splitext(os.path.basename(path))[0]
+    main, sb = [], []
+    with open(path, encoding="utf-8") as f:
+        for raw in f:
+            s = raw.strip()
+            if not s or s.startswith("//") or s.startswith("#") or s.startswith("LAYOUT "):
+                continue
+            if s.startswith("NAME:"):
+                name = s[5:].strip()
+                continue
+            is_sb = s.startswith("SB:")
+            if is_sb:
+                s = s[3:].strip()
+            m = re.match(r"(\d+)\s+(?:\[([^\]]+)\]\s+)?(.+)$", s)
+            if m:
+                cnt = int(m.group(1))
+                code_num = m.group(2) or ""
+                card = m.group(3).strip()
+                (sb if is_sb else main).append((cnt, code_num, card))
+    return name, main, sb
+
+
+def write_dck(path, name, main, sb, views, fmt=None, fmt_rules=None, card_printings=None):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    lines = [f"NAME:{name}"]
+    for item in main:
+        if len(item) == 2:
+            cnt, card = item
+            sc, num = printing_for(card, views, fmt, fmt_rules, card_printings)
+            lines.append(f"{cnt} [{sc}:{num}] {card}")
+        else:
+            cnt, cn, card = item
+            if cn:
+                lines.append(f"{cnt} [{cn}] {card}")
+            else:
+                sc, num = printing_for(card, views, fmt, fmt_rules, card_printings)
+                lines.append(f"{cnt} [{sc}:{num}] {card}")
+    for item in sb:
+        if len(item) == 2:
+            cnt, card = item
+            sc, num = printing_for(card, views, fmt, fmt_rules, card_printings)
+            lines.append(f"SB: {cnt} [{sc}:{num}] {card}")
+        else:
+            cnt, cn, card = item
+            if cn:
+                lines.append(f"SB: {cnt} [{cn}] {card}")
+            else:
+                sc, num = printing_for(card, views, fmt, fmt_rules, card_printings)
+                lines.append(f"SB: {cnt} [{sc}:{num}] {card}")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+
+
+def colors_of_cards(entries, views):
+    found = set()
+    for item in entries:
+        card = item[-1]
+        if card in BASIC_TO_COLOR:
+            found.add(BASIC_TO_COLOR[card])
+        v = views.get(card)
+        if v:
+            col = v.get("color", {})
+            for k, letter in COLOR_MAP.items():
+                if col.get(k):
+                    found.add(letter)
+    return "".join(c for c in "WUBRG" if c in found)
+
+
+def build_legal_sideboard(fmt, colors, main_entries, verified, views, fmt_rules, card_sets, card_rarities, card_printings):
+    """Builds a curated, format-legal, verified 15-card sideboard respecting 4-copy limits across main+SB."""
+    main_counts = Counter()
+    for item in main_entries:
+        main_counts[item[-1]] += item[0]
+    pool = SIDEBOARD_POOLS.get(fmt, SIDEBOARD_POOLS["modern"])
+    cands = []
+    for c in (colors or ""):
+        cands.extend(pool.get(c, []))
+    cands.extend(pool.get("C", []))
+    # Fallback colorless/matching pool if very narrow
+    if len(cands) < 6:
+        for c in ("W", "U", "B", "R", "G"):
+            if c in colors:
+                cands.extend(pool.get(c, []))
+    seen = set()
+    legal_cands = []
+    for card in cands:
+        if card in seen:
+            continue
+        seen.add(card)
+        if card in verified and is_card_legal(card, fmt, fmt_rules, card_sets, card_rarities):
+            # Ensure card's colors are subset of deck colors (or colorless)
+            card_cols = colors_of_cards([(1, card)], views)
+            if not card_cols or all(ch in colors for ch in card_cols):
+                legal_cands.append(card)
+    sb = []
+    total = 0
+    for card in legal_cands:
+        if total >= 15:
+            break
+        room = 4 - main_counts.get(card, 0)
+        if room <= 0:
+            continue
+        add = min(3, room, 15 - total)
+        if add > 0:
+            sc, num = printing_for(card, views, fmt, fmt_rules, card_printings)
+            sb.append((add, f"{sc}:{num}", card))
+            main_counts[card] += add
+            total += add
+    # Second pass up to 4 copies if still under 15
+    if total < 15:
+        for idx, (cnt, cn, card) in enumerate(sb):
+            if total >= 15:
+                break
+            room = 4 - main_counts.get(card, 0)
+            if room > 0:
+                add = min(room, 15 - total)
+                sb[idx] = (cnt + add, cn, card)
+                main_counts[card] += add
+                total += add
+    assert total == 15, f"Could not assemble 15-card SB for {fmt} colors={colors} (got {total})"
+    return sb
+
+
+def clean_unverified_in_deck(fmt, main, sb, verified, views, fmt_rules, card_sets, card_rarities, card_printings):
+    """Replaces any unverified card with a verified, format-legal, singleton-safe equivalent."""
+    is_singleton = fmt in ("commander", "brawl")
+    deck_colors = set(colors_of_cards(main + sb, views))
+    # For Commander/Brawl, restrict to commander color identity
+    if is_singleton and sb:
+        cmd_v = views.get(sb[0][-1], {})
+        ci = cmd_v.get("originalColorIdentity") or {}
+        if isinstance(ci, dict):
+            ci_set = {letter for k, letter in COLOR_MAP.items() if ci.get(k)}
+            if ci_set:
+                deck_colors = ci_set
+
+    existing = Counter()
+    for cnt, _, card in main + sb:
+        existing[card] += cnt
+
+    def pick_replacement(card, cnt, is_commander_slot):
+        opts = UNVERIFIED_REPLACEMENTS.get(card, [])
+        for cand in opts:
+            if cand not in verified:
+                continue
+            if not is_card_legal(cand, fmt, fmt_rules, card_sets, card_rarities):
+                continue
+            if is_singleton and existing.get(cand, 0) > 0:
+                continue
+            if not is_singleton and existing.get(cand, 0) + cnt > 4:
+                continue
+            if not is_commander_slot:
+                cc = set(colors_of_cards([(1, cand)], views))
+                if deck_colors and cc and not cc.issubset(deck_colors):
+                    continue
+            sc, num = printing_for(cand, views, fmt, fmt_rules, card_printings)
+            existing[cand] += cnt
+            return (cnt, f"{sc}:{num}", cand)
+        # Fallback basic land of matching color
+        for col in "WUBRG":
+            if col in deck_colors:
+                basic = BASICS[col]
+                sc, num = BASIC_PRINTINGS[basic]
+                return (cnt, f"{sc}:{num}", basic)
+        sc, num = BASIC_PRINTINGS["Forest"]
+        return (cnt, f"{sc}:{num}", "Forest")
+
+    new_main, new_sb = [], []
+    for cnt, cn, card in main:
+        if card in verified:
+            new_main.append((cnt, cn, card))
+        else:
+            new_main.append(pick_replacement(card, cnt, False))
+    for cnt, cn, card in sb:
+        if card in verified:
+            new_sb.append((cnt, cn, card))
+        else:
+            new_sb.append(pick_replacement(card, cnt, is_singleton))
+
+    # Merge any duplicate lines created by basic-land fallback
+    def merge_lines(entries):
+        merged = {}
+        order = []
+        for cnt, cn, card in entries:
+            if card not in merged:
+                merged[card] = [cnt, cn]
+                order.append(card)
+            else:
+                merged[card][0] += cnt
+        return [(merged[c][0], merged[c][1], c) for c in order]
+
+    return merge_lines(new_main), merge_lines(new_sb)
+
+
+def generate_brews(verified, views, fmt_rules, card_sets, card_rarities, card_printings, existing_nonbasics):
+    """Generates 30 procedural, format-legal, verified Karsten-manabase FNM brews per priority Constructed format."""
+    print("Generating procedural FNM brew pools (30 per Constructed priority format)...")
+    # Pre-classify all verified cards once from views.json
+    cards_meta = {}
+    dual_lands_all = []
+    for name in verified:
+        v = views.get(name)
+        if not v:
+            continue
+        if v.get("isToken") or v.get("extraDeckCard") or v.get("isDoubleFacedCard") and "//" in name and not v.get("manaCostLeftStr"):
+            pass
+        types = set(v.get("cardTypes") or [])
+        subtypes = set(v.get("subTypes") or [])
+        supertypes = set(v.get("superTypes") or [])
+        rules = " ".join(v.get("rules") or []).lower()
+        cost_str = "".join(v.get("manaCostLeftStr") or [])
+        mv = int(v.get("manaValue") or 0)
+        col = v.get("color") or {}
+        cols = {letter for k, letter in COLOR_MAP.items() if col.get(k)}
+        # Check color pips in mana cost
+        pips = Counter(re.findall(r"\{([WUBRG])\}", cost_str))
+        for c in pips:
+            cols.add(c)
+        # Skip hybrid/phyrexian/weird costs or unplayable cards
+        if "{X}" in cost_str and mv <= 1:
+            continue
+        if "BASIC" in supertypes:
+            continue
+
+        if "LAND" in types:
+            # Detect dual/fixing lands that produce 2+ colors
+            produces = set()
+            for sym, c in (("{w}", "W"), ("{u}", "U"), ("{b}", "B"), ("{r}", "R"), ("{g}", "G")):
+                if f"add {sym}" in rules or f"or {sym}" in rules or f"{sym} or" in rules:
+                    produces.add(c)
+            for st, c in (("Plains", "W"), ("Island", "U"), ("Swamp", "B"), ("Mountain", "R"), ("Forest", "G")):
+                if st in subtypes:
+                    produces.add(c)
+            if len(produces) >= 2:
+                etb_tapped = ("enters tapped" in rules or "enters the battlefield tapped" in rules) and "unless" not in rules and "pay 2 life" not in rules
+                dual_lands_all.append({
+                    "name": name,
+                    "produces": produces,
+                    "tapped": etb_tapped,
+                })
+            continue
+
+        if not cols:
+            continue
+        is_creature = "CREATURE" in types
+        is_instant = "INSTANT" in types
+        is_sorcery = "SORCERY" in types
+        is_pw = "PLANESWALKER" in types
+        if mv == 0 or mv > 6:
+            continue
+        try:
+            power = int(str(v.get("power") or "0"))
+            tough = int(str(v.get("toughness") or "0"))
+        except ValueError:
+            power, tough = 0, 0
+        if is_creature and (power <= 0 or tough <= 0):
+            continue
+        # Reject complex/unusable mechanics
+        if any(bad in rules for bad in ("ante", "subgame", "sticker", "attraction", "meld", "mutate", "daybound")):
+            continue
+
+        is_removal = bool(re.search(
+            r"destroy target (?:creature|nonland permanent)|exile target (?:creature|nonland permanent)|"
+            r"deals \d+ damage to target creature|deals \d+ damage to any target|"
+            r"target creature gets -\d+/-\d+|return target (?:creature|nonland permanent) .* to its owner's hand",
+            rules,
+        ))
+        is_burn = bool(re.search(r"deals \d+ damage to any target|deals \d+ damage to target player|each opponent loses \d+ life", rules))
+        is_counter = "counter target" in rules and is_instant
+        is_sweeper = bool(re.search(r"destroy all creatures|exile all creatures|all creatures get -\d+/-\d+|deals \d+ damage to each creature", rules))
+        is_draw = bool(re.search(r"draw (?:two|three|a) cards?|scry \d+, then draw|look at the top \d+ cards", rules))
+        is_ramp = bool(re.search(r"add \{[wubrgc]\}|search your library for a basic land", rules))
+        is_pump = bool(re.search(r"target creature gets \+\d+/\+\d+|creatures you control get \+\d+/\+\d+", rules))
+        has_flying = "flying" in rules
+        has_haste = "haste" in rules
+        has_lifelink = "lifelink" in rules
+        has_trample = "trample" in rules
+        has_vigilance = "vigilance" in rules
+        has_deathtouch = "deathtouch" in rules
+
+        if not is_creature and not (is_removal or is_burn or is_counter or is_sweeper or is_draw or is_ramp or is_pump or is_pw):
+            continue
+
+        # Quality heuristic
+        if is_creature:
+            score = (1.15 * power + 0.85 * tough) / max(1.2, float(mv))
+            score += 0.25 * (has_flying + has_haste + has_trample + has_lifelink + has_vigilance + has_deathtouch)
+            if is_removal or is_draw or is_ramp:
+                score += 0.35
+        else:
+            score = 0.8
+            if is_removal:
+                score += 1.1 + (0.3 if mv <= 2 else 0.0) + (0.2 if is_instant else 0.0)
+            if is_burn:
+                score += 1.0 + (0.3 if mv <= 2 else 0.0)
+            if is_counter:
+                score += 1.05 + (0.25 if mv <= 2 else 0.0)
+            if is_sweeper:
+                score += 1.25
+            if is_draw:
+                score += 0.9 + (0.2 if mv <= 3 else 0.0)
+            if is_ramp:
+                score += 1.0 + (0.25 if mv <= 2 else 0.0)
+            if is_pw:
+                score += 1.25
+            if is_pump:
+                score += 0.7
+
+        cards_meta[name] = {
+            "name": name,
+            "mv": mv,
+            "colors": cols,
+            "pips": pips,
+            "is_creature": is_creature,
+            "is_removal": is_removal,
+            "is_burn": is_burn,
+            "is_counter": is_counter,
+            "is_sweeper": is_sweeper,
+            "is_draw": is_draw,
+            "is_ramp": is_ramp,
+            "is_pump": is_pump,
+            "is_pw": is_pw,
+            "score": score,
+        }
+
+    # 30 distinct color+archetype brew blueprints per format (high color & playstyle diversity)
+    BLUEPRINTS = [
+        ("W", "aggro", "White Weenie Brew"),
+        ("U", "tempo", "Mono-Blue Skies Brew"),
+        ("B", "midrange", "Mono-Black Midrange Brew"),
+        ("R", "burn", "Mono-Red Sligh Brew"),
+        ("G", "ramp", "Mono-Green Stompy Brew"),
+        ("WU", "control", "Azorius Control Brew"),
+        ("WU", "tempo", "Azorius Flyers Brew"),
+        ("UB", "control", "Dimir Control Brew"),
+        ("UB", "tempo", "Dimir Flash Brew"),
+        ("BR", "aggro", "Rakdos Aggro Brew"),
+        ("BR", "midrange", "Rakdos Midrange Brew"),
+        ("RG", "aggro", "Gruul Aggro Brew"),
+        ("RG", "ramp", "Gruul Monsters Brew"),
+        ("GW", "aggro", "Selesnya Beatdown Brew"),
+        ("GW", "midrange", "Selesnya Midrange Brew"),
+        ("WB", "midrange", "Orzhov Midrange Brew"),
+        ("WB", "control", "Orzhov Control Brew"),
+        ("UR", "tempo", "Izzet Spells Brew"),
+        ("UR", "burn", "Izzet Burn Brew"),
+        ("BG", "midrange", "Golgari Rock Brew"),
+        ("BG", "ramp", "Golgari Ramp Brew"),
+        ("RW", "aggro", "Boros Aggro Brew"),
+        ("RW", "burn", "Boros Burn Brew"),
+        ("GU", "tempo", "Simic Flash Brew"),
+        ("GU", "ramp", "Simic Ramp Brew"),
+        ("WUB", "control", "Esper Control Brew"),
+        ("BRG", "midrange", "Jund Midrange Brew"),
+        ("RGW", "midrange", "Naya Zoo Brew"),
+        ("GWU", "tempo", "Bant Tempo Brew"),
+        ("WBG", "midrange", "Abzan Midrange Brew"),
+    ]
+
+    ARCH_TEMPLATES = {
+        "aggro":    {"lands": 21, "tapped_cap": 4, "c_lo": 19, "c_mid": 7,  "c_hi": 0, "rem": 6, "burn": 4, "cnt": 0, "swp": 0, "drw": 1, "rmp": 0, "pmp": 2},
+        "burn":     {"lands": 20, "tapped_cap": 4, "c_lo": 14, "c_mid": 4,  "c_hi": 0, "rem": 6, "burn": 12,"cnt": 0, "swp": 0, "drw": 2, "rmp": 0, "pmp": 2},
+        "tempo":    {"lands": 22, "tapped_cap": 4, "c_lo": 14, "c_mid": 6,  "c_hi": 0, "rem": 6, "burn": 2, "cnt": 6, "swp": 0, "drw": 4, "rmp": 0, "pmp": 0},
+        "midrange": {"lands": 24, "tapped_cap": 8, "c_lo": 8,  "c_mid": 12, "c_hi": 4, "rem": 8, "burn": 0, "cnt": 0, "swp": 0, "drw": 4, "rmp": 0, "pmp": 0},
+        "ramp":     {"lands": 24, "tapped_cap": 8, "c_lo": 6,  "c_mid": 8,  "c_hi": 8, "rem": 5, "burn": 0, "cnt": 0, "swp": 0, "drw": 2, "rmp": 7, "pmp": 0},
+        "control":  {"lands": 25, "tapped_cap": 8, "c_lo": 2,  "c_mid": 5,  "c_hi": 5, "rem": 9, "burn": 0, "cnt": 6, "swp": 3, "drw": 5, "rmp": 0, "pmp": 0},
+    }
+
+    manifest = []
+    for fmt in BREW_FORMATS:
+        rng = random.Random(int(hashlib.sha256(f"brews-v1-{fmt}".encode()).hexdigest()[:8], 16))
+        fmt_cards = [c for nm, c in cards_meta.items() if is_card_legal(nm, fmt, fmt_rules, card_sets, card_rarities)]
+        fmt_duals = [d for d in dual_lands_all if is_card_legal(d["name"], fmt, fmt_rules, card_sets, card_rarities)]
+        fmt_used_counts = Counter()
+        fmt_brews_nb = list(existing_nonbasics.get(fmt, []))
+
+        brew_dir = os.path.join(LADDER_BREWS, fmt)
+        os.makedirs(brew_dir, exist_ok=True)
+        # Clear any stale brews in this dir
+        for old_f in os.listdir(brew_dir):
+            if old_f.endswith(".dck"):
+                os.remove(os.path.join(brew_dir, old_f))
+
+        for idx, (col_str, arch, title) in enumerate(BLUEPRINTS):
+            cset = set(col_str)
+            tpl = ARCH_TEMPLATES[arch]
+            target_lands = tpl["lands"]
+            target_spells = 60 - target_lands
+
+            eligible = [c for c in fmt_cards if c["colors"].issubset(cset)]
+
+            def pick_bucket(pred, qty_needed, picked_map):
+                cands = [c for c in eligible if pred(c) and c["name"] not in picked_map]
+                # Score with diversity penalty for already-used brew cards and slight randomness
+                cands.sort(
+                    key=lambda c: c["score"] - 0.35 * fmt_used_counts[c["name"]] + rng.uniform(-0.45, 0.45),
+                    reverse=True,
+                )
+                added = 0
+                for c in cands[:24]:
+                    if added >= qty_needed:
+                        break
+                    copies = min(4 if c["mv"] <= 3 else (3 if c["mv"] <= 4 else 2), qty_needed - added)
+                    if copies <= 0:
+                        continue
+                    picked_map[c["name"]] = copies
+                    added += copies
+                return added
+
+            picked = {}
+            pick_bucket(lambda c: c["is_creature"] and c["mv"] <= 2, tpl["c_lo"], picked)
+            pick_bucket(lambda c: c["is_creature"] and c["mv"] in (3, 4), tpl["c_mid"], picked)
+            pick_bucket(lambda c: c["is_creature"] and c["mv"] >= 5, tpl["c_hi"], picked)
+            if tpl["rmp"]:
+                pick_bucket(lambda c: c["is_ramp"] and c["mv"] <= 3, tpl["rmp"], picked)
+            if tpl["swp"]:
+                pick_bucket(lambda c: c["is_sweeper"], tpl["swp"], picked)
+            if tpl["cnt"]:
+                pick_bucket(lambda c: c["is_counter"] and c["mv"] <= 3, tpl["cnt"], picked)
+            if tpl["burn"]:
+                pick_bucket(lambda c: c["is_burn"] and c["mv"] <= 3, tpl["burn"], picked)
+            if tpl["rem"]:
+                pick_bucket(lambda c: c["is_removal"] and c["mv"] <= 4, tpl["rem"], picked)
+            if tpl["drw"]:
+                pick_bucket(lambda c: c["is_draw"] and c["mv"] <= 4, tpl["drw"], picked)
+            if tpl["pmp"]:
+                pick_bucket(lambda c: c["is_pump"] and c["mv"] <= 3, tpl["pmp"], picked)
+
+            # Top up or trim spells to exact target_spells
+            cur_spells = sum(picked.values())
+            if cur_spells < target_spells:
+                pick_bucket(lambda c: c["mv"] <= 4, target_spells - cur_spells, picked)
+            cur_spells = sum(picked.values())
+            if cur_spells < target_spells:
+                pick_bucket(lambda c: True, target_spells - cur_spells, picked)
+            # Trim excess if any
+            while sum(picked.values()) > target_spells:
+                drop = max(picked.keys(), key=lambda nm: (cards_meta[nm]["mv"], picked[nm]))
+                if picked[drop] > 1:
+                    picked[drop] -= 1
+                else:
+                    del picked[drop]
+
+            # Build Karsten manabase proportional to early-weighted color pip demand
+            pip_demand = {col: 1.5 for col in col_str}
+            for nm, cnt in picked.items():
+                cm = cards_meta[nm]
+                ef = 1.35 if cm["mv"] <= 2 else (1.15 if cm["mv"] == 3 else 1.0)
+                for col in col_str:
+                    p = cm["pips"].get(col, 0)
+                    if p > 0:
+                        pip_demand[col] += cnt * p * ef
+
+            lands = Counter()
+            tapped_used = 0
+            if len(cset) >= 2:
+                # Choose dual lands whose produced colors overlap at least 2 of our deck colors
+                good_duals = [d for d in fmt_duals if len(d["produces"] & cset) >= 2]
+                good_duals.sort(key=lambda d: (d["tapped"], -len(d["produces"] & cset), fmt_used_counts[d["name"]], rng.random()))
+                max_duals = min(target_lands - len(cset) * 2, 8 if len(cset) == 2 else 12)
+                duals_added = 0
+                for d in good_duals:
+                    if duals_added >= max_duals:
+                        break
+                    if d["tapped"] and tapped_used >= tpl["tapped_cap"]:
+                        continue
+                    add = min(4, max_duals - duals_added)
+                    if d["tapped"]:
+                        add = min(add, tpl["tapped_cap"] - tapped_used)
+                    if add <= 0:
+                        continue
+                    lands[d["name"]] += add
+                    duals_added += add
+                    if d["tapped"]:
+                        tapped_used += add
+
+            rem_basics = target_lands - sum(lands.values())
+            tot_demand = sum(pip_demand.values())
+            allocated = 0
+            for i_c, col in enumerate(col_str):
+                if i_c == len(col_str) - 1:
+                    n_b = rem_basics - allocated
+                else:
+                    n_b = max(1, int(round(rem_basics * (pip_demand[col] / tot_demand))))
+                    n_b = min(n_b, rem_basics - allocated - (len(col_str) - 1 - i_c))
+                if n_b > 0:
+                    lands[BASICS[col]] += n_b
+                    allocated += n_b
+
+            main_entries = []
+            for nm, cnt in sorted(picked.items(), key=lambda kv: (cards_meta[kv[0]]["mv"], kv[0])):
+                sc, num = printing_for(nm, views, fmt, fmt_rules, card_printings)
+                main_entries.append((cnt, f"{sc}:{num}", nm))
+                fmt_used_counts[nm] += 1
+            for nm, cnt in sorted(lands.items()):
+                sc, num = printing_for(nm, views, fmt, fmt_rules, card_printings)
+                main_entries.append((cnt, f"{sc}:{num}", nm))
+
+            assert sum(x[0] for x in main_entries) == 60, f"Brew main != 60 for {fmt}/{col_str}/{arch}"
+            actual_colors = colors_of_cards(main_entries, views)
+            sb_entries = build_legal_sideboard(
+                fmt, actual_colors, main_entries, verified, views, fmt_rules, card_sets, card_rarities, card_printings
+            )
+            slug = f"brew-{idx + 1:02d}-{col_str.lower()}-{arch}"
+            out_path = os.path.join(brew_dir, f"{slug}.dck")
+            write_dck(out_path, title, main_entries, sb_entries, views, fmt, fmt_rules, card_printings)
+            manifest.append({
+                "id": f"{fmt}-{slug}",
+                "format": fmt,
+                "deck": f"brews/{fmt}/{slug}.dck",
+                "deckName": title,
+                "colors": actual_colors,
+                "archetype": arch,
+                "tier": "brew",
+                "kind": "brew",
+            })
+
+    with open(os.path.join(LADDER_BREWS, "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"version": 1, "brews": manifest}, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+    print(f"Generated {len(manifest)} procedural format-legal FNM brews in data/ladder/brews/")
+    return manifest
+
+
+def enrich_sideboard_plans(playbooks, views):
+    """Ensures every Constructed deck in playbooks.json has valid, balanced plans across all 5 matchup classes:
+    vs_aggro, vs_control, vs_graveyard, vs_midrange, vs_artifacts_enchantments.
+    """
+    TAG_SIGNALS = {
+        "vs_aggro": (
+            "lifelink", "gain", "all creatures", "deals 2 damage to each", "deals 3 damage to each",
+            "tapped", "smite", "push", "stab", "bolt", "helix", "pyroclasm", "anger", "authority",
+            "portable hole", "weather the storm", "moment's peace", "electrickery", "fiery cannonade",
+            "suffocating fumes", "cut down", "swords to plowshares", "path to exile", "torch the tower",
+        ),
+        "vs_control": (
+            "counter target", "duress", "thoughtseize", "pilfer", "go blank", "negate", "disdainful",
+            "mystical dispute", "flusterstorm", "pyroblast", "red elemental", "veil of summer",
+            "dovin's veto", "roiling vortex", "sunspine lynx", "blood moon", "spell pierce", "dispel",
+        ),
+        "vs_graveyard": (
+            "graveyard", "rest in peace", "leyline of the void", "nihil spellbomb", "relic of progenitus",
+            "tormod's crypt", "unlicensed hearse", "soul-guide lantern", "grafdigger", "faerie macabre",
+            "scavenging ooze", "keen-eyed curator", "strategic betrayal", "surgical extraction", "endurance",
+            "ghost vacuum",
+        ),
+        "vs_artifacts_enchantments": (
+            "artifact", "enchantment", "abrade", "disenchant", "pick your poison", "wear // tear",
+            "stony silence", "dust to dust", "cast into the fire", "smash to smithereens", "gorilla shaman",
+            "force of vigor", "nature's claim", "reclamation sage", "knight of autumn", "withering torment",
+            "feed the swarm", "pawpatch formation", "get lost", "destroy evil", "deglamer", "gleeful sabotage",
+            "revoke existence", "naturalize", "meltdown", "hurkyl's recall", "annul", "back to nature",
+        ),
+        "vs_midrange": (
+            "destroy target creature", "exile target", "get lost", "go for the throat", "cast down",
+            "dismember", "bitter triumph", "hero's downfall", "scorching dragonfire", "rending volley",
+            "sheoldred", "chainer's edict", "diabolic edict", "snuff out", "disdainful stroke",
+            "mystical dispute", "stock up", "deadly cover-up", "extinction event", "wrath of god",
+            "day of judgment", "damping sphere", "pithing needle",
+        ),
+    }
+
+    def card_matches(card, tag):
+        low = card.lower()
+        v = views.get(card, {})
+        rules = " ".join(v.get("rules") or []).lower()
+        blob = low + " " + rules
+        return any(sig in blob for sig in TAG_SIGNALS[tag])
+
+    def deck_path_for_pb(pb_key):
+        rel = pb_key[len("ladder/"):] if pb_key.startswith("ladder/") else pb_key
+        p = os.path.join(LADDER_DECKS, rel + ".dck")
+        if os.path.exists(p):
+            return p
+        parts = rel.split("/", 1)
+        if len(parts) == 2 and parts[1].startswith("ladder-"):
+            alt = os.path.join(LADDER_DECKS, parts[0], parts[1][len("ladder-"):] + ".dck")
+            if os.path.exists(alt):
+                return alt
+        return None
+
+    updated_decks = 0
+    for pb_key, pb in list(playbooks.get("decks", {}).items()):
+        fmt = pb_key.split("/")[1] if pb_key.startswith("ladder/") else pb_key.split("/")[0]
+        if fmt not in CONSTRUCTED_FORMATS:
+            continue
+        dpath = deck_path_for_pb(pb_key)
+        if not dpath:
+            continue
+        _, main_e, sb_e = parse_dck(dpath)
+        main_counts = Counter()
+        for cnt, _, c in main_e:
+            main_counts[c] += cnt
+        sb_counts = Counter()
+        for cnt, _, c in sb_e:
+            sb_counts[c] += cnt
+        if sum(sb_counts.values()) < 15:
+            continue
+
+        # Non-land maindeck cards eligible to trim
+        nonland_main = [
+            c for c in main_counts
+            if "LAND" not in set(views.get(c, {}).get("cardTypes") or []) and c not in BASIC_TO_COLOR
+        ]
+        # Order trims from highest MV / least core (avoid trimming keyCards first)
+        key_set = set(pb.get("keyCards") or [])
+        nonland_main.sort(key=lambda c: (c in key_set, -(views.get(c, {}).get("manaValue") or 0), -main_counts[c], c))
+
+        sb_map = pb.setdefault("sideboard", {})
+        # Validate any existing plan entries so every in is in SB and every out is in main
+        for tag in list(sb_map.keys()):
+            plan = sb_map[tag]
+            ins = {c: min(int(q), sb_counts.get(c, 0)) for c, q in (plan.get("in") or {}).items() if sb_counts.get(c, 0) > 0}
+            outs = {c: min(int(q), main_counts.get(c, 0)) for c, q in (plan.get("out") or {}).items() if main_counts.get(c, 0) > 0}
+            # Balance totals
+            ti, to = sum(ins.values()), sum(outs.values())
+            while ti > to and ins:
+                k = next(iter(ins))
+                ins[k] -= 1
+                if ins[k] <= 0:
+                    del ins[k]
+                ti -= 1
+            while to > ti and outs:
+                k = next(iter(outs))
+                outs[k] -= 1
+                if outs[k] <= 0:
+                    del outs[k]
+                to -= 1
+            if ti > 0:
+                sb_map[tag] = {"in": ins, "out": outs}
+            else:
+                del sb_map[tag]
+
+        for tag in ("vs_aggro", "vs_control", "vs_graveyard", "vs_midrange", "vs_artifacts_enchantments"):
+            if tag in sb_map and sum(sb_map[tag]["in"].values()) > 0:
+                continue
+            matched_sb = [c for c in sb_counts if card_matches(c, tag)]
+            if not matched_sb:
+                # Pick highest-utility non-duplicate sideboard cards for this matchup
+                matched_sb = [c for c in sb_counts if main_counts.get(c, 0) < 4][:2]
+            ins = {}
+            want = 0
+            for c in matched_sb:
+                if want >= 4:
+                    break
+                room = min(sb_counts[c], 4 - main_counts.get(c, 0), 4 - want)
+                if room > 0:
+                    ins[c] = room
+                    want += room
+            if want <= 0:
+                continue
+            # Pick cuts tailored to the matchup
+            if tag == "vs_aggro":
+                cut_order = sorted(nonland_main, key=lambda c: (c in key_set, -(views.get(c, {}).get("manaValue") or 0), "duress" not in c.lower() and "thoughtseize" not in c.lower(), c))
+            elif tag == "vs_control":
+                cut_order = sorted(nonland_main, key=lambda c: (c in key_set, not card_matches(c, "vs_aggro"), views.get(c, {}).get("manaValue") or 0, c))
+            else:
+                cut_order = list(nonland_main)
+            outs = {}
+            rem = want
+            for c in cut_order:
+                if rem <= 0:
+                    break
+                if c in ins:
+                    continue
+                take = min(main_counts[c], 2 if main_counts[c] >= 3 else 1, rem)
+                if take > 0:
+                    outs[c] = take
+                    rem -= take
+            if rem > 0:
+                # Trim ins down to match outs
+                need = want - rem
+                new_ins = {}
+                acc = 0
+                for c, q in ins.items():
+                    if acc >= need:
+                        break
+                    t = min(q, need - acc)
+                    if t > 0:
+                        new_ins[c] = t
+                        acc += t
+                ins = new_ins
+            if sum(ins.values()) > 0 and sum(ins.values()) == sum(outs.values()):
+                sb_map[tag] = {"in": ins, "out": outs}
+        updated_decks += 1
+    return updated_decks
+
+
 def main():
     verified = {line.strip() for line in open(VERIFIED_PATH, encoding="utf-8") if line.strip()}
     opener = gzip.open if VIEWS_PATH.endswith(".gz") else open
     with opener(VIEWS_PATH, "rt", encoding="utf-8") as f:
         views = json.load(f)
+    fmt_rules, card_sets, card_rarities, card_printings = load_legality_index()
 
-    # Fix any missing/unverified cards early with a clear report
+    # 1. Check curated DECKS + MODERN_BUDGET_DECKS
+    all_curated = list(DECKS) + list(MODERN_BUDGET_DECKS)
     missing = []
-    for fmt, slug, name, tier, arch, profile, tagline, main_cards, sb_cards, _ in DECKS:
+    for fmt, slug, name, tier, arch, profile, tagline, main_cards, sb_cards, _ in all_curated:
         for _, card in main_cards + sb_cards:
             if card not in verified:
                 missing.append((fmt, slug, card, "not in verified.txt"))
             elif card not in BASIC_PRINTINGS and card not in views:
                 missing.append((fmt, slug, card, "not in views.json"))
+            elif not is_card_legal(card, fmt, fmt_rules, card_sets, card_rarities):
+                missing.append((fmt, slug, card, f"illegal in {fmt}"))
     if missing:
         for m in missing:
-            print("MISSING:", m)
+            print("MISSING/ILLEGAL:", m)
         sys.exit(1)
 
-    playbooks = json.load(open(RUST_PLAYBOOKS, encoding="utf-8"))
-    manifest = {}
+    playbooks = json.load(open(BASE_PLAYBOOKS, encoding="utf-8"))
 
-    for fmt, slug, name, tier, arch, profile, tagline, main_cards, sb_cards, extra in DECKS:
+    # 2. Migrate all school decks from data/career/campaigns/decks/<fmt>/ into data/ladder/decks/<fmt>/
+    migrated = 0
+    for fmt in ALL_FORMATS:
+        src_dir = os.path.join(CAREER_DECKS, fmt)
+        dst_dir = os.path.join(LADDER_DECKS, fmt)
+        os.makedirs(dst_dir, exist_ok=True)
+        if not os.path.isdir(src_dir):
+            continue
+        for fn in sorted(os.listdir(src_dir)):
+            if not fn.endswith(".dck"):
+                continue
+            if fmt == "modern" and fn.startswith("ladder-"):
+                continue
+            src_path = os.path.join(src_dir, fn)
+            name, main_e, sb_e = parse_dck(src_path)
+            # Fix pauper/meta-golgari-garden.dck (61 -> 60 cards: 9 Swamp -> 8 Swamp)
+            if fmt == "pauper" and fn == "meta-golgari-garden.dck" and sum(x[0] for x in main_e) == 61:
+                main_e = [(cnt - 1 if c == "Swamp" and cnt == 9 else cnt, cn, c) for cnt, cn, c in main_e]
+            # Fix any unverified cards cleanly
+            main_e, sb_e = clean_unverified_in_deck(
+                fmt, main_e, sb_e, verified, views, fmt_rules, card_sets, card_rarities, card_printings
+            )
+            # Ensure every 60-card Constructed deck has a legal 15-card sideboard
+            if fmt in CONSTRUCTED_FORMATS and sum(x[0] for x in sb_e) != 15:
+                cols = colors_of_cards(main_e, views)
+                sb_e = build_legal_sideboard(
+                    fmt, cols, main_e, verified, views, fmt_rules, card_sets, card_rarities, card_printings
+                )
+            write_dck(os.path.join(dst_dir, fn), name, main_e, sb_e, views, fmt, fmt_rules, card_printings)
+            migrated += 1
+    print(f"Migrated and cleaned {migrated} school decks into data/ladder/decks/")
+
+    # 3. Write curated Gen 2 ladder decks + Modern budget decks into data/ladder/decks/<fmt>/
+    for fmt, slug, name, tier, arch, profile, tagline, main_cards, sb_cards, extra in all_curated:
         main_total = sum(c for c, _ in main_cards)
         sb_total = sum(c for c, _ in sb_cards)
         assert main_total == 60, f"{fmt}/{slug} main={main_total}"
@@ -1166,23 +2216,7 @@ def main():
         out_dir = os.path.join(LADDER_DECKS, fmt)
         os.makedirs(out_dir, exist_ok=True)
         out_path = os.path.join(out_dir, f"{slug}.dck")
-        lines = [f"NAME:{name}"]
-        for count, card in main_cards:
-            if card in BASIC_PRINTINGS:
-                code, num = BASIC_PRINTINGS[card]
-            else:
-                v = views[card]
-                code, num = v["expansionSetCode"], v["cardNumber"]
-            lines.append(f"{count} [{code}:{num}] {card}")
-        for count, card in sb_cards:
-            if card in BASIC_PRINTINGS:
-                code, num = BASIC_PRINTINGS[card]
-            else:
-                v = views[card]
-                code, num = v["expansionSetCode"], v["cardNumber"]
-            lines.append(f"SB: {count} [{code}:{num}] {card}")
-        with open(out_path, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
+        write_dck(out_path, name, main_cards, sb_cards, views, fmt, fmt_rules, card_printings)
 
         pb_id = f"ladder/{fmt}/{slug}"
         pb = {
@@ -1193,14 +2227,80 @@ def main():
         }
         pb.update(extra)
         playbooks["decks"][pb_id] = pb
-        manifest[pb_id] = {"archetype": arch, "tier": tier, "tagline": tagline, "keyCards": extra.get("keyCards", [])}
 
-    for path in (RUST_PLAYBOOKS, JAVA_PLAYBOOKS):
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(playbooks, f, indent=2, ensure_ascii=False)
-            f.write("\n")
+    # 4. Ingest unused verified meta-decks from Mage.Web.Client/public/meta-decks/
+    ingested = 0
+    for src_fn, fmt, slug, kind, arch in INGEST_META_DECKS:
+        src_path = os.path.join(META_DECKS_DIR, src_fn)
+        if not os.path.exists(src_path):
+            print("WARN: missing meta-deck", src_fn)
+            continue
+        name, main_e, sb_e = parse_dck(src_path)
+        main_e, sb_e = clean_unverified_in_deck(
+            fmt, main_e, sb_e, verified, views, fmt_rules, card_sets, card_rarities, card_printings
+        )
+        if fmt in CONSTRUCTED_FORMATS and sum(x[0] for x in sb_e) != 15:
+            cols = colors_of_cards(main_e, views)
+            sb_e = build_legal_sideboard(
+                fmt, cols, main_e, verified, views, fmt_rules, card_sets, card_rarities, card_printings
+            )
+        out_path = os.path.join(LADDER_DECKS, fmt, f"{slug}.dck")
+        write_dck(out_path, name, main_e, sb_e, views, fmt, fmt_rules, card_printings)
+        pb_id = f"ladder/{fmt}/{slug}"
+        if pb_id not in playbooks["decks"]:
+            top_cards = [
+                c for _, _, c in main_e
+                if c not in BASIC_TO_COLOR and "LAND" not in set(views.get(c, {}).get("cardTypes") or [])
+            ][:4]
+            playbooks["decks"][pb_id] = {
+                "profile": arch if arch in playbooks.get("profiles", {}) else "midrange",
+                "archetype": arch,
+                "tier": "meta" if kind == "tier1" else kind,
+                "tagline": f"{name} ({fmt.title()} {arch})",
+                "keyCards": top_cards,
+            }
+        ingested += 1
+    print(f"Ingested {ingested} verified meta-decks into data/ladder/decks/")
 
-    print(f"Wrote {len(DECKS)} ladder decks and synced {len(playbooks['decks'])} deck playbooks to Rust and Java.")
+    # 5. Collect non-basic sets for brew overlap awareness, then generate 30 brews per Constructed priority format
+    existing_nonbasics = defaultdict(list)
+    for fmt in BREW_FORMATS:
+        fdir = os.path.join(LADDER_DECKS, fmt)
+        for fn in sorted(os.listdir(fdir)):
+            if not fn.endswith(".dck"):
+                continue
+            _, main_e, _ = parse_dck(os.path.join(fdir, fn))
+            existing_nonbasics[fmt].append({c for _, _, c in main_e if c not in BASIC_TO_COLOR})
+    generate_brews(verified, views, fmt_rules, card_sets, card_rarities, card_printings, existing_nonbasics)
+
+    # 6. Ensure every Constructed deck in data/ladder/decks/ has a playbook entry with all 5 sideboard plans
+    for fmt in CONSTRUCTED_FORMATS:
+        fdir = os.path.join(LADDER_DECKS, fmt)
+        for fn in sorted(os.listdir(fdir)):
+            if not fn.endswith(".dck"):
+                continue
+            stem = os.path.splitext(fn)[0]
+            # Check both ladder/<fmt>/<stem> and <fmt>/<stem>
+            if f"ladder/{fmt}/{stem}" not in playbooks["decks"] and f"{fmt}/{stem}" not in playbooks["decks"]:
+                dname, main_e, _ = parse_dck(os.path.join(fdir, fn))
+                top_cards = [
+                    c for _, _, c in main_e
+                    if c not in BASIC_TO_COLOR and "LAND" not in set(views.get(c, {}).get("cardTypes") or [])
+                ][:4]
+                playbooks["decks"][f"{fmt}/{stem}"] = {
+                    "profile": "midrange",
+                    "archetype": "midrange",
+                    "tagline": f"{dname} ({fmt.title()})",
+                    "keyCards": top_cards,
+                }
+
+    n_sb = enrich_sideboard_plans(playbooks, views)
+    os.makedirs(os.path.dirname(OUT_PLAYBOOKS), exist_ok=True)
+    with open(OUT_PLAYBOOKS, "w", encoding="utf-8") as f:
+        json.dump(playbooks, f, indent=2, ensure_ascii=False)
+        f.write("\n")
+
+    print(f"Wrote {len(all_curated)} curated decks + {migrated} migrated + {ingested} meta-decks and enriched {n_sb} Constructed playbooks -> data/ladder/playbooks.json")
 
 
 if __name__ == "__main__":

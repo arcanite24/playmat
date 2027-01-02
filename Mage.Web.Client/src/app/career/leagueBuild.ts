@@ -22,6 +22,8 @@ export function deckTypeOf(format: string): string {
   if (format === 'commander') return 'Variant Magic - Commander';
   if (format === 'brawl') return 'Variant Magic - Brawl';
   if (format === 'pauper') return 'Constructed - Pauper';
+  if (format === 'modern') return 'Constructed - Modern';
+  if (format === 'legacy') return 'Constructed - Legacy';
   return format === 'pioneer' ? 'Constructed - Pioneer' : 'Constructed - Standard';
 }
 

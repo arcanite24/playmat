@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { LadderPlayOptions } from '../../protocol/generated/views';
 import { api } from '../connection';
 import { queryClient } from '../queries';
 import { useEvents } from '../stores/events';
@@ -62,12 +63,22 @@ export async function openLeaguePack(format: string, setCode: string) {
 }
 
 /** Starts a League game with a League deck; leaving it shows Career's rewards, then the League with the result. */
-export async function playLeague(format: string, deckId: string, pod = false, deck?: Parameters<typeof warmDeck>[0]): Promise<void> {
+export async function playLeague(
+  format: string,
+  deckId: string,
+  pod = false,
+  options?: LadderPlayOptions,
+  deck?: Parameters<typeof warmDeck>[0],
+): Promise<void> {
   useEvents.setState({ currentTournamentId: null });
   usePlay.setState({ phase: 'waitingForGame', error: null, deckId: null, returnPath: leaguePath(format) });
   if (deck) warmDeck(deck);
   try {
-    const match = pod ? await api.leaguePlay(format, deckId, true) : await api.leaguePlay(format, deckId);
+    const match = options !== undefined
+      ? await api.leaguePlay(format, deckId, pod, options)
+      : pod
+        ? await api.leaguePlay(format, deckId, true)
+        : await api.leaguePlay(format, deckId);
     warmMatch(match);
     const tableId = match?.tableId ?? null;
     usePlay.setState({ tableId, returnPath: rewardsPath(tableId, true, leaguePath(format, tableId)) });

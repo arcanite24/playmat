@@ -1,5 +1,5 @@
 import { isCommanderFormat } from '../../core/decks/formats';
-import type { LadderResult, LadderState } from '../../protocol/generated/views';
+import type { LadderOpponentDeck, LadderPrefs, LadderResult, LadderState } from '../../protocol/generated/views';
 
 /**
  * Ranked's visible rank (#431), as the server counts it: a step from 0 (Bronze 4, no pips) up, four pips a tier,
@@ -131,4 +131,47 @@ export function isRankedCandidate(deck: { cardCount: number; format?: string }, 
 export function titleWords(id: string): string {
   const words = id.replace(/^t-/, '').replace(/-/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Where a Ranked or League opponent came from. */
+export type OpponentOrigin = 'pilot' | 'ghost' | 'human';
+
+export function normalizeOpponentKind(kind: string | null | undefined): OpponentOrigin | null {
+  if (kind === 'human' || kind === 'ghost' || kind === 'pilot') return kind;
+  return null;
+}
+
+export interface ResolvedLadderPrefs {
+  preferHumans: boolean;
+  fastPacing: boolean;
+  shareRankedGhosts: boolean;
+}
+
+export const DEFAULT_LADDER_PREFS: ResolvedLadderPrefs = {
+  preferHumans: true,
+  fastPacing: false,
+  shareRankedGhosts: false,
+};
+
+export function normalizeLadderPrefs(prefs: LadderPrefs | null | undefined): ResolvedLadderPrefs {
+  return {
+    preferHumans: prefs?.preferHumans ?? DEFAULT_LADDER_PREFS.preferHumans,
+    fastPacing: prefs?.fastPacing ?? DEFAULT_LADDER_PREFS.fastPacing,
+    shareRankedGhosts: prefs?.shareRankedGhosts ?? DEFAULT_LADDER_PREFS.shareRankedGhosts,
+  };
+}
+
+/** Formats queue elapsed seconds as m:ss (e.g. 0:07). */
+export function formatElapsed(seconds: number): string {
+  const total = Math.max(0, Math.floor(seconds));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+/** Returns all opponent decks from a ladderGameDeck response (3 seats for Commander Pods, 1 for duels). */
+export function podSeatsOf(deck: LadderOpponentDeck | null | undefined): LadderOpponentDeck[] {
+  if (!deck) return [];
+  if (deck.podDecks && deck.podDecks.length > 0) return deck.podDecks;
+  return [deck];
 }

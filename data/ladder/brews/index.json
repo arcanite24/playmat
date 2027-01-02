@@ -1,0 +1,1205 @@
+{
+  "version": 1,
+  "brews": [
+    {
+      "id": "standard-brew-01-w-aggro",
+      "format": "standard",
+      "deck": "brews/standard/brew-01-w-aggro.dck",
+      "deckName": "White Weenie Brew",
+      "colors": "W",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-02-u-tempo",
+      "format": "standard",
+      "deck": "brews/standard/brew-02-u-tempo.dck",
+      "deckName": "Mono-Blue Skies Brew",
+      "colors": "U",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-03-b-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-03-b-midrange.dck",
+      "deckName": "Mono-Black Midrange Brew",
+      "colors": "B",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-04-r-burn",
+      "format": "standard",
+      "deck": "brews/standard/brew-04-r-burn.dck",
+      "deckName": "Mono-Red Sligh Brew",
+      "colors": "R",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-05-g-ramp",
+      "format": "standard",
+      "deck": "brews/standard/brew-05-g-ramp.dck",
+      "deckName": "Mono-Green Stompy Brew",
+      "colors": "G",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-06-wu-control",
+      "format": "standard",
+      "deck": "brews/standard/brew-06-wu-control.dck",
+      "deckName": "Azorius Control Brew",
+      "colors": "WU",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-07-wu-tempo",
+      "format": "standard",
+      "deck": "brews/standard/brew-07-wu-tempo.dck",
+      "deckName": "Azorius Flyers Brew",
+      "colors": "WU",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-08-ub-control",
+      "format": "standard",
+      "deck": "brews/standard/brew-08-ub-control.dck",
+      "deckName": "Dimir Control Brew",
+      "colors": "UB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-09-ub-tempo",
+      "format": "standard",
+      "deck": "brews/standard/brew-09-ub-tempo.dck",
+      "deckName": "Dimir Flash Brew",
+      "colors": "UB",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-10-br-aggro",
+      "format": "standard",
+      "deck": "brews/standard/brew-10-br-aggro.dck",
+      "deckName": "Rakdos Aggro Brew",
+      "colors": "BR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-11-br-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-11-br-midrange.dck",
+      "deckName": "Rakdos Midrange Brew",
+      "colors": "BR",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-12-rg-aggro",
+      "format": "standard",
+      "deck": "brews/standard/brew-12-rg-aggro.dck",
+      "deckName": "Gruul Aggro Brew",
+      "colors": "RG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-13-rg-ramp",
+      "format": "standard",
+      "deck": "brews/standard/brew-13-rg-ramp.dck",
+      "deckName": "Gruul Monsters Brew",
+      "colors": "RG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-14-gw-aggro",
+      "format": "standard",
+      "deck": "brews/standard/brew-14-gw-aggro.dck",
+      "deckName": "Selesnya Beatdown Brew",
+      "colors": "WG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-15-gw-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-15-gw-midrange.dck",
+      "deckName": "Selesnya Midrange Brew",
+      "colors": "WG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-16-wb-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-16-wb-midrange.dck",
+      "deckName": "Orzhov Midrange Brew",
+      "colors": "WB",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-17-wb-control",
+      "format": "standard",
+      "deck": "brews/standard/brew-17-wb-control.dck",
+      "deckName": "Orzhov Control Brew",
+      "colors": "WB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-18-ur-tempo",
+      "format": "standard",
+      "deck": "brews/standard/brew-18-ur-tempo.dck",
+      "deckName": "Izzet Spells Brew",
+      "colors": "UR",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-19-ur-burn",
+      "format": "standard",
+      "deck": "brews/standard/brew-19-ur-burn.dck",
+      "deckName": "Izzet Burn Brew",
+      "colors": "UR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-20-bg-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-20-bg-midrange.dck",
+      "deckName": "Golgari Rock Brew",
+      "colors": "BG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-21-bg-ramp",
+      "format": "standard",
+      "deck": "brews/standard/brew-21-bg-ramp.dck",
+      "deckName": "Golgari Ramp Brew",
+      "colors": "BG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-22-rw-aggro",
+      "format": "standard",
+      "deck": "brews/standard/brew-22-rw-aggro.dck",
+      "deckName": "Boros Aggro Brew",
+      "colors": "WR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-23-rw-burn",
+      "format": "standard",
+      "deck": "brews/standard/brew-23-rw-burn.dck",
+      "deckName": "Boros Burn Brew",
+      "colors": "WR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-24-gu-tempo",
+      "format": "standard",
+      "deck": "brews/standard/brew-24-gu-tempo.dck",
+      "deckName": "Simic Flash Brew",
+      "colors": "UG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-25-gu-ramp",
+      "format": "standard",
+      "deck": "brews/standard/brew-25-gu-ramp.dck",
+      "deckName": "Simic Ramp Brew",
+      "colors": "UG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-26-wub-control",
+      "format": "standard",
+      "deck": "brews/standard/brew-26-wub-control.dck",
+      "deckName": "Esper Control Brew",
+      "colors": "WUB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-27-brg-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-27-brg-midrange.dck",
+      "deckName": "Jund Midrange Brew",
+      "colors": "BRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-28-rgw-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-28-rgw-midrange.dck",
+      "deckName": "Naya Zoo Brew",
+      "colors": "WRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-29-gwu-tempo",
+      "format": "standard",
+      "deck": "brews/standard/brew-29-gwu-tempo.dck",
+      "deckName": "Bant Tempo Brew",
+      "colors": "WUG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "standard-brew-30-wbg-midrange",
+      "format": "standard",
+      "deck": "brews/standard/brew-30-wbg-midrange.dck",
+      "deckName": "Abzan Midrange Brew",
+      "colors": "WBG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-01-w-aggro",
+      "format": "modern",
+      "deck": "brews/modern/brew-01-w-aggro.dck",
+      "deckName": "White Weenie Brew",
+      "colors": "W",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-02-u-tempo",
+      "format": "modern",
+      "deck": "brews/modern/brew-02-u-tempo.dck",
+      "deckName": "Mono-Blue Skies Brew",
+      "colors": "U",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-03-b-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-03-b-midrange.dck",
+      "deckName": "Mono-Black Midrange Brew",
+      "colors": "B",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-04-r-burn",
+      "format": "modern",
+      "deck": "brews/modern/brew-04-r-burn.dck",
+      "deckName": "Mono-Red Sligh Brew",
+      "colors": "R",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-05-g-ramp",
+      "format": "modern",
+      "deck": "brews/modern/brew-05-g-ramp.dck",
+      "deckName": "Mono-Green Stompy Brew",
+      "colors": "G",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-06-wu-control",
+      "format": "modern",
+      "deck": "brews/modern/brew-06-wu-control.dck",
+      "deckName": "Azorius Control Brew",
+      "colors": "WU",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-07-wu-tempo",
+      "format": "modern",
+      "deck": "brews/modern/brew-07-wu-tempo.dck",
+      "deckName": "Azorius Flyers Brew",
+      "colors": "WU",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-08-ub-control",
+      "format": "modern",
+      "deck": "brews/modern/brew-08-ub-control.dck",
+      "deckName": "Dimir Control Brew",
+      "colors": "UB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-09-ub-tempo",
+      "format": "modern",
+      "deck": "brews/modern/brew-09-ub-tempo.dck",
+      "deckName": "Dimir Flash Brew",
+      "colors": "UB",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-10-br-aggro",
+      "format": "modern",
+      "deck": "brews/modern/brew-10-br-aggro.dck",
+      "deckName": "Rakdos Aggro Brew",
+      "colors": "BR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-11-br-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-11-br-midrange.dck",
+      "deckName": "Rakdos Midrange Brew",
+      "colors": "BR",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-12-rg-aggro",
+      "format": "modern",
+      "deck": "brews/modern/brew-12-rg-aggro.dck",
+      "deckName": "Gruul Aggro Brew",
+      "colors": "RG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-13-rg-ramp",
+      "format": "modern",
+      "deck": "brews/modern/brew-13-rg-ramp.dck",
+      "deckName": "Gruul Monsters Brew",
+      "colors": "RG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-14-gw-aggro",
+      "format": "modern",
+      "deck": "brews/modern/brew-14-gw-aggro.dck",
+      "deckName": "Selesnya Beatdown Brew",
+      "colors": "WG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-15-gw-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-15-gw-midrange.dck",
+      "deckName": "Selesnya Midrange Brew",
+      "colors": "WG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-16-wb-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-16-wb-midrange.dck",
+      "deckName": "Orzhov Midrange Brew",
+      "colors": "WB",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-17-wb-control",
+      "format": "modern",
+      "deck": "brews/modern/brew-17-wb-control.dck",
+      "deckName": "Orzhov Control Brew",
+      "colors": "WB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-18-ur-tempo",
+      "format": "modern",
+      "deck": "brews/modern/brew-18-ur-tempo.dck",
+      "deckName": "Izzet Spells Brew",
+      "colors": "UR",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-19-ur-burn",
+      "format": "modern",
+      "deck": "brews/modern/brew-19-ur-burn.dck",
+      "deckName": "Izzet Burn Brew",
+      "colors": "UR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-20-bg-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-20-bg-midrange.dck",
+      "deckName": "Golgari Rock Brew",
+      "colors": "BG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-21-bg-ramp",
+      "format": "modern",
+      "deck": "brews/modern/brew-21-bg-ramp.dck",
+      "deckName": "Golgari Ramp Brew",
+      "colors": "BG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-22-rw-aggro",
+      "format": "modern",
+      "deck": "brews/modern/brew-22-rw-aggro.dck",
+      "deckName": "Boros Aggro Brew",
+      "colors": "WR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-23-rw-burn",
+      "format": "modern",
+      "deck": "brews/modern/brew-23-rw-burn.dck",
+      "deckName": "Boros Burn Brew",
+      "colors": "WR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-24-gu-tempo",
+      "format": "modern",
+      "deck": "brews/modern/brew-24-gu-tempo.dck",
+      "deckName": "Simic Flash Brew",
+      "colors": "UG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-25-gu-ramp",
+      "format": "modern",
+      "deck": "brews/modern/brew-25-gu-ramp.dck",
+      "deckName": "Simic Ramp Brew",
+      "colors": "UG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-26-wub-control",
+      "format": "modern",
+      "deck": "brews/modern/brew-26-wub-control.dck",
+      "deckName": "Esper Control Brew",
+      "colors": "WUB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-27-brg-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-27-brg-midrange.dck",
+      "deckName": "Jund Midrange Brew",
+      "colors": "BRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-28-rgw-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-28-rgw-midrange.dck",
+      "deckName": "Naya Zoo Brew",
+      "colors": "WRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-29-gwu-tempo",
+      "format": "modern",
+      "deck": "brews/modern/brew-29-gwu-tempo.dck",
+      "deckName": "Bant Tempo Brew",
+      "colors": "WUG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "modern-brew-30-wbg-midrange",
+      "format": "modern",
+      "deck": "brews/modern/brew-30-wbg-midrange.dck",
+      "deckName": "Abzan Midrange Brew",
+      "colors": "WBG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-01-w-aggro",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-01-w-aggro.dck",
+      "deckName": "White Weenie Brew",
+      "colors": "W",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-02-u-tempo",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-02-u-tempo.dck",
+      "deckName": "Mono-Blue Skies Brew",
+      "colors": "U",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-03-b-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-03-b-midrange.dck",
+      "deckName": "Mono-Black Midrange Brew",
+      "colors": "B",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-04-r-burn",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-04-r-burn.dck",
+      "deckName": "Mono-Red Sligh Brew",
+      "colors": "R",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-05-g-ramp",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-05-g-ramp.dck",
+      "deckName": "Mono-Green Stompy Brew",
+      "colors": "G",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-06-wu-control",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-06-wu-control.dck",
+      "deckName": "Azorius Control Brew",
+      "colors": "WU",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-07-wu-tempo",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-07-wu-tempo.dck",
+      "deckName": "Azorius Flyers Brew",
+      "colors": "WU",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-08-ub-control",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-08-ub-control.dck",
+      "deckName": "Dimir Control Brew",
+      "colors": "UB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-09-ub-tempo",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-09-ub-tempo.dck",
+      "deckName": "Dimir Flash Brew",
+      "colors": "UB",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-10-br-aggro",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-10-br-aggro.dck",
+      "deckName": "Rakdos Aggro Brew",
+      "colors": "BR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-11-br-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-11-br-midrange.dck",
+      "deckName": "Rakdos Midrange Brew",
+      "colors": "BR",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-12-rg-aggro",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-12-rg-aggro.dck",
+      "deckName": "Gruul Aggro Brew",
+      "colors": "RG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-13-rg-ramp",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-13-rg-ramp.dck",
+      "deckName": "Gruul Monsters Brew",
+      "colors": "RG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-14-gw-aggro",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-14-gw-aggro.dck",
+      "deckName": "Selesnya Beatdown Brew",
+      "colors": "WG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-15-gw-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-15-gw-midrange.dck",
+      "deckName": "Selesnya Midrange Brew",
+      "colors": "WG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-16-wb-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-16-wb-midrange.dck",
+      "deckName": "Orzhov Midrange Brew",
+      "colors": "WB",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-17-wb-control",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-17-wb-control.dck",
+      "deckName": "Orzhov Control Brew",
+      "colors": "WB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-18-ur-tempo",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-18-ur-tempo.dck",
+      "deckName": "Izzet Spells Brew",
+      "colors": "UR",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-19-ur-burn",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-19-ur-burn.dck",
+      "deckName": "Izzet Burn Brew",
+      "colors": "UR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-20-bg-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-20-bg-midrange.dck",
+      "deckName": "Golgari Rock Brew",
+      "colors": "BG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-21-bg-ramp",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-21-bg-ramp.dck",
+      "deckName": "Golgari Ramp Brew",
+      "colors": "BG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-22-rw-aggro",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-22-rw-aggro.dck",
+      "deckName": "Boros Aggro Brew",
+      "colors": "WR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-23-rw-burn",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-23-rw-burn.dck",
+      "deckName": "Boros Burn Brew",
+      "colors": "WR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-24-gu-tempo",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-24-gu-tempo.dck",
+      "deckName": "Simic Flash Brew",
+      "colors": "UG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-25-gu-ramp",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-25-gu-ramp.dck",
+      "deckName": "Simic Ramp Brew",
+      "colors": "UG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-26-wub-control",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-26-wub-control.dck",
+      "deckName": "Esper Control Brew",
+      "colors": "WUB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-27-brg-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-27-brg-midrange.dck",
+      "deckName": "Jund Midrange Brew",
+      "colors": "BRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-28-rgw-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-28-rgw-midrange.dck",
+      "deckName": "Naya Zoo Brew",
+      "colors": "WRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-29-gwu-tempo",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-29-gwu-tempo.dck",
+      "deckName": "Bant Tempo Brew",
+      "colors": "WUG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pioneer-brew-30-wbg-midrange",
+      "format": "pioneer",
+      "deck": "brews/pioneer/brew-30-wbg-midrange.dck",
+      "deckName": "Abzan Midrange Brew",
+      "colors": "WBG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-01-w-aggro",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-01-w-aggro.dck",
+      "deckName": "White Weenie Brew",
+      "colors": "W",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-02-u-tempo",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-02-u-tempo.dck",
+      "deckName": "Mono-Blue Skies Brew",
+      "colors": "U",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-03-b-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-03-b-midrange.dck",
+      "deckName": "Mono-Black Midrange Brew",
+      "colors": "B",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-04-r-burn",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-04-r-burn.dck",
+      "deckName": "Mono-Red Sligh Brew",
+      "colors": "R",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-05-g-ramp",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-05-g-ramp.dck",
+      "deckName": "Mono-Green Stompy Brew",
+      "colors": "G",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-06-wu-control",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-06-wu-control.dck",
+      "deckName": "Azorius Control Brew",
+      "colors": "WU",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-07-wu-tempo",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-07-wu-tempo.dck",
+      "deckName": "Azorius Flyers Brew",
+      "colors": "WU",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-08-ub-control",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-08-ub-control.dck",
+      "deckName": "Dimir Control Brew",
+      "colors": "UB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-09-ub-tempo",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-09-ub-tempo.dck",
+      "deckName": "Dimir Flash Brew",
+      "colors": "UB",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-10-br-aggro",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-10-br-aggro.dck",
+      "deckName": "Rakdos Aggro Brew",
+      "colors": "BR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-11-br-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-11-br-midrange.dck",
+      "deckName": "Rakdos Midrange Brew",
+      "colors": "BR",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-12-rg-aggro",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-12-rg-aggro.dck",
+      "deckName": "Gruul Aggro Brew",
+      "colors": "RG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-13-rg-ramp",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-13-rg-ramp.dck",
+      "deckName": "Gruul Monsters Brew",
+      "colors": "RG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-14-gw-aggro",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-14-gw-aggro.dck",
+      "deckName": "Selesnya Beatdown Brew",
+      "colors": "WG",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-15-gw-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-15-gw-midrange.dck",
+      "deckName": "Selesnya Midrange Brew",
+      "colors": "WG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-16-wb-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-16-wb-midrange.dck",
+      "deckName": "Orzhov Midrange Brew",
+      "colors": "WB",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-17-wb-control",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-17-wb-control.dck",
+      "deckName": "Orzhov Control Brew",
+      "colors": "WB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-18-ur-tempo",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-18-ur-tempo.dck",
+      "deckName": "Izzet Spells Brew",
+      "colors": "UR",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-19-ur-burn",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-19-ur-burn.dck",
+      "deckName": "Izzet Burn Brew",
+      "colors": "UR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-20-bg-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-20-bg-midrange.dck",
+      "deckName": "Golgari Rock Brew",
+      "colors": "BG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-21-bg-ramp",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-21-bg-ramp.dck",
+      "deckName": "Golgari Ramp Brew",
+      "colors": "BG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-22-rw-aggro",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-22-rw-aggro.dck",
+      "deckName": "Boros Aggro Brew",
+      "colors": "WR",
+      "archetype": "aggro",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-23-rw-burn",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-23-rw-burn.dck",
+      "deckName": "Boros Burn Brew",
+      "colors": "WR",
+      "archetype": "burn",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-24-gu-tempo",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-24-gu-tempo.dck",
+      "deckName": "Simic Flash Brew",
+      "colors": "UG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-25-gu-ramp",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-25-gu-ramp.dck",
+      "deckName": "Simic Ramp Brew",
+      "colors": "UG",
+      "archetype": "ramp",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-26-wub-control",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-26-wub-control.dck",
+      "deckName": "Esper Control Brew",
+      "colors": "WUB",
+      "archetype": "control",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-27-brg-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-27-brg-midrange.dck",
+      "deckName": "Jund Midrange Brew",
+      "colors": "BRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-28-rgw-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-28-rgw-midrange.dck",
+      "deckName": "Naya Zoo Brew",
+      "colors": "WRG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-29-gwu-tempo",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-29-gwu-tempo.dck",
+      "deckName": "Bant Tempo Brew",
+      "colors": "WUG",
+      "archetype": "tempo",
+      "tier": "brew",
+      "kind": "brew"
+    },
+    {
+      "id": "pauper-brew-30-wbg-midrange",
+      "format": "pauper",
+      "deck": "brews/pauper/brew-30-wbg-midrange.dck",
+      "deckName": "Abzan Midrange Brew",
+      "colors": "WBG",
+      "archetype": "midrange",
+      "tier": "brew",
+      "kind": "brew"
+    }
+  ]
+}
