@@ -269,6 +269,9 @@ pub struct TableRules {
     pub per_player_emblems: Vec<String>,
     /// global table emblem card names (`MatchOptions.globalEmblemCards`)
     pub global_emblems: Vec<String>,
+    /// triggers about permanents that look the same are copies of one (`Game::alike_runs`): a new game's; records
+    /// from before it don't say so, and are played again with a question for each
+    pub alike_runs: bool,
 }
 
 /// A token spawned by a Career raid boss phase twist (`twists.phases[].tokens[]`)
@@ -997,6 +1000,7 @@ impl Default for TableRules {
             mulligan_kind: "London".into(),
             per_player_emblems: Vec::new(),
             global_emblems: Vec::new(),
+            alike_runs: false,
         }
     }
 }
@@ -1038,6 +1042,7 @@ impl TableRules {
                 .unwrap_or(d.mulligan_kind),
             per_player_emblems: strs(&v["perPlayerEmblems"]),
             global_emblems: strs(&v["globalEmblems"]),
+            alike_runs: v["alikeRuns"].as_bool().unwrap_or(d.alike_runs),
         }
     }
 
@@ -1089,6 +1094,9 @@ impl TableRules {
         }
         if !self.global_emblems.is_empty() {
             v["globalEmblems"] = json!(self.global_emblems);
+        }
+        if self.alike_runs {
+            v["alikeRuns"] = json!(true);
         }
         v
     }
@@ -1447,7 +1455,7 @@ fn live_ai_max_turn_ms(n_seats: usize) -> u64 {
 const RUN_UPDATE_GAP: Duration = Duration::from_millis(150);
 
 /// The gap after a board that took `cost` to make: with hundreds of permanents that alone takes longer than
-/// `RUN_UPDATE_GAP`, and the run would mostly wait for boards. A quarter of the time at most, and at least one a second.
+/// `RUN_UPDATE_GAP`, and the run would mostly wait for boards. A quarter of the time, but never more than a second apart.
 fn run_update_gap(cost: Duration) -> Duration {
     (cost * 3).clamp(RUN_UPDATE_GAP, Duration::from_secs(1))
 }
@@ -1573,6 +1581,7 @@ impl Host {
         let n_seats = first.seats.len();
         let mut game = Game::new(n_seats, JavaRandom::new(first.seed).state());
         game.starting_life = first.rules.starting_life;
+        game.alike_runs = first.rules.alike_runs;
         if let Some(gt) = &first.rules.game_type {
             game.commander_rules = playmat_engine::state::CommanderRules::from_game_type(gt);
         }
@@ -4286,6 +4295,10 @@ mod tests {
         let plain = TableRules::of(&json!({}));
         assert!(plain.setup.is_none() && plain.hints_left.is_none());
         assert!(plain.json().get("setup").is_none());
+        // (records from before it keep their questions)
+        assert!(!plain.alike_runs && plain.json().get("alikeRuns").is_none());
+        let new = TableRules { alike_runs: true, ..plain };
+        assert_eq!(TableRules::of(&new.json()), new);
         let _ = (CareerSetup::default(), Edge::default());
     }
 

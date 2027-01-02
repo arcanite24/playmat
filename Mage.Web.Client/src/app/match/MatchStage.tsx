@@ -90,7 +90,7 @@ import { defaultDefender } from '../../core/game/attackTarget';
 import { useAutoPay } from './useAutoPay';
 import { useBatchTarget } from './useBatchTarget';
 import { useAutoPass } from './useAutoPass';
-import { FAST_RESOLVE_THRESHOLD, topSameEffectRun } from '../../core/game/stackBatch';
+import { FAST_RESOLVE_THRESHOLD, stoppedBeingAlike, topSameEffectRun, type StackCopyKey } from '../../core/game/stackBatch';
 import { useBlockDrag } from './useBlockDrag';
 import { useAutoOrder } from './useAutoOrder';
 import { useBatchOrder } from './useBatchOrder';
@@ -245,7 +245,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   // Server-side skip actions (F4/F5/F9/F10): tracked so pressing again, Full Control, F3, or clicking Cancel clears them.
   const [skipAt, setSkipAt] = useState<{ gameId: string; action: PlayerAction; turn: number; stackSize: number } | null>(null);
   // Client-side fallback for fast batch resolution of contiguous identical effects on top of the stack.
-  const [fastRun, setFastRun] = useState<{ gameId: string; key: string; remainingIds: ReadonlySet<string>; lastStackSize: number } | null>(null);
+  const [fastRun, setFastRun] = useState<{ gameId: string; key: StackCopyKey; remainingIds: ReadonlySet<string>; lastStackSize: number } | null>(null);
   const stackSize = Object.keys(view?.stack ?? {}).length;
   const activeSkip: PlayerAction | null = (() => {
     if (!skipAt || skipAt.gameId !== state.gameId || state.gameOver) return null;
@@ -396,7 +396,9 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     && stackSize > 0
     && stackSize <= fastRun.lastStackSize
     && stack[0]?.id
-    && fastRun.remainingIds.has(stack[0].id),
+    && fastRun.remainingIds.has(stack[0].id)
+    // (the server asks again when the next one isn't like the one passed any more)
+    && !stoppedBeingAlike(fastRun.key, stack[0]),
   );
   if (fastRun && !fastRunValid) {
     setFastRun(null);

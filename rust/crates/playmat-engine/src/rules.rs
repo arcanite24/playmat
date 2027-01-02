@@ -52411,8 +52411,11 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                 refetch = !mine.is_empty();
             }
             let mut picked = 0;
+            // (still so when one is taken away)
+            let mut alike = false;
             loop {
                 if refetch && picked > 0 {
+                    alike = false;
                     let arrived = take_seat(game, seat);
                     mine.extend(waiting(game, arrived));
                     refetch = false;
@@ -52423,7 +52426,8 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                 // the player orders their triggers, unless they're all the same (auto-order)
                 let pick = if mine.len() > 1 && !mine.iter().all(|t| same_trigger(game, t, &mine[0])) {
                     let triggers = mine.iter().map(|t| (t.card, crate::view::item_rule(game, t))).collect();
-                    game.picking_alike = alike_triggers(game, &mine);
+                    alike = alike || alike_triggers(game, &mine);
+                    game.picking_alike = alike;
                     let answer = ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers });
                     game.picking_alike = false;
                     match answer {
@@ -53094,18 +53098,20 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
     pending
 }
 
-/// Whether these triggers are one source's (or its copies') ability, each about a permanent that looks like the others'
+/// Whether these triggers are one source's ability, each about a permanent that looks like the others'
 fn alike_triggers(game: &Game, triggers: &[StackItem]) -> bool {
-    let Some((first, rest)) = triggers.split_first() else { return false };
+    let Some((first, rest)) = triggers.split_first().filter(|_| game.alike_runs) else { return false };
+    let same = |t: &StackItem| {
+        t.delayed.is_none()
+            && t.card == first.card
+            && t.ability == first.ability
+            && t.targets.len() == first.targets.len()
+    };
+    if first.delayed.is_some() || first.ability.is_none() || !rest.iter().all(same) {
+        return false;
+    }
     let (name, looks) = (game.stack_name(first), game.target_looks(first));
-    first.delayed.is_none()
-        && rest.iter().all(|t| {
-            t.delayed.is_none()
-                && t.ability.map(|a| a.0) == first.ability.map(|a| a.0)
-                && game.name(t.card) == game.name(first.card)
-                && game.stack_name(t) == name
-                && game.target_looks(t) == looks
-        })
+    rest.iter().all(|t| game.stack_name(t) == name && game.target_looks(t) == looks)
 }
 
 fn same_trigger(game: &Game, a: &StackItem, b: &StackItem) -> bool {
@@ -64615,6 +64621,7 @@ mod tests {
         let db = crate::cards();
         let setup = |source: &str| {
             let mut game = game_with(&db, &[("Forest", 10)]);
+            game.alike_runs = true;
             (game.turn, game.active, game.priority) = (1, Some(0), Some(0));
             game.step = Some(Step::PrecombatMain);
             let source = on_battlefield(&mut game, &db, source, 0);
@@ -64633,8 +64640,13 @@ mod tests {
         let (game, bears, triggers) = setup("Selvala, Heart of the Wilds");
         let alike = |game: &Game| game.target_looks(&triggers[0]) == game.target_looks(&triggers[1]);
         assert!(alike(&game));
-        let changes: [fn(&mut Game, ObjId); 4] = [
+        let changes: [fn(&mut Game, ObjId); 8] = [
             |g, id| g.obj_mut(id).tapped = true,
+            |g, id| g.obj_mut(id).attacking = Some(1),
+            |g, id| g.obj_mut(id).blocked = true,
+            |g, id| g.obj_mut(id).face_down = true,
+            // (it left and came back)
+            |g, id| g.obj_mut(id).zcc += 1,
             |g, id| g.obj_mut(id).damage = 1,
             |g, id| g.obj_mut(id).counters.push(("+1/+1".into(), 1)),
             |g, id| g.move_to(id, Zone::Graveyard),
@@ -64658,6 +64670,22 @@ mod tests {
         let view = crate::view::game_view(&on_stack, 0, &["A", "B"]);
         assert!(view["stack"]["S0"]["sourceCard"]["name"].is_string());
         assert_eq!(view["stack"]["S0"]["sourceCard"], view["stack"]["S2"]["sourceCard"]);
+        // and the client's told they're alike
+        assert!(view["stack"]["S0"]["alikeKey"].is_string());
+        assert_eq!(view["stack"]["S0"]["alikeKey"], view["stack"]["S2"]["alikeKey"]);
+        let mut grown = on_stack.clone();
+        grown.obj_mut(bears[0]).tapped = true;
+        let view = crate::view::game_view(&grown, 0, &["A", "B"]);
+        assert_ne!(view["stack"]["S0"]["alikeKey"], view["stack"]["S2"]["alikeKey"]);
+        // two sources: which one's goes first may matter
+        let mut pair = game.clone();
+        let mut two = triggers.clone();
+        two[0].card = on_battlefield(&mut pair, &db, "Selvala, Heart of the Wilds", 0);
+        assert!(alike_triggers(&pair, &triggers) && !alike_triggers(&pair, &two));
+        // a game recorded before this
+        let mut old = game.clone();
+        old.alike_runs = false;
+        assert!(!alike_triggers(&old, &triggers) && !alike(&old));
         let mut odd = game.clone();
         odd.obj_mut(bears[2]).tapped = true;
         assert_eq!(ask(odd, &triggers).0, [false, false]);

@@ -3,7 +3,7 @@
 
 use crate::card::{Amount, CardDef, CardType, HintDef};
 use crate::replay::reference;
-use crate::state::{Game, ObjId, Seat, Step, Zone};
+use crate::state::{Game, ObjId, Seat, StackItem, Step, TargetLook, Zone};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -1709,6 +1709,7 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
     // an ability's source, made once for all its abilities here: 100 triggers of one permanent are 100 copies of it
     let mut sources: HashMap<(ObjId, String), Value> = HashMap::new();
     let mut source_icons: HashMap<ObjId, Vec<Value>> = HashMap::new();
+    let mut defs: HashMap<*const CardDef, u64> = HashMap::new();
     for (i, (item, at)) in view_stack(game).into_iter().rev().enumerate() {
         let r = format!("S{}", i);
         // a step's trigger with no targets points at the step's player (`AtStepTriggeredAbility`)
@@ -1920,11 +1921,43 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
                 v["targets"] = Value::Array(t);
             }
             v["sourceCard"] = source;
+            if let Some(key) = alike_key(game, item, &mut defs) {
+                v["alikeKey"] = json!(key);
+            }
             v
         };
         out.insert(r, v);
     }
     Value::Object(out)
+}
+
+/// A trigger about permanents that look like others: the same for each trigger of this ability whose permanents look
+/// the same (`Game::target_looks`), for the client to count copies as the host does. `defs` has the cards hashed so far.
+fn alike_key(game: &Game, item: &StackItem, defs: &mut HashMap<*const CardDef, u64>) -> Option<String> {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let looks = game.target_looks(item);
+    if !looks.iter().flatten().any(|l| matches!(l, TargetLook::Permanent { .. })) {
+        return None;
+    }
+    let mut h = DefaultHasher::new();
+    for group in &looks {
+        group.len().hash(&mut h);
+        for look in group {
+            match look {
+                TargetLook::Itself(t) => format!("{t:?}").hash(&mut h),
+                TargetLook::Permanent { name, def, token, controller, tapped, attacking, size, counters } => {
+                    let card = *defs.entry(Arc::as_ptr(&def.0)).or_insert_with(|| {
+                        let mut h = DefaultHasher::new();
+                        format!("{:?}", def.0).hash(&mut h);
+                        h.finish()
+                    });
+                    let look = (name, card, token, controller, tapped, attacking, size, counters);
+                    format!("{look:?}").hash(&mut h);
+                }
+            }
+        }
+    }
+    Some(format!("{:x}", h.finish()))
 }
 
 /// The restriction hints of a permanent (`PermanentImpl.getRules`): what its restriction effects stop it from

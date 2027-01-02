@@ -125,14 +125,28 @@ impl Settings {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub(crate) struct StackEffectKey {
     controller: Seat,
     name: String,
     ability_idx: Option<usize>,
     from_delayed: bool,
     delayed_rule: Option<String>,
-    targets: Vec<Vec<playmat_engine::state::TargetLook>>,
+    targets: Vec<Vec<playmat_engine::state::Target>>,
+    looks: Vec<Vec<playmat_engine::state::TargetLook>>,
+}
+
+impl PartialEq for StackEffectKey {
+    /// The same targets, or ones that look the same. (Triggers about one creature that grows with each of them,
+    /// exalted, have the same target all along, though it looks another.)
+    fn eq(&self, other: &StackEffectKey) -> bool {
+        self.controller == other.controller
+            && self.name == other.name
+            && self.ability_idx == other.ability_idx
+            && self.from_delayed == other.from_delayed
+            && self.delayed_rule == other.delayed_rule
+            && (self.targets == other.targets || self.looks == other.looks)
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -151,7 +165,8 @@ pub(crate) fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackI
         ability_idx: item.ability.map(|(i, _)| i),
         from_delayed,
         delayed_rule: from_delayed.then(|| playmat_engine::view::item_rule(game, item)),
-        targets: game.target_looks(item),
+        targets: item.targets.clone(),
+        looks: game.target_looks(item),
     }
 }
 
@@ -569,6 +584,7 @@ mod tests {
     fn fast_resolve_stack_passes_triggers_about_lookalikes() {
         use playmat_engine::state::{Target, Zone};
         let (mut game, _) = setup_attackers_game();
+        game.alike_runs = true;
         let settings = Settings::parse(None);
         let db = playmat_engine::cards();
         let mut enters = |name: &str| {
@@ -589,13 +605,33 @@ mod tests {
             };
             Arc::make_mut(&mut game.stack).push(item);
         }
+        let grow = |game: &mut Game, id| game.obj_mut(id).counters.push(("+1/+1".into(), 1));
+        // (a game recorded before they counted as copies)
+        let mut old = game.clone();
+        old.alike_runs = false;
+        let mut passing = Passing::default();
+        passing.arm_same_effect_run(&old, &settings);
+        assert!(passing.same_effect_run.is_none());
         let mut passing = Passing::default();
         passing.arm_same_effect_run(&game, &settings);
+        let mut one = game.clone();
         Arc::make_mut(&mut game.stack).pop();
         assert!(passing.passes(&game, 1, &settings));
+        Arc::make_mut(&mut game.stack).pop();
         // the next one's creature has changed: the player is asked
-        game.obj_mut(bears[1]).counters.push(("+1/+1".into(), 1));
+        grow(&mut game, bears[0]);
         assert!(!passing.passes(&game, 1, &settings));
+        // all about one creature that grows each time (exalted): still copies
+        for item in Arc::make_mut(&mut one.stack) {
+            item.targets = vec![vec![Target::Obj(bears[0])]];
+        }
+        let mut passing = Passing::default();
+        passing.arm_same_effect_run(&one, &settings);
+        for _ in 0..2 {
+            Arc::make_mut(&mut one.stack).pop();
+            grow(&mut one, bears[0]);
+            assert!(passing.passes(&one, 1, &settings));
+        }
     }
 
     #[test]

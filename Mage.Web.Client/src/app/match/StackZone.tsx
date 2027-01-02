@@ -2,7 +2,7 @@ import { useMemo, useRef } from 'react';
 import type { CardView, GameView } from '../../protocol/generated/views';
 import { isStackAbility } from '../../core/game/cards';
 import { stackSourceId } from '../../core/game/promptSource';
-import { groupStackItems, permanentLooks } from '../../core/game/stackBatch';
+import { groupStackItems } from '../../core/game/stackBatch';
 import { describeStackTargets } from '../../core/game/stackTargets';
 import { AbilityCard } from '../ui/AbilityCard';
 import { CardFace } from '../ui/CardFace';
@@ -28,8 +28,7 @@ export interface StackZoneProps {
 /** Spells and abilities waiting to resolve, stacked at the right of the table; the top one resolves first. */
 export function StackZone({ items, view, clickable, selected, sleeveOf, onClick, originOf }: StackZoneProps) {
   // a spell keeps its card's identity (abilities have no card of their own): it is the card that left the hand
-  const looks = useMemo(() => (items.length > 1 ? permanentLooks(view) : undefined), [items.length, view]);
-  const groups = useMemo(() => groupStackItems(items, clickable, selected, looks), [items, clickable, selected, looks]);
+  const groups = useMemo(() => groupStackItems(items, clickable, selected), [items, clickable, selected]);
   const keys = useMemo(() => zoneKeys(groups.map((group) => (isStackAbility(group.lead) ? { id: group.lead.id } : group.lead))), [groups]);
   const hoveredStackId = useMatchUi((state) => state.hoveredStackId);
   const focused = (hoveredStackId ? items.find((item) => item.id === hoveredStackId) : null) ?? items[0] ?? null;

@@ -3,10 +3,11 @@ import type { CardView } from '../../protocol/generated/views';
 import {
   FAST_RESOLVE_THRESHOLD,
   groupStackItems,
-  permanentLooks,
+  isStackCopy,
   remainingSameEffectCount,
   stackEffectKey,
-  stackStrictEffectKey,
+  stackCopyKey,
+  stoppedBeingAlike,
   topSameEffectRun,
 } from './stackBatch';
 
@@ -34,11 +35,12 @@ function boltSpell(id: string, controllerId = 'p1', targets: string[] = ['p2']):
 }
 
 describe('stackBatch', () => {
-  it('ignores object id and targets in stackEffectKey, includes targets in stackStrictEffectKey', () => {
+  it('ignores object id and targets in stackEffectKey, which copies share', () => {
     const a = boltSpell('s1', 'p1', ['p2']);
     const b = boltSpell('s2', 'p1', ['c1']);
     expect(stackEffectKey(a)).toBe(stackEffectKey(b));
-    expect(stackStrictEffectKey(a)).not.toBe(stackStrictEffectKey(b));
+    expect(isStackCopy(stackCopyKey(a), stackCopyKey(b))).toBe(false);
+    expect(isStackCopy(stackCopyKey(a), stackCopyKey(boltSpell('s4', 'p1', ['p2'])))).toBe(true);
 
     const opp = boltSpell('s3', 'p2', ['p1']);
     expect(stackEffectKey(a)).not.toBe(stackEffectKey(opp));
@@ -64,23 +66,33 @@ describe('stackBatch', () => {
     expect(looseRun?.ids).toEqual(['t1', 't2', 't3']);
   });
 
-  it('counts triggers about permanents that look the same as copies, but not chosen targets', () => {
-    const elemental = { name: 'Elemental', isToken: true, power: '1', toughness: '1' };
-    const battlefield = { e1: elemental, e2: elemental, e3: elemental, big: { ...elemental, power: '2' } };
-    const selvala = (id: string, about: string): CardView => ({
-      ...purphorosTrigger(id, 'p1', [about]),
-      rules: [
-        "Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
-        `<i>Related objects: [<font color='red'>Elemental [P0.${about}]</font>]</i>`,
-      ],
-    });
-    const stack = { s1: selvala('s1', 'e1'), s2: selvala('s2', 'e2'), s3: selvala('s3', 'e3'), s4: selvala('s4', 'big'), s5: selvala('s5', 'gone') };
-    const view = { players: [{ playerId: 'p1', battlefield }], stack };
-    expect(topSameEffectRun(view, true)?.ids).toEqual(['s1', 's2', 's3']);
-    expect(groupStackItems(Object.values(stack), new Set(), new Set(), permanentLooks(view)).map((group) => group.count)).toEqual([3, 1, 1]);
-    // three bolts at three tokens were aimed, each at its own
-    const bolts = { b1: boltSpell('b1', 'p1', ['e1']), b2: boltSpell('b2', 'p1', ['e2']) };
-    expect(topSameEffectRun({ ...view, stack: bolts }, true)?.count).toBe(1);
+  const selvala = (id: string, about: string, alikeKey?: string): CardView => ({
+    ...purphorosTrigger(id, 'p1', [about]),
+    rules: [
+      "Whenever another creature enters, its controller may draw a card if its power is greater than each other creature's power.",
+      `<i>Related objects: [<font color='red'>Elemental [P0.${about}]</font>]</i>`,
+    ],
+    alikeKey,
+  }) as CardView;
+
+  it('counts triggers the server calls alike as copies, and no others', () => {
+    const stack = { s1: selvala('s1', 'e1', 'small'), s2: selvala('s2', 'e2', 'small'), s3: selvala('s3', 'e3', 'small'), s4: selvala('s4', 'e4', 'big'), s5: selvala('s5', 'gone') };
+    expect(topSameEffectRun({ stack }, true)?.ids).toEqual(['s1', 's2', 's3']);
+    expect(groupStackItems(Object.values(stack), new Set(), new Set()).map((group) => group.count)).toEqual([3, 1, 1]);
+    // without its word, each is about its own
+    expect(topSameEffectRun({ stack: { s1: selvala('s1', 'e1'), s2: selvala('s2', 'e2') } }, true)?.count).toBe(1);
+    // for effects and pacing, all of them are the same
+    expect(stackEffectKey(stack.s1)).toBe(stackEffectKey(stack.s5));
+  });
+
+  it('notices when the next copy is not like the one passed any more', () => {
+    const passed = stackCopyKey(selvala('s1', 'e1', 'small'));
+    expect(stoppedBeingAlike(passed, selvala('s2', 'e2', 'small'))).toBe(false);
+    expect(stoppedBeingAlike(passed, selvala('s2', 'e2', 'tapped'))).toBe(true);
+    expect(stoppedBeingAlike(passed, selvala('s2', 'e2'))).toBe(true);
+    // exalted: every one about the same attacker, which grows
+    expect(stoppedBeingAlike(passed, selvala('s2', 'e1', 'bigger'))).toBe(false);
+    expect(stoppedBeingAlike(stackCopyKey(purphorosTrigger('t1')), purphorosTrigger('t2'))).toBe(false);
   });
 
   it('counts remaining copies sharing the same effect key', () => {
