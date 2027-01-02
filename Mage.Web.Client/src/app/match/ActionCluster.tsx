@@ -179,7 +179,8 @@ export function ActionCluster({
 
     function onUp(event: KeyboardEvent) {
       if (!armed) return;
-      if ((keyBind.code && event.code === keyBind.code) || event.key.toLowerCase() === keyBind.key.toLowerCase()) release();
+      const sameKey = typeof event.key === 'string' && typeof keyBind.key === 'string' && event.key.toLowerCase() === keyBind.key.toLowerCase();
+      if ((keyBind.code && event.code === keyBind.code) || sameKey) release();
     }
 
     function onVisibility() {
@@ -390,8 +391,8 @@ export function ActionCluster({
     <section className={styles.cluster} aria-label="Your decision" aria-live="polite" data-pad data-turn>
       {headline && (
         <p className={[styles.headline, deciding ? styles.deciding : ''].join(' ')}>
-          {deciding && interaction.sourceLabel && <span className={styles.source}>{interaction.sourceLabel}</span>}
-          <PromptText text={headline} />
+          {deciding && interaction.sourceLabel && <span key="source" className={styles.source}>{interaction.sourceLabel}</span>}
+          <span key="headline-text"><PromptText text={headline} /></span>
         </p>
       )}
       {(fullControl || activeSkipEntry || autoAnswers) && canAct && (
