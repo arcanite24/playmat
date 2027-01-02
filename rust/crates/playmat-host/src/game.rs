@@ -3390,6 +3390,10 @@ impl Host {
         let summary = self.summary();
         self.log();
         let n = self.seats.len();
+        let horde_info = self.horde_turns_survived();
+        let first_human = self.humans().into_iter().next();
+        let mut challenge_won = false;
+        let mut player_died = false;
         let (winner, reason) = if let Some(loser) = self.conceded {
             self.inform(format!("<font color='#20B2AA'>{}</font> has conceded.", self.names[loser]));
             let other = (0..n).find(|s| *s != loser && !self.game.player(*s).lost);
@@ -3405,7 +3409,7 @@ impl Host {
             }
         } else if self.game.over {
             let alive: Vec<Seat> = (0..n).filter(|s| !self.game.player(*s).lost).collect();
-            let winner = if alive.len() == 1 {
+            let mut winner = if alive.len() == 1 {
                 Some(alive[0])
             } else if !self.game.ally_teams.is_empty() && !alive.is_empty() {
                 let first_team = self.game.ally_teams.get(alive[0]);
@@ -3417,13 +3421,27 @@ impl Host {
             } else {
                 None
             };
+            // GH #712: when the Horde survival goal is met (e.g. in Endless mode or dying after surviving
+            // N Horde turns), mark the challenge as won by the human seat even if the player later died.
+            if let (Some((survived, goal)), Some(human)) = (horde_info, first_human) {
+                player_died = self.game.player(human).lost;
+                if goal > 0 && survived >= goal {
+                    challenge_won = true;
+                    winner = Some(human);
+                }
+            }
             (winner, "over".to_string())
         } else {
             (None, "stopped".to_string())
         };
-        let message = match winner {
-            Some(w) => format!("Player {} is the winner", self.names[w]),
-            None => "Game is a draw".to_string(),
+        let message = if challenge_won && player_died {
+            let survived = horde_info.map(|(s, _)| s).unwrap_or(0);
+            format!("Challenge Victory: survived {survived} of the horde's turns")
+        } else {
+            match winner {
+                Some(w) => format!("Player {} is the winner", self.names[w]),
+                None => "Game is a draw".to_string(),
+            }
         };
         if self.conceded.is_none() && self.game.over {
             self.maybe_emit_finish_gg();
@@ -3433,6 +3451,10 @@ impl Host {
         self.clock.pause(now);
         let time_left: Vec<Option<u32>> = (0..n).map(|s| self.clock.left_secs(s, now)).collect();
         let mut summary = summary;
+        if horde_info.is_some() {
+            summary["challengeWon"] = json!(challenge_won);
+            summary["playerDied"] = json!(player_died);
+        }
         // the replay is complete: Java lists it
         summary["replayEvents"] = json!(self.replay.as_mut().map(|r| r.finish()).unwrap_or(0));
         // publicly revealed cards of human seats (battlefield, graveyard, exile, stack) for Bo3 AI sideboarding

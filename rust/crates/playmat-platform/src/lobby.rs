@@ -724,7 +724,26 @@ impl LobbyManager {
         time_left: Option<&Value>,
         extra_watchers: &[String],
     ) -> Option<MatchEndOutcome> {
+        self.record_game_result_with_summary(game_id, winner, reason, turns, time_left, extra_watchers, None).await
+    }
+
+    /// Same as `record_game_result`, enriched with optional host `summary` metadata (e.g. Horde challenge win).
+    #[allow(clippy::too_many_arguments)]
+    pub async fn record_game_result_with_summary(
+        &self,
+        game_id: &str,
+        winner: Option<&str>,
+        reason: &str,
+        turns: u32,
+        time_left: Option<&Value>,
+        extra_watchers: &[String],
+        summary: Option<&Value>,
+    ) -> Option<MatchEndOutcome> {
         let winner_trimmed = winner.map(str::trim).filter(|s| !s.is_empty());
+        let challenge_won = summary.and_then(|s| s.get("challengeWon")).and_then(Value::as_bool).unwrap_or(false);
+        let player_died = summary.and_then(|s| s.get("playerDied")).and_then(Value::as_bool).unwrap_or(false);
+        let horde_turns = summary.and_then(|s| s.get("hordeTurns")).and_then(Value::as_u64);
+        let horde_goal = summary.and_then(|s| s.get("hordeGoal")).and_then(Value::as_u64);
         let now = now_ms();
 
         let (outcome, end_pushes, sideboard_pushes, players_to_persist, finished_match) = {
@@ -823,10 +842,18 @@ impl LobbyManager {
                     continue;
                 }
                 let Some(seat_name) = seat.player_name.as_deref() else { continue };
-                let seat_won = winner_trimmed.is_some_and(|w| w.eq_ignore_ascii_case(seat_name));
+                let seat_won = winner_trimmed.is_some_and(|w| w.eq_ignore_ascii_case(seat_name)) || challenge_won;
                 let start_error = reason.strip_prefix("error: ");
                 let game_info = if let Some(err) = start_error {
                     format!("The game could not start: {err}")
+                } else if challenge_won && seat_won {
+                    match (horde_turns, horde_goal) {
+                        (Some(ht), Some(hg)) if player_died && hg > 0 => {
+                            format!("Challenge Victory! You survived {ht} of the horde's turns (goal: {hg}).")
+                        }
+                        (Some(ht), _) => format!("Challenge Victory! You survived {ht} of the horde's turns."),
+                        _ => "Challenge Victory!".to_string(),
+                    }
                 } else if seat_won {
                     format!("You won the game on turn {turns}.")
                 } else if winner_trimmed.is_some() {
@@ -836,6 +863,8 @@ impl LobbyManager {
                 };
                 let match_info = if start_error.is_some() {
                     "Match aborted.".to_string()
+                } else if challenge_won && seat_won {
+                    "Challenge Victory!".to_string()
                 } else if match_over {
                     match match_winner.as_deref() {
                         Some(mw) if mw.eq_ignore_ascii_case(seat_name) => "You won the match!".to_string(),
@@ -884,7 +913,7 @@ impl LobbyManager {
                     }
                 }
                 let client_player = players_json[idx].clone();
-                let view = json!({
+                let mut view = json!({
                     "startTime": table.created_at,
                     "endTime": if match_over { json!(now) } else { Value::Null },
                     "gameInfo": game_info,
@@ -899,6 +928,16 @@ impl LobbyManager {
                     "opponentDecks": opponent_decks,
                     "matchView": match_view_json,
                 });
+                if challenge_won {
+                    view["challengeWon"] = json!(true);
+                }
+                if let Some(ht) = horde_turns {
+                    view["hordeTurns"] = json!(ht);
+                    view["playerDied"] = json!(player_died);
+                }
+                if let Some(hg) = horde_goal {
+                    view["hordeGoal"] = json!(hg);
+                }
                 end_pushes.push((
                     seat_name.to_string(),
                     json!({
@@ -3641,5 +3680,63 @@ mod tests {
             Some(base.clone())
         });
         assert_eq!(n2, 1);
+    }
+
+    #[tokio::test]
+    async fn horde_challenge_victory_marks_end_game_info_won_when_player_later_dies() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let events = EventManager::new();
+        let lobby = LobbyManager::in_memory(sessions.clone(), events).await.unwrap();
+
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(712, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 712, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s712")])).await;
+
+        let deck = json!({"cards": [{"name": "Forest", "count": 60}], "sideboard": []});
+        let (_tid, gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Horde: Goblin Rush",
+                "Two Player Duel",
+                "Constructed - Freeform",
+                json!({}),
+                vec![
+                    SeatLaunch { name: "Alice".into(), player_type: "HUMAN".into(), skill: 6, deck: deck.clone() },
+                    SeatLaunch { name: "Goblin Rush".into(), player_type: "COMPUTER_MAD".into(), skill: 3, deck },
+                ],
+            )
+            .expect("launch horde");
+        while rx.try_recv().is_ok() {}
+
+        let summary = json!({
+            "hordeTurns": 9,
+            "hordeGoal": 7,
+            "challengeWon": true,
+            "playerDied": true,
+        });
+        lobby.record_game_result_with_summary(&gid, Some("Alice"), "over", 18, None, &[], Some(&summary)).await;
+
+        let mut end_info = None;
+        while let Ok(crate::session::PushEvent::Event(ev)) = rx.try_recv() {
+            if ev["method"] == "END_GAME_INFO" {
+                end_info = Some(ev);
+            }
+        }
+        let data = &end_info.expect("END_GAME_INFO")["data"];
+        assert_eq!(data["won"], json!(true));
+        assert_eq!(data["challengeWon"], json!(true));
+        assert_eq!(data["hordeTurns"], json!(9));
+        assert_eq!(data["hordeGoal"], json!(7));
+        assert_eq!(data["playerDied"], json!(true));
+        assert_eq!(data["matchInfo"], json!("Challenge Victory!"));
+        assert!(
+            data["gameInfo"]
+                .as_str()
+                .unwrap()
+                .contains("Challenge Victory! You survived 9 of the horde's turns (goal: 7)."),
+            "unexpected gameInfo: {}",
+            data["gameInfo"]
+        );
     }
 }

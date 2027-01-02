@@ -511,7 +511,9 @@ impl Platform {
                     .map(str::to_string)
                     .or_else(|| all_humans.first().map(|s| s.player_name.clone()))
                     .unwrap_or_default();
-                let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&user));
+                let challenge_won = summary.get("challengeWon").and_then(Value::as_bool).unwrap_or(false);
+                let won =
+                    outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&user)) || challenge_won;
                 let (counters, moments) = extract_tally(seat_report(&user), won);
                 let match_key =
                     if outcome.table_id.is_empty() { game_id.to_string() } else { outcome.table_id.clone() };
@@ -584,9 +586,17 @@ impl Platform {
                                 .or_else(|| all_humans.first().map(|s| s.player_name.as_str()))
                                 .unwrap_or_default();
                             let opp = cm.get("opponent").and_then(Value::as_str);
-                            let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(user));
+                            let challenge_won = summary.get("challengeWon").and_then(Value::as_bool).unwrap_or(false);
+                            let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(user))
+                                || challenge_won;
+                            let mut mode_summary = summary.clone();
+                            if let Some(obj) = mode_summary.as_object_mut() {
+                                obj.insert("gameKey".into(), serde_json::json!(ev.key));
+                            } else {
+                                mode_summary = serde_json::json!({"gameKey": ev.key});
+                            }
                             cm_mgr
-                                .record_mode_outcome_with_summary(user, kind_str, opp, won, turns, summary, now)
+                                .record_mode_outcome_with_summary(user, kind_str, opp, won, turns, &mode_summary, now)
                                 .await;
                         }
                     }
@@ -597,15 +607,31 @@ impl Platform {
 
         if let Some(cm_mgr) = &self.career_modes {
             let mut any_paid = false;
+            let challenge_won = summary.get("challengeWon").and_then(Value::as_bool).unwrap_or(false);
             for seat in all_humans {
-                let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&seat.player_name));
+                let won = outcome.match_winner.as_deref().is_some_and(|w| w.eq_ignore_ascii_case(&seat.player_name))
+                    || challenge_won;
                 let game_key = format!("{game_id}/{}", seat.player_name.to_lowercase());
                 if cm_mgr.record_match_payout(&seat.player_name, &game_key, kind_str, won, turns, reason).await {
                     any_paid = true;
                     if let Some(cm) = career_meta {
                         let opp = cm.get("opponent").and_then(Value::as_str);
+                        let mut mode_summary = summary.clone();
+                        if let Some(obj) = mode_summary.as_object_mut() {
+                            obj.insert("gameKey".into(), serde_json::json!(game_key));
+                        } else {
+                            mode_summary = serde_json::json!({"gameKey": game_key});
+                        }
                         cm_mgr
-                            .record_mode_outcome_with_summary(&seat.player_name, kind_str, opp, won, turns, summary, now)
+                            .record_mode_outcome_with_summary(
+                                &seat.player_name,
+                                kind_str,
+                                opp,
+                                won,
+                                turns,
+                                &mode_summary,
+                                now,
+                            )
                             .await;
                     }
                 }
