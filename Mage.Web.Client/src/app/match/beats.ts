@@ -157,42 +157,93 @@ export function isAiActionBeat(previous: GameView, next: GameView): boolean {
   return false;
 }
 
+/** default pause for unreactable stack actions (counterspells, board wipes, instant resolutions) */
+export const UNREACTABLE_HOLD_MS = 1000;
+
+const UNREACTABLE_TEXT_RE = /\bcounter target\b|\bdestroy all\b|\bexile all\b|\bsacrifice all\b|\breturn all\b|\bdeals?\s+\d+\s+damage to each\b/i;
+
+function isRepeatedStackResolution(previous: GameView, next: GameView, controllerIds?: ReadonlySet<string>): boolean {
+  const prevStack = previous.stack ?? {};
+  const nextStack = next.stack ?? {};
+  const nextItems = Object.values(nextStack);
+  if (nextItems.length === 0) return false;
+  const nextKeys = new Set(nextItems.map(stackEffectKey));
+  return Object.entries(prevStack).some(([id, item]) => (
+    !(id in nextStack)
+    && (!controllerIds || Boolean(item.controllerId && controllerIds.has(item.controllerId)))
+    && nextKeys.has(stackEffectKey(item))
+  ));
+}
+
 function isRepeatedAiStackResolution(previous: GameView, next: GameView): boolean {
   const aiIds = new Set(
     (next.players ?? [])
       .filter((player) => player.isHuman === false && player.playerId)
       .map((player) => player.playerId!),
   );
-  if (aiIds.size === 0) return false;
+  return aiIds.size > 0 && isRepeatedStackResolution(previous, next, aiIds);
+}
+
+function battlefieldCount(view: GameView): number {
+  let count = 0;
+  for (const player of view.players ?? []) count += Object.keys(player.battlefield ?? {}).length;
+  return count;
+}
+
+function matchesUnreactableCard(card: NonNullable<GameView['stack']>[string]): boolean {
+  return UNREACTABLE_TEXT_RE.test((card.rules ?? []).join(' '));
+}
+
+/**
+ * Whether `next` shows a notable unreactable stack action (a counterspell, board wipe, or instant/sorcery resolving
+ * without the local player holding priority) that warrants a brief ~1s hold so the player can read what happened.
+ * Repeated copies of the same effect skip this hold when `fastResolveStack` is on so bursts stay responsive.
+ */
+export function isUnreactableStackBeat(previous: GameView, next: GameView, fastResolveStack = true): boolean {
   const prevStack = previous.stack ?? {};
   const nextStack = next.stack ?? {};
-  const nextItems = Object.values(nextStack);
-  if (nextItems.length === 0) return false;
-  const nextKeys = new Set(nextItems.map(stackEffectKey));
-  for (const [id, item] of Object.entries(prevStack)) {
-    if (!(id in nextStack) && item.controllerId && aiIds.has(item.controllerId) && nextKeys.has(stackEffectKey(item))) {
-      return true;
+  const iHavePriority = Boolean((next.players ?? []).find((player) => player.playerId === next.myPlayerId)?.hasPriority);
+
+  const removedIds = Object.keys(prevStack).filter((id) => !(id in nextStack));
+  if (removedIds.length > 0) {
+    if (fastResolveStack && isRepeatedStackResolution(previous, next)) return false;
+    if (removedIds.length >= 2) return true;
+    const removed = prevStack[removedIds[0]];
+    if (removed && matchesUnreactableCard(removed)) return true;
+    if (battlefieldCount(previous) - battlefieldCount(next) >= 2) return true;
+  }
+
+  if (!iHavePriority) {
+    for (const [id, item] of Object.entries(nextStack)) {
+      if (!(id in prevStack) && matchesUnreactableCard(item)) return true;
     }
   }
   return false;
 }
 
 /**
- * Creates a playback stage for the table (pacing.ts): each view waits for its noted blocking VFX, and when
- * `aiDelayMs > 0` holds AI spells, resolutions and combat declarations for at least `aiDelayMs`.
+ * Creates a playback stage for the table (pacing.ts): each view waits for its noted blocking VFX, when
+ * `aiDelayMs > 0` holds AI spells, resolutions and combat declarations for at least `aiDelayMs`, and when
+ * `holdUnreactableStack` is on holds unreactable counterspell/board-wipe beats briefly so players can read them.
  * With `fastResolveStack`, repeated resolutions of the same AI effect cap the delay to 120ms.
  */
-export function createTablePlayback(options: { aiDelayMs?: number; fastResolveStack?: boolean } = {}): Stage {
+export function createTablePlayback(options: { aiDelayMs?: number; fastResolveStack?: boolean; holdUnreactableStack?: boolean } = {}): Stage {
   const aiDelayMs = Math.max(0, options.aiDelayMs ?? 0);
   const fastResolveStack = Boolean(options.fastResolveStack);
+  const holdUnreactableStack = Boolean(options.holdUnreactableStack);
   let previous: GameView | null = null;
   const stage: Stage = {
     present(view, ready) {
       let holdMs = 0;
-      if (aiDelayMs > 0 && previous && isAiActionBeat(previous, view)) {
-        holdMs = fastResolveStack && isRepeatedAiStackResolution(previous, view)
-          ? Math.min(aiDelayMs, 120)
-          : aiDelayMs;
+      if (previous) {
+        if (aiDelayMs > 0 && isAiActionBeat(previous, view)) {
+          holdMs = fastResolveStack && isRepeatedAiStackResolution(previous, view)
+            ? Math.min(aiDelayMs, 120)
+            : aiDelayMs;
+        }
+        if (holdUnreactableStack && isUnreactableStackBeat(previous, view, fastResolveStack)) {
+          holdMs = Math.max(holdMs, UNREACTABLE_HOLD_MS);
+        }
       }
       previous = view;
       // a hidden page draws nothing (and its timers are throttled): it keeps up with the game
@@ -206,8 +257,8 @@ export function createTablePlayback(options: { aiDelayMs?: number; fastResolveSt
         const current = now();
         const noted = beats.get(view);
         const vfxLeft = noted ? noted.settle - (current - noted.at) : 0;
-        const aiLeft = holdMs > 0 ? holdMs - (current - presentedAt) : 0;
-        const left = Math.max(vfxLeft, aiLeft);
+        const beatLeft = holdMs > 0 ? holdMs - (current - presentedAt) : 0;
+        const left = Math.max(vfxLeft, beatLeft);
         if (timer) clearTimeout(timer);
         timer = null;
         if (left <= 0) ready();
@@ -233,6 +284,8 @@ export function createTablePlayback(options: { aiDelayMs?: number; fastResolveSt
   if (aiDelayMs > 0) {
     stage.maxHoldMs = Math.max(MAX_HOLD_MS, aiDelayMs + 2000);
     stage.backlog = AI_PACE_BACKLOG;
+  } else if (holdUnreactableStack) {
+    stage.maxHoldMs = Math.max(MAX_HOLD_MS, UNREACTABLE_HOLD_MS + 2000);
   }
   return stage;
 }
