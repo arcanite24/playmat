@@ -52369,7 +52369,8 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
             // `GameImpl.checkTriggered` fetches each player's list as their turn comes: what triggered since
             let arrived: Vec<StackItem> = take_seat(game, seat);
             pending.extend(waiting(game, arrived));
-            let mut mine: Vec<StackItem> = pending.iter().filter(|t| t.controller == seat).cloned().collect();
+            let mut mine: std::collections::VecDeque<StackItem> =
+                pending.iter().filter(|t| t.controller == seat).cloned().collect();
             // their triggers that use no stack first: cards coming back from exile. What those trigger waits for the
             // next pass if nothing else of theirs was waiting, and otherwise joins their list after the first pick
             let mut back: Vec<ObjId> = game.returning.iter().filter(|(s, _)| *s == seat).map(|(_, c)| *c).collect();
@@ -52421,27 +52422,39 @@ fn check_state_and_triggered(game: &mut Game, d: &mut dyn Decider) -> bool {
                 refetch = !mine.is_empty();
             }
             let mut picked = 0;
+            let mut homogeneous = false;
             loop {
                 if refetch && picked > 0 {
                     let arrived = take_seat(game, seat);
-                    mine.extend(waiting(game, arrived));
+                    if !arrived.is_empty() {
+                        mine.extend(waiting(game, arrived));
+                        homogeneous = false;
+                    }
                     refetch = false;
                 }
                 if mine.is_empty() {
                     break;
                 }
                 // the player orders their triggers, unless they're all the same (auto-order)
-                let pick = if mine.len() > 1 && !mine.iter().all(|t| same_trigger(game, t, &mine[0])) {
-                    let triggers = mine.iter().map(|t| (t.card, crate::view::item_rule(game, t))).collect();
-                    match ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers }) {
-                        Answer::Trigger(i) if i < mine.len() => i,
-                        Answer::Stop => return happened,
-                        _ => continue,
+                let pick = if mine.len() > 1 {
+                    if !homogeneous {
+                        let first = trigger_equiv_key(game, &mine[0]);
+                        homogeneous = mine.iter().skip(1).all(|t| trigger_equiv_key(game, t) == first);
+                    }
+                    if homogeneous {
+                        0
+                    } else {
+                        let triggers = mine.iter().map(|t| (t.card, crate::view::item_rule(game, t))).collect();
+                        match ask(game, d, seat, &Query::PickTrigger { count: mine.len(), triggers }) {
+                            Answer::Trigger(i) if i < mine.len() => i,
+                            Answer::Stop => return happened,
+                            _ => continue,
+                        }
                     }
                 } else {
                     0
                 };
-                let mut t = mine.remove(pick);
+                let mut t = if pick == 0 { mine.pop_front().unwrap() } else { mine.remove(pick).unwrap() };
                 picked += 1;
                 let ability = t.ability.and_then(|(i, _)| game.item_def(&t).abilities.get(i).cloned());
                 // a modal one: `HumanPlayer.chooseMode` among the modes whose targets can be chosen (Java chooses with
@@ -53101,38 +53114,43 @@ fn waiting(game: &mut Game, pending: Vec<StackItem>) -> Vec<StackItem> {
     pending
 }
 
-fn same_trigger(game: &Game, a: &StackItem, b: &StackItem) -> bool {
+#[derive(PartialEq, Eq)]
+struct TriggerEquivKey {
+    name: String,
+    source_name: Option<String>,
+    targets: Vec<Vec<Target>>,
+    live_fixed: Vec<ObjId>,
+}
+
+fn trigger_equiv_key(game: &Game, t: &StackItem) -> TriggerEquivKey {
     // `getRule(sourceName)`: "{this}" reads as the source's name
-    let name = game.stack_name(a);
-    let trigger_targets = |t: &StackItem| -> Vec<Vec<Target>> {
-        let java = t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i)).and_then(|ab| match ab {
-            AbilityDef::TriggeredAbility { check: Some(h), .. } => Some(h.java()),
-            _ => None,
-        });
-        match java {
-            // In Java these effects have empty targetPointers (chosen on stack or GainLifeEffect).
-            Some(
-                "ForbiddenOrchard.ForbiddenOrchardTriggeredAbility"
-                | "IkraShidiqiTheUsurper.IkraShidiqiTheUsurperTriggeredAbility",
-            ) => Vec::new(),
-            // CurseOfTheForsaken sets FixedTarget(attacker.controller), not the attacking creature.
-            Some("CurseOfTheForsaken.CurseOfTheForsakenTriggeredAbility") => t
-                .targets
-                .first()
-                .and_then(|g| g.first())
-                .map(|tg| match tg {
-                    Target::Obj(id) => vec![vec![Target::Player(game.obj(*id).controller)]],
-                    other => vec![vec![*other]],
-                })
-                .unwrap_or_default(),
-            _ => t.targets.clone(),
-        }
+    let name = game.stack_name(t);
+    let source_name = name.contains("{this}").then(|| game.name(t.card).to_string());
+    let java = t.ability.and_then(|(i, _)| game.item_def(t).abilities.get(i)).and_then(|ab| match ab {
+        AbilityDef::TriggeredAbility { check: Some(h), .. } => Some(h.java()),
+        _ => None,
+    });
+    let targets = match java {
+        // In Java these effects have empty targetPointers (chosen on stack or GainLifeEffect).
+        Some(
+            "ForbiddenOrchard.ForbiddenOrchardTriggeredAbility"
+            | "IkraShidiqiTheUsurper.IkraShidiqiTheUsurperTriggeredAbility",
+        ) => Vec::new(),
+        // CurseOfTheForsaken sets FixedTarget(attacker.controller), not the attacking creature.
+        Some("CurseOfTheForsaken.CurseOfTheForsakenTriggeredAbility") => t
+            .targets
+            .first()
+            .and_then(|g| g.first())
+            .map(|tg| match tg {
+                Target::Obj(id) => vec![vec![Target::Player(game.obj(*id).controller)]],
+                other => vec![vec![*other]],
+            })
+            .unwrap_or_default(),
+        _ => t.targets.clone(),
     };
-    name == game.stack_name(b)
-        && (!name.contains("{this}") || game.name(a.card) == game.name(b.card))
-        && trigger_targets(a) == trigger_targets(b)
-        // delayed ones: their fixed targets, as `FixedTarget.getTargets` sees them (none once it changed zones)
-        && live_fixed(game, a) == live_fixed(game, b)
+    // delayed ones: their fixed targets, as `FixedTarget.getTargets` sees them (none once it changed zones)
+    let live_fixed = live_fixed(game, t);
+    TriggerEquivKey { name, source_name, targets, live_fixed }
 }
 
 fn live_fixed(game: &Game, t: &StackItem) -> Vec<ObjId> {
@@ -66404,6 +66422,120 @@ mod tests {
             assert_eq!(d.seen_costs[0], "{4}{W}{U}{B}{R}{G}");
             assert_eq!(d.seen_costs[1], "{4}{U}{B}{R}{G}");
             assert_eq!(d.seen_costs[2], "{4}{U}{R}{G}");
+        }
+    }
+
+    #[test]
+    fn trigger_ordering_auto_orders_large_scute_swarm_batch_and_preserves_mixed_picks() {
+        struct TriggerRecorder {
+            picks: Vec<usize>,
+            asked_counts: Vec<usize>,
+        }
+        impl Decider for TriggerRecorder {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::PickTrigger { count, .. } => {
+                        self.asked_counts.push(*count);
+                        let i = if !self.picks.is_empty() { self.picks.remove(0) } else { 0 };
+                        Answer::Trigger(i)
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+
+        let db = crate::cards();
+
+        // 1. Homogeneous batch: 256 Scute Swarms with 6 lands on board + 7th land entering.
+        // All 256 landfall triggers must stack in order as distinct stack objects with zero PickTrigger prompts.
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            for _ in 0..6 {
+                let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+                game.move_to(land, Zone::Battlefield);
+            }
+            let scute_def = db.get("Scute Swarm").unwrap();
+            let mut scutes = Vec::with_capacity(256);
+            for _ in 0..256 {
+                let s = game.create_obj(scute_def.clone(), 0, Zone::Hand);
+                game.move_to(s, Zone::Battlefield);
+                scutes.push(s);
+            }
+            let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+            let mut d = TriggerRecorder { picks: Vec::new(), asked_counts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, land, 0, false);
+            check_state_and_triggered(&mut game, &mut d);
+
+            assert!(d.asked_counts.is_empty(), "homogeneous Scute Swarm batch must auto-order without prompts");
+            assert_eq!(game.stack.len(), 256, "each Scute Swarm trigger must remain a distinct stack item");
+            let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
+            assert_eq!(stack_sources, scutes, "exact source ordering must be preserved");
+        }
+
+        // 2. Mixed batch that becomes homogeneous after the differing trigger is picked:
+        // Lotus Cobra + 4 Scute Swarms -> asks PickTrigger once, then auto-orders the remaining 4 Scute Swarms.
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            for _ in 0..6 {
+                let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+                game.move_to(land, Zone::Battlefield);
+            }
+            let cobra = game.create_obj(db.get("Lotus Cobra").unwrap(), 0, Zone::Hand);
+            game.move_to(cobra, Zone::Battlefield);
+            let scute_def = db.get("Scute Swarm").unwrap();
+            let mut scutes = Vec::with_capacity(4);
+            for _ in 0..4 {
+                let s = game.create_obj(scute_def.clone(), 0, Zone::Hand);
+                game.move_to(s, Zone::Battlefield);
+                scutes.push(s);
+            }
+            let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+            // Pick index 0 (Lotus Cobra) first so the remaining 4 Scute Swarm triggers become homogeneous.
+            let mut d = TriggerRecorder { picks: vec![0], asked_counts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, land, 0, false);
+            check_state_and_triggered(&mut game, &mut d);
+
+            assert_eq!(d.asked_counts, vec![5], "must prompt once while mixed, then auto-order the 4 Scute Swarms");
+            let expected: Vec<ObjId> = std::iter::once(cobra).chain(scutes.into_iter()).collect();
+            let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
+            assert_eq!(stack_sources, expected);
+        }
+
+        // 3. Explicit player reordering within a mixed batch: picking a Scute Swarm first keeps asking
+        // until the differing trigger (Lotus Cobra) is picked.
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            for _ in 0..6 {
+                let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+                game.move_to(land, Zone::Battlefield);
+            }
+            let cobra = game.create_obj(db.get("Lotus Cobra").unwrap(), 0, Zone::Hand);
+            game.move_to(cobra, Zone::Battlefield);
+            let scute_def = db.get("Scute Swarm").unwrap();
+            let mut scutes = Vec::with_capacity(3);
+            for _ in 0..3 {
+                let s = game.create_obj(scute_def.clone(), 0, Zone::Hand);
+                game.move_to(s, Zone::Battlefield);
+                scutes.push(s);
+            }
+            let land = game.create_obj(db.get("Forest").unwrap(), 0, Zone::Hand);
+            // Pick index 2 (second Scute Swarm), then index 0 (Lotus Cobra), leaving 2 Scute Swarms to auto-order.
+            let mut d = TriggerRecorder { picks: vec![2, 0], asked_counts: Vec::new() };
+            enter_battlefield(&mut game, &mut d, land, 0, false);
+            check_state_and_triggered(&mut game, &mut d);
+
+            assert_eq!(d.asked_counts, vec![4, 3]);
+            let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
+            assert_eq!(stack_sources, vec![scutes[1], cobra, scutes[0], scutes[2]]);
         }
     }
 }
