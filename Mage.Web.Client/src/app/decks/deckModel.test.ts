@@ -104,6 +104,11 @@ describe('copyLimit', () => {
     expect(copyLimit(undefined, 'Forest', true)).toBe(Infinity);
     expect(copyLimit({ rules: ['A deck can have any number of cards named Relentless Rats.'] }, 'Relentless Rats', true)).toBe(Infinity);
   });
+
+  it('respect the cards own copy limit'), () => {
+    expect(copyLimit({ rules: ['A deck can have up to nine cards named Nazgul'] }, 'Nazgul', true)).toBe(9);
+    expect(copyLimit({ rules: ['A deck can have up to seven cards named Seven Dwarves.'] }, 'Seven Dwarves', true)).toBe(7);
+  }
 });
 
 describe('grouping and curve', () => {
