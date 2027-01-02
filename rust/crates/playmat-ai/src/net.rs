@@ -2211,7 +2211,7 @@ static CACHE: OnceLock<Mutex<HashMap<String, Arc<Net>>>> = OnceLock::new();
 pub fn register_bytes(key: &str, bytes: &[u8]) -> Result<Arc<Net>, String> {
     let net = Arc::new(Net::parse(key, bytes)?);
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut map = cache.lock().unwrap();
+    let mut map = cache.lock().unwrap_or_else(|e| e.into_inner());
     map.insert(key.to_string(), Arc::clone(&net));
     Ok(net)
 }
@@ -2220,7 +2220,7 @@ pub fn register_bytes(key: &str, bytes: &[u8]) -> Result<Arc<Net>, String> {
 pub fn register_custom(key: &str, custom: Arc<dyn CustomNet>) -> Arc<Net> {
     let net = Arc::new(Net::Custom(custom));
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
-    let mut map = cache.lock().unwrap();
+    let mut map = cache.lock().unwrap_or_else(|e| e.into_inner());
     map.insert(key.to_string(), Arc::clone(&net));
     net
 }
@@ -2228,13 +2228,13 @@ pub fn register_custom(key: &str, custom: Arc<dyn CustomNet>) -> Arc<Net> {
 /// Removes a dynamic network entry from the process cache (call on game drop to prevent leaks).
 pub fn unregister(key: &str) {
     if let Some(cache) = CACHE.get() {
-        cache.lock().unwrap().remove(key);
+        cache.lock().unwrap_or_else(|e| e.into_inner()).remove(key);
     }
 }
 
 /// Looks up an already-registered network by key without hitting the filesystem.
 pub fn get_cached(key: &str) -> Option<Arc<Net>> {
-    CACHE.get().and_then(|c| c.lock().unwrap().get(key).cloned())
+    CACHE.get().and_then(|c| c.lock().unwrap_or_else(|e| e.into_inner()).get(key).cloned())
 }
 
 /// Resolves the symbolic `"mythic"` network path in priority order:

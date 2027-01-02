@@ -191,7 +191,9 @@ impl LocalSoloSession {
         for (seat, (deck, printings)) in decks.iter().enumerate() {
             let mut library = Vec::with_capacity(deck.len());
             for (i, name) in deck.iter().enumerate() {
-                let def = db.get(name).expect("validated deck card");
+                let Some(def) = db.get(name) else {
+                    continue;
+                };
                 let id = game.create_obj(def, seat, Zone::Library);
                 if let Some(p) = printings.get(i).filter(|p| !p.is_empty()) {
                     game.set_printing(id, p);
