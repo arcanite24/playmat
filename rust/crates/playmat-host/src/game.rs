@@ -635,6 +635,7 @@ impl PuzzleSetup {
 pub struct HordeSetup {
     pub name: Option<String>,
     pub survive: i32,
+    pub challenge_survive: Option<i32>,
     pub flip: i32,
     pub ramp_every: i32,
     pub life: Option<i32>,
@@ -649,6 +650,7 @@ impl HordeSetup {
         Some(Self {
             name: v["name"].as_str().map(String::from),
             survive: v["survive"].as_i64().unwrap_or(8) as i32,
+            challenge_survive: v["challengeSurvive"].as_i64().map(|n| n as i32),
             flip: v["flip"].as_i64().unwrap_or(1) as i32,
             ramp_every: v["rampEvery"].as_i64().unwrap_or(2) as i32,
             life: v["life"].as_i64().map(|n| n as i32),
@@ -656,10 +658,17 @@ impl HordeSetup {
         })
     }
 
+    pub fn goal_survive(&self) -> u32 {
+        self.challenge_survive.unwrap_or(self.survive).max(0) as u32
+    }
+
     fn json(&self) -> Value {
         let mut v = json!({"survive": self.survive, "flip": self.flip, "rampEvery": self.ramp_every});
         if let Some(n) = &self.name {
             v["name"] = json!(n);
+        }
+        if let Some(c) = self.challenge_survive {
+            v["challengeSurvive"] = json!(c);
         }
         if let Some(l) = self.life {
             v["life"] = json!(l);
@@ -3450,6 +3459,13 @@ impl Host {
         Ended { winner, turns: self.game.turn, reason, time_left, summary }
     }
 
+    fn horde_turns_survived(&self) -> Option<(u32, u32)> {
+        let horde = self.setup.as_ref()?.horde.as_ref()?;
+        let human = self.humans().into_iter().next().unwrap_or(0);
+        let horde_seat = (0..self.seats.len()).find(|&s| s != human)?;
+        Some((self.game.horde_turns_survived(horde_seat), horde.goal_survive()))
+    }
+
     /// The end's `summary` (`Ended`), each human's tally counted from the game's whole history
     fn summary(&mut self) -> Value {
         let mut tallies = serde_json::Map::new();
@@ -3476,6 +3492,10 @@ impl Host {
         }
         if self.hints_given > 0 {
             summary["hints"] = json!(self.hints_given);
+        }
+        if let Some((horde_turns, horde_goal)) = self.horde_turns_survived() {
+            summary["hordeTurns"] = json!(horde_turns);
+            summary["hordeGoal"] = json!(horde_goal);
         }
         summary
     }
