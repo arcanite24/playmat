@@ -1249,13 +1249,14 @@ async fn report(
         let outcome = match lobby_ref {
             Some(lobby) => {
                 lobby
-                    .record_game_result(
+                    .record_game_result_with_summary(
                         &game_id,
                         winner_name.as_deref(),
                         &end.reason,
                         end.turns,
                         Some(&end.time_left),
                         &extra_watchers,
+                        Some(&end.summary),
                     )
                     .await
             }
