@@ -1000,7 +1000,8 @@ fn card_view(
                 && !o.def.cost.unpayable
                 && !(o.def.cost.is_empty() && o.def.cost.text.is_empty())
             {
-                let effective = crate::rules::modified_cost_of(game, o.controller, id, &o.def, o.def.cost.clone());
+                let effective =
+                    crate::rules::modified_cost_for_preview(game, o.controller, id, &o.def, o.def.cost.clone());
                 if !effective.same_cost(&o.def.cost) {
                     let base_mv = o.def.cost.mana_value();
                     let eff_mv = effective.mana_value();
@@ -3326,6 +3327,51 @@ mod tests {
         let plain_view = &v["myHand"][&plain_ref];
         assert!(plain_view.get("modifiedManaCostStr").is_none());
         assert!(plain_view.get("costChange").is_none());
+    }
+
+    #[test]
+    fn target_conditional_cost_reduction_does_not_preview_reduced_off_stack() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+
+        // Savage Stomp ({2}{G}, costs {2} less if it targets a Dinosaur you control) in hand.
+        let stomp = game.create_obj(db.get("Savage Stomp").unwrap().clone(), 0, crate::state::Zone::Hand);
+        game.player_mut(0).hand.push(stomp);
+        let stomp_ref = crate::replay::reference(&game, stomp);
+
+        // Player has Brindle Shoat (Boar) on battlefield and Drowsing Tyrannodon (Dinosaur) in hand only.
+        let shoat = game.create_obj(db.get("Brindle Shoat").unwrap().clone(), 0, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(shoat);
+        let dino = game.create_obj(db.get("Drowsing Tyrannodon").unwrap().clone(), 0, crate::state::Zone::Hand);
+        game.player_mut(0).hand.push(dino);
+
+        let v = game_view(&game, 0, &["Alice", "Bob"]);
+        let stomp_view = &v["myHand"][&stomp_ref];
+        assert!(
+            stomp_view.get("modifiedManaCostStr").is_none(),
+            "Savage Stomp must not preview reduced cost with Dinosaur only in hand: {stomp_view}"
+        );
+        assert!(stomp_view.get("costChange").is_none());
+
+        // Even with a Dinosaur on the battlefield, target-conditional reduction must not preview before targeting.
+        game.move_to(dino, crate::state::Zone::Battlefield);
+        let stomp_ref2 = crate::replay::reference(&game, stomp);
+        let v2 = game_view(&game, 0, &["Alice", "Bob"]);
+        let stomp_view2 = &v2["myHand"][&stomp_ref2];
+        assert!(
+            stomp_view2.get("modifiedManaCostStr").is_none(),
+            "Savage Stomp must not preview target-conditional discount before target selection: {stomp_view2}"
+        );
+        assert!(stomp_view2.get("costChange").is_none());
+
+        // Unconditional green cost reduction (Emerald Medallion) still previews reduced cost {1}{G}.
+        let medallion =
+            game.create_obj(db.get("Emerald Medallion").unwrap().clone(), 0, crate::state::Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(medallion);
+        let v3 = game_view(&game, 0, &["Alice", "Bob"]);
+        let stomp_view3 = &v3["myHand"][&stomp_ref2];
+        assert_eq!(stomp_view3["modifiedManaCostStr"], json!(["{1}", "{G}"]));
+        assert_eq!(stomp_view3["costChange"], "reduced");
     }
 
     fn legacy_attached_to(game: &Game, host: ObjId) -> Vec<ObjId> {

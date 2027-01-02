@@ -13360,7 +13360,20 @@ fn face_matches(game: &Game, filter: &crate::card::Filter, you: Seat, src: ObjId
 }
 
 pub(crate) fn modified_cost_of(game: &Game, seat: Seat, id: ObjId, face: &CardDef, cost: ManaCost) -> ManaCost {
-    modified_cost_of_inner(game, seat, id, face, cost, true)
+    modified_cost_of_inner(game, seat, id, face, cost, true, true)
+}
+
+/// Effective mana cost for UI card preview off the stack: skips target-conditional (`stack_only`)
+/// reductions before targets are chosen so spells like Savage Stomp do not display reduced costs
+/// unconditionally in hand.
+pub(crate) fn modified_cost_for_preview(
+    game: &Game,
+    seat: Seat,
+    id: ObjId,
+    face: &CardDef,
+    cost: ManaCost,
+) -> ManaCost {
+    modified_cost_of_inner(game, seat, id, face, cost, true, false)
 }
 
 fn modified_cost_interactive(
@@ -13372,7 +13385,7 @@ fn modified_cost_interactive(
 ) -> Option<ManaCost> {
     cost.generic += game.obj(id).pay_tax;
     let def = game.obj(id).def.clone();
-    let mut out = modified_cost_of_inner(game, seat, id, &def, cost, false);
+    let mut out = modified_cost_of_inner(game, seat, id, &def, cost, false, true);
     let mut up_tos: Vec<u32> = Vec::new();
     for src in game.battlefield.iter() {
         let s = game.obj(*src);
@@ -13432,6 +13445,7 @@ fn modified_cost_of_inner(
     face: &CardDef,
     mut cost: ManaCost,
     include_up_to: bool,
+    assume_stack_only: bool,
 ) -> ManaCost {
     cost.generic += game.obj(id).play_tax;
     if game.commander_rules.enabled && game.obj(id).is_commander {
@@ -13783,8 +13797,14 @@ fn modified_cost_of_inner(
             for e in effects {
                 if let EffectDef::SpellCostReductionSourceEffect { amount, condition, stack_only, mana } = e {
                     // a condition that only works on the stack is skipped while checking what's playable
-                    // (`canWorksOnStackOnly`): the card can go on the stack anyway
-                    if (*stack_only && o.zone != Zone::Stack) || game.condition_holds(condition.as_ref(), seat, id) {
+                    // (`canWorksOnStackOnly`): the card can go on the stack anyway, but card previews
+                    // (`assume_stack_only == false`) must not show target-conditional discounts off the stack
+                    let applies = if *stack_only && o.zone != Zone::Stack {
+                        assume_stack_only
+                    } else {
+                        game.condition_holds(condition.as_ref(), seat, id)
+                    };
+                    if applies {
                         cost.generic = cost.generic.saturating_sub(*amount as u32);
                         if let Some(less) = mana.as_deref().and_then(|m| ManaCost::parse(m).ok()) {
                             reduce_by_mana(&mut cost, &less);
