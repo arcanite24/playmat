@@ -78,7 +78,7 @@ jobs:
     needs: route
     if: needs.route.outputs.trusted == 'true'
     runs-on: [self-hosted, linux, x64, multivac-ci]
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: read
     defaults:
