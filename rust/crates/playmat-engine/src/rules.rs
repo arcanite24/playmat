@@ -23063,7 +23063,8 @@ fn pay_from_pool(
         };
         while paid < want {
             // (`ManaPool.pay`: with automatic payment off, only an unlocked type pays)
-            let fresh = !manual && ((0..6).any(|k| *kind(pool, k) > *kind(stock, k)) || *fresh_conditional > 0);
+            let fresh = !manual
+                && (unrestricted || (0..6).any(|k| *kind(pool, k) > *kind(stock, k)) || *fresh_conditional > 0);
             // a type the player unlocked (clicked in the pool) pays with conditional mana the spell can spend first,
             // made before the payment or not (`ManaPool.pay`: `unlockedManaType` passes, then `getConditional`)
             let unlocked_kind = *kind(unlocked, k) > 0;
@@ -23095,12 +23096,9 @@ fn pay_from_pool(
                 .find(|(i, u)| u.0 as usize == k && unit_ok(*i, **u, &source_flags))
                 .map(|(i, _)| i);
             if let Some(c) = usable {
-                // one mana of it (Sunken Citadel's two are one entry; one of any color is all of them)
-                // Cormela's {U}{B}{R} is three mana, each spent on its own (`ConditionalManaAbility` with `mana`)
-                let several = matches!(
-                    conditional_def(game, conditional[c].1, conditional[c].2),
-                    Some(AbilityDef::ConditionalManaAbility { mana: Some(_), .. })
-                );
+                // Spend one mana from this conditional entry; multi-mana entries (e.g. Rivaz of the Claw's
+                // any-combination {W}{U}, Cormela's {U}{B}{R}, Sunken Citadel's {C}{C}) keep their remaining
+                // mana until the entry is completely empty.
                 if !fresh {
                     *kind(unlocked, k) -= 1;
                 }
@@ -23119,13 +23117,12 @@ fn pay_from_pool(
                     creature += 1;
                 }
                 let m = &mut conditional[c].0;
-                let colors = if several { 1 } else { m.colored.iter().filter(|n| **n > 0).count() };
                 if k < 5 {
                     m.colored[k] -= 1;
                 } else {
                     m.colorless -= 1;
                 }
-                if colors > 1 || m.colored.iter().sum::<u32>() + m.colorless == 0 {
+                if m.colored.iter().sum::<u32>() + m.colorless == 0 {
                     // the fresh entries are the last ones (made this payment): spending older conditional mana
                     // leaves the fresh mana there (`wasManaAddedBeyondStock`: Vodalian Arcanist's {C} stays)
                     if c + *fresh_conditional as usize >= conditional.len() {
@@ -66160,5 +66157,118 @@ mod tests {
         assert_eq!(d.seen_header.as_deref(), Some("Distribute mana among colors"));
         assert_eq!(game.player(0).conditional_pool.len(), 1);
         assert_eq!(game.player(0).conditional_pool[0].0.colored, [1, 1, 0, 0, 0]);
+    }
+
+    #[test]
+    fn rivaz_multicolor_conditional_mana_does_not_lose_second_color_on_dragons() {
+        struct RivazCaster {
+            combo: &'static str,
+            actions: Vec<Answer>,
+            seen_costs: Vec<String>,
+        }
+        impl Decider for RivazCaster {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::MultiAmount { .. } => Answer::Text(self.combo.into()),
+                    Query::PlayMana { cost, .. } => {
+                        self.seen_costs.push(cost.clone());
+                        if !self.actions.is_empty() {
+                            self.actions.remove(0)
+                        } else {
+                            Answer::Bool(false)
+                        }
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+
+        let db = crate::cards();
+
+        // Case 1: Rivaz adds {W}{U} before casting The Ur-Dragon ({4}{W}{U}{B}{R}{G}) with unrestricted auto-pay.
+        // Both {W} and {U} must apply, leaving {4}{B}{R}{G} unpaid (not {4}{U}{B}{R}{G}).
+        {
+            let mut game = game_with(&db, &[("Mountain", 10)]);
+            game.set_pool_mode(0, false, true);
+            game.turn = 3;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let rivaz = game.create_obj(db.get("Rivaz of the Claw").unwrap(), 0, Zone::Hand);
+            game.move_to(rivaz, Zone::Battlefield);
+            game.obj_mut(rivaz).sick = false;
+            let ur = game.create_obj(db.get("The Ur-Dragon").unwrap(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ur);
+
+            let mut d = RivazCaster { combo: "1 1 0 0 0", actions: Vec::new(), seen_costs: Vec::new() };
+            play(&mut game, &mut d, 0, rivaz);
+            assert_eq!(game.player(0).conditional_pool[0].0.colored, [1, 1, 0, 0, 0]);
+
+            play(&mut game, &mut d, 0, ur);
+            assert_eq!(
+                d.seen_costs.first().map(String::as_str),
+                Some("{4}{B}{R}{G}"),
+                "both White and Blue from Rivaz must pay for The Ur-Dragon"
+            );
+        }
+
+        // Case 2: Rivaz adds {W}{B} before casting The Ur-Dragon with restricted auto-pay; clicking {W} then {B}
+        // must keep {B} in the pool after {W} is spent, and tapping lands finishes casting The Ur-Dragon.
+        for manual in [false, true] {
+            let mut game = game_with(&db, &[("Mountain", 10)]);
+            game.set_pool_mode(0, manual, false);
+            game.turn = 3;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let mut put = |n: &str| {
+                let o = game.create_obj(db.get(n).unwrap(), 0, Zone::Hand);
+                game.move_to(o, Zone::Battlefield);
+                game.obj_mut(o).sick = false;
+                o
+            };
+            let rivaz = put("Rivaz of the Claw");
+            let island = put("Island");
+            let mountain = put("Mountain");
+            let forest = put("Forest");
+            let wastes: Vec<ObjId> = (0..4).map(|_| put("Wastes")).collect();
+            let ur = game.create_obj(db.get("The Ur-Dragon").unwrap(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ur);
+
+            let mut actions = vec![
+                Answer::ManaType("WHITE".into()),
+                Answer::ManaType("BLACK".into()),
+                Answer::Obj(island),
+                Answer::Obj(mountain),
+                Answer::Obj(forest),
+                Answer::Obj(wastes[0]),
+                Answer::Obj(wastes[1]),
+                Answer::Obj(wastes[2]),
+                Answer::Obj(wastes[3]),
+            ];
+            if manual {
+                actions.extend([
+                    Answer::ManaType("BLUE".into()),
+                    Answer::ManaType("RED".into()),
+                    Answer::ManaType("GREEN".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                    Answer::ManaType("COLORLESS".into()),
+                ]);
+            }
+            let mut d = RivazCaster { combo: "1 0 1 0 0", actions, seen_costs: Vec::new() };
+            play(&mut game, &mut d, 0, rivaz);
+            assert_eq!(game.player(0).conditional_pool[0].0.colored, [1, 0, 1, 0, 0]);
+
+            play(&mut game, &mut d, 0, ur);
+            assert!(
+                game.stack.iter().any(|i| i.card == ur),
+                "manual {manual}: The Ur-Dragon should cast with Rivaz {{W}}{{B}} + 7 lands; seen costs: {:?}",
+                d.seen_costs
+            );
+            assert!(game.player(0).conditional_pool.is_empty());
+            assert_eq!(d.seen_costs[0], "{4}{W}{U}{B}{R}{G}");
+            assert_eq!(d.seen_costs[1], "{4}{U}{B}{R}{G}");
+            assert_eq!(d.seen_costs[2], "{4}{U}{R}{G}");
+        }
     }
 }
