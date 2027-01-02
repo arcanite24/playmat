@@ -3102,6 +3102,9 @@ impl Host {
             let mut d = HostDecider { host: self };
             // the opening hands' actions (Devourer of Destiny's reveal, Gemstone Caverns), then the first turn
             if rules::opening_hand_actions(&mut game, &mut d, first) {
+                if !is_puzzle {
+                    game.step = Some(Step::Untap);
+                }
                 game.priority = Some(first);
                 rules::play_from_priority(&mut game, &mut d, 0);
             }
