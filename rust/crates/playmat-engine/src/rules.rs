@@ -2017,6 +2017,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
             }));
             let mut fired = game.triggers(sources, |g, src, you, t| {
                 let suspended_card = g.obj(src).zone == Zone::Exile && g.obj(src).suspended;
+                let is_delayed = g.delayed_triggers.iter().any(|d| d.holder == src);
                 if matches!(t, Trigger::YourMainPhaseCarpet) {
                     return (name == "main1" || name == "main2")
                         && you == active
@@ -2042,7 +2043,7 @@ fn begin_step(game: &mut Game, d: &mut dyn Decider, step: Step) {
                         }
                         && *suspended == suspended_card
                         && *graveyard == (g.obj(src).zone == Zone::Graveyard)
-                        && *command == (g.obj(src).zone == Zone::Command))
+                        && *command == (g.obj(src).zone == Zone::Command && !is_delayed))
                     || matches!(t, Trigger::StepBeginsZone { step, who, zones }
                         if step == name
                             && Game::whose(who, you, active)
@@ -66646,5 +66647,57 @@ mod tests {
             let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
             assert_eq!(stack_sources, vec![scutes[1], cobra, scutes[0], scutes[2]]);
         }
+    }
+
+    #[test]
+    fn protean_hydra_delayed_end_step_triggers_add_counters() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.turn = 2;
+        game.active = Some(1);
+        game.step = Some(Step::CombatDamage);
+
+        let hydra = game.create_obj(db.get("Protean Hydra").unwrap(), 0, Zone::Hand);
+        game.obj_mut(hydra).cast_x = 4;
+        enter_battlefield(&mut game, &mut Passer, hydra, 0, false);
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 4);
+        assert_eq!(game.power_toughness(hydra), (4, 4));
+
+        let attacker = game.create_obj(db.get("Grizzly Bears").unwrap(), 1, Zone::Hand);
+        game.move_to(attacker, Zone::Battlefield);
+
+        // 3 damage to Protean Hydra is prevented and removes 3 +1/+1 counters, triggering its third ability 3 times.
+        let dealt = deal_damage(&mut game, attacker, Target::Obj(hydra), 3, true);
+        assert_eq!(dealt, 0);
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 1);
+
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert_eq!(game.stack.len(), 3, "removing 3 counters must queue 3 Protean Hydra triggers");
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut Passer);
+        }
+        assert_eq!(game.delayed_triggers.len(), 3, "each resolved trigger creates a delayed end-step trigger");
+
+        // At the beginning of the next end step, all 3 delayed triggers fire once and add 2 +1/+1 counters each.
+        game.step = Some(Step::EndTurn);
+        begin_step(&mut game, &mut Passer, Step::EndTurn);
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert_eq!(game.stack.len(), 3, "all 3 delayed end-step triggers must go on the stack");
+        assert!(game.delayed_triggers.is_empty(), "once-only delayed triggers must be consumed when they trigger");
+
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut Passer);
+        }
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 7);
+        assert_eq!(game.power_toughness(hydra), (7, 7));
+
+        // Passing another end step must not add any more counters.
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::EndTurn);
+        begin_step(&mut game, &mut Passer, Step::EndTurn);
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert!(game.stack.is_empty());
+        assert_eq!(game.obj(hydra).counter("+1/+1"), 7);
     }
 }
