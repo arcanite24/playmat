@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameView, PermanentView, PlayerView } from '../../protocol/generated/views';
-import { buildBoard, buildPlayerBoard, cardKey, fitRow, ROW_FLOOR, splitOpenFirst, stackBadge, stackOffsetRatio, zoneKeys, type PermanentGroup, type RowFit } from './boardModel';
+import { buildBoard, buildPlayerBoard, cardKey, drawnCount, fitRow, groupUnits, ROW_FLOOR, splitOpenFirst, stackBadge, stackOffsetRatio, zoneKeys, type PermanentGroup, type RowFit } from './boardModel';
 
 function permanent(id: string, overrides: Partial<PermanentView> = {}): PermanentView {
   return { id, name: 'Forest', expansionSetCode: 'M21', cardTypes: ['LAND'], ...overrides };
@@ -186,6 +186,64 @@ describe('land stacks: open first, and how many are open', () => {
   });
 });
 
+describe('one pile for many identical permanents', () => {
+  const token: Partial<PermanentView> = { name: 'Elemental', cardTypes: ['CREATURE'], isToken: true, power: '1', toughness: '1' };
+  const tokens = (count: number, overrides: (i: number) => Partial<PermanentView> = () => ({})) =>
+    player('me', Array.from({ length: count }, (_, i) => permanent(`e${i}`, { ...token, ...overrides(i) })));
+  const sizes = (groups: PermanentGroup[]) => groups.map((group) => group.members.length);
+
+  it('keeps up to four full stacks, and makes one pile of more', () => {
+    expect(sizes(buildPlayerBoard(tokens(16), true).front)).toEqual([4, 4, 4, 4]);
+    const [pile, ...others] = buildPlayerBoard(tokens(54), true).front;
+    expect(others).toEqual([]);
+    expect(stackBadge(pile)).toEqual({ count: 54 });
+    // it takes the room of a full stack
+    expect(drawnCount(pile)).toBe(4);
+    expect(groupUnits(pile)).toEqual(groupUnits(buildPlayerBoard(tokens(4), true).front[0]));
+  });
+
+  it('has a pile each for the tapped, the attacking and the new ones', () => {
+    const board = buildPlayerBoard(tokens(30, (i) => (i < 8 ? { tapped: true } : i < 18 ? { summoningSickness: true } : {})), true, { attacking: new Map(['e3', 'e4', 'e5', 'e6', 'e7'].map((id) => [id, 'them'])) });
+    // the free ones first
+    expect(sizes(board.front)).toEqual([10, 12, 3, 5]);
+    expect(new Set(board.front.map((group) => group.key)).size).toBe(4);
+  });
+
+  it('keeps one that can do more, or attacks something else, out of the others\' pile', () => {
+    const flier = buildPlayerBoard(tokens(20, (i) => (i === 10 ? { rules: ['Flying'] } : { rules: [`Can't block (Elemental [${i}])`] })), true);
+    expect(flier.front.map((group) => [group.lead.id, group.members.length])).toEqual([['e0', 19], ['e10', 1]]);
+    const view: GameView = {
+      players: [player('me', []), { ...tokens(24), playerId: 'them' }],
+      combat: [
+        { defenderId: 'me', attackers: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`e${i}`, {}])), blockers: {} },
+        { defenderId: 'walker', attackers: { e20: {}, e21: {}, e22: {}, e23: {} }, blockers: {} },
+      ] as never,
+    };
+    expect(sizes(buildBoard(view, 'me').opponents[0].front)).toEqual([20, 4]);
+  });
+
+  it('doesn\'t set new lands and Treasures apart: they can be used at once', () => {
+    const treasures = tokens(20, (i) => ({ name: 'Treasure', cardTypes: ['ARTIFACT'], summoningSickness: i > 14 }));
+    expect(sizes(buildPlayerBoard(treasures, true).back)).toEqual([20]);
+  });
+
+  it('stays the same pile as its first card leaves it', () => {
+    const before = buildPlayerBoard(tokens(20), true).front[0];
+    const after = buildPlayerBoard(player('me', Object.values(tokens(20).battlefield!).slice(1)), true).front[0];
+    expect(after.key).toBe(before.key);
+  });
+
+  it('keeps blockers and the attackers they block out of it', () => {
+    const view: GameView = {
+      players: [player('me', [permanent('wall', { name: 'Wall', cardTypes: ['CREATURE'] })]), { ...tokens(20), playerId: 'them' }],
+      combat: [{ attackers: { e5: {} }, blockers: { wall: {} } }, { attackers: { e6: {} }, blockers: {} }] as never,
+    };
+    const [them] = buildBoard(view, 'me').opponents;
+    // the rest, the blocked one, and the one still unblocked
+    expect(them.front.map((group) => [group.lead.id, group.members.length])).toEqual([['e0', 18], ['e5', 1], ['e6', 1]]);
+  });
+});
+
 describe('combat blocker unstacking (#599)', () => {
   it('unstacks creature token stacks into individual cards while mapping blockers, leaving lands stacked', () => {
     const soldier: Partial<PermanentView> = { name: 'Soldier', cardTypes: ['CREATURE'], isToken: true, power: '1', toughness: '1' };
@@ -207,7 +265,7 @@ describe('combat blocker unstacking (#599)', () => {
 
   it('fans large (>20) token stacks wider while mapping blockers', () => {
     const soldier: Partial<PermanentView> = { name: 'Soldier', cardTypes: ['CREATURE'], isToken: true, power: '1', toughness: '1' };
-    const many = Array.from({ length: 24 }, (_, i) => permanent(`s${i}`, soldier));
+    const many = Array.from({ length: 24 }, (_, i) => permanent(`s${i}`, { ...soldier, name: i < 12 ? 'Soldier' : 'Spirit' }));
     const blocking = buildPlayerBoard(player('me', many), true, { unstackCombat: true });
     expect(blocking.front.length).toBe(6);
     expect(stackOffsetRatio(blocking.front[0], false)).toBe(0.12);
