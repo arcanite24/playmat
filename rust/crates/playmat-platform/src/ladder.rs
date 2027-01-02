@@ -144,6 +144,8 @@ pub struct LadderManager {
     ladder_cosmetics: Vec<LadderCosmeticItem>,
     results_cache: Mutex<HashMap<String, Value>>,
     results_order: Mutex<Vec<String>>,
+    #[cfg(test)]
+    clock_override: std::sync::atomic::AtomicI64,
 }
 
 impl LadderManager {
@@ -184,7 +186,25 @@ impl LadderManager {
             ladder_cosmetics,
             results_cache: Mutex::new(HashMap::new()),
             results_order: Mutex::new(Vec::new()),
+            #[cfg(test)]
+            clock_override: std::sync::atomic::AtomicI64::new(0),
         }))
+    }
+
+    fn now(&self) -> i64 {
+        #[cfg(test)]
+        {
+            let v = self.clock_override.load(std::sync::atomic::Ordering::Relaxed);
+            if v != 0 {
+                return v;
+            }
+        }
+        now_ms()
+    }
+
+    #[cfg(test)]
+    fn set_clock_ms(&self, ms: i64) {
+        self.clock_override.store(ms, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub fn roster(&self) -> Arc<BotRoster> {
@@ -1733,7 +1753,7 @@ impl LadderManager {
         let key = user.to_lowercase();
         let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
         let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").trim().to_lowercase();
-        let now = now_ms();
+        let now = self.now();
         let season = self.active_season(now).await;
         let row = sqlx::query(
             "SELECT `step`, `peak`, `streak`, `won`, `lost`, `drew` \
@@ -2056,7 +2076,7 @@ impl LadderManager {
         let key = user.to_lowercase();
         let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
         let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").trim().to_lowercase();
-        let now = now_ms();
+        let now = self.now();
         if let Some(bot) = self.pick_bot(&key, &format, &queue, now).await {
             let history = self.recent_finished_games(&key, &format, &queue, 100).await;
             let mut vs_won = 0i64;
@@ -2088,7 +2108,7 @@ impl LadderManager {
         };
         let key = user.to_lowercase();
         let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
-        let now = now_ms();
+        let now = self.now();
         let (active_tid, active_gid) = self.active_ranked_game(&key, now).await;
         if active_tid.is_some() || active_gid.is_some() {
             return Outcome::error(INVALID_PARAMS, "Finish your ranked game first: one at a time.");
@@ -2525,7 +2545,7 @@ impl LadderManager {
         let format = params.first().and_then(Value::as_str).unwrap_or("standard").trim().to_lowercase();
         let queue = params.get(1).and_then(Value::as_str).unwrap_or("open").trim().to_lowercase();
         let include_bots = params.get(2).and_then(Value::as_bool).unwrap_or(true);
-        let season = self.active_season(now_ms()).await;
+        let season = self.active_season(self.now()).await;
 
         let rows = sqlx::query(
             "SELECT s.`user`, COALESCE(r.`rating`, ?), s.`won` + s.`lost` + s.`drew` \
@@ -2613,7 +2633,7 @@ impl LadderManager {
     /// Updates a player's Glicko-2 rating and ladder pips after a ranked game finishes.
     pub async fn record_ranked_outcome(&self, user: &str, queue: &str, format: &str, won: bool, opp_rating: f64) {
         let key = user.to_lowercase();
-        let now = now_ms();
+        let now = self.now();
         let season = self.active_season(now).await;
         let row = sqlx::query(
             "SELECT `step`, `peak`, `streak`, `won`, `lost`, `drew` \
@@ -2881,7 +2901,7 @@ impl LadderManager {
         .ok()
         .flatten();
         if let Some(r) = row {
-            let now = now_ms();
+            let now = self.now();
             let lg_id: String = r.try_get(0).unwrap_or_default();
             let user_key: String = r.try_get::<String, _>(1).unwrap_or_default().to_lowercase();
             let format: String = r.try_get(2).unwrap_or_else(|_| "standard".into());
@@ -4076,6 +4096,9 @@ mod tests {
         let games = GameManager::new(std::env::temp_dir(), sessions.clone(), lobby.clone());
         let solo = SoloManager::in_memory(sessions.clone(), lobby.clone(), games).await.unwrap();
         let ladder = LadderManager::in_memory(sessions, lobby, solo).await.unwrap();
+        // Pin clock to the fixture's Season 0 timestamp (2026-12-26) so wall-clock season rollovers
+        // do not break this Season 0 compatibility test.
+        ladder.set_clock_ms(1_798_300_000_000);
         let neri = Caller { user: Some("Neri".into()), connection: 1, ..Caller::default() };
 
         sqlx::query(
@@ -4129,6 +4152,19 @@ mod tests {
         assert_eq!(standings[0]["rating"], json!(1719));
         assert_eq!(standings[0]["you"], json!(true));
         assert_eq!(standings[0]["games"], json!(219));
+
+        // Verify Season 1 rollover after 2027-01-01 preserves production rollover behavior
+        // and surfaces Season 0 under lastSeason.
+        ladder.set_clock_ms(1_798_848_000_000); // 2027-01-02T00:00:00Z
+        let Outcome::Result(rolled) =
+            ladder.call(&neri, &req("ladderState", vec![json!("standard"), json!("open")]), None).await
+        else {
+            panic!("expected ladderState after rollover");
+        };
+        assert_eq!(rolled["season"], json!(1));
+        assert_eq!(rolled["seasonName"], json!("Season 2"));
+        assert_eq!(rolled["lastSeason"]["season"], json!(0));
+        assert_eq!(rolled["lastSeason"]["seasonName"], json!("Season 1"));
     }
 
     #[tokio::test]
