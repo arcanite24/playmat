@@ -39,7 +39,6 @@ export function copyLimit(card: Pick<CardView, 'name' | 'rules' | 'superTypes'> 
   if (BASIC_NAMES.has(name) || (card?.superTypes ?? []).includes('BASIC')) return Infinity;
   const rules = (card?.rules ?? []).join(' ');
   if (/a deck can have any number of cards named/i.test(rules)) return Infinity;
-
   const limited = /a deck can have up to (\w+) cards named/i.exec(rules);
   if (limited) {
     const words: Record<string, number> = { seven: 7, nine: 9 };
