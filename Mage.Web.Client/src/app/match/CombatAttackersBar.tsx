@@ -40,12 +40,15 @@ function combatAttackers(
   const groups = view?.combat ?? [];
   if (groups.length === 0) return [];
   const multiOpponent = (view?.players?.length ?? 0) > 2;
+  const myPlayer = myId ? (view?.players ?? []).find((player) => player.playerId === myId) : undefined;
+  const myPermanentIds = new Set(Object.keys(myPlayer?.battlefield ?? {}));
   const entries: AttackingEntry[] = [];
   for (const group of groups) {
     const defenderId = group.defenderId;
-    const defendingMe = Boolean(myId && defenderId === myId);
+    const defendingMyPlayer = Boolean(myId && defenderId === myId);
+    const defendingMe = Boolean(myId && (defendingMyPlayer || (defenderId && myPermanentIds.has(defenderId))));
     const defenderName = multiOpponent && group.defenderName
-      ? (defendingMe ? 'You' : group.defenderName)
+      ? (defendingMyPlayer ? 'You' : group.defenderName)
       : null;
     const blockerNames = Object.values(group.blockers ?? {}).map((blocker) => blocker.name || blocker.displayName || 'Blocker');
     for (const [key, card] of Object.entries(group.attackers ?? {})) {

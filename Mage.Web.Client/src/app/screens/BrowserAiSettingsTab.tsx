@@ -26,6 +26,7 @@ export function BrowserAiSettingsTab() {
     cached,
     benchmark,
     benchmarking,
+    benchmarkError,
     initialize,
     refreshCatalog,
     setBackendPref,
@@ -97,11 +98,14 @@ export function BrowserAiSettingsTab() {
               ? `${benchmark.evalsPerSec.toFixed(1)} evals/s (${benchmark.msPerEval.toFixed(1)} ms/eval, ${benchmark.backend})${benchmark.webgpuGflops ? ` · WebGPU ${benchmark.webgpuGflops.toFixed(1)} GFLOPS` : ''}`
               : `Active runtime: ${activeBackend}`}
           </span>
+          {benchmarkError && (
+            <span className={styles.tagline} role="alert">{benchmarkError}</span>
+          )}
         </div>
         <Button
           variant="print"
           busy={benchmarking}
-          onClick={() => void runBenchmark(cachedList[0]?.modelId ?? 'builtin', cachedList[0]?.quant)}
+          onClick={() => void runBenchmark(cachedList[0]?.modelId ?? 'builtin', cachedList[0]?.quant).catch(() => undefined)}
         >
           <Gauge size={14} /> Run Benchmark
         </Button>

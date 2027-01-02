@@ -28,6 +28,7 @@ describe('serverReporter', () => {
   test('filters browser/extension noise from server reports', () => {
     expect(isIgnoredClientError('Script error.')).toBe(true);
     expect(isIgnoredClientError("undefined is not an object (evaluating 'window.__firefox__.playlistLongPressed_123')")).toBe(true);
+    expect(isIgnoredClientError("Can't find variable: __firefox__")).toBe(true);
     expect(isIgnoredClientError('Failed to connect to MetaMask')).toBe(true);
     expect(isIgnoredClientError('Cannot set properties of undefined (setting window.ethereum)')).toBe(true);
     expect(isIgnoredClientError('Error in chrome-extension://abc123/content.js')).toBe(true);

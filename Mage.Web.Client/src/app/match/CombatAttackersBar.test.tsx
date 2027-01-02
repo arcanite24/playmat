@@ -131,4 +131,58 @@ describe('CombatAttackersBar', () => {
     fireEvent.click(screen.getByRole('button', { name: /Expand attackers strip/i }));
     expect(screen.getAllByText('Serra Angel').length).toBeGreaterThanOrEqual(1);
   });
+
+  test('includes attackers targeting planeswalkers you control during declareBlockers', () => {
+    const pwView: GameView = {
+      ...fourPlayerView,
+      players: [
+        {
+          playerId: 'me',
+          name: 'You',
+          battlefield: {
+            pw1: { id: 'pw1', name: 'Jace, the Mind Sculptor', cardTypes: ['PLANESWALKER'] },
+          },
+        },
+        { playerId: 'p2', name: 'Alice' },
+        { playerId: 'p3', name: 'Bob' },
+        { playerId: 'p4', name: 'Carol' },
+      ],
+      combat: [
+        ...(fourPlayerView.combat ?? []),
+        {
+          defenderId: 'pw1',
+          defenderName: 'Jace, the Mind Sculptor',
+          attackers: {
+            a4: { id: 'a4', name: 'Questing Beast', power: '4', toughness: '4', cardTypes: ['CREATURE'] },
+          },
+          blockers: {},
+        },
+      ],
+    };
+
+    const interaction: Interaction = {
+      mode: 'declareBlockers',
+      prompt: { kind: 'declareBlockers', message: 'Declare blockers', text: 'Declare blockers', options: {}, possibleBlockers: ['b1'] },
+      headline: 'Declare blockers',
+      clickable: new Map(),
+      selected: new Set(),
+      mainButton: null,
+      secondaryButtons: [],
+    };
+
+    render(
+      <CombatAttackersBar
+        view={pwView}
+        myId="me"
+        interaction={interaction}
+        clickable={new Set(['b1'])}
+        onPick={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Attackers (3)')).toBeTruthy();
+    expect(screen.getAllByText('Questing Beast').length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText('Attacking Jace, the Mind Sculptor')).toBeTruthy();
+    expect(screen.queryByText('Hill Giant')).toBeNull();
+  });
 });

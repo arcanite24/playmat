@@ -79,6 +79,7 @@ interface BrowserAiState {
   loadedKeys: string[];
   benchmark: BenchmarkResult | null;
   benchmarking: boolean;
+  benchmarkError: string | null;
   /** Metadata about the active browser AI opponent (for PlayerPlate badge and fallback toasts). */
   activeMatchAi: ActiveBrowserAiMeta | null;
 
@@ -208,6 +209,7 @@ export const useBrowserAi = create<BrowserAiState>((set, get) => ({
   loadedKeys: [],
   benchmark: null,
   benchmarking: false,
+  benchmarkError: null,
   activeMatchAi: null,
 
   async initialize() {
@@ -371,7 +373,7 @@ export const useBrowserAi = create<BrowserAiState>((set, get) => ({
   },
 
   async runBenchmark(modelId, quant) {
-    set({ benchmarking: true });
+    set({ benchmarking: true, benchmarkError: null });
     try {
       const targetId = modelId ?? 'builtin';
       const key = await get().ensureModelLoaded(targetId, quant);
@@ -381,8 +383,19 @@ export const useBrowserAi = create<BrowserAiState>((set, get) => ({
         iters: 6,
       });
       const result: BenchmarkResult = { ...res, measuredAt: Date.now() };
-      set({ benchmark: result, activeBackend: result.backend });
+      set({ benchmark: result, activeBackend: result.backend, benchmarkError: null });
       return result;
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      if (isWasmTrapError(error)) {
+        resetBrowserAiWorker(error);
+      }
+      set({
+        benchmarkError: isWasmTrapError(error)
+          ? 'Browser AI runtime crashed and was reset. Try again.'
+          : error.message || 'Benchmark failed',
+      });
+      return null;
     } finally {
       set({ benchmarking: false });
     }

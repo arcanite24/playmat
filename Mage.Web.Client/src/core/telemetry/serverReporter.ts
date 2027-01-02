@@ -13,7 +13,7 @@ export interface ClientErrorPayload {
 
 const IGNORED_ERROR_RE = /^(?:script error\.?|resizeobserver loop (?:completed with undelivered notifications|limit exceeded)\.?)$/i;
 const IGNORED_EXTENSION_SUBSTRINGS = [
-  'window.__firefox__',
+  '__firefox__',
   'window.ethereum',
   'chrome-extension://',
   'Failed to connect to MetaMask',
