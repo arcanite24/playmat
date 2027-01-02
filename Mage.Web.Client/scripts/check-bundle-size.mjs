@@ -231,10 +231,14 @@ import { gzipSync } from 'node:zlib';
 // app raised 2026-12-30 from 1134 kB for the Admin UI overhaul (grouped sidebar, inbox quick-jump header,
 // live badges, and FeedbackPage filters/search/triage cards in the lazy AdminScreen chunk; entry 98.6 kB and
 // initial 235.7 kB stay within budget; measured app 1137.6 kB).
+// app raised 2027-01-01 from 1138 kB for the reworked fire and tendrils signature VFX in the lazy MatchStage
+// chunk (#683: gradient flame comet, wake, optical detonation, obsidian rift wisps, death sigil reticle, and
+// deduplicated LinGrad/FlareCrossDefs helpers; entry 98.7 kB and initial 235.7 kB stay within budget;
+// measured app 1139.5 kB).
 const BUDGET_KB = {
   entry: 99,
   initial: 236,
-  app: 1138,
+  app: 1142,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

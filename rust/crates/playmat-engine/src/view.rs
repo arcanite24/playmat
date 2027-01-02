@@ -54,6 +54,43 @@ pub fn as_java(game: &Game) -> Option<Game> {
     Some(g)
 }
 
+/// Reverse attachment lookup built once per game view so permanent and player attachment queries stay O(1)
+/// instead of rescanning `game.battlefield` for each permanent or seat.
+struct AttachmentIndex {
+    by_host: HashMap<ObjId, Vec<ObjId>>,
+    by_player: HashMap<Seat, Vec<ObjId>>,
+}
+
+impl AttachmentIndex {
+    fn build(game: &Game) -> Self {
+        let mut by_host: HashMap<ObjId, Vec<ObjId>> = HashMap::new();
+        let mut by_player: HashMap<Seat, Vec<ObjId>> = HashMap::new();
+        for &a in game.battlefield.iter() {
+            if let Some(host) = game.attached(a) {
+                by_host.entry(host).or_default().push(a);
+            }
+            if let Some(seat) = game.attached_player(a) {
+                by_player.entry(seat).or_default().push(a);
+            }
+        }
+        for list in by_host.values_mut() {
+            list.sort_by_key(|a| game.obj(*a).attached_at);
+        }
+        for list in by_player.values_mut() {
+            list.sort_by_key(|a| game.obj(*a).attached_at);
+        }
+        Self { by_host, by_player }
+    }
+
+    fn attached_to(&self, host: ObjId) -> &[ObjId] {
+        self.by_host.get(&host).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    fn attached_to_player(&self, seat: Seat) -> &[ObjId] {
+        self.by_player.get(&seat).map(Vec::as_slice).unwrap_or(&[])
+    }
+}
+
 /// The view `seat`'s client gets of the game, as Java's `GameSessionPlayer.prepareGameView` builds it and `JsonCodec`
 /// writes it, with ids as decision-log references. `names` are the players' names, by seat.
 pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
@@ -61,12 +98,13 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
     if let Some(g) = as_java(game) {
         return game_view(&g, seat, names);
     }
+    let attachments = AttachmentIndex::build(game);
     let name = |s: Option<Seat>| s.and_then(|s| names.get(s)).map(|n| n.to_string()).unwrap_or_default();
     // Emit players in Java's table-order convention ([0, n-1, ..., 1]) so the client's `turnOrderAfter`
     // (which walks backwards from `meIndex`) seats opponents clockwise matching `next_living_seat` (+1 mod n).
     let n = game.seats();
     let seat_order = std::iter::once(0).chain((1..n).rev());
-    let players: Vec<Value> = seat_order.map(|p| player_view(game, p, seat, names)).collect();
+    let players: Vec<Value> = seat_order.map(|p| player_view(game, p, seat, names, &attachments)).collect();
     let mut v = json!({
         "players": players,
         "myPlayerId": format!("P{}", seat),
@@ -86,9 +124,9 @@ pub fn game_view(game: &Game, seat: Seat, names: &[&str]) -> Value {
         "myHelperEmblems": helper_emblems(game),
         "opponentHands": {},
         "watchedHands": {},
-        "stack": stack_view(game, names),
+        "stack": stack_view(game, names, &attachments),
         "exiles": exiles_view(game, names),
-        "combat": combat_view(game, names),
+        "combat": combat_view(game, names, &attachments),
         "revealed": revealed_view(game, names),
         "lookedAt": looked_at_view(game, seat, names),
         "companion": companion_view(game, names),
@@ -139,8 +177,8 @@ fn face_down_objects(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
         let mut real = game.clone();
         real.obj_mut(id).def = card.clone();
         // (a spell's other face has no id: "?"; a permanent's is the permanent's)
-        let face = card_view(&real, id, if on_stack { "?" } else { &r }, false, names);
-        let original = card_view(&real, id, &r, false, names);
+        let face = card_view(&real, id, if on_stack { "?" } else { &r }, false, names, None);
+        let original = card_view(&real, id, &r, false, names, None);
         let has_morph_rule = card.abilities.iter().any(|a| matches!(a, crate::card::AbilityDef::MorphAbility { .. }));
         let is_public_morph = matches!(how, crate::card::FaceDown::Morph | crate::card::FaceDown::Disguise);
         // the face-down rules: its morph or disguise's "becomes a 2/2" (only to its controller when manifested or
@@ -320,7 +358,7 @@ fn face_down_exiles(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
         }
         if can_see {
             card["transformable"] = json!(true);
-            card["secondCardFace"] = card_view(game, id, &r, false, names);
+            card["secondCardFace"] = card_view(game, id, &r, false, names, None);
         }
         let put = |zone: &mut Value| {
             if let Some(Value::Object(m)) = Some(zone).filter(|z| z.get(&r).is_some()) {
@@ -585,7 +623,7 @@ fn looked_at_view(game: &Game, seat: Seat, names: &[&str]) -> Vec<Value> {
             let mut cards = Map::new();
             for c in &l.cards {
                 let rf = reference(game, *c);
-                let mut v = card_view(game, *c, &rf, true, names);
+                let mut v = card_view(game, *c, &rf, true, names, None);
                 v["zone"] = json!(zone_name(game.obj(*c).zone));
                 cards.insert(rf, v);
             }
@@ -612,7 +650,7 @@ fn revealed_view(game: &Game, names: &[&str]) -> Vec<Value> {
             let mut cards = Map::new();
             for (c, zone) in &r.cards {
                 let rf = reference(game, *c);
-                let mut v = card_view(game, *c, &rf, true, names);
+                let mut v = card_view(game, *c, &rf, true, names, None);
                 v["zone"] = json!(zone_name(*zone));
                 cards.insert(rf, v);
             }
@@ -635,7 +673,7 @@ fn zone_name(z: Zone) -> &'static str {
 }
 
 /// `PlayerView`: seat `p` as `viewer` sees it
-fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
+fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str], attachments: &AttachmentIndex) -> Value {
     let pl = game.player(p);
     let exile = crate::replay::exile_order(game);
     let mut pool = pl.mana_pool;
@@ -645,10 +683,8 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
         }
         pool.colorless += m.colorless;
     }
-    let mut player_attached: Vec<ObjId> =
-        game.battlefield.iter().copied().filter(|a| game.attached_player(*a) == Some(p)).collect();
-    player_attached.sort_by_key(|a| game.obj(*a).attached_at);
-    let player_attachments: Vec<Value> = player_attached.iter().map(|a| json!(reference(game, *a))).collect();
+    let player_attachments: Vec<Value> =
+        attachments.attached_to_player(p).iter().map(|a| json!(reference(game, *a))).collect();
     let mut player = json!({
         "playerId": format!("P{}", p),
         "name": names.get(p).copied().unwrap_or(""),
@@ -667,7 +703,7 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
             "white": pool.colored[0], "blue": pool.colored[1], "black": pool.colored[2],
             "red": pool.colored[3], "green": pool.colored[4], "colorless": pool.colorless,
         },
-        "battlefield": battlefield_view(game, p, viewer, names),
+        "battlefield": battlefield_view(game, p, viewer, names, attachments),
         "graveyard": cards_view_named(game, &pl.graveyard, names),
         "exile": cards_view_named(game, &exile.iter().copied().filter(|c| game.obj(*c).owner == p).collect::<Vec<_>>(), names),
         "attachments": player_attachments,
@@ -717,7 +753,7 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
     if let Some(&top) = pl.library.first() {
         if can_see_top_card(game, p, viewer) {
             let r = reference(game, top);
-            player["topCard"] = card_view(game, top, &r, true, names);
+            player["topCard"] = card_view(game, top, &r, true, names, Some(attachments));
         }
     }
     player
@@ -772,14 +808,21 @@ fn cards_view_named(game: &Game, ids: &[ObjId], names: &[&str]) -> Value {
     let mut m = Map::new();
     for id in ids {
         let r = reference(game, *id);
-        m.insert(r.clone(), card_view(game, *id, &r, true, names));
+        m.insert(r.clone(), card_view(game, *id, &r, true, names, None));
     }
     Value::Object(m)
 }
 
 /// `CardView`: the card's template with its reference, owner and controller (`game_object`: built from the game,
 /// not from the card alone, as `original` is)
-fn card_view(game: &Game, id: ObjId, r: &str, game_object: bool, names: &[&str]) -> Value {
+fn card_view(
+    game: &Game,
+    id: ObjId,
+    r: &str,
+    game_object: bool,
+    names: &[&str],
+    attachments: Option<&AttachmentIndex>,
+) -> Value {
     let o = game.obj(id);
     // on the battlefield, the face it's on as a permanent (`PermanentView`): an adventurer without its adventure, an
     // MDFC's played face
@@ -857,6 +900,11 @@ fn card_view(game: &Game, id: ObjId, r: &str, game_object: bool, names: &[&str])
             rules.push(json!(HINT_START));
             rules.extend(hints.iter().map(|h| json!(h)));
         }
+        let restricts = if game_object && o.zone == Zone::Battlefield {
+            restriction_hints(game, id, attachments)
+        } else {
+            Vec::new()
+        };
         if let Some(Value::Array(rules)) = m.get_mut("rules") {
             if !hints.is_empty() {
                 rules.push(json!(HINT_START));
@@ -865,12 +913,11 @@ fn card_view(game: &Game, id: ObjId, r: &str, game_object: bool, names: &[&str])
             // a permanent's info comes after its hints, then its restrictions (`PermanentImpl.getRules`)
             if game_object && o.zone == Zone::Battlefield {
                 rules.extend(o.info.iter().map(|(_, l)| json!(l)));
-                let restricts = restriction_hints(game, id);
                 if !restricts.is_empty() {
                     if !rules.iter().any(|r| r.as_str().is_some_and(|t| t.contains(HINT_START))) {
                         rules.push(json!(HINT_START));
                     }
-                    rules.extend(restricts.into_iter().map(Value::String));
+                    rules.extend(restricts.iter().cloned().map(Value::String));
                 }
             }
         }
@@ -974,7 +1021,7 @@ fn card_view(game: &Game, id: ObjId, r: &str, game_object: bool, names: &[&str])
                 icons.push(x_icon(o.cast_x));
             }
             // (`CardView`: its restriction and requirement hints, sorted, as one icon)
-            let mut restricts: Vec<String> = restriction_hints(game, id)
+            let mut restricts: Vec<String> = restricts
                 .iter()
                 .map(|r| r.replace("ICON_RESTRICT", "").replace("ICON_REQUIRE", "").trim().to_string())
                 .collect();
@@ -1651,7 +1698,7 @@ fn day_night_hint(game: &Game) -> String {
 }
 
 /// The combat groups (`CombatGroupView`), an attacker each, with its blockers: permanents' views for no player
-fn combat_view(game: &Game, names: &[&str]) -> Value {
+fn combat_view(game: &Game, names: &[&str], attachments: &AttachmentIndex) -> Value {
     let nobody = Seat::MAX;
     // the groups in the order they attacked; any attacker not in one after them
     let mut order: Vec<&crate::state::CombatGroup> = game.combat_groups.iter().collect();
@@ -1684,12 +1731,12 @@ fn combat_view(game: &Game, names: &[&str]) -> Value {
         let mut attackers = Map::new();
         if here {
             let r = reference(game, id);
-            attackers.insert(r.clone(), permanent_view(game, id, &r, nobody, names));
+            attackers.insert(r.clone(), permanent_view(game, id, &r, nobody, names, attachments));
         }
         let mut blockers_view = Map::new();
         for b in blockers.iter().copied().filter(|b| game.obj(*b).zone == Zone::Battlefield) {
             let r = reference(game, b);
-            blockers_view.insert(r.clone(), permanent_view(game, b, &r, nobody, names));
+            blockers_view.insert(r.clone(), permanent_view(game, b, &r, nobody, names, attachments));
         }
         groups.push(json!({
             "attackers": attackers,
@@ -1704,7 +1751,7 @@ fn combat_view(game: &Game, names: &[&str]) -> Value {
 
 /// The stack (`GameView`'s `stack`), by reference from the top: spells as their cards (`SpellView`), abilities as
 /// `StackAbilityView`s with their source's view
-fn stack_view(game: &Game, names: &[&str]) -> Value {
+fn stack_view(game: &Game, names: &[&str], attachments: &AttachmentIndex) -> Value {
     let mut out = Map::new();
     // an ability's source, made once for all its abilities here: 100 triggers of one permanent are 100 copies of it
     let mut sources: HashMap<(ObjId, String), Value> = HashMap::new();
@@ -1790,7 +1837,7 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
         let targets = declared.then_some(targets);
         let v = if item.ability.is_none() && item.delayed.is_none() {
             // a spell: its card's view
-            let mut v = card_view(game, item.card, &r, true, names);
+            let mut v = card_view(game, item.card, &r, true, names, Some(attachments));
             if let Value::Object(m) = &mut v {
                 m.insert("cardId".into(), json!("?"));
                 m.insert("mageObjectType".into(), json!("SPELL"));
@@ -1850,7 +1897,7 @@ fn stack_view(game: &Game, names: &[&str]) -> Value {
             let source = sources
                 .entry((item.card, source_ref))
                 .or_insert_with_key(|(_, source_ref)| {
-                    let mut source = card_view(game, item.card, source_ref, true, names);
+                    let mut source = card_view(game, item.card, source_ref, true, names, Some(attachments));
                     source["mageObjectType"] = json!(kind);
                     // (a permanent's card view: `CardView(Permanent)`)
                     // (a permanent's, or its last known one's: a token gone)
@@ -1962,7 +2009,7 @@ fn alike_key(game: &Game, item: &StackItem, defs: &mut HashMap<*const CardDef, u
 
 /// The restriction hints of a permanent (`PermanentImpl.getRules`): what its restriction effects stop it from
 /// doing, with their source, sorted
-fn restriction_hints(game: &Game, id: ObjId) -> Vec<String> {
+fn restriction_hints(game: &Game, id: ObjId, attachments: Option<&AttachmentIndex>) -> Vec<String> {
     use crate::card::{AbilityDef as A, EffectDef as E};
     if game.step.is_none() {
         return Vec::new();
@@ -1992,13 +2039,25 @@ fn restriction_hints(game: &Game, id: ObjId) -> Vec<String> {
             }
         }
     }
-    for src in game.battlefield.iter().copied().filter(|s| game.attached(*s) == Some(id)) {
+    let mut check_attached = |src: ObjId| {
         for a in &game.obj(src).def.abilities {
             if let A::SimpleStaticAbility { effects, .. } = a {
                 if effects.iter().any(|e| matches!(e, E::CantAttackBlockAttachedEffect)) {
                     out.push(format!("ICON_RESTRICTCan't attack ({})", id_name(src)));
                     out.push(format!("ICON_RESTRICTCan't block ({})", id_name(src)));
                 }
+            }
+        }
+    };
+    match attachments {
+        Some(index) => {
+            for &src in index.attached_to(id) {
+                check_attached(src);
+            }
+        }
+        None => {
+            for src in game.battlefield.iter().copied().filter(|s| game.attached(*s) == Some(id)) {
+                check_attached(src);
             }
         }
     }
@@ -2323,7 +2382,7 @@ fn command_view(game: &Game, p: Seat, names: &[&str]) -> Vec<Value> {
             // a commander (`CommanderView` extends `CardView`)
             if o.is_commander {
                 let r = format!("C{}", i);
-                let mut v = card_view(game, *c, &r, true, names);
+                let mut v = card_view(game, *c, &r, true, names, None);
                 if let Some(obj) = v.as_object_mut() {
                     obj.insert("mageObjectType".into(), json!("COMMANDER"));
                     obj.insert("isCommander".into(), json!(true));
@@ -2567,7 +2626,7 @@ fn token_view(game: &Game, id: ObjId) -> Option<Value> {
 }
 
 /// A player's permanents (`PermanentView`), by reference
-fn battlefield_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value {
+fn battlefield_view(game: &Game, p: Seat, viewer: Seat, names: &[&str], attachments: &AttachmentIndex) -> Value {
     let mut m = Map::new();
     for id in game.all_permanents() {
         // an attachment shows with what it's attached to (`PlayerView.showInBattlefield`)
@@ -2577,7 +2636,7 @@ fn battlefield_view(game: &Game, p: Seat, viewer: Seat, names: &[&str]) -> Value
         };
         if shown_by == p {
             let r = reference(game, id);
-            m.insert(r.clone(), permanent_view(game, id, &r, viewer, names));
+            m.insert(r.clone(), permanent_view(game, id, &r, viewer, names, attachments));
         }
     }
     Value::Object(m)
@@ -2604,9 +2663,16 @@ fn permanent_info(game: &Game, id: ObjId, names: &[&str], m: &mut Map<String, Va
 
 /// `PermanentView`: the card's view as a permanent, with its state, and (for its controller, or a token) the card
 /// it was printed as
-fn permanent_view(game: &Game, id: ObjId, r: &str, viewer: Seat, names: &[&str]) -> Value {
+fn permanent_view(
+    game: &Game,
+    id: ObjId,
+    r: &str,
+    viewer: Seat,
+    names: &[&str],
+    attachments: &AttachmentIndex,
+) -> Value {
     let o = game.obj(id);
-    let mut v = card_view(game, id, r, true, names);
+    let mut v = card_view(game, id, r, true, names, Some(attachments));
     let controlled = o.controller == viewer;
     let Value::Object(m) = &mut v else { return v };
     // its info lines after the chosen color's, in the order of Java's `HashMap` of them: the protector, prepared
@@ -2622,10 +2688,8 @@ fn permanent_view(game: &Game, id: ObjId, r: &str, viewer: Seat, names: &[&str])
     );
     m.insert("damage".into(), json!(o.damage));
     // what's attached to it, in the order they were attached (`Permanent.getAttachments`), and what it's attached to
-    let mut attached: Vec<ObjId> = game.battlefield.iter().copied().filter(|a| game.attached(*a) == Some(id)).collect();
-    attached.sort_by_key(|a| game.obj(*a).attached_at);
-    let attachments: Vec<Value> = attached.iter().map(|a| json!(reference(game, *a))).collect();
-    m.insert("attachments".into(), Value::Array(attachments));
+    let attached_refs: Vec<Value> = attachments.attached_to(id).iter().map(|a| json!(reference(game, *a))).collect();
+    m.insert("attachments".into(), Value::Array(attached_refs));
     if let Some(to) = game.attached(id) {
         m.insert("attachedTo".into(), json!(reference(game, to)));
     } else if let Some(seat) = game.attached_player(id) {
@@ -2650,7 +2714,7 @@ fn permanent_view(game: &Game, id: ObjId, r: &str, viewer: Seat, names: &[&str])
             m.insert(k.into(), x);
         }
         m.insert("mageObjectType".into(), json!("TOKEN"));
-        let mut original = card_view(game, id, r, false, names);
+        let mut original = card_view(game, id, r, false, names, None);
         if let Value::Object(x) = &mut original {
             for k in
                 ["originalPower", "originalToughness", "originalColorIdentity", "ownerId", "controllerId", "cardId"]
@@ -2678,7 +2742,7 @@ fn permanent_view(game: &Game, id: ObjId, r: &str, viewer: Seat, names: &[&str])
         }
         m.insert("original".into(), original);
     } else if controlled {
-        let mut original = card_view(game, id, r, false, names);
+        let mut original = card_view(game, id, r, false, names, None);
         // (its card counts a characteristic-defining power too, as last counted before it entered: Java doesn't
         // count it again on the battlefield, and the others are as they were unless one came or went since)
         if let (Value::Object(x), true) = (&mut original, cda_counts_creatures(&o.def)) {
@@ -2933,8 +2997,9 @@ mod tests {
         let opp_card = game.create_obj(db.get("Island").unwrap(), 1, crate::state::Zone::Library);
         game.player_mut(1).library.push(opp_card);
 
-        let own = player_view(&game, 0, 0, &["A", "B"]);
-        let opp = player_view(&game, 1, 0, &["A", "B"]);
+        let att = AttachmentIndex::build(&game);
+        let own = player_view(&game, 0, 0, &["A", "B"], &att);
+        let opp = player_view(&game, 1, 0, &["A", "B"], &att);
         assert_eq!(own["libraryCount"], 3);
         assert_eq!(own["libraryCards"], json!({"Forest": 2, "Lightning Bolt": 1, "Mountain": 1}));
         assert!(opp.get("libraryCards").is_none());
@@ -3268,5 +3333,254 @@ mod tests {
         let plain_view = &v["myHand"][&plain_ref];
         assert!(plain_view.get("modifiedManaCostStr").is_none());
         assert!(plain_view.get("costChange").is_none());
+    }
+
+    fn legacy_attached_to(game: &Game, host: ObjId) -> Vec<ObjId> {
+        let mut attached: Vec<ObjId> =
+            game.battlefield.iter().copied().filter(|a| game.attached(*a) == Some(host)).collect();
+        attached.sort_by_key(|a| game.obj(*a).attached_at);
+        attached
+    }
+
+    fn legacy_attached_to_player(game: &Game, seat: Seat) -> Vec<ObjId> {
+        let mut attached: Vec<ObjId> =
+            game.battlefield.iter().copied().filter(|a| game.attached_player(*a) == Some(seat)).collect();
+        attached.sort_by_key(|a| game.obj(*a).attached_at);
+        attached
+    }
+
+    fn assert_attachment_index_matches_legacy(game: &Game, viewer: Seat) {
+        let idx = AttachmentIndex::build(game);
+        let v = game_view(game, viewer, &["Alice", "Bob"]);
+        let players = v["players"].as_array().expect("players array");
+        for seat in 0..game.seats() {
+            let p_view =
+                players.iter().find(|p| p["playerId"] == format!("P{seat}")).expect("player present in game view");
+            let expected_p: Vec<Value> =
+                legacy_attached_to_player(game, seat).iter().map(|a| json!(reference(game, *a))).collect();
+            assert_eq!(idx.attached_to_player(seat), legacy_attached_to_player(game, seat).as_slice());
+            assert_eq!(p_view["attachments"], Value::Array(expected_p));
+        }
+        for id in game.all_permanents() {
+            let expected = legacy_attached_to(game, id);
+            assert_eq!(idx.attached_to(id), expected.as_slice());
+            let r = reference(game, id);
+            let perm = players
+                .iter()
+                .find_map(|p| p["battlefield"].get(&r))
+                .expect("permanent present in a player battlefield");
+            let expected_refs: Vec<Value> = expected.iter().map(|a| json!(reference(game, *a))).collect();
+            assert_eq!(perm["attachments"], Value::Array(expected_refs));
+            match game.attached(id) {
+                Some(to) => {
+                    assert_eq!(perm["attachedTo"], json!(reference(game, to)));
+                    assert_eq!(perm["attachedToPermanent"], json!(true));
+                    assert_eq!(
+                        perm["attachedControllerDiffers"],
+                        json!(game.obj(to).controller != game.obj(id).controller)
+                    );
+                }
+                None => {
+                    assert_eq!(perm["attachedToPermanent"], json!(false));
+                    assert_eq!(perm["attachedControllerDiffers"], json!(false));
+                    match game.attached_player(id) {
+                        Some(seat) => assert_eq!(perm["attachedTo"], json!(format!("P{seat}"))),
+                        None => assert!(perm.get("attachedTo").is_none()),
+                    }
+                }
+            }
+            // Verify restriction_hints matches standalone (unindexed) path identically.
+            assert_eq!(restriction_hints(game, id, Some(&idx)), restriction_hints(game, id, None));
+        }
+    }
+
+    fn spawn_bf(game: &mut Game, def: Arc<CardDef>, controller: Seat, token: bool) -> ObjId {
+        let id = game.create_obj(def, controller, Zone::Battlefield);
+        game.obj_mut(id).token = token;
+        std::sync::Arc::make_mut(&mut game.battlefield).push(id);
+        id
+    }
+
+    #[test]
+    fn attachment_index_matches_legacy_across_scenarios() {
+        let db = crate::cards();
+        let mut game = Game::new(2, 1);
+        game.step = Some(Step::PrecombatMain);
+        let bears = db.get("Grizzly Bears").unwrap().clone();
+        let plains = db.get("Plains").unwrap().clone();
+
+        // 1. Unattached tokens yield empty attachments arrays and no attachedTo.
+        let tok_a = spawn_bf(&mut game, bears.clone(), 0, true);
+        let tok_b = spawn_bf(&mut game, bears.clone(), 1, true);
+        assert_attachment_index_matches_legacy(&game, 0);
+
+        // 2. Multiple attachments (Aura + Equipment + Fortification) on one host with ordering and tie-breaking.
+        let host_a = spawn_bf(&mut game, bears.clone(), 0, false);
+        let host_b = spawn_bf(&mut game, bears.clone(), 0, false);
+        let land = spawn_bf(&mut game, plains, 0, false);
+        let aura = spawn_bf(&mut game, db.get("Pacifism").unwrap().clone(), 1, false);
+        let equip = spawn_bf(&mut game, db.get("Lightning Greaves").unwrap().clone(), 0, false);
+        let mut fort_def = (*bears).clone();
+        fort_def.name = "Test Fortification".into();
+        fort_def.types = vec![CardType::Artifact];
+        fort_def.subtypes = vec!["Fortification".into()];
+        let fort = spawn_bf(&mut game, Arc::new(fort_def), 0, false);
+        let aura_tie = spawn_bf(&mut game, db.get("Pacifism").unwrap().clone(), 1, false);
+
+        let host_a_zcc = game.obj(host_a).zcc;
+        let host_b_zcc = game.obj(host_b).zcc;
+        let land_zcc = game.obj(land).zcc;
+        game.attach_to(aura, host_a, host_a_zcc);
+        game.attach_to(equip, host_a, host_a_zcc);
+        game.attach_to(fort, land, land_zcc);
+        game.attach_to(aura_tie, host_a, host_a_zcc);
+        // Force an equal attached_at tie between aura and aura_tie after equip.
+        game.obj_mut(aura).attached_at = 20;
+        game.obj_mut(aura_tie).attached_at = 20;
+        game.obj_mut(equip).attached_at = 10;
+        assert_attachment_index_matches_legacy(&game, 0);
+        assert_attachment_index_matches_legacy(&game, 1);
+
+        // Verify exact ordering (equip first, then aura before aura_tie preserving battlefield order).
+        let idx = AttachmentIndex::build(&game);
+        assert_eq!(idx.attached_to(host_a), &[equip, aura, aura_tie]);
+        assert_eq!(idx.attached_to(land), &[fort]);
+        assert!(idx.attached_to(tok_a).is_empty());
+        assert!(idx.attached_to(tok_b).is_empty());
+
+        // Verify mixed controller placement + Pacifism CantAttackBlockAttachedEffect restriction icon/rules.
+        let v0 = game_view(&game, 0, &["Alice", "Bob"]);
+        let host_a_ref = reference(&game, host_a);
+        let aura_ref = reference(&game, aura);
+        let aura_view = &v0["players"][0]["battlefield"][&aura_ref];
+        assert_eq!(aura_view["controlled"], json!(false));
+        assert_eq!(aura_view["attachedControllerDiffers"], json!(true));
+        let host_a_view = &v0["players"][0]["battlefield"][&host_a_ref];
+        let icons = host_a_view["cardIcons"].as_array().expect("cardIcons array");
+        assert!(icons.iter().any(|ic| ic["cardIconType"] == "OTHER_HAS_RESTRICTIONS"));
+
+        // 3. Player-attached Auras (including ties).
+        let curse_1 = spawn_bf(&mut game, db.get("Pacifism").unwrap().clone(), 0, false);
+        let curse_2 = spawn_bf(&mut game, db.get("Pacifism").unwrap().clone(), 0, false);
+        game.attach_to_player(curse_1, 1);
+        game.attach_to_player(curse_2, 1);
+        game.obj_mut(curse_1).attached_at = 50;
+        game.obj_mut(curse_2).attached_at = 50;
+        assert_attachment_index_matches_legacy(&game, 0);
+        assert_eq!(AttachmentIndex::build(&game).attached_to_player(1), &[curse_1, curse_2]);
+
+        // 4. Move attachment from host_a to host_b, then detach.
+        game.attach_to(equip, host_b, host_b_zcc);
+        assert_attachment_index_matches_legacy(&game, 0);
+        assert_eq!(AttachmentIndex::build(&game).attached_to(host_b), &[equip]);
+        game.unattach(equip);
+        assert_attachment_index_matches_legacy(&game, 0);
+        assert!(AttachmentIndex::build(&game).attached_to(host_b).is_empty());
+
+        // 5. Remove an attachment and remove a host.
+        game.move_to(aura_tie, Zone::Graveyard);
+        assert_attachment_index_matches_legacy(&game, 0);
+        game.move_to(land, Zone::Exile);
+        assert_attachment_index_matches_legacy(&game, 0);
+
+        // 6. Phasing out a host with an attached Aura leaves both in game.phased, not game.battlefield.
+        assert!(game.phase_out(host_a, false));
+        assert_attachment_index_matches_legacy(&game, 0);
+        assert!(AttachmentIndex::build(&game).attached_to(host_a).is_empty());
+    }
+
+    #[test]
+    #[ignore = "deterministic scaling benchmark for issue #680; run with --release -- --ignored --nocapture"]
+    fn bench_attachment_view_scaling() {
+        use std::hint::black_box;
+        use std::time::Instant;
+
+        let db = crate::cards();
+        let token_def = db.get("Grizzly Bears").unwrap().clone();
+        let aura_def = db.get("Pacifism").unwrap().clone();
+
+        let make_board = |n: usize, with_attachments: bool| {
+            let mut game = Game::new(2, 1);
+            game.step = Some(Step::PrecombatMain);
+            let mut ids = Vec::with_capacity(n);
+            for i in 0..n {
+                let seat = i % 2;
+                let id = spawn_bf(&mut game, token_def.clone(), seat, true);
+                ids.push(id);
+            }
+            if with_attachments {
+                let attach_count = n / 8;
+                for k in 0..attach_count {
+                    let host = ids[k * 2];
+                    let host_zcc = game.obj(host).zcc;
+                    let aura = spawn_bf(&mut game, aura_def.clone(), (k + 1) % 2, false);
+                    game.attach_to(aura, host, host_zcc);
+                    if k % 4 == 0 {
+                        let curse = spawn_bf(&mut game, aura_def.clone(), k % 2, false);
+                        game.attach_to_player(curse, (k + 1) % 2);
+                    }
+                }
+            }
+            game
+        };
+
+        for (label, with_att) in [("unattached", false), ("mixed_attachments", true)] {
+            println!("=== {} ===", label);
+            let sizes: &[usize] = if with_att { &[64, 256, 512, 1024] } else { &[64, 256, 512, 1024, 4096] };
+            for &n in sizes {
+                let game = make_board(n, with_att);
+                let bf = game.battlefield.clone();
+
+                let iters_legacy = if n >= 4096 {
+                    1
+                } else if n >= 1024 {
+                    2
+                } else {
+                    5
+                };
+                let t0 = Instant::now();
+                let mut total_legacy = 0usize;
+                for _ in 0..iters_legacy {
+                    for &id in bf.iter() {
+                        total_legacy += legacy_attached_to(&game, id).len();
+                    }
+                }
+                let legacy_ms = t0.elapsed().as_secs_f64() * 1000.0 / iters_legacy as f64;
+                black_box(total_legacy);
+
+                let iters_idx = 20;
+                let t1 = Instant::now();
+                let mut total_idx = 0usize;
+                for _ in 0..iters_idx {
+                    let idx = AttachmentIndex::build(&game);
+                    for &id in bf.iter() {
+                        total_idx += idx.attached_to(id).len();
+                    }
+                }
+                let idx_ms = t1.elapsed().as_secs_f64() * 1000.0 / iters_idx as f64;
+                black_box(total_idx);
+
+                let view_ms = if n <= 1024 {
+                    let iters_view = if n >= 1024 { 2 } else { 5 };
+                    let tv = Instant::now();
+                    for _ in 0..iters_view {
+                        black_box(game_view(&game, 0, &["Alice", "Bob"]));
+                    }
+                    format!("{:.2} ms", tv.elapsed().as_secs_f64() * 1000.0 / iters_view as f64)
+                } else {
+                    "skipped".to_string()
+                };
+
+                println!(
+                    "N={:4} (bf={:4}): legacy_lookup={:7.2} ms | index_lookup={:6.3} ms ({:6.1}x) | game_view={}",
+                    n,
+                    bf.len(),
+                    legacy_ms,
+                    idx_ms,
+                    legacy_ms / idx_ms.max(0.0001),
+                    view_ms
+                );
+            }
+        }
     }
 }

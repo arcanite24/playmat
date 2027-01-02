@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
@@ -56,5 +58,22 @@ describe('AdminScreen', () => {
     expect(screen.queryByRole('group', { name: 'Server' })).toBeNull();
     expect(screen.queryByRole('tab', { name: /Staff/i })).toBeNull();
     expect(screen.getByRole('tab', { name: /Audit log/i })).toBeTruthy();
+  });
+
+  it('hides inactive tab panels and pins active panel to column 2 row 1 beside scrollable sidebar', async () => {
+    await renderAdmin('owner', '/admin#players');
+    expect(await screen.findByRole('heading', { name: 'Online players' })).toBeTruthy();
+    const panels = screen.getAllByRole('tabpanel', { hidden: true });
+    const active = panels.find((p) => p.getAttribute('data-state') === 'active');
+    const inactive = panels.filter((p) => p.getAttribute('data-state') === 'inactive');
+    expect(active).toBeTruthy();
+    expect(active?.hasAttribute('hidden')).toBe(false);
+    expect(inactive.length).toBeGreaterThan(10);
+    expect(inactive.every((p) => p.hasAttribute('hidden'))).toBe(true);
+
+    const css = readFileSync(resolve(__dirname, 'AdminScreen.module.css'), 'utf8');
+    expect(css).toMatch(/\.sideNav\s*\{[^}]*grid-column:\s*1;[^}]*grid-row:\s*1;[^}]*overflow-y:\s*auto/s);
+    expect(css).toMatch(/\.panel\s*\{[^}]*grid-column:\s*2;[^}]*grid-row:\s*1;/s);
+    expect(css).toMatch(/\.panel\[hidden\],\s*\.panel\[data-state='inactive'\]\s*\{[^}]*display:\s*none;/s);
   });
 });
