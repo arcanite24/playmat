@@ -581,6 +581,8 @@ pub struct Obj {
     pub token: bool,
     /// an emblem with a card's abilities (`EmblemOfCard`, a Career twist's): its view shows the card's printing
     pub card_emblem: bool,
+    /// a non-card Career mode banner in the command zone (Horde, Archenemy scheme deck, 2HG, Trial Objective, Emblem Twist)
+    pub mode_banner: bool,
     /// where its triggered abilities sit in Java's `TriggeredAbilities` map (registered as cards are loaded, tokens as
     /// they're created): abilities that trigger on the same event wait in this order
     pub trigger_order: u64,
@@ -3726,6 +3728,7 @@ impl Game {
             deathtouched: false,
             token: false,
             card_emblem: false,
+            mode_banner: false,
             trigger_order: id.0 as u64,
             trigger_order_recorded: false,
             class_gained: Vec::new(),

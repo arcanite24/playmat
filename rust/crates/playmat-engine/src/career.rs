@@ -95,7 +95,9 @@ pub fn emblem_of_card(game: &mut Game, seat: Seat, card: &CardDef) -> ObjId {
         ..TokenDef { name: card.name.clone(), abilities, ..Default::default() }.card()
     };
     let id = command_object(game, seat, def);
-    game.obj_mut(id).card_emblem = true;
+    let o = game.obj_mut(id);
+    o.card_emblem = true;
+    o.mode_banner = false;
     id
 }
 
@@ -253,8 +255,15 @@ fn apply_puzzle_side(game: &mut Game, d: &mut dyn Decider, seat: Seat, side: &Pu
 
 /// Applies a Career Puzzle or Trial setup (`CareerSetup.apply` for `puzzle != null`)
 pub fn apply_puzzle(game: &mut Game, d: &mut dyn Decider, human: Seat, opponent: Seat, spec: &PuzzleSpec) {
+    let pending_before = game.pending.len();
+    let batch_before = game.batch_pending.len();
     apply_puzzle_side(game, d, human, &spec.you);
     apply_puzzle_side(game, d, opponent, &spec.opponent);
+    // Starting puzzle permanents are already on the battlefield before turn 1 begins; discard any ETB triggers
+    // (such as Garruk's Uprising drawing from an empty puzzle library) queued while placing the initial board.
+    game.pending.truncate(pending_before);
+    game.batch_pending.truncate(batch_before);
+    game.watch = Default::default();
     let holder = command_object(game, human, TokenDef { name: "Trial Objective".into(), ..Default::default() }.card());
     let prefix = spec.name.as_deref().map(|n| format!("{n}. ")).unwrap_or_default();
     match &spec.goal {
@@ -330,7 +339,7 @@ pub fn apply_horde(game: &mut Game, human: Seat, horde_seat: Seat, spec: &HordeS
             who: "you".into(),
             graveyard: false,
             suspended: false,
-            command: false,
+            command: true,
         },
         "At the beginning of your upkeep, flip the horde's cards.",
         ModeAction::HordeFlip { survive: spec.survive, flip: spec.flip.max(1), ramp_every: spec.ramp_every.max(1) },
@@ -391,7 +400,7 @@ pub fn apply_archenemy(game: &mut Game, human: Seat, spec: &ArchenemySpec) {
                 who: "you".into(),
                 graveyard: false,
                 suspended: false,
-                command: false,
+                command: true,
             },
             "At the beginning of your upkeep, set the next Scheme in motion.",
             ModeAction::ArchenemyScheme { schemes: spec.schemes.clone() },
@@ -437,7 +446,7 @@ pub fn apply_thg(game: &mut Game, human: Seat, names: &[String], spec: &ThgSpec)
             who: "any".into(),
             graveyard: false,
             suspended: false,
-            command: false,
+            command: true,
         },
         "When both opposing heads are eliminated, your team wins the game.",
         ModeAction::ThgCheck { human },
@@ -613,6 +622,7 @@ pub fn twists_emblem(game: &mut Game, seat: Seat, twists: &[Timed]) -> Option<Ob
 fn command_object(game: &mut Game, seat: Seat, def: CardDef) -> ObjId {
     let id = game.create_obj(Arc::new(def), seat, Zone::Library);
     game.obj_mut(id).trigger_order = (1 << 32) + id.0 as u64;
+    game.obj_mut(id).mode_banner = true;
     game.move_to(id, Zone::Command);
     id
 }
@@ -825,5 +835,210 @@ mod tests {
         let thg_emblem = tg.command[0];
         resolve_mode(&mut tg, &mut d, 0, thg_emblem, &ModeAction::ThgCheck { human: 0 });
         assert!(tg.over && tg.player(0).won);
+    }
+
+    #[test]
+    fn puzzle_setup_does_not_trigger_garruks_uprising_etb() {
+        let db = crate::cards();
+        let craw = db.get("Craw Wurm").expect("Craw Wurm");
+        let uprising = db.get("Garruk's Uprising").expect("Garruk's Uprising");
+        let forest = db.get("Forest").expect("Forest");
+        let growth = db.get("Giant Growth").expect("Giant Growth");
+        let elves = db.get("Llanowar Elves").expect("Llanowar Elves");
+
+        let mut g = Game::new(2, 11);
+        let mut d = Pass;
+        let pz = PuzzleSpec {
+            name: Some("Trample Overkill".into()),
+            text: Some("Your opponent is at 6 life with two 1/1 blockers. Win this turn.".into()),
+            opponent_first: false,
+            goal: PuzzleGoal::WinThisTurn,
+            you: PuzzleSide {
+                life: Some(20),
+                hand: vec![growth],
+                library: vec![],
+                battlefield: vec![(craw, false), (uprising, false), (forest, false)],
+                graveyard: vec![],
+            },
+            opponent: PuzzleSide {
+                life: Some(6),
+                hand: vec![],
+                library: vec![],
+                battlefield: vec![(elves.clone(), false), (elves, false)],
+                graveyard: vec![],
+            },
+        };
+        apply_puzzle(&mut g, &mut d, 0, 1, &pz);
+        assert!(g.pending.is_empty(), "puzzle setup must not queue ETB triggers: {:?}", g.pending);
+        assert!(g.batch_pending.is_empty(), "puzzle setup must not queue batch ETB triggers");
+        assert!(g.stack.is_empty());
+        assert!(!g.over && !g.player(0).lost);
+
+        // Advancing through upkeep into precombat main with an empty library must not trigger Garruk's Uprising
+        // or cause a draw-step loss (turn 1 skips starting player's draw step in 2P).
+        g.turn = 1;
+        g.active = Some(0);
+        g.priority = Some(0);
+        g.step = Some(Step::Upkeep);
+        struct StopAtMain;
+        impl Decider for StopAtMain {
+            fn answer(&mut self, _game: &Game, _seat: Seat, _q: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+            fn stop_after(&mut self, _game: &Game, step: Step) -> bool {
+                step == Step::PrecombatMain
+            }
+        }
+        let mut stop = StopAtMain;
+        rules::play_from_priority(&mut g, &mut stop, 2);
+        assert!(!g.over && !g.player(0).lost, "player must still be alive in main phase");
+        assert!(g.stack.is_empty(), "Garruk's Uprising must not be on the stack");
+    }
+
+    #[test]
+    fn horde_and_archenemy_and_thg_command_upkeep_triggers_fire_in_game_loop() {
+        let db = crate::cards();
+        let forest = db.get("Forest").expect("Forest");
+        let corpse = db.get("Walking Corpse").expect("Walking Corpse");
+
+        struct StopAfterTurn(u32);
+        impl Decider for StopAfterTurn {
+            fn answer(&mut self, _game: &Game, _seat: Seat, _q: &Query) -> Answer {
+                Answer::Bool(false)
+            }
+            fn stop_after(&mut self, game: &Game, step: Step) -> bool {
+                game.turn >= self.0 && step == Step::PrecombatMain
+            }
+        }
+
+        // 1. Horde (#684): The Shambling Tide flips creatures onto the battlefield on its upkeep with haste.
+        let mut hg = Game::new(2, 17);
+        for _ in 0..10 {
+            let f = hg.create_obj(forest.clone(), 0, Zone::Library);
+            hg.player_mut(0).library.push(f);
+            let z = hg.create_obj(corpse.clone(), 1, Zone::Library);
+            hg.player_mut(1).library.push(z);
+        }
+        apply_horde(
+            &mut hg,
+            0,
+            1,
+            &HordeSpec {
+                name: Some("The Shambling Tide".into()),
+                survive: 8,
+                flip: 1,
+                ramp_every: 2,
+                life: Some(20),
+                player_life: Some(20),
+            },
+        );
+        hg.turn = 1;
+        hg.active = Some(0);
+        hg.priority = Some(0);
+        hg.step = Some(Step::Untap);
+        let mut stop = StopAfterTurn(2);
+        rules::play_from_priority(&mut hg, &mut stop, 3);
+        assert_eq!(hg.horde_turns, 1, "Horde upkeep trigger must fire on Horde's first turn");
+        assert!(
+            hg.battlefield.iter().any(|&id| hg.obj(id).controller == 1 && hg.obj(id).def.name == "Walking Corpse"),
+            "Horde must flip Walking Corpse onto the battlefield"
+        );
+
+        // 2. Archenemy (#686): schemes trigger on the Archenemy's upkeep (including turn 1 when Archenemy goes first).
+        let schemes = vec![SchemeSpec {
+            name: "All Shall Smolder in My Wake".into(),
+            text: "Deal 3 damage to each opponent.".into(),
+            damage_opponents: 3,
+            ..SchemeSpec::default()
+        }];
+        let mut ag = Game::new(4, 19);
+        ag.log = Some(Vec::new());
+        for s in 0..4 {
+            for _ in 0..5 {
+                let f = ag.create_obj(forest.clone(), s, Zone::Library);
+                ag.player_mut(s).library.push(f);
+            }
+        }
+        apply_archenemy(
+            &mut ag,
+            0,
+            &ArchenemySpec {
+                name: Some("Hunt the Dread Tyrant".into()),
+                player_is_archenemy: false,
+                archenemy_life: 60,
+                challenger_life: 20,
+                schemes: schemes.clone(),
+            },
+        );
+        ag.turn = 1;
+        ag.active = Some(0);
+        ag.priority = Some(0);
+        ag.step = Some(Step::Untap);
+        let mut stop_ae = StopAfterTurn(2);
+        rules::play_from_priority(&mut ag, &mut stop_ae, 3);
+        assert_eq!(ag.archenemy_index, 1, "Archenemy scheme must fire on Archenemy's upkeep (seat 1, turn 2)");
+        assert_eq!(ag.player(0).life, 17, "Scheme must deal 3 damage to challengers");
+        assert!(
+            ag.log.as_ref().unwrap().iter().any(|l| l.contains("Scheme in motion: All Shall Smolder")),
+            "Archenemy scheme log must appear"
+        );
+
+        // Turn 1 when Archenemy goes first (player_is_archenemy = true) must also fire on Turn 1 upkeep.
+        let mut ag1 = Game::new(4, 21);
+        for s in 0..4 {
+            let f = ag1.create_obj(forest.clone(), s, Zone::Library);
+            ag1.player_mut(s).library.push(f);
+        }
+        apply_archenemy(
+            &mut ag1,
+            0,
+            &ArchenemySpec {
+                name: Some("Become the Archenemy".into()),
+                player_is_archenemy: true,
+                archenemy_life: 50,
+                challenger_life: 20,
+                schemes,
+            },
+        );
+        ag1.turn = 1;
+        ag1.active = Some(0);
+        ag1.priority = Some(0);
+        ag1.step = Some(Step::Untap);
+        let mut stop_t1 = StopAfterTurn(1);
+        rules::play_from_priority(&mut ag1, &mut stop_t1, 2);
+        assert_eq!(ag1.archenemy_index, 1, "Archenemy scheme must fire on Turn 1 upkeep when Archenemy goes first");
+        assert_eq!(ag1.player(1).life, 17);
+
+        // 3. THG upkeep trigger fires from command zone on upkeep (and SBA ends game immediately once enemies fall).
+        let mut tg = Game::new(4, 23);
+        tg.log = Some(Vec::new());
+        for s in 0..4 {
+            let f = tg.create_obj(forest.clone(), s, Zone::Library);
+            tg.player_mut(s).library.push(f);
+        }
+        let names = vec!["Hero".into(), "Partner".into(), "Foe1".into(), "Foe2".into()];
+        apply_thg(
+            &mut tg,
+            0,
+            &names,
+            &ThgSpec { name: None, partner_name: Some("Partner".into()), team_life: 30, commander: false },
+        );
+        tg.turn = 1;
+        tg.active = Some(0);
+        tg.priority = Some(0);
+        tg.step = Some(Step::Untap);
+        let mut stop_thg = StopAfterTurn(1);
+        rules::play_from_priority(&mut tg, &mut stop_thg, 2);
+        assert!(
+            tg.log.as_ref().unwrap().iter().any(|l| l.contains("When both opposing heads are eliminated")),
+            "THG command upkeep trigger must fire on upkeep: {:?}",
+            tg.log
+        );
+        // Eliminating both opposing heads ends the game immediately with team 0 alive.
+        tg.player_mut(2).lost = true;
+        tg.player_mut(3).lost = true;
+        let mut pass = Pass;
+        rules::play_from_priority(&mut tg, &mut pass, 2);
+        assert!(tg.over && !tg.player(0).lost && !tg.player(1).lost);
     }
 }
