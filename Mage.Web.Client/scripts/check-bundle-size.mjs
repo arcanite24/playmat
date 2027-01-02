@@ -245,9 +245,10 @@ const BUDGET_KB = {
   // Raised from 236 for LoginScreen inner sheet wrapper (#668: +0.03 kB, measured initial 236.01 kB).
   initial: 237,
   // Raised for Challenges 2HG/Archenemy/History Log/Avatar fixes (#701: 1142.7 kB),
-  // web-errors-ux (1144.8 kB), token/land piles (#699: 1145.6 kB), and Career Ranked/League
-  // overhaul (#707: measured app 1152.3 kB).
-  app: 1154,
+  // web-errors-ux (1144.8 kB), token/land piles (#699: 1145.6 kB), Career Ranked/League
+  // overhaul (#707: 1152.3 kB), and Wave 2 lazy MatchStage UI (CombatAttackersBar,
+  // SchemeBanner, Hordes Challenge Victory, PromptText guard, tableRace, WASM trap recovery).
+  app: 1157,
 };
 
 const dist = new URL('../dist/', import.meta.url).pathname;

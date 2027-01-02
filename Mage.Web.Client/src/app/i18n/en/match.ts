@@ -146,6 +146,21 @@ export default {
   // blocks that break a requirement, said before they are sent
   'match.block.mustBeBlocked': '{name} must be blocked if able. Block it, or press again to send these blocks anyway.',
   'match.block.anAttacker': 'An attacker',
+  // dedicated Combat Attackers strip during declareBlockers / blocker target selection
+  'match.blockStrip.title': { one: 'Attacker ({count})', other: 'Attackers ({count})' },
+  'match.blockStrip.assign': 'Choose attacker to block',
+  'match.blockStrip.assignNamed': 'Assign {name} to block',
+  'match.blockStrip.pickHint': 'Click an attacker below to assign the block.',
+  'match.blockStrip.selectBlockerHint': 'Select one of your creatures, then pick an attacker.',
+  'match.blockStrip.collapse': 'Collapse attackers strip',
+  'match.blockStrip.expand': 'Expand attackers strip',
+  'match.blockStrip.hide': 'Hide',
+  'match.blockStrip.show': 'Show',
+  'match.blockStrip.attacking': 'Attacking {name}',
+  'match.blockStrip.unblocked': 'Unblocked',
+  'match.blockStrip.blockedBy': 'Blocked by {names}',
+  'match.blockStrip.menaceOne': 'Menace: needs 2nd blocker ({names})',
+  'match.blockStrip.blockThis': 'Click to block this attacker',
   // the combat estimate while declaring attackers or blockers
   'match.combat.title': 'Combat estimate',
   'match.combat.attackTitle': 'Attack estimate',
@@ -179,6 +194,7 @@ export default {
 
   // the end of a game or match
   'match.end.victory': 'Victory',
+  'match.end.challengeVictory': 'Challenge Victory',
   'match.end.defeat': 'Defeat',
   'match.end.draw': 'Draw',
   'match.end.over': 'Game over',

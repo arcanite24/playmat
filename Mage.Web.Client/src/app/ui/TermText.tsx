@@ -2,17 +2,19 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { termSpans, type Term } from '../../core/game/glossary';
 import type { CardView } from '../../protocol/generated/views';
-import { manaClass } from './mana';
+import { isManaSymbol, manaClass } from './mana';
 import { cleanText } from './text';
 import styles from './TermText.module.css';
 
 /** Mana symbols drawn, the rest as it is (PromptText's drawing, without trimming each piece). */
-function Symbols({ text }: { text: string }) {
+function Symbols({ text, cardName }: { text: string; cardName?: string }) {
   return (
     <>
       {text.split(/(\{[^}]+\})/g).filter(Boolean).map((part, index) => {
         const symbol = /^\{([^}]+)\}$/.exec(part)?.[1];
         if (!symbol) return <Fragment key={index}>{part}</Fragment>;
+        if (symbol.toLowerCase() === 'this') return <Fragment key={index}>{cardName || 'this card'}</Fragment>;
+        if (!isManaSymbol(symbol)) return <Fragment key={index}>{part}</Fragment>;
         return <i key={index} className={`ms ms-cost ms-${manaClass(symbol)}`} role="img" aria-label={symbol} style={{ fontSize: '0.85em', margin: '0 0.08em' }} />;
       })}
     </>
@@ -59,10 +61,11 @@ export function TermText({ text, card }: { text: string; card?: Pick<CardView, '
     setTip(null);
   };
 
+  const cardName = card?.displayName || card?.name || undefined;
   return (
     <>
       {spans.map((span, index) => {
-        if (!span.term) return <Symbols key={index} text={span.text} />;
+        if (!span.term) return <Symbols key={index} text={span.text} cardName={cardName} />;
         const term = span.term;
         return (
           <span
@@ -79,7 +82,7 @@ export function TermText({ text, card }: { text: string; card?: Pick<CardView, '
               if (event.key === 'Escape') close();
             }}
           >
-            <Symbols text={span.text} />
+            <Symbols text={span.text} cardName={cardName} />
           </span>
         );
       })}

@@ -9,7 +9,7 @@ import { dungeonCardByName, isDungeonChoice, roomChoice, type Dungeon, type Room
 import { ManaPicker } from './ManaPicker';
 import { isStackAbility } from '../../core/game/cards';
 import { matchProgress } from '../../core/game/matchProgress';
-import { gameResult, matchResult } from '../../core/game/matchResult';
+import { gameResult, isChallengeVictory, matchResult } from '../../core/game/matchResult';
 import type { CardView, GameEndView, GameView } from '../../protocol/generated/views';
 import { partitionChoices } from '../../core/game/smartChoices';
 import { useT, type MessageKey } from '../i18n';
@@ -679,14 +679,22 @@ export function GameOverOverlay({ message, endInfo, myName, onLeave, leaveLabel 
   // a match of several games ends on the match's result; a single game on the game's
   const matchEnd = matchResult(endInfo);
   const progress = matchEnd ? matchProgress(endInfo) : null;
-  const result = matchEnd ?? gameResult(message, endInfo, myName);
+  const challengeWin = !startError && isChallengeVictory(endInfo);
+  const result = challengeWin ? 'won' : (matchEnd ?? gameResult(message, endInfo, myName));
+  const cleanedGameInfo = stripMarkup(endInfo?.gameInfo);
   const line = startError
-    ? (extra || stripMarkup(endInfo?.gameInfo) || message)
-    : matchEnd && progress
-      ? t(END_MATCH[matchEnd], { wins: progress.wins, losses: progress.losses })
-      : result ? t(END_GAME[result]) : stripMarkup(endInfo?.gameInfo) || message;
+    ? (extra || cleanedGameInfo || message)
+    : challengeWin && cleanedGameInfo
+      ? cleanedGameInfo
+      : matchEnd && progress
+        ? t(END_MATCH[matchEnd], { wins: progress.wins, losses: progress.losses })
+        : result ? t(END_GAME[result]) : cleanedGameInfo || message;
   const stamp = !paintedArt || startError ? null : result === 'won' ? stamps?.mine : result === 'lost' ? stamps?.theirs : null;
-  const title = startError ? 'Game could not start' : t(result ? END_TITLE[result] : 'match.end.over');
+  const title = startError
+    ? 'Game could not start'
+    : challengeWin
+      ? t('match.end.challengeVictory')
+      : t(result ? END_TITLE[result] : 'match.end.over');
 
   // opponent AI deck name(s): server-authoritative GameEndView first, client fallback second (#416)
   const serverDecks = Object.entries(endInfo?.opponentDecks ?? {}).filter(([, deck]) => !!deck?.trim());

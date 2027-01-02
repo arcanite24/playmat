@@ -12,14 +12,22 @@ export interface ClientErrorPayload {
 }
 
 const IGNORED_ERROR_RE = /^(?:script error\.?|resizeobserver loop (?:completed with undelivered notifications|limit exceeded)\.?)$/i;
-const STALE_CHUNK_RE = /importing a module script failed|failed to fetch dynamically imported module|loading chunk \S+ failed|error loading dynamically imported module/i;
+const IGNORED_EXTENSION_SUBSTRINGS = [
+  '__firefox__',
+  'window.ethereum',
+  'chrome-extension://',
+  'Failed to connect to MetaMask',
+] as const;
+const STALE_CHUNK_RE = /importing a module script failed|failed to fetch dynamically imported module|loading chunk \S+ failed|error loading dynamically imported module|'text\/html' is not a valid javascript mime type for module script|unable to preload css for \/assets\//i;
 const CHUNK_RELOAD_KEY = 'playmat.chunkReload';
 const CHUNK_RELOAD_COOLDOWN_MS = 30_000;
 
 /** External/browser-injected noise that does not originate from Playmat code. */
 export function isIgnoredClientError(message: string): boolean {
   const trimmed = message.trim();
-  return IGNORED_ERROR_RE.test(trimmed) || trimmed.includes('window.__firefox__');
+  if (IGNORED_ERROR_RE.test(trimmed)) return true;
+  const lower = trimmed.toLowerCase();
+  return IGNORED_EXTENSION_SUBSTRINGS.some((needle) => lower.includes(needle.toLowerCase()));
 }
 
 /** Dynamic import failures caused by a tab running an older bundle after a deploy. */

@@ -145,4 +145,20 @@ describe('effectiveManaCost', () => {
       change: 'increased',
     });
   });
+
+  it('keeps printed cost for Savage Stomp when server omits stack-only reduction off the stack', () => {
+    expect(effectiveManaCost({
+      manaCostLeftStr: ['{2}', '{G}'],
+    })).toBeNull();
+
+    expect(effectiveManaCost({
+      manaCostLeftStr: ['{2}', '{G}'],
+      modifiedManaCostStr: ['{G}'],
+      costChange: 'reduced',
+    })).toEqual({
+      symbols: ['{G}'],
+      baseSymbols: ['{2}', '{G}'],
+      change: 'reduced',
+    });
+  });
 });

@@ -7,6 +7,7 @@ import { api } from '../connection';
 import { queryClient } from '../queries';
 import { useDecks } from '../stores/decks';
 import { useSession } from '../stores/session';
+import { CareerArchenemyScreen } from '../career/CareerArchenemyScreen';
 import { CareerChallengeScreen } from '../career/CareerChallengeScreen';
 import { ChallengesScreen } from './ChallengesScreen';
 
@@ -107,5 +108,45 @@ describe('ChallengesScreen and free-deck Weekly Challenge', () => {
     fireEvent.click(fightBtn);
 
     expect(challengePlay).toHaveBeenCalledWith('modern/burn.dck', null);
+  });
+
+  test('renders fallback table seats on Archenemy screen when opponents list is empty (#714)', async () => {
+    vi.spyOn(api, 'careerArchenemy').mockResolvedValue({
+      encounters: [
+        {
+          id: 'nicol-bolas',
+          name: 'Nicol Bolas',
+          mode: 'hunt',
+          text: 'Face the dragon god.',
+          opponents: [],
+          archenemyLife: 60,
+          challengerLife: 20,
+          beaten: false,
+        },
+        {
+          id: 'become-boss',
+          name: 'Become the Archenemy',
+          mode: 'become',
+          text: 'Take on three challengers.',
+          opponents: [],
+          archenemyLife: 60,
+          challengerLife: 20,
+          beaten: false,
+        },
+      ],
+      schemes: [],
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/challenges/archenemy']}>
+          <CareerArchenemyScreen />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Table seats: You + 2 AI allies vs Nicol Bolas')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Become the Archenemy/i }));
+    expect(await screen.findByText('Table seats: You (Archenemy) vs 3 AI challengers')).toBeTruthy();
   });
 });

@@ -3,13 +3,30 @@ import { matchProgress } from './matchProgress';
 
 export type GameResult = 'won' | 'lost' | 'draw';
 
+export interface ChallengeEndFields {
+  challengeWon?: boolean;
+  hordeTurns?: number;
+  hordeGoal?: number;
+  playerDied?: boolean;
+}
+
+export type ExtendedGameEndView = GameEndView & ChallengeEndFields;
+
+/** True when a solo challenge (e.g. Hordes survival) ended with its objective met. */
+export function isChallengeVictory(endInfo: GameEndView | null | undefined): boolean {
+  if (!endInfo) return false;
+  const extended = endInfo as ExtendedGameEndView;
+  if (extended.challengeWon === true) return true;
+  return /challenge victory/i.test(endInfo.matchInfo ?? '') || /challenge victory/i.test(endInfo.gameInfo ?? '');
+}
+
 /**
  * How the game ended for this player: from the end-of-game info when the server sent it, otherwise from the
  * server's last message ("Player Bob is the winner", "AI Opponent won the match!"). Null when it can't be told.
  */
 export function gameResult(message: string | null | undefined, endInfo: GameEndView | null | undefined, myName: string | null): GameResult | null {
   if (endInfo) {
-    if (endInfo.won) return 'won';
+    if (isChallengeVictory(endInfo) || endInfo.won) return 'won';
     return /\bdraw\b/i.test(endInfo.gameInfo ?? '') ? 'draw' : 'lost';
   }
   const text = message ?? '';

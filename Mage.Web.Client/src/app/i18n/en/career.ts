@@ -1273,6 +1273,8 @@ export default {
   'career.archenemy.schemes': 'Scheme Deck ({count} Schemes)',
   'career.archenemy.lifeRule': 'Archenemy starts at {archenemy} life · Challengers start at {challengers} life',
   'career.archenemy.rivals': 'Table seats: {names}',
+  'career.archenemy.seatsHunt': 'Table seats: You + 2 AI allies vs {name}',
+  'career.archenemy.seatsBecome': 'Table seats: You (Archenemy) vs 3 AI challengers',
   'career.archenemy.play': 'Start Archenemy',
   'career.planechase.toggle': 'Enable Planechase (Planar Chaos across 21 Planes)',
   'career.planechase.active': 'Planechase Active (Planar Die enabled)',

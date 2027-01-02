@@ -79,6 +79,7 @@ interface BrowserAiState {
   loadedKeys: string[];
   benchmark: BenchmarkResult | null;
   benchmarking: boolean;
+  benchmarkError: string | null;
   /** Metadata about the active browser AI opponent (for PlayerPlate badge and fallback toasts). */
   activeMatchAi: ActiveBrowserAiMeta | null;
 
@@ -109,6 +110,31 @@ let nextReqId = 1;
 const pendingWorker = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 const activeAborts = new Map<string, AbortController>();
 
+const WASM_TRAP_RE = /unreachable|memory access out of bounds|table index is out of bounds|browser ai worker crashed/i;
+
+/** True when a Browser AI worker error indicates a fatal WASM trap requiring worker reset. */
+export function isWasmTrapError(err: unknown): boolean {
+  const message = err instanceof Error ? err.message : String(err ?? '');
+  return WASM_TRAP_RE.test(message);
+}
+
+/** Terminates and clears a poisoned Browser AI worker so subsequent calls start fresh. */
+export function resetBrowserAiWorker(reason?: Error): void {
+  const err = reason ?? new Error('Browser AI worker reset');
+  if (worker) {
+    try {
+      worker.terminate();
+    } catch {
+      // ignore terminate errors on already-dead workers
+    }
+    worker = null;
+  }
+  workerReadyPromise = null;
+  for (const [, p] of pendingWorker) p.reject(err);
+  pendingWorker.clear();
+  useBrowserAi.setState({ loadedKeys: [] });
+}
+
 function ensureWorker(): Worker {
   if (!worker) {
     worker = new Worker(new URL('./browserAiWorker.ts', import.meta.url), { type: 'module' });
@@ -117,15 +143,19 @@ function ensureWorker(): Worker {
       const entry = pendingWorker.get(msg.id);
       if (!entry) return;
       pendingWorker.delete(msg.id);
-      if (msg.ok) entry.resolve(msg.data);
-      else entry.reject(new Error(msg.error || 'Worker request failed'));
+      if (msg.ok) {
+        entry.resolve(msg.data);
+      } else {
+        const err = new Error(msg.error || 'Worker request failed');
+        if (isWasmTrapError(err)) {
+          resetBrowserAiWorker(err);
+        }
+        entry.reject(err);
+      }
     };
     worker.onerror = (err) => {
       const e = new Error(err.message || 'Browser AI worker crashed');
-      for (const [, p] of pendingWorker) p.reject(e);
-      pendingWorker.clear();
-      worker = null;
-      workerReadyPromise = null;
+      resetBrowserAiWorker(e);
     };
   }
   return worker;
@@ -179,6 +209,7 @@ export const useBrowserAi = create<BrowserAiState>((set, get) => ({
   loadedKeys: [],
   benchmark: null,
   benchmarking: false,
+  benchmarkError: null,
   activeMatchAi: null,
 
   async initialize() {
@@ -342,7 +373,7 @@ export const useBrowserAi = create<BrowserAiState>((set, get) => ({
   },
 
   async runBenchmark(modelId, quant) {
-    set({ benchmarking: true });
+    set({ benchmarking: true, benchmarkError: null });
     try {
       const targetId = modelId ?? 'builtin';
       const key = await get().ensureModelLoaded(targetId, quant);
@@ -352,8 +383,19 @@ export const useBrowserAi = create<BrowserAiState>((set, get) => ({
         iters: 6,
       });
       const result: BenchmarkResult = { ...res, measuredAt: Date.now() };
-      set({ benchmark: result, activeBackend: result.backend });
+      set({ benchmark: result, activeBackend: result.backend, benchmarkError: null });
       return result;
+    } catch (err) {
+      const error = err instanceof Error ? err : new Error(String(err));
+      if (isWasmTrapError(error)) {
+        resetBrowserAiWorker(error);
+      }
+      set({
+        benchmarkError: isWasmTrapError(error)
+          ? 'Browser AI runtime crashed and was reset. Try again.'
+          : error.message || 'Benchmark failed',
+      });
+      return null;
     } finally {
       set({ benchmarking: false });
     }
@@ -427,6 +469,11 @@ export function handleBrowserAiEvent(
       await rawRpc.call('aiEvalReply', [gameId, requestId, res.outputs, null]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
+      if (isWasmTrapError(err)) {
+        resetBrowserAiWorker(err instanceof Error ? err : new Error(msg));
+        useBrowserAi.setState({ activeMatchAi: null });
+        onFallback?.({ modelId, reason: 'wasm-trap' });
+      }
       const rawRpc = rpc as unknown as { call(method: string, params: unknown[]): Promise<unknown> };
       await rawRpc.call('aiEvalReply', [gameId, requestId, null, msg]).catch(() => undefined);
     }

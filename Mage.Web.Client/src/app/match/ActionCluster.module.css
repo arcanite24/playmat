@@ -348,6 +348,10 @@
   flex: none;
 }
 
+.cardThumb:only-child {
+  width: 132px;
+}
+
 .cardThumb + .cardThumb {
   margin-left: -18px;
 }

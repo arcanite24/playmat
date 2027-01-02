@@ -33,6 +33,8 @@ interface MatchUiState {
   hoveredStackId: string | null;
   /** most recent die roll shown in DieRollBanner (#486) */
   dieRoll: { key: number; roll: DieRoll; sourceCard: CardView | null } | null;
+  /** most recent Archenemy scheme set in motion, shown in SchemeBanner and prompt context (#716) */
+  activeScheme: { key: number; name: string; text: string } | null;
   setZoom(zoom: MatchUiState['zoom']): void;
   setPointer(pointer: MatchUiState['pointer']): void;
   setArrowFrom(point: MatchUiState['arrowFrom']): void;
@@ -47,6 +49,7 @@ interface MatchUiState {
   setHoveredDefender(id: string | null): void;
   setHoveredStackId(id: string | null): void;
   setDieRoll(dieRoll: MatchUiState['dieRoll']): void;
+  setActiveScheme(activeScheme: MatchUiState['activeScheme']): void;
 }
 
 export const useMatchUi = create<MatchUiState>((set) => ({
@@ -65,6 +68,7 @@ export const useMatchUi = create<MatchUiState>((set) => ({
   hoveredDefender: null,
   hoveredStackId: null,
   dieRoll: null,
+  activeScheme: null,
   setZoom: (zoom) => set({ zoom }),
   setPointer: (pointer) => set({ pointer }),
   setArrowFrom: (arrowFrom) => set({ arrowFrom }),
@@ -83,4 +87,5 @@ export const useMatchUi = create<MatchUiState>((set) => ({
   setHoveredDefender: (hoveredDefender) => set({ hoveredDefender }),
   setHoveredStackId: (hoveredStackId) => set({ hoveredStackId }),
   setDieRoll: (dieRoll) => set({ dieRoll }),
+  setActiveScheme: (activeScheme) => set({ activeScheme }),
 }));
