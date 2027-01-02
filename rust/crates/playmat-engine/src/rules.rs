@@ -58439,6 +58439,7 @@ fn multi_amount(
     multi_amount_with(game, d, seat, defaults, ranges, bounds, about, Vec::new(), None, None)
 }
 
+#[allow(clippy::too_many_arguments)]
 fn multi_amount_labeled(
     game: &mut Game,
     d: &mut dyn Decider,
@@ -66361,7 +66362,7 @@ mod tests {
             check_state_and_triggered(&mut game, &mut d);
 
             assert_eq!(d.asked_counts, vec![5], "must prompt once while mixed, then auto-order the 4 Scute Swarms");
-            let expected: Vec<ObjId> = std::iter::once(cobra).chain(scutes.into_iter()).collect();
+            let expected: Vec<ObjId> = std::iter::once(cobra).chain(scutes).collect();
             let stack_sources: Vec<ObjId> = game.stack.iter().map(|i| i.card).collect();
             assert_eq!(stack_sources, expected);
         }

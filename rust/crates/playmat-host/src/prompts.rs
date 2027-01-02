@@ -1228,7 +1228,7 @@ mod tests {
             max: 2,
             source: None,
             items: Vec::new(),
-            labels: labels.clone(),
+            labels,
             title: Some("Add mana".into()),
             header: Some("Distribute mana among colors".into()),
         };
