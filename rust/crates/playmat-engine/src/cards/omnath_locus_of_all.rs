@@ -40,10 +40,7 @@ fn look_and_reveal(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Optio
             let colors: Vec<Color> =
                 Color::ALL.into_iter().filter(|c| game.obj(card).def.colors.contains(c)).collect();
             if !colors.is_empty() {
-                let mut defaults = vec![0; colors.len()];
-                defaults[0] = 3;
-                let ranges = vec![(0, 3); colors.len()];
-                let values = multi_amount(game, d, you, defaults, ranges, (3, 3), (None, Vec::new()))?;
+                let values = multi_amount_mana(game, d, you, &colors, 3)?;
                 let mut mana = Mana::default();
                 for (c, v) in colors.iter().zip(values) {
                     mana.colored[c.index()] += v.max(0) as u32;
