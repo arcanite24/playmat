@@ -463,8 +463,9 @@ impl TxV23Model {
                 for ei in 0..ne {
                     for kk in 0..k_use {
                         let off = ei * sample.rel_k + kk;
-                        let ri = sample.ent_rel_idx[off];
-                        let rt = sample.ent_rel_type[off];
+                        let (Some(&ri), Some(&rt)) = (sample.ent_rel_idx.get(off), sample.ent_rel_type.get(off)) else {
+                            continue;
+                        };
                         if rt >= 1 && (rt as usize) <= NUM_REL_TYPES && ri >= 0 && (ri as usize) < ne {
                             let r_idx = (rt as usize) - 1;
                             let src = 1 + ei;
@@ -527,11 +528,11 @@ impl TxV23Model {
             ws.ent_in_buf.resize(ne * ein_dim, 0.0);
             ws.emb_row.resize(self.d_card, 0.0);
             for i in 0..ne {
-                let cid = (sample.ent_ids[i] as usize).min(self.buckets - 1);
+                let cid = (sample.ent_ids[i] as usize).min(self.buckets.saturating_sub(1));
                 self.emb.read_row(cid, &mut ws.emb_row);
                 let dst = &mut ws.ent_in_buf[i * ein_dim..(i + 1) * ein_dim];
                 dst[..self.d_card].copy_from_slice(&ws.emb_row);
-                let ef_src = &sample.ents[i * sample.ent_stride..(i + 1) * sample.ent_stride];
+                let ef_src = sample.ents.get(i * sample.ent_stride..(i + 1) * sample.ent_stride).unwrap_or(&[]);
                 fit_slice(ef_src, self.ent_f, &mut dst[self.d_card..]);
             }
             self.ent_in.forward_rows(&ws.ent_in_buf, ne, &mut ws.x[d..t_len * d], &mut ws.q);
@@ -719,11 +720,11 @@ impl TxV23Model {
         ws.act_in_buf.resize(na * ain_dim, 0.0);
         ws.emb_row.resize(self.d_card, 0.0);
         for i in 0..na {
-            let cid = (sample.act_ids[i] as usize).min(self.buckets - 1);
+            let cid = (sample.act_ids[i] as usize).min(self.buckets.saturating_sub(1));
             self.emb.read_row(cid, &mut ws.emb_row);
             let dst = &mut ws.act_in_buf[i * ain_dim..(i + 1) * ain_dim];
             dst[..self.d_card].copy_from_slice(&ws.emb_row);
-            let af_src = &sample.acts[i * sample.act_stride..(i + 1) * sample.act_stride];
+            let af_src = sample.acts.get(i * sample.act_stride..(i + 1) * sample.act_stride).unwrap_or(&[]);
             fit_slice(af_src, self.act_f, &mut dst[self.d_card..self.d_card + self.act_f]);
             if self.act_ent {
                 let ctx_dst = &mut dst[self.d_card + self.act_f..ain_dim];
@@ -766,8 +767,10 @@ impl TxV23Model {
                         let k_use = sample.rel_k.min(self.rel_k);
                         for kk in 0..k_use {
                             let off = ae_u * sample.rel_k + kk;
-                            let ri = sample.ent_rel_idx[off];
-                            let rt = sample.ent_rel_type[off];
+                            let (Some(&ri), Some(&rt)) = (sample.ent_rel_idx.get(off), sample.ent_rel_type.get(off))
+                            else {
+                                continue;
+                            };
                             if rt >= 1 && (rt as usize) <= NUM_REL_TYPES && ri >= 0 && (ri as usize) < ne {
                                 let t_nb = 1 + (rt as usize);
                                 let dst_t = 1 + (ri as usize);
@@ -1202,11 +1205,11 @@ impl RelTxModel {
             ws.ent_in_buf.resize(ne * ein_dim, 0.0);
             ws.emb_row.resize(self.dim, 0.0);
             for i in 0..ne {
-                let cid = (sample.ent_ids[i] as usize).min(self.buckets - 1);
+                let cid = (sample.ent_ids[i] as usize).min(self.buckets.saturating_sub(1));
                 self.emb.read_row(cid, &mut ws.emb_row);
                 let dst = &mut ws.ent_in_buf[i * ein_dim..(i + 1) * ein_dim];
                 dst[..self.dim].copy_from_slice(&ws.emb_row);
-                let ef_src = &sample.ents[i * sample.ent_stride..(i + 1) * sample.ent_stride];
+                let ef_src = sample.ents.get(i * sample.ent_stride..(i + 1) * sample.ent_stride).unwrap_or(&[]);
                 fit_slice(ef_src, self.ent_f, &mut dst[self.dim..]);
             }
             self.ent_in.forward_rows(&ws.ent_in_buf, ne, &mut ws.x[d..t_len * d], &mut ws.q);
@@ -1221,8 +1224,9 @@ impl RelTxModel {
                 for ei in 0..ne {
                     for kk in 0..k_use {
                         let off = ei * sample.rel_k + kk;
-                        let ri = sample.ent_rel_idx[off];
-                        let rt = sample.ent_rel_type[off];
+                        let (Some(&ri), Some(&rt)) = (sample.ent_rel_idx.get(off), sample.ent_rel_type.get(off)) else {
+                            continue;
+                        };
                         if rt >= 1 && (rt as usize) <= NUM_REL_TYPES && ri >= 0 && (ri as usize) < ne {
                             let r_idx = (rt as usize) - 1;
                             let src = 1 + ei;
@@ -1367,11 +1371,11 @@ impl RelTxModel {
         ws.act_in_buf.resize(na * ain_dim, 0.0);
         ws.emb_row.resize(self.dim, 0.0);
         for i in 0..na {
-            let cid = (sample.act_ids[i] as usize).min(self.buckets - 1);
+            let cid = (sample.act_ids[i] as usize).min(self.buckets.saturating_sub(1));
             self.emb.read_row(cid, &mut ws.emb_row);
             let dst = &mut ws.act_in_buf[i * ain_dim..(i + 1) * ain_dim];
             dst[..self.dim].copy_from_slice(&ws.emb_row);
-            let af_src = &sample.acts[i * sample.act_stride..(i + 1) * sample.act_stride];
+            let af_src = sample.acts.get(i * sample.act_stride..(i + 1) * sample.act_stride).unwrap_or(&[]);
             fit_slice(af_src, self.act_f, &mut dst[self.dim..self.dim + self.act_f]);
             if self.act_ent && ain_dim >= self.dim + self.act_f + d {
                 let ctx_dst = &mut dst[self.dim + self.act_f..self.dim + self.act_f + d];
