@@ -144,10 +144,16 @@ pub fn prompt_view(game: &Game, seat: Seat, query: &Query) -> Option<Value> {
             let mut options = Map::new();
             let source = asking(game);
             let mut auto = m.clone();
-            if let Some((html, original)) = &source {
+            let mut display = m.clone();
+            if let Some((html, original, source_name)) = &source {
+                if display.contains("{this}") {
+                    display = display.replace("{this}", source_name);
+                }
                 auto = auto.replace(html.as_str(), "{this}");
                 options.insert("originalId".into(), json!(original));
                 options.insert("secondMessage".into(), json!(html));
+            } else if display.contains("{this}") {
+                display = display.replace("{this}", "this");
             }
             if let Some(second) = &game.yes_no_second_message {
                 options.insert("secondMessage".into(), json!(second));
@@ -158,15 +164,15 @@ pub fn prompt_view(game: &Game, seat: Seat, query: &Query) -> Option<Value> {
             options.insert("UI.left.btn.text".into(), json!(left));
             options.insert("UI.right.btn.text".into(), json!(right));
             options.insert("queryType".into(), json!("ASK"));
-            message("GAME_ASK", m.clone(), Value::Object(options))
+            message("GAME_ASK", display, Value::Object(options))
         }
         _ => return None,
     })
 }
 
 /// What a question comes from, as Java's source ability: the spell or ability being cast or activated, else what's
-/// resolving, else a card entering (its as-enters ability): its source's log name and the ability's id
-fn asking(game: &Game) -> Option<(String, String)> {
+/// resolving, else a card entering (its as-enters ability): its source's log name, the ability's id, and plain name
+fn asking(game: &Game) -> Option<(String, String, String)> {
     use crate::card::{AbilityDef, EffectDef};
     let item = game.unpaid.and_then(|at| game.stack.get(at)).or(game.resolving_item.as_ref());
     if let Some(item) = item {
@@ -176,12 +182,38 @@ fn asking(game: &Game) -> Option<(String, String)> {
             Some((k, _)) if !r.starts_with('S') => format!("{}a{}", r, k),
             _ => r,
         };
-        return Some((html, original));
+        return Some((html, original, game.name(item.card)));
     }
     let (id, _, _) = game.entering_from_hand?;
     let k = game.obj(id).def.abilities.iter().position(|a| {
         matches!(a, AbilityDef::AsEntersBattlefieldAbility { effects, .. } | AbilityDef::EntersBattlefieldAbility { effects, .. }
             if effects.iter().any(|e| matches!(e, EffectDef::TapSourceUnlessPaysEffect { .. } | EffectDef::TapSourceUnlessRevealsEffect { .. })))
     })?;
-    Some((object_html(game, id), format!("{}a{}", reference(game, id), k)))
+    Some((object_html(game, id), format!("{}a{}", reference(game, id), k), game.name(id)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::state::{StackItem, Zone};
+
+    #[test]
+    fn yes_no_substitutes_this_placeholder_with_source_card_name() {
+        let db = crate::cards();
+        let shielded = db.get("Shielded by Faith").expect("Shielded by Faith in CardDb");
+        let mut game = Game::new(2, 1);
+        let id = game.create_obj(shielded, 0, Zone::Battlefield);
+        let trig_idx = game.obj(id).def.abilities.iter().position(|a| a.triggered().is_some()).unwrap();
+        let zcc = game.obj(id).zcc;
+        game.resolving_item = Some(StackItem { ability: Some((trig_idx, zcc)), ..StackItem::spell(id, 0) });
+
+        let raw_rule = "Whenever a creature enters, you may attach {this} to that creature.";
+        let p = prompt_view(&game, 0, &Query::YesNo { message: raw_rule.into() }).expect("GAME_ASK prompt");
+        assert_eq!(p["method"], "GAME_ASK");
+        assert_eq!(
+            p["data"]["message"],
+            "Whenever a creature enters, you may attach Shielded by Faith to that creature."
+        );
+        assert_eq!(p["data"]["options"]["autoAnswerMessage"], raw_rule);
+    }
 }
