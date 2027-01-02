@@ -383,9 +383,25 @@ fn face_down_exiles(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
 /// What the priority player can play now, per object: each ability's reference and its text, in the client's groups
 /// (`PlayerImpl.getPlayableObjects`, `PlayableObjectStats`)
 fn can_play_objects(game: &Game, seat: Seat) -> Value {
+    play_objects(game, crate::rules::playable_abilities(game, seat))
+}
+
+/// While the priority player pays mana, leaves only their mana abilities in a `game_view`'s `canPlayObjects`: the
+/// client highlights what's listed, and a payment ignores a click on anything else. The hosts call it, since Java
+/// lists everything playable then and `game_view` is compared with Java's.
+pub fn only_payment_objects(game: &Game, v: &mut Value) {
+    if let Some(g) = as_java(game) {
+        return only_payment_objects(&g, v);
+    }
+    if let (true, Some(p), true) = (game.paying_mana, game.priority, v.get("canPlayObjects").is_some()) {
+        v["canPlayObjects"] = play_objects(game, crate::rules::payment_abilities(game, p));
+    }
+}
+
+fn play_objects(game: &Game, abilities: Vec<(ObjId, usize, crate::rules::PlayKind, Option<u8>)>) -> Value {
     use crate::rules::PlayKind;
     let mut objects = Map::new();
-    for (id, k, kind, face) in crate::rules::playable_abilities(game, seat) {
+    for (id, k, kind, face) in abilities {
         let o = game.obj(id);
         let r = reference(game, id);
         // its card's text at its index, unless effects changed its abilities: then its own
