@@ -191,6 +191,22 @@ pub(crate) fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackI
     }
 }
 
+/// Whether `action` is a `PASS_PRIORITY_*` skip or cancel action handled by `Passing::press`.
+pub fn is_pass_action(action: &str) -> bool {
+    matches!(
+        action,
+        "PASS_PRIORITY_UNTIL_TURN_END_STEP"
+            | "PASS_PRIORITY_UNTIL_END_OF_TURN"
+            | "PASS_PRIORITY_UNTIL_NEXT_TURN"
+            | "PASS_PRIORITY_UNTIL_NEXT_TURN_SKIP_STACK"
+            | "PASS_PRIORITY_UNTIL_NEXT_MAIN_PHASE"
+            | "PASS_PRIORITY_UNTIL_MY_NEXT_TURN"
+            | "PASS_PRIORITY_UNTIL_STACK_RESOLVED"
+            | "PASS_PRIORITY_UNTIL_END_STEP_BEFORE_MY_NEXT_TURN"
+            | "PASS_PRIORITY_CANCEL_ALL_ACTIONS"
+    )
+}
+
 /// The "pass until…" keys the player pressed (`PlayerImpl`'s skip flags)
 #[derive(Clone, Debug, Default)]
 pub struct Passing {
@@ -198,10 +214,14 @@ pub struct Passing {
     pub until_end_of_turn: bool,
     /// F5: until the next turn
     pub turn: bool,
+    /// F7: until the next main phase
+    pub until_next_main: bool,
     /// F9: until the player's own next turn
     pub all_turns: bool,
     /// F10: until the stack resolves
     pub until_stack_resolved: bool,
+    /// F11: until the end step before the player's own next turn
+    pub until_end_step_before_my_turn: bool,
     skipped_at_least_once: bool,
     /// the stack's size when it was last seen, to notice new objects
     stack_seen: usize,
@@ -209,8 +229,14 @@ pub struct Passing {
     turn_pressed: u32,
     /// the turn F9 was pressed in: stops on the player's next turn after this one
     all_turns_pressed: u32,
+    /// the player's `turns_begun` when F9 was pressed: clears if Turn 1 had not begun yet
+    all_turns_begun: i32,
     /// the turn F4 was pressed in: it ends with that turn (`HumanPlayer.endOfTurn`)
     end_of_turn_pressed: u32,
+    /// the turn F11 was pressed in
+    end_step_before_my_turn_pressed: u32,
+    /// the player's `turns_begun` when F11 was pressed
+    end_step_before_my_turn_begun: i32,
     /// HOLD_PRIORITY: no pass after casting
     pub holding: bool,
     /// armed after passing priority on a contiguous top-of-stack run of identical effects
@@ -218,6 +244,34 @@ pub struct Passing {
 }
 
 impl Passing {
+    /// Current standing pass flags for `PlayerView` (`passed*` fields), excluding expired turn/stack flags.
+    pub fn pass_flags(&self, game: &Game, seat: Seat) -> playmat_engine::view::PassFlags {
+        let active = game.active == Some(seat);
+        let step = game.step.unwrap_or(Step::Upkeep);
+        let next_turn = |pressed: u32, begun: i32| {
+            active && step != Step::Untap && (game.turn > pressed || game.player(seat).turns_begun > begun)
+        };
+        playmat_engine::view::PassFlags {
+            passed_turn: self.turn && game.turn == self.turn_pressed,
+            passed_until_end_of_turn: self.until_end_of_turn && game.turn == self.end_of_turn_pressed,
+            passed_until_next_main: self.until_next_main,
+            passed_until_stack_resolved: self.until_stack_resolved && !game.stack.is_empty(),
+            passed_all_turns: self.all_turns && !next_turn(self.all_turns_pressed, self.all_turns_begun),
+            passed_until_end_step_before_my_turn: self.until_end_step_before_my_turn
+                && !next_turn(self.end_step_before_my_turn_pressed, self.end_step_before_my_turn_begun),
+        }
+    }
+
+    fn reset_skips(&mut self) {
+        self.until_end_of_turn = false;
+        self.turn = false;
+        self.until_next_main = false;
+        self.all_turns = false;
+        self.until_stack_resolved = false;
+        self.until_end_step_before_my_turn = false;
+        self.skipped_at_least_once = false;
+        self.same_effect_run = None;
+    }
     /// Arms automatic passing for the remaining contiguous identical copies on top of the stack.
     pub fn arm_same_effect_run(&mut self, game: &Game, settings: &Settings) {
         if !settings.fast_resolve_stack || self.holding || game.stack.len() < 2 {
@@ -267,30 +321,46 @@ impl Passing {
     }
 
     /// A `PASS_PRIORITY_*` action; true when it also passes the priority now (`skip()`)
-    pub fn press(&mut self, action: &str, game: &Game) -> bool {
-        self.skipped_at_least_once = false;
+    pub fn press(&mut self, action: &str, game: &Game, seat: Seat) -> bool {
         match action {
-            "PASS_PRIORITY_UNTIL_TURN_END_STEP" => {
+            "PASS_PRIORITY_UNTIL_TURN_END_STEP" | "PASS_PRIORITY_UNTIL_END_OF_TURN" => {
+                self.reset_skips();
                 self.until_end_of_turn = true;
                 self.end_of_turn_pressed = game.turn;
+                self.skipped_at_least_once = game.step != Some(Step::EndTurn);
             }
-            "PASS_PRIORITY_UNTIL_NEXT_TURN" => {
+            "PASS_PRIORITY_UNTIL_NEXT_TURN" | "PASS_PRIORITY_UNTIL_NEXT_TURN_SKIP_STACK" => {
+                self.reset_skips();
                 self.turn = true;
                 self.turn_pressed = game.turn;
             }
+            "PASS_PRIORITY_UNTIL_NEXT_MAIN_PHASE" => {
+                self.reset_skips();
+                self.until_next_main = true;
+                self.skipped_at_least_once = !matches!(game.step, Some(Step::PrecombatMain | Step::PostcombatMain));
+            }
             "PASS_PRIORITY_UNTIL_MY_NEXT_TURN" => {
+                self.reset_skips();
                 self.all_turns = true;
                 self.all_turns_pressed = game.turn;
+                self.all_turns_begun = game.player(seat).turns_begun;
             }
             "PASS_PRIORITY_UNTIL_STACK_RESOLVED" => {
                 if game.stack.is_empty() {
                     return false;
                 }
+                self.reset_skips();
                 self.until_stack_resolved = true;
                 self.stack_seen = game.stack.len();
             }
+            "PASS_PRIORITY_UNTIL_END_STEP_BEFORE_MY_NEXT_TURN" => {
+                self.reset_skips();
+                self.until_end_step_before_my_turn = true;
+                self.end_step_before_my_turn_pressed = game.turn;
+                self.end_step_before_my_turn_begun = game.player(seat).turns_begun;
+            }
             "PASS_PRIORITY_CANCEL_ALL_ACTIONS" => {
-                *self = Passing { holding: self.holding, ..Passing::default() };
+                self.reset_skips();
                 return false;
             }
             "HOLD_PRIORITY" => {
@@ -311,10 +381,22 @@ impl Passing {
     pub fn passes(&mut self, game: &Game, seat: Seat, settings: &Settings) -> bool {
         let step = game.step.unwrap_or(Step::Upkeep);
         let active = game.active == Some(seat);
-        // the F-keys end where they say
-        if self.all_turns && active && game.turn > self.all_turns_pressed && step != Step::Untap {
+        // the F-keys end where they say (including when pressed before Turn 1 began, where `turns_begun` advances)
+        if self.all_turns
+            && active
+            && step != Step::Untap
+            && (game.turn > self.all_turns_pressed || game.player(seat).turns_begun > self.all_turns_begun)
+        {
             // (the player's own next turn: stops again)
             self.all_turns = false;
+        }
+        if self.until_end_step_before_my_turn
+            && active
+            && step != Step::Untap
+            && (game.turn > self.end_step_before_my_turn_pressed
+                || game.player(seat).turns_begun > self.end_step_before_my_turn_begun)
+        {
+            self.until_end_step_before_my_turn = false;
         }
         if self.turn && game.turn != self.turn_pressed {
             self.turn = false;
@@ -355,6 +437,12 @@ impl Passing {
         if self.all_turns {
             return true;
         }
+        if self.until_end_step_before_my_turn {
+            if step != Step::EndTurn || game.active != Some(prev_living_seat(game, seat)) {
+                return true;
+            }
+            self.until_end_step_before_my_turn = false;
+        }
         if game.stack.is_empty() {
             let mut check_step = !just_resolved_stack;
             if self.until_stack_resolved {
@@ -363,6 +451,19 @@ impl Passing {
             }
             if self.turn {
                 return true;
+            }
+            if self.until_next_main {
+                if matches!(step, Step::PrecombatMain | Step::PostcombatMain) {
+                    if !self.skipped_at_least_once || !active {
+                        self.skipped_at_least_once = true;
+                        return true;
+                    }
+                    self.until_next_main = false;
+                    check_step = false;
+                } else {
+                    self.skipped_at_least_once = true;
+                    return true;
+                }
             }
             if self.until_end_of_turn {
                 if step == Step::EndTurn {
@@ -391,6 +492,17 @@ impl Passing {
             self.until_stack_resolved || fast_pass
         }
     }
+}
+
+fn prev_living_seat(game: &Game, seat: Seat) -> Seat {
+    let n = game.seats();
+    for back in 1..n {
+        let candidate = (seat + n - back) % n;
+        if !game.player(candidate).lost {
+            return candidate;
+        }
+    }
+    seat
 }
 
 #[cfg(test)]
@@ -427,7 +539,7 @@ mod tests {
 
         let settings = Settings::parse(None);
         let mut passing = Passing::default();
-        assert!(passing.press("PASS_PRIORITY_UNTIL_STACK_RESOLVED", &game));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_STACK_RESOLVED", &game, 1));
 
         // After 1st trigger resolves, 2 remain: defender must auto-pass (not stop at quickStop)
         Arc::make_mut(&mut game.stack).pop();
@@ -457,7 +569,7 @@ mod tests {
 
         let settings = Settings::parse(None);
         let mut passing = Passing::default();
-        assert!(passing.press("PASS_PRIORITY_UNTIL_STACK_RESOLVED", &game));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_STACK_RESOLVED", &game, 1));
 
         // Opponent adds a new spell on top of the stack -> defender must stop
         Arc::make_mut(&mut game.stack).push(StackItem::spell(attacker, 0));
@@ -492,7 +604,7 @@ mod tests {
         let settings = web_settings();
         let mut passing = Passing::default();
         let game = duel_at(4, 1, Step::EndTurn);
-        assert!(passing.press("PASS_PRIORITY_UNTIL_TURN_END_STEP", &game));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_TURN_END_STEP", &game, 0));
         assert!(passing.passes(&game, 0, &settings), "the end step it was pressed in is passed");
 
         let next = duel_at(5, 0, Step::PrecombatMain);
@@ -505,7 +617,7 @@ mod tests {
         let settings = web_settings();
         let mut passing = Passing::default();
         let game = duel_at(4, 1, Step::PostcombatMain);
-        assert!(passing.press("PASS_PRIORITY_UNTIL_TURN_END_STEP", &game));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_TURN_END_STEP", &game, 0));
         assert!(passing.passes(&game, 0, &settings));
         assert!(!passing.passes(&duel_at(4, 1, Step::EndTurn), 0, &settings), "it stops at the end step");
         assert!(!passing.until_end_of_turn);
@@ -516,7 +628,7 @@ mod tests {
         let settings = web_settings();
         let mut passing = Passing::default();
         let own_turn = duel_at(5, 0, Step::PrecombatMain);
-        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &own_turn));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &own_turn, 0));
         assert!(passing.passes(&own_turn, 0, &settings), "rest of own turn 5 is skipped");
         assert!(passing.passes(&duel_at(5, 0, Step::PostcombatMain), 0, &settings), "own main 2 is skipped");
         assert!(passing.passes(&duel_at(6, 1, Step::EndTurn), 0, &settings), "opponent turn 6 is skipped");
@@ -531,7 +643,7 @@ mod tests {
         let settings = web_settings();
         let mut passing = Passing::default();
         let opp_turn = duel_at(6, 1, Step::Upkeep);
-        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &opp_turn));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &opp_turn, 0));
         assert!(passing.passes(&opp_turn, 0, &settings));
         assert!(passing.passes(&duel_at(6, 1, Step::EndTurn), 0, &settings));
         assert!(!passing.passes(&duel_at(7, 0, Step::PrecombatMain), 0, &settings));
@@ -543,7 +655,7 @@ mod tests {
         let settings = web_settings();
         let mut passing = Passing::default();
         let own_turn = duel_at(5, 0, Step::EndTurn);
-        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &own_turn));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &own_turn, 0));
         assert!(passing.passes(&own_turn, 0, &settings));
         assert!(!passing.passes(&duel_at(6, 0, Step::PrecombatMain), 0, &settings));
         assert!(!passing.all_turns);
@@ -669,5 +781,103 @@ mod tests {
         Arc::make_mut(&mut game.stack).push(StackItem::spell(attacker, 0));
         assert!(!passing.passes(&game, 1, &settings));
         assert!(passing.same_effect_run.is_none());
+    }
+
+    #[test]
+    fn pass_flags_reflect_live_skip_actions_and_clear_on_expiry_or_cancel() {
+        let (mut game, attacker) = setup_attackers_game();
+        let mut passing = Passing::default();
+
+        assert!(passing.press("PASS_PRIORITY_UNTIL_NEXT_TURN", &game, 1));
+        let flags = passing.pass_flags(&game, 1);
+        assert!(flags.passed_turn);
+        assert!(!flags.passed_all_turns);
+        // Expired on next turn before `passes()` runs.
+        assert!(!passing.pass_flags(&duel_at(4, 1, Step::Upkeep), 1).passed_turn);
+
+        assert!(passing.press("PASS_PRIORITY_UNTIL_TURN_END_STEP", &game, 1));
+        let flags = passing.pass_flags(&game, 1);
+        assert!(flags.passed_until_end_of_turn);
+        assert!(!flags.passed_turn, "new skip action clears previous flag");
+
+        assert!(passing.press("PASS_PRIORITY_UNTIL_NEXT_MAIN_PHASE", &game, 1));
+        assert!(passing.pass_flags(&game, 1).passed_until_next_main);
+        assert!(!passing.pass_flags(&game, 1).passed_until_end_of_turn);
+
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &game, 1));
+        assert!(passing.pass_flags(&game, 1).passed_all_turns);
+        assert!(!passing.pass_flags(&duel_at(4, 1, Step::Upkeep), 1).passed_all_turns);
+
+        assert!(passing.press("PASS_PRIORITY_UNTIL_END_STEP_BEFORE_MY_NEXT_TURN", &game, 1));
+        assert!(passing.pass_flags(&game, 1).passed_until_end_step_before_my_turn);
+        assert!(!passing.pass_flags(&duel_at(4, 1, Step::Upkeep), 1).passed_until_end_step_before_my_turn);
+
+        Arc::make_mut(&mut game.stack).push(StackItem::spell(attacker, 0));
+        assert!(passing.press("PASS_PRIORITY_UNTIL_STACK_RESOLVED", &game, 1));
+        assert!(passing.pass_flags(&game, 1).passed_until_stack_resolved);
+        Arc::make_mut(&mut game.stack).clear();
+        assert!(!passing.pass_flags(&game, 1).passed_until_stack_resolved);
+
+        assert!(!passing.press("PASS_PRIORITY_CANCEL_ALL_ACTIONS", &game, 1));
+        assert_eq!(passing.pass_flags(&game, 1), playmat_engine::view::PassFlags::default());
+    }
+
+    /// Discord F9 bug (`Inari.XCI`): pressing F9 at the start of a game before Turn 1 begins (either during
+    /// mulligans with `turn == 0` or after mulligans during opening-hand setup where `turn == 1` and
+    /// `turns_begun == 0`) must clear when Turn 1 begins so Upkeep and Main Phase 1 stop as configured.
+    #[test]
+    fn f9_pressed_at_game_start_before_turn_1_begins_stops_at_turn_1_upkeep_and_main1() {
+        let inari_stops = Settings::parse(Some(&serde_json::json!({
+            "userSkipPrioritySteps": {
+                "yourTurn": {
+                    "upkeep": true, "draw": false, "main1": true,
+                    "beforeCombat": false, "endOfCombat": false, "main2": true, "endOfTurn": true
+                },
+                "opponentTurn": {
+                    "upkeep": true, "draw": false, "main1": true,
+                    "beforeCombat": false, "endOfCombat": false, "main2": true, "endOfTurn": true
+                },
+                "stopOnAllEndPhases": true
+            }
+        })));
+
+        // Case 1: F9 pressed after mulligans while `turn == 1` and `turns_begun == 0` (pre-Turn-1 opening hand).
+        let mut pre_turn1 = duel_at(1, 0, Step::Upkeep);
+        pre_turn1.player_mut(0).turns_begun = 0;
+        let mut passing = Passing::default();
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &pre_turn1, 0));
+
+        // Turn 1 begins (`play_on` sets `turns_begun = 1`): Upkeep and Main Phase 1 must stop.
+        let mut turn1_upkeep = duel_at(1, 0, Step::Upkeep);
+        turn1_upkeep.player_mut(0).turns_begun = 1;
+        assert!(!passing.passes(&turn1_upkeep, 0, &inari_stops), "Turn 1 Upkeep must stop");
+        assert!(!passing.all_turns);
+
+        let mut turn1_main1 = duel_at(1, 0, Step::PrecombatMain);
+        turn1_main1.player_mut(0).turns_begun = 1;
+        assert!(!passing.passes(&turn1_main1, 0, &inari_stops), "Turn 1 Main Phase 1 must stop");
+
+        // Case 2: F9 pressed during mulligans (`turn == 0`, `turns_begun == 0`), player goes first.
+        let mut mulligan = duel_at(0, 0, Step::Upkeep);
+        mulligan.step = None;
+        mulligan.active = None;
+        let mut passing = Passing::default();
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &mulligan, 0));
+        assert!(!passing.passes(&turn1_upkeep, 0, &inari_stops), "Turn 1 Upkeep must stop after mulligan F9");
+        assert!(!passing.passes(&turn1_main1, 0, &inari_stops), "Turn 1 Main Phase 1 must stop after mulligan F9");
+
+        // Case 3: F9 pressed before Turn 1 when opponent goes first skips opponent's Turn 1 and stops on my Turn 2.
+        let mut opp_turn1_pre = duel_at(1, 1, Step::Upkeep);
+        opp_turn1_pre.player_mut(0).turns_begun = 0;
+        let mut passing = Passing::default();
+        assert!(passing.press("PASS_PRIORITY_UNTIL_MY_NEXT_TURN", &opp_turn1_pre, 0));
+        let mut opp_turn1 = duel_at(1, 1, Step::PrecombatMain);
+        opp_turn1.player_mut(1).turns_begun = 1;
+        assert!(passing.passes(&opp_turn1, 0, &inari_stops), "opponent Turn 1 is skipped");
+        assert!(passing.all_turns);
+        let mut my_turn2 = duel_at(2, 0, Step::Upkeep);
+        my_turn2.player_mut(0).turns_begun = 1;
+        assert!(!passing.passes(&my_turn2, 0, &inari_stops), "my Turn 2 Upkeep stops");
+        assert!(!passing.all_turns);
     }
 }
