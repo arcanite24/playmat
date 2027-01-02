@@ -12,7 +12,7 @@ import { notificationsSupported, requestNotifications } from '../stores/attentio
 import { useAutoAnswers } from '../stores/autoAnswers';
 import { useGames } from '../stores/games';
 import { useShellUi } from '../stores/shellUi';
-import { AI_ACTION_DELAY_MAX, clampAiActionDelay, DEFAULT_NOTIFY_ON, DEFAULT_SETTINGS, FULL_CONTROL, STREAMLINED, useSettings, type NotificationKind, type PlaySettings } from '../stores/settings';
+import { AI_ACTION_DELAY_MAX, clampAiActionDelay, clampStackScale, DEFAULT_NOTIFY_ON, DEFAULT_SETTINGS, FULL_CONTROL, STACK_SCALE_MAX, STACK_SCALE_MIN, STREAMLINED, useSettings, type NotificationKind, type PlaySettings } from '../stores/settings';
 
 const NOTIFICATION_KINDS: readonly NotificationKind[] = ['whispers', 'turn', 'gameStart', 'draft', 'tableJoins'];
 import { APP_NAME, PUBLIC_ORIGIN } from '../brand';
@@ -157,6 +157,7 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
           <Row label={t('settings.emptyPool')} detail={t('settings.emptyPool.detail')}>{toggle('confirmEmptyManaPool')}</Row>
           <Row label={t('settings.orderTriggers')} detail={t('settings.orderTriggers.detail')}>{toggle('autoOrderTriggers')}</Row>
           <Row label={t('settings.fastResolveStack')} detail={t('settings.fastResolveStack.detail')}>{toggle('fastResolveStack')}</Row>
+          <Row label={t('settings.holdUnreactableStack')} detail={t('settings.holdUnreactableStack.detail')}>{toggle('holdUnreactableStack')}</Row>
           <Row label={t('settings.autoTarget')} detail={t('settings.autoTarget.detail')}>
             <Switch checked={settings.autoTargetLevel > 0} onChange={(value) => update({ autoTargetLevel: value ? 1 : 0 })} />
           </Row>
@@ -272,6 +273,21 @@ export function SettingsDialog({ open, onOpenChange }: { open: boolean; onOpenCh
               <option value="larger">{t('settings.matchSize.larger')}</option>
               <option value="largest">{t('settings.matchSize.largest')}</option>
             </select>
+          </Row>
+          <Row label={t('settings.stackScale')} detail={t('settings.stackScale.detail')}>
+            <div className={[styles.volume, styles.pace].join(' ')}>
+              <input
+                type="range"
+                min={STACK_SCALE_MIN}
+                max={STACK_SCALE_MAX}
+                step={0.1}
+                value={clampStackScale(settings.stackScale)}
+                onChange={(event) => update({ stackScale: clampStackScale(Number(event.target.value)) })}
+                aria-label={t('settings.stackScale.label')}
+                aria-valuetext={`${Math.round(clampStackScale(settings.stackScale) * 100)}%`}
+              />
+              <span aria-hidden="true">{`${Math.round(clampStackScale(settings.stackScale) * 100)}%`}</span>
+            </div>
           </Row>
           <Row label={t('settings.autoDismissReveals')} detail={t('settings.autoDismissReveals.detail')}>{toggle('autoDismissReveals')}</Row>
           <Row label={t('settings.compactBoard')} detail={t('settings.compactBoard.detail')}>{toggle('compactBoard')}</Row>
