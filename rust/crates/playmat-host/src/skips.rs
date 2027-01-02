@@ -358,6 +358,8 @@ impl Passing {
                 self.until_end_step_before_my_turn = true;
                 self.end_step_before_my_turn_pressed = game.turn;
                 self.end_step_before_my_turn_begun = game.player(seat).turns_begun;
+                self.skipped_at_least_once =
+                    !(game.step == Some(Step::EndTurn) && game.active == Some(prev_living_seat(game, seat)));
             }
             "PASS_PRIORITY_CANCEL_ALL_ACTIONS" => {
                 self.reset_skips();
@@ -438,10 +440,13 @@ impl Passing {
             return true;
         }
         if self.until_end_step_before_my_turn {
-            if step != Step::EndTurn || game.active != Some(prev_living_seat(game, seat)) {
+            if step != Step::EndTurn || game.active != Some(prev_living_seat(game, seat)) || !self.skipped_at_least_once
+            {
+                self.skipped_at_least_once = true;
                 return true;
             }
             self.until_end_step_before_my_turn = false;
+            return false;
         }
         if game.stack.is_empty() {
             let mut check_step = !just_resolved_stack;
@@ -879,5 +884,32 @@ mod tests {
         my_turn2.player_mut(0).turns_begun = 1;
         assert!(!passing.passes(&my_turn2, 0, &inari_stops), "my Turn 2 Upkeep stops");
         assert!(!passing.all_turns);
+    }
+
+    #[test]
+    fn f11_stops_at_end_step_before_my_turn_even_without_opponent_end_step_stop() {
+        // Default Settings has `opponent_turn.end_of_turn == false`.
+        let settings = Settings::parse(None);
+        assert!(!settings.opponent_turn.stops(Step::EndTurn));
+
+        // Pressed on own turn: skips own turn and opponent's main phase, then stops at opponent's End Step.
+        let mut passing = Passing::default();
+        let own_turn = duel_at(3, 0, Step::PrecombatMain);
+        assert!(passing.press("PASS_PRIORITY_UNTIL_END_STEP_BEFORE_MY_NEXT_TURN", &own_turn, 0));
+        assert!(passing.passes(&own_turn, 0, &settings));
+        assert!(passing.passes(&duel_at(4, 1, Step::PrecombatMain), 0, &settings));
+        assert!(passing.until_end_step_before_my_turn);
+        assert!(
+            !passing.passes(&duel_at(4, 1, Step::EndTurn), 0, &settings),
+            "F11 must stop at previous seat's End Step even when opponent_turn.end_of_turn is false"
+        );
+        assert!(!passing.until_end_step_before_my_turn);
+
+        // Pressed while already on previous seat's End Step: skips out of that End Step, then clears on my turn.
+        let opp_end = duel_at(4, 1, Step::EndTurn);
+        assert!(passing.press("PASS_PRIORITY_UNTIL_END_STEP_BEFORE_MY_NEXT_TURN", &opp_end, 0));
+        assert!(passing.passes(&opp_end, 0, &settings), "skips out of the End Step it was pressed in");
+        assert!(!passing.passes(&duel_at(5, 0, Step::PrecombatMain), 0, &settings), "clears on my next turn");
+        assert!(!passing.until_end_step_before_my_turn);
     }
 }
