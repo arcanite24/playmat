@@ -65,10 +65,11 @@
             15-card sideboards on every 60-card Constructed list). Matches can also apply deterministic flex-slot swaps
             from <code>data/ladder/flex.json</code>.</li>
           <li>Fair hidden-information Rust AI search: quick-to-mid search at skill 1-3 (<code>hide=1+samples=2</code>),
-            deeper planning at skill 5 (<code>hide=1+samples=4+plans=1</code>), and Generation 3 hidden-information
-            ISMCTS with neural evaluation at skill 7 (<code>policy=ismcts+net=builtin+hide=1+samples=4+belief_pass=1</code>),
-            paired with declarative AI Playbooks (<code>data/ladder/playbooks.json</code>) for mana hold-up, combat
-            planning, and 5-matchup Bo3 sideboarding. Bots never peek at hidden hands or library topdecks.</li>
+            deeper planning at skill 5 (<code>hide=1+samples=4+plans=1</code>), neural Gumbel ISMCTS at skill 7
+            (Diamond, <code>net=mythic</code> with <code>time_ms=450</code>), and Generation 4 Mythic Bosses at skill 8
+            (<code>net=mythic</code> with <code>iters=96+time_ms=800</code>), paired with declarative AI Playbooks
+            (<code>data/ladder/playbooks.json</code>) for mana hold-up, combat planning, and 5-matchup Bo3 sideboarding.
+            Bots never peek at hidden hands or library topdecks.</li>
           <li>A decoupled pilot persona from <code>data/ladder/pilots.json</code> (color-matched avatar, sleeves,
             playmat, frame, title, and emote style) rotating across compatible decks, plus opt-in Community Ghost decks
             shared by winning players.</li>
@@ -88,6 +89,11 @@
             <code>league.json</code>, <code>decks/</code>, and <code>brews/</code>. Set
             <code>XMAGE_PLATFORM_LADDER_DIR</code> in <code>ops/web/.env</code> to load ladder assets from another
             directory.</li>
+          <li><code>data/models/mythic.pmnet</code> (shipped at <code>/opt/xmage/models/mythic.pmnet</code> in the
+            server image, fetched via <code>AI_NET_URL</code> at build time or <code>./ops/fetch-ai-model.sh</code>
+            locally) provides the quantized neural checkpoint used by <code>net=mythic</code> Diamond and Mythic Boss
+            bots. Override its path with <code>XMAGE_AI_NET_PATH</code> or <code>PLAYMAT_AI_NET</code>; if no external
+            checkpoint file is present, bots fall back gracefully to the built-in network.</li>
           <li><code>db/ladder.db</code> keeps player ratings, standings, match history, matchmaking preferences,
             community ghosts, and bot telemetry. It is in the nightly backup. Deleting it puts players back at 1200 and
             bots back at their measured ratings.</li>
@@ -106,9 +112,15 @@
             human players near the same rating before backfilling seamlessly with a matched bot or Community Ghost.
             Players can switch to Instant bot matches, enable Fast bot pacing, or opt in to sharing winning decks as
             Community Ghosts right from the Ranked screen.</li>
-          <li>Matchmaking enforces deck and shell-family cooldowns, archetype balance, and Bronze/Silver bracket
-            protection across all formats so players never face top-tier skill-7 lists in Bronze or get stuck on one
-            adversary after a loss.</li>
+          <li>Matchmaking follows a 6-rank difficulty curve while enforcing deck and shell-family cooldowns and
+            archetype balance:
+            Bronze matches below your rating (<code>R - 40</code>) against starter, budget, rogue, and FNM brew pools at
+            skill 1-3; Silver opens tier-2 lists up to skill 5 (<code>R - 25</code>); Gold introduces a 1200 Elo floor
+            and meta lists up to skill 7 (<code>R - 15</code>); Platinum moves to parity (<code>R + 0</code>, 1350
+            floor, skill 5-7, no brews or win-streak bonus); Diamond applies upward pressure (<code>R + 25</code>, 1480
+            floor, skill 7-8 meta and tier-2 lists, loss-streak relief capped at -25); and Mythic pushes higher still
+            (<code>R + 40</code>, 1560 floor, zero loss-streak handicap) prioritizing skill-8 Mythic Bosses across
+            distinct deck families. Community Ghosts in Gold through Mythic are filtered to meet the rank's Elo floor.</li>
           <li>Ranked games are best of one, with no hints, take-backs, practice tools, saves or what-ifs. Conceding or
             leaving is a loss. A game the server loses in a restart doesn't count. Finished matches unlock post-game
             inspection of the opponent's 60+15 decklist.</li>

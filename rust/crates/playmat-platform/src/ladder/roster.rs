@@ -4,7 +4,7 @@
 
 use crate::career_content::parse_dck;
 use crate::ladder::ratings::{Rating, MAX_RD, START_VOLATILITY};
-use crate::ladder::seasons::{frame_for_rating, level_for_rating};
+use crate::ladder::seasons::{frame_for_bot, frame_for_rating, level_for_bot};
 use crate::limited::is_basic_land_name;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -731,12 +731,22 @@ impl LadderRoster {
             })
             .collect();
 
-        // Filter further by skill band when enough compatible pilots exist
-        let band_matched: Vec<&Pilot> = candidates
-            .iter()
-            .copied()
-            .filter(|p| p.skill_band.is_none_or(|[lo, hi]| bot.skill >= lo && bot.skill <= hi))
-            .collect();
+        // Filter further by skill band when enough compatible pilots exist (skill 8 bosses prefer elite pilots)
+        let band_matched: Vec<&Pilot> = if bot.skill >= 8 {
+            let boss_pilots: Vec<&Pilot> =
+                candidates.iter().copied().filter(|p| p.skill_band.is_some_and(|[_, hi]| hi >= 8)).collect();
+            if !boss_pilots.is_empty() {
+                boss_pilots
+            } else {
+                candidates.iter().copied().filter(|p| p.skill_band.is_none_or(|[lo, hi]| lo >= 5 && hi >= 7)).collect()
+            }
+        } else {
+            candidates
+                .iter()
+                .copied()
+                .filter(|p| p.skill_band.is_none_or(|[lo, hi]| bot.skill >= lo && bot.skill <= hi))
+                .collect()
+        };
         if !band_matched.is_empty() {
             candidates = band_matched;
         }
@@ -833,12 +843,26 @@ impl LadderRoster {
 
     /// Builds a color-coordinated `userData` cosmetics object for an AI seat (`HOST_GAME.data.seats[i].userData`).
     pub fn bot_user_data(persona: &Persona, colors: &str, rating: f64) -> Value {
+        Self::bot_user_data_with_skill(persona, colors, rating, 5)
+    }
+
+    /// Builds a skill-aware `userData` cosmetics object for an AI seat (`HOST_GAME.data.seats[i].userData`).
+    /// `skill >= 8` Mythic Bosses wear the Mythic frame, an 85..=100 medallion level, and Archmage fallback title.
+    pub fn bot_user_data_with_skill(persona: &Persona, colors: &str, rating: f64, skill: i64) -> Value {
         let sleeve = persona.sleeve.as_deref().filter(|s| !s.is_empty()).unwrap_or_else(|| color_sleeve(colors));
         let playmat = persona.playmat.as_deref().filter(|s| !s.is_empty()).unwrap_or_else(|| color_playmat(colors));
-        let frame = persona.frame.as_deref().filter(|s| !s.is_empty()).unwrap_or_else(|| frame_for_rating(rating));
+        let frame = if skill >= 8 {
+            frame_for_bot(rating, skill)
+        } else {
+            persona.frame.as_deref().filter(|s| !s.is_empty()).unwrap_or_else(|| frame_for_bot(rating, skill))
+        };
         let avatar = persona.avatar.as_deref().filter(|s| !s.is_empty()).unwrap_or("wolf");
-        let title = persona.title.as_deref().unwrap_or("");
-        let level = level_for_rating(rating);
+        let title = if skill >= 8 {
+            persona.title.as_deref().filter(|s| !s.is_empty()).unwrap_or("archmage")
+        } else {
+            persona.title.as_deref().unwrap_or("")
+        };
+        let level = level_for_bot(rating, skill);
         json!({
             "avatarId": 0,
             "avatar": avatar,
@@ -853,17 +877,30 @@ impl LadderRoster {
 
     /// Helper to build a `LadderOpponent` JSON view from a bot + resolved persona.
     pub fn opponent_view(bot: &BotEntry, persona: &Persona, opponent_kind: &str, ghost_owner: Option<&str>) -> Value {
+        let rating = bot.start_rating().rating;
+        let frame = if bot.skill >= 8 {
+            frame_for_bot(rating, bot.skill)
+        } else {
+            persona.frame.as_deref().filter(|s| !s.is_empty()).unwrap_or_else(|| frame_for_bot(rating, bot.skill))
+        };
+        let title: Option<&str> = if bot.skill >= 8 {
+            Some(persona.title.as_deref().filter(|s| !s.is_empty()).unwrap_or("archmage"))
+        } else {
+            persona.title.as_deref()
+        };
         let mut v = json!({
             "botId": bot.id,
             "name": if persona.name.is_empty() { &bot.deck_name } else { &persona.name },
             "avatar": persona.avatar,
             "sleeve": persona.sleeve.as_deref().unwrap_or_else(|| color_sleeve(&bot.colors)),
             "playmat": persona.playmat.as_deref().unwrap_or_else(|| color_playmat(&bot.colors)),
-            "frame": persona.frame.as_deref().unwrap_or_else(|| frame_for_rating(bot.start_rating().rating)),
-            "title": persona.title,
+            "frame": frame,
+            "title": title,
             "deckName": bot.deck_name,
             "colors": bot.colors,
             "search": if bot.search.is_empty() { "half" } else { &bot.search },
+            "skill": bot.skill,
+            "boss": bot.skill >= 8,
             "archetype": bot.effective_archetype(),
             "tier": bot.effective_tier(),
             "tagline": bot.tagline.as_deref().unwrap_or(""),

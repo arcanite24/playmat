@@ -125,6 +125,11 @@ export XMAGE_PLATFORM_ACCOUNTS=${XMAGE_PLATFORM_ACCOUNTS:-$DB_DIR/authorized_use
 export XMAGE_PLATFORM_CAREER=${XMAGE_PLATFORM_CAREER:-$DB_DIR/career.db}
 export XMAGE_PLATFORM_CAREER_CONTENT=${XMAGE_PLATFORM_CAREER_CONTENT:-$APP/career-content}
 export XMAGE_PLATFORM_LADDER_DIR=${XMAGE_PLATFORM_LADDER_DIR:-$APP/data/ladder}
+if [ -n "${XMAGE_AI_NET_PATH:-}" ]; then
+  export XMAGE_AI_NET_PATH
+elif [ -f "$APP/models/mythic.pmnet" ]; then
+  export XMAGE_AI_NET_PATH="$APP/models/mythic.pmnet"
+fi
 export XMAGE_RUST_HOST_RECORDS=${XMAGE_RUST_HOST_RECORDS:-$APP/saved/host-games}
 export XMAGE_GATEWAY_TOTALS=${XMAGE_GATEWAY_TOTALS:-$APP/saved/gateway-totals.json}
 export XMAGE_REPLAYS_DIR=${XMAGE_REPLAYS_DIR:-$APP/saved/replays}

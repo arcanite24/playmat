@@ -228,8 +228,9 @@ pub fn label(c: &Config) -> String {
     s
 }
 
-/// The AI a table's skill plays (`TableRules.ai_skill`, 1–10 as Java's; `None`: the default, 6). Skills 0–1 play the
-/// quick answers alone.
+/// The AI a table's skill plays (`TableRules.ai_skill`, 1-10 as Java's; `None`: the default, 6). Skills 0-1 play the
+/// quick answers alone. Skill 8+ plays the Mythic Boss neural ISMCTS search (`net=mythic`, gracefully falling back
+/// to `builtin` when offline/CI).
 pub fn skill(skill: Option<u32>) -> Option<Config> {
     let full = Config::default();
     match skill.unwrap_or(6) {
@@ -238,7 +239,29 @@ pub fn skill(skill: Option<u32>) -> Option<Config> {
         2..=3 => Some(Config { budget: full.budget / 5, width: 5, extra_turns: 0, eval: 1, blunder: 100, ..full }),
         // half the budget, this turn only, one random answer in fifty
         4..=5 => Some(Config { budget: full.budget / 2, width: 8, extra_turns: 0, blunder: 20, ..full }),
-        _ => Some(full),
+        6..=7 => Some(full),
+        _ => Some(Config {
+            budget: 10_000,
+            width: 16,
+            extra_turns: 1,
+            policy: PolicyKind::Ismcts,
+            hide: true,
+            samples: 4,
+            net: Some("mythic".to_string()),
+            iters: 96,
+            leaf_blend: 1000,
+            gumbel_root: true,
+            time_ms: 800,
+            multi_tree: true,
+            mulligan_net: true,
+            belief_ms: true,
+            solver: true,
+            fpu_vnode: true,
+            cpuct_dyn: true,
+            belief_pass: true,
+            act_q_fpu: true,
+            ..full
+        }),
     }
 }
 
@@ -470,5 +493,39 @@ mod pin_tests {
         let mut t_missing = Table::new(vec![Some(missing_cfg), None]);
         let ans = t_missing.answer(&base, 0, &q);
         assert!(q.accepts(&ans), "fallback decision must be a legal answer");
+    }
+
+    #[test]
+    fn skill_8_mythic_boss_pin_parses_and_round_trips() {
+        let s8 = skill(Some(8)).expect("skill 8 Mythic Boss config");
+        assert_eq!(s8.policy, PolicyKind::Ismcts);
+        assert_eq!(s8.net.as_deref(), Some("mythic"));
+        assert!(s8.hide);
+        assert_eq!(s8.samples, 4);
+        assert!(s8.mulligan_net);
+        assert!(s8.belief_pass);
+        assert!(s8.belief_ms);
+        assert!(s8.gumbel_root);
+        assert!(s8.multi_tree);
+        assert!(s8.solver);
+        assert!(s8.fpu_vnode);
+        assert!(s8.cpuct_dyn);
+        assert!(s8.act_q_fpu);
+        assert_eq!(s8.leaf_blend, 1000);
+        assert_eq!(s8.iters, 96);
+        assert_eq!(s8.time_ms, 800);
+
+        let lbl = label(&s8);
+        assert!(lbl.contains("net=mythic"), "label must preserve symbolic net=mythic: {lbl}");
+        let back = pinned(&lbl).expect("pin parses").expect("some config");
+        assert_eq!(format!("{s8:?}"), format!("{back:?}"));
+
+        // Diamond s7 and Mythic Boss s8 short pins also parse cleanly via seat()
+        let s7_pin = "policy=ismcts+net=mythic+hide=1+samples=4+mulligan_net=1+belief_pass=1+belief_ms=1+gumbel_root=1+multi_tree=1+solver=1+fpu_vnode=1+cpuct_dyn=1+act_q_fpu=1+leaf_blend=1000+iters=48+time_ms=450+width=14+budget=8000";
+        let s7 = seat(Some(7), Some(s7_pin)).expect("s7 pin");
+        assert_eq!(s7.net.as_deref(), Some("mythic"));
+        assert_eq!(s7.iters, 48);
+        assert_eq!(s7.time_ms, 450);
+        assert_eq!(s7.leaf_blend, 1000);
     }
 }

@@ -2734,6 +2734,144 @@ mod tests {
     }
 
     #[test]
+    fn six_rank_difficulty_curve_floors_gating_ghosts_and_skill8_boss_cosmetics() {
+        use matchmaker::{is_bracket_eligible, is_ghost_eligible};
+        use roster::{BotEntry, Persona};
+        use seasons::{effective_target, frame_for_bot, level_for_bot, rank_profile};
+        use store::GhostRow;
+
+        // 1. Target offsets, Elo floors, and loss-streak caps across all 6 ranks
+        assert_eq!(rank_profile(0).target_offset, -40.0);
+        assert_eq!(rank_profile(0).elo_floor, None);
+        assert_eq!(effective_target(1100.0, 0, 0), 1060.0);
+        assert_eq!(effective_target(1100.0, 0, 3), 985.0);
+
+        assert_eq!(rank_profile(1).target_offset, -25.0);
+        assert_eq!(rank_profile(1).elo_floor, None);
+        assert_eq!(effective_target(1200.0, 1, 0), 1175.0);
+
+        assert_eq!(rank_profile(2).target_offset, -15.0);
+        assert_eq!(rank_profile(2).elo_floor, Some(1200.0));
+        assert_eq!(effective_target(1260.0, 2, 0), 1245.0);
+        assert_eq!(effective_target(1180.0, 2, 3), 1200.0);
+
+        assert_eq!(rank_profile(3).target_offset, 0.0);
+        assert_eq!(rank_profile(3).elo_floor, Some(1350.0));
+        assert_eq!(effective_target(1400.0, 3, 0), 1400.0);
+        assert_eq!(effective_target(1300.0, 3, 0), 1350.0);
+
+        assert_eq!(rank_profile(4).target_offset, 25.0);
+        assert_eq!(rank_profile(4).elo_floor, Some(1480.0));
+        assert_eq!(effective_target(1520.0, 4, 0), 1545.0);
+        // Diamond loss-streak relief capped at -25 (even at 5 losses) and never below 1480
+        assert_eq!(effective_target(1520.0, 4, 5), 1520.0);
+        assert_eq!(effective_target(1460.0, 4, 5), 1480.0);
+
+        assert_eq!(rank_profile(5).target_offset, 40.0);
+        assert_eq!(rank_profile(5).elo_floor, Some(1560.0));
+        assert_eq!(effective_target(1600.0, 5, 0), 1640.0);
+        // Mythic has zero loss-streak handicap
+        assert_eq!(effective_target(1600.0, 5, 5), 1640.0);
+        assert_eq!(effective_target(1500.0, 5, 5), 1560.0);
+
+        // 2. Pip rules: Bronze no loss + streaks through Gold, Platinum/Diamond +1/-1 with rank floor
+        assert_eq!(seasons::after(5, 0, 0.0).step, 5); // Bronze no pip loss
+        assert_eq!(seasons::after(5, 2, 1.0).delta, 2); // Bronze 3-streak +2
+        assert_eq!(seasons::after(20, 0, 0.0).step, 20); // Silver tier floor
+        assert_eq!(seasons::after(35, 2, 1.0).delta, 2); // Gold 3-streak +2
+        assert_eq!(seasons::after(50, 2, 1.0).delta, 1); // Platinum no streak bonus
+        assert_eq!(seasons::after(48, 0, 0.0).step, 48); // Platinum 4 rank floor
+        assert_eq!(seasons::after(68, 2, 1.0).delta, 1); // Diamond no streak bonus
+        assert_eq!(seasons::after(64, 0, 0.0).step, 64); // Diamond 4 rank floor
+
+        // 3. Skill and tier bracket gating across all 6 ranks
+        let make_bot = |tier: &str, skill: i64| BotEntry {
+            id: format!("b-{tier}-s{skill}"),
+            format: "standard".into(),
+            deck: format!("standard/{tier}.dck"),
+            tier: tier.into(),
+            skill,
+            ..BotEntry::default()
+        };
+        assert!(is_bracket_eligible(&make_bot("brew", 3), 0));
+        assert!(!is_bracket_eligible(&make_bot("brew", 5), 0));
+        assert!(!is_bracket_eligible(&make_bot("meta", 3), 0));
+        assert!(is_bracket_eligible(&make_bot("tier2", 5), 1));
+        assert!(!is_bracket_eligible(&make_bot("meta", 7), 1));
+        assert!(!is_bracket_eligible(&make_bot("meta", 8), 1));
+        assert!(is_bracket_eligible(&make_bot("meta", 7), 2));
+        assert!(!is_bracket_eligible(&make_bot("meta", 8), 2));
+        assert!(is_bracket_eligible(&make_bot("meta", 7), 3));
+        assert!(!is_bracket_eligible(&make_bot("brew", 5), 3));
+        assert!(!is_bracket_eligible(&make_bot("meta", 8), 3));
+        assert!(is_bracket_eligible(&make_bot("meta", 7), 4));
+        assert!(is_bracket_eligible(&make_bot("meta", 8), 4));
+        assert!(!is_bracket_eligible(&make_bot("meta", 5), 4));
+        assert!(!is_bracket_eligible(&make_bot("rogue", 7), 4));
+        assert!(is_bracket_eligible(&make_bot("meta", 8), 5));
+        assert!(is_bracket_eligible(&make_bot("tier2", 7), 5));
+        assert!(!is_bracket_eligible(&make_bot("budget", 7), 5));
+
+        // 4. Community Ghost rank floor & upper protection filtering
+        let empty = HashSet::new();
+        let low_ghost = GhostRow {
+            id: "ghost-low".into(),
+            owner: "Newbie".into(),
+            format: "standard".into(),
+            deck_name: "Budget Aggro".into(),
+            deck_json: json!({"cards": [], "sideboard": [{"cardName": "Abrade", "amount": 4}]}).to_string(),
+            colors: "R".into(),
+            archetype: "aggro".into(),
+            rating: 1220.0,
+            avatar: None,
+            sleeve: None,
+            playmat: None,
+            frame: None,
+            title: None,
+            wins: 0,
+            losses: 0,
+            created_at: 0,
+            updated_at: 0,
+        };
+        let mythic_ghost = GhostRow { id: "ghost-mythic".into(), rating: 1640.0, ..low_ghost.clone() };
+        // Low ghost blocked in Diamond (floor 1480) and Mythic (floor 1560)
+        assert!(!is_ghost_eligible(&low_ghost, 4, 1520.0, "open", None, &empty));
+        assert!(!is_ghost_eligible(&low_ghost, 5, 1600.0, "open", None, &empty));
+        // High ghost allowed in Mythic, blocked in Bronze/Silver
+        assert!(is_ghost_eligible(&mythic_ghost, 5, 1620.0, "open", None, &empty));
+        assert!(!is_ghost_eligible(&mythic_ghost, 0, 1180.0, "open", None, &empty));
+        assert!(!is_ghost_eligible(&mythic_ghost, 1, 1250.0, "open", None, &empty));
+
+        // Even across 100 seeds, pick_opponent in Mythic must NEVER return the 1220 ghost
+        let roster = LadderRoster::load(None);
+        for seed in 1..=100u64 {
+            let pick = matchmaker::pick_opponent(
+                &roster,
+                "standard",
+                "open",
+                1600.0,
+                80,
+                &[],
+                std::slice::from_ref(&low_ghost),
+                seed,
+            )
+            .unwrap();
+            assert_ne!(pick.opponent_kind, "ghost", "Mythic must never draw below-floor ghost");
+        }
+
+        // 5. Skill 8 Mythic Boss cosmetic flair (frame-mythic, level 85..=100, archmage fallback title)
+        let boss_persona = Persona { name: "Kaelen".into(), ..Persona::default() };
+        let ud = LadderRoster::bot_user_data_with_skill(&boss_persona, "UB", 1680.0, 8);
+        assert_eq!(ud["frame"], "frame-mythic");
+        assert_eq!(ud["title"], "archmage");
+        let lvl = ud["level"].as_u64().unwrap();
+        assert!((85..=100).contains(&lvl), "expected Mythic Boss level 85..=100, got {lvl}");
+        assert_eq!(frame_for_bot(1680.0, 8), "frame-mythic");
+        assert!((85..=100).contains(&level_for_bot(1500.0, 8)));
+        assert_eq!(level_for_bot(1800.0, 8), 100);
+    }
+
+    #[test]
     fn diversity_monte_carlo_and_bronze_bracket_protection() {
         let roster = LadderRoster::load(None);
         for fmt in ["standard", "modern", "pioneer", "pauper", "commander"] {
@@ -2744,63 +2882,53 @@ mod tests {
                 return;
             }
 
-            // 1. Bronze bracket protection across all priority formats: zero meta or skill >= 7 opponents
-            let mut rng = matchmaker::MatchRng::new(42);
-            let mut recent: Vec<GameRow> = Vec::new();
-            for g in 0..40 {
-                let picked = matchmaker::pick_bot(&roster, fmt, "open", 1180.0, 4, &recent, &mut rng).unwrap();
-                assert_ne!(
-                    picked.effective_tier(),
-                    "meta",
-                    "{fmt} Bronze player must never face meta deck: {}",
-                    picked.id
-                );
-                assert!(picked.skill < 7, "{fmt} Bronze player must never face skill-7 bot: {}", picked.id);
-                recent.insert(
-                    0,
-                    GameRow {
-                        id: format!("g-{fmt}-{g}"),
-                        table_id: format!("t-{fmt}-{g}"),
-                        user: "tester".into(),
-                        format: fmt.into(),
-                        queue: "open".into(),
-                        season: 0,
-                        bot: picked.id.clone(),
-                        deck: "My Deck".into(),
-                        status: if g % 2 == 0 { "won" } else { "lost" }.into(),
-                        started: g as i64 * 1000,
-                        ended: Some(g as i64 * 1000 + 500),
-                        step_before: Some(4),
-                        step_after: Some(5),
-                        rating_before: Some(1180.0),
-                        rating_after: Some(1180.0),
-                        engine: Some("rust".into()),
-                        bot_deck: None,
-                        bot_deck_variant: Some(picked.deck_key().to_string()),
-                        bot_archetype: Some(picked.effective_archetype()),
-                        turns: Some(6),
-                        game_score: None,
-                        pod_bots: None,
-                        opponent_kind: "pilot".into(),
-                        opponent_name: None,
-                        ghost_owner: None,
-                        placement: None,
-                        pilot_json: None,
-                    },
-                );
-                recent.truncate(20);
-            }
-
-            // 2. Gold/Platinum and Diamond/Mythic Monte Carlo: 200 games -> eff_N = exp(H) >= 10, zero back-to-back family repeats
-            for (band_name, target_rating, step) in [("gold", 1360.0, 36_i64), ("diamond", 1540.0, 68_i64)] {
+            // 1. Bronze, Gold, Diamond, and Mythic Monte Carlo: 200 games each -> eff_N >= 10.0,
+            //    zero back-to-back family repeats, and strict rank skill/tier protection.
+            for (band_name, target_rating, step) in [
+                ("bronze", 1120.0, 4_i64),
+                ("gold", 1320.0, 36_i64),
+                ("diamond", 1520.0, 68_i64),
+                ("mythic", 1620.0, 80_i64),
+            ] {
                 let mut counts: HashMap<String, usize> = HashMap::new();
                 let mut recent_band: Vec<GameRow> = Vec::new();
                 let mut prev_family: Option<String> = None;
+                let mut s8_picks = 0usize;
                 let mut rng2 = matchmaker::MatchRng::new(1337 + step as u64);
                 for g in 0..200 {
                     let picked =
                         matchmaker::pick_bot(&roster, fmt, "open", target_rating, step, &recent_band, &mut rng2)
                             .unwrap();
+                    if picked.skill >= 8 {
+                        s8_picks += 1;
+                    }
+                    if band_name == "bronze" {
+                        assert_ne!(
+                            picked.effective_tier(),
+                            "meta",
+                            "{fmt} Bronze player must never face meta deck: {}",
+                            picked.id
+                        );
+                        assert!(
+                            picked.skill <= 3,
+                            "{fmt} Bronze player must never face skill > 3 bot: {} (skill={})",
+                            picked.id,
+                            picked.skill
+                        );
+                    } else if band_name == "diamond" || band_name == "mythic" {
+                        assert!(
+                            (7..=8).contains(&picked.skill),
+                            "{fmt}/{band_name} must face skill 7..=8 bot: {} (skill={})",
+                            picked.id,
+                            picked.skill
+                        );
+                        assert!(
+                            matches!(picked.effective_tier().as_str(), "meta" | "tier2"),
+                            "{fmt}/{band_name} must face meta or tier2 deck: {} (tier={})",
+                            picked.id,
+                            picked.effective_tier()
+                        );
+                    }
                     let fam = picked.effective_family();
                     if let Some(pf) = &prev_family {
                         assert_ne!(pf, &fam, "{fmt}/{band_name} back-to-back family repeat at game {g}: {fam}");
@@ -2855,6 +2983,17 @@ mod tests {
                     "{fmt}/{band_name}: expected effective deck diversity eff_N >= 10.0, got {eff_n:.2} (unique={})",
                     counts.len()
                 );
+                if band_name == "mythic" {
+                    let s8_available: HashSet<&str> =
+                        bots.iter().filter(|b| b.skill >= 8).map(|b| b.deck_key()).collect();
+                    if s8_available.len() >= matchmaker::MIN_DISTINCT_DECKS {
+                        assert!(
+                            s8_picks >= 140,
+                            "{fmt}/mythic: expected >= 70% skill-8 Mythic Boss picks when {} s8 decks exist, got {s8_picks}/200",
+                            s8_available.len()
+                        );
+                    }
+                }
             }
         }
     }

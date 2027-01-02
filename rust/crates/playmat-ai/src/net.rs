@@ -2237,7 +2237,56 @@ pub fn get_cached(key: &str) -> Option<Arc<Net>> {
     CACHE.get().and_then(|c| c.lock().unwrap().get(key).cloned())
 }
 
-/// The network at `path`, read once per process (`builtin`: shipped net; `tcp://host:port`: GPU inference server)
+/// Resolves the symbolic `"mythic"` network path in priority order:
+/// 1) `PLAYMAT_AI_NET` env var
+/// 2) `XMAGE_AI_NET_PATH` env var
+/// 3) `/opt/xmage/models/mythic.pmnet` (or `.pmweb`)
+/// 4) `./data/models/mythic.pmnet` (or `.pmweb`)
+/// 5) `<repo>/data/models/mythic.pmnet` (or `.pmweb`)
+pub fn resolve_mythic_path() -> Option<String> {
+    let env_playmat = std::env::var("PLAYMAT_AI_NET").ok();
+    let env_xmage = std::env::var("XMAGE_AI_NET_PATH").ok();
+    let repo_pmnet = format!("{}/../../../data/models/mythic.pmnet", env!("CARGO_MANIFEST_DIR"));
+    let repo_pmweb = format!("{}/../../../data/models/mythic.pmweb", env!("CARGO_MANIFEST_DIR"));
+    resolve_mythic_with(
+        env_playmat.as_deref(),
+        env_xmage.as_deref(),
+        &[
+            "/opt/xmage/models/mythic.pmnet",
+            "/opt/xmage/models/mythic.pmweb",
+            "./data/models/mythic.pmnet",
+            "./data/models/mythic.pmweb",
+            &repo_pmnet,
+            &repo_pmweb,
+        ],
+    )
+}
+
+fn resolve_mythic_with(env_playmat: Option<&str>, env_xmage: Option<&str>, fallbacks: &[&str]) -> Option<String> {
+    for candidate in [env_playmat, env_xmage].into_iter().flatten() {
+        let trimmed = candidate.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if trimmed == "builtin"
+            || trimmed.starts_with("tcp://")
+            || trimmed.starts_with("unix://")
+            || trimmed.starts_with("unix:")
+            || std::path::Path::new(trimmed).is_file()
+        {
+            return Some(trimmed.to_string());
+        }
+    }
+    for &path in fallbacks {
+        if std::path::Path::new(path).is_file() {
+            return Some(path.to_string());
+        }
+    }
+    None
+}
+
+/// The network at `path`, read once per process (`builtin`: shipped net; `mythic`: trained Mythic checkpoint;
+/// `tcp://host:port`: GPU inference server)
 pub fn load(path: &str) -> Result<Arc<Net>, String> {
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     // Hold the cache lock while loading/connecting so `--jobs 64` worker threads share ONE RemoteNet
@@ -2250,13 +2299,22 @@ pub fn load(path: &str) -> Result<Arc<Net>, String> {
         }
         map.remove(path);
     }
-    let net = if path == "builtin" {
-        Net::parse("builtin", BUILTIN)?
-    } else if path.starts_with("tcp://") || path.starts_with("unix://") || path.starts_with("unix:") {
-        Net::Remote(Arc::new(RemoteNet::connect(path)?))
+    let resolved_owned;
+    let effective = if path == "mythic" {
+        resolved_owned = resolve_mythic_path().ok_or_else(|| {
+            "mythic model not found (checked PLAYMAT_AI_NET, XMAGE_AI_NET_PATH, /opt/xmage/models/mythic.pmnet, data/models/mythic.pmnet)".to_string()
+        })?;
+        resolved_owned.as_str()
     } else {
-        let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-        Net::parse(path, &bytes)?
+        path
+    };
+    let net = if effective == "builtin" {
+        Net::parse("builtin", BUILTIN)?
+    } else if effective.starts_with("tcp://") || effective.starts_with("unix://") || effective.starts_with("unix:") {
+        Net::Remote(Arc::new(RemoteNet::connect(effective)?))
+    } else {
+        let bytes = std::fs::read(effective).map_err(|e| format!("{effective}: {e}"))?;
+        Net::parse(effective, &bytes)?
     };
     let net = Arc::new(net);
     map.insert(path.to_string(), Arc::clone(&net));
@@ -3036,6 +3094,56 @@ mod tests {
             j2.join().unwrap();
         } else {
             unregister(&url1);
+        }
+    }
+
+    #[test]
+    fn mythic_path_resolution_precedence_and_fallback() {
+        let dir = std::env::temp_dir().join(format!("playmat-mythic-res-{}", std::process::id()));
+        let _ = std::fs::create_dir_all(&dir);
+        let p_env1 = dir.join("env1.pmnet");
+        let p_env2 = dir.join("env2.pmnet");
+        let p_opt = dir.join("opt.pmnet");
+        let p_repo = dir.join("repo.pmnet");
+        for p in [&p_env1, &p_env2, &p_opt, &p_repo] {
+            std::fs::write(p, b"placeholder").unwrap();
+        }
+        let s1 = p_env1.to_str().unwrap();
+        let s2 = p_env2.to_str().unwrap();
+        let so = p_opt.to_str().unwrap();
+        let sr = p_repo.to_str().unwrap();
+
+        // 1. PLAYMAT_AI_NET wins over XMAGE_AI_NET_PATH and filesystem fallbacks
+        assert_eq!(resolve_mythic_with(Some(s1), Some(s2), &[so, sr]).as_deref(), Some(s1));
+        // 2. XMAGE_AI_NET_PATH wins when PLAYMAT_AI_NET is unset or missing on disk
+        assert_eq!(resolve_mythic_with(Some("/nonexistent/a.pmnet"), Some(s2), &[so, sr]).as_deref(), Some(s2));
+        // 3. First readable fallback wins when env vars are unset
+        assert_eq!(resolve_mythic_with(None, None, &["/nonexistent/opt.pmnet", so, sr]).as_deref(), Some(so));
+        // 4. Returns None when nothing exists (caller net::of falls back to builtin)
+        assert_eq!(resolve_mythic_with(None, None, &["/nonexistent/a.pmnet", "/nonexistent/b.pmnet"]), None);
+        // 5. net::of gracefully falls back to builtin when an optional path is absent
+        let fallback = of(&Some("/nonexistent/mythic-absent.pmnet".to_string()));
+        assert!(fallback.buckets() >= 4096);
+        let _ = std::fs::remove_dir_all(&dir);
+
+        // 6. If a local mythic model is installed, net::load("mythic") parses it cleanly and produces finite outputs
+        if resolve_mythic_path().is_some() {
+            let m = load("mythic").expect("load installed mythic model");
+            assert!(m.buckets() >= 4096);
+            let obs = Obs {
+                glob: vec![0.0; GLOB_F],
+                ents: Vec::new(),
+                ent_ids: Vec::new(),
+                ent_rel_idx: Vec::new(),
+                ent_rel_type: Vec::new(),
+                acts: vec![0.0; 2 * ACT_F],
+                act_ids: vec![1, 2],
+                act_ent_idx: vec![NO_ENT, NO_ENT],
+            };
+            let out = m.forward(&obs);
+            assert!(out.value.is_finite(), "mythic value must be finite");
+            assert_eq!(out.logits.len(), 2);
+            assert!(out.logits.iter().all(|v| v.is_finite()), "mythic logits must be finite");
         }
     }
 }

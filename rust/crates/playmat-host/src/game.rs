@@ -5503,4 +5503,41 @@ mod tests {
         game.call(Call::Quit);
         let _ = game.join();
     }
+
+    #[test]
+    fn skill_8_mythic_config_and_time_ms_integrate_cleanly_with_bot_pacing() {
+        use super::{pacing_delay, BotPacing, BotThinkTier};
+        use std::time::Duration;
+
+        // TableRules with aiSkill: 8 resolves Mythic Boss config with net=mythic and time_ms=800
+        let rules = TableRules::of(&json!({
+            "aiSkill": 8,
+            "botPacing": "natural",
+            "smartConcede": true,
+            "botEmotes": true
+        }));
+        let cfg = rules.ai_config().expect("skill 8 ai config");
+        assert_eq!(cfg.net.as_deref(), Some("mythic"));
+        assert_eq!(cfg.time_ms, 800);
+        assert_eq!(cfg.leaf_blend, 1000);
+        assert!(cfg.hide);
+
+        // A 750-1100ms neural search subtracts elapsed compute time cleanly so BotPacing never double-waits
+        let neural_elapsed = Duration::from_millis(800);
+        assert_eq!(
+            pacing_delay(BotPacing::Natural, BotThinkTier::RoutinePlay, 42, neural_elapsed),
+            Duration::ZERO,
+            "routine play target (250-450ms) must not add extra wait after 800ms neural search"
+        );
+        assert_eq!(
+            pacing_delay(BotPacing::Fast, BotThinkTier::Complex, 42, neural_elapsed),
+            Duration::ZERO,
+            "fast complex target (200-350ms) must not add extra wait after 800ms neural search"
+        );
+        let nat_complex = pacing_delay(BotPacing::Natural, BotThinkTier::Complex, 42, neural_elapsed);
+        assert!(
+            nat_complex <= Duration::from_millis(600),
+            "natural complex target (700-1400ms) minus 800ms compute leaves at most 600ms, got {nat_complex:?}"
+        );
+    }
 }
