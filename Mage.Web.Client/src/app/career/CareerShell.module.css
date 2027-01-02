@@ -353,7 +353,30 @@
 
   .hudLeft {
     order: 1;
-    flex: 1 1 auto;
+    flex: 1 1 0;
+    gap: var(--space-3);
+  }
+
+  .titles {
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* beside a title the arrow is enough (the button keeps its name for a screen reader), so a long title and the crest
+     stay on one row */
+  .hudLeft:has(.screenTitle) .back {
+    flex: none;
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .hudLeft:has(.screenTitle) .back span {
+    display: none;
+  }
+
+  .screenTitle {
+    font-size: var(--text-xl);
   }
 
   .hudRight {
@@ -378,11 +401,19 @@
     scrollbar-width: none;
   }
 
+  .wallet {
+    gap: 2px;
+    padding: 4px;
+  }
+
   .coin,
   .wild,
   .packs {
     flex: none;
-    padding: 0 8px;
+    gap: 4px;
+    height: 28px;
+    padding: 0 7px;
+    font-size: var(--text-lg);
   }
 }
 
@@ -398,6 +429,15 @@
     height: 36px;
   }
 
+  .screenTitle {
+    font-size: var(--text-xl);
+  }
+
+  /* the screens keep a workable height and the page scrolls */
+  .main {
+    overflow: auto;
+  }
+
   .coin,
   .wild,
   .packs {
@@ -406,6 +446,26 @@
 
   .identity {
     zoom: 0.7;
+  }
+}
+
+/* a phone on its side: beside a title the arrow is enough, so the wallet stays on the title's row */
+@media (max-height: 480px) and (max-width: 1000px) {
+  .hudLeft:has(.screenTitle) .back {
+    padding: 0 8px;
+  }
+
+  .hudLeft:has(.screenTitle) .back span {
+    display: none;
+  }
+
+  .hudLeft,
+  .hudRight {
+    gap: var(--space-2);
+  }
+
+  .hud {
+    column-gap: var(--space-2);
   }
 }
 

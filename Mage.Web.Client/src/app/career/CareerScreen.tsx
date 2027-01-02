@@ -127,7 +127,7 @@ function StarterPicker() {
   const styleOf = (starter: CareerStarter) => colorsOf(starter).map((letter) => t(`career.starter.style.${letter}` as MessageKey)).join(' ');
 
   return (
-    <div className={styles.page}>
+    <div className={[styles.page, styles.starterPage].join(' ')}>
       <header className={styles.pageHead}>
         <div>
           <h1 className={styles.pageTitle}>{t('career.starter.title')}</h1>
