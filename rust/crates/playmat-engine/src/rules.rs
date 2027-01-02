@@ -8647,9 +8647,7 @@ fn mana_combination(
         return None;
     }
     let n = amount as i32;
-    let mut defaults = vec![0; 5];
-    defaults[0] = n;
-    let Some(values) = multi_amount(game, d, seat, defaults, vec![(0, n); 5], (n, n), (None, Vec::new())) else {
+    let Some(values) = multi_amount_mana(game, d, seat, &Color::ALL, n) else {
         return Some(None);
     };
     let mut m = Mana::default();
@@ -16881,9 +16879,17 @@ fn pay_cost_att(
             let mut defaults = vec![0; kinds.len()];
             defaults[0] = *amount;
             let ranges = vec![(0, *amount); kinds.len()];
-            let Some(values) =
-                multi_amount(game, d, seat, defaults, ranges, (*amount, *amount), (Some(id), Vec::new()))
-            else {
+            let Some(values) = multi_amount_labeled(
+                game,
+                d,
+                seat,
+                defaults,
+                ranges,
+                (*amount, *amount),
+                kinds.clone(),
+                "Choose counters",
+                "Remove counters",
+            ) else {
                 return false;
             };
             for (name, n) in kinds.iter().zip(values) {
@@ -22037,10 +22043,7 @@ fn activate_mana_paying(
                     let Some(c) = any_color(game, d, seat, choosing, 1) else { return false };
                     out = Mana::of(c, 1);
                 } else if n > 0 && !colors.is_empty() {
-                    let mut defaults = vec![0; colors.len()];
-                    defaults[0] = n;
-                    let ranges = vec![(0, n); colors.len()];
-                    let Some(values) = multi_amount(game, d, seat, defaults, ranges, (n, n), (None, Vec::new())) else {
+                    let Some(values) = multi_amount_mana(game, d, seat, &colors, n) else {
                         return false;
                     };
                     for (c, v) in colors.iter().zip(values) {
@@ -36397,12 +36400,7 @@ fn apply_each_effect(
                 let n = v!(amount).max(0);
                 if n > 0 {
                     let allowed: Vec<Color> = if colors.is_empty() { Color::ALL.to_vec() } else { colors.clone() };
-                    let k = allowed.len();
-                    let mut defaults = vec![0; k];
-                    defaults[0] = n;
-                    let Some(values) =
-                        multi_amount(game, d, controller, defaults, vec![(0, n); k], (n, n), (None, Vec::new()))
-                    else {
+                    let Some(values) = multi_amount_mana(game, d, controller, &allowed, n) else {
                         return;
                     };
                     for (c, v) in allowed.iter().zip(values) {
@@ -37042,14 +37040,16 @@ fn apply_each_effect(
                 if n == 0 {
                     continue;
                 }
-                let Some(values) = multi_amount(
+                let Some(values) = multi_amount_labeled(
                     game,
                     d,
                     controller,
                     vec![0; n],
                     vec![(0, *amount); n],
                     (0, *amount),
-                    (None, Vec::new()),
+                    names.clone(),
+                    "Choose counters",
+                    "Remove counters",
                 ) else {
                     continue;
                 };
@@ -58433,15 +58433,94 @@ fn multi_amount(
     seat: Seat,
     defaults: Vec<i32>,
     ranges: Vec<(i32, i32)>,
+    bounds: (i32, i32),
+    about: (Option<ObjId>, Vec<ObjId>),
+) -> Option<Vec<i32>> {
+    multi_amount_with(game, d, seat, defaults, ranges, bounds, about, Vec::new(), None, None)
+}
+
+fn multi_amount_labeled(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    defaults: Vec<i32>,
+    ranges: Vec<(i32, i32)>,
+    bounds: (i32, i32),
+    labels: Vec<String>,
+    title: impl Into<String>,
+    header: impl Into<String>,
+) -> Option<Vec<i32>> {
+    multi_amount_with(
+        game,
+        d,
+        seat,
+        defaults,
+        ranges,
+        bounds,
+        (None, Vec::new()),
+        labels,
+        Some(title.into()),
+        Some(header.into()),
+    )
+}
+
+fn mana_color_label(c: Color) -> String {
+    match c {
+        Color::W => "White ({W})",
+        Color::U => "Blue ({U})",
+        Color::B => "Black ({B})",
+        Color::R => "Red ({R})",
+        Color::G => "Green ({G})",
+    }
+    .to_string()
+}
+
+fn multi_amount_mana(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    colors: &[Color],
+    total: i32,
+) -> Option<Vec<i32>> {
+    if total <= 0 || colors.is_empty() {
+        return Some(vec![0; colors.len()]);
+    }
+    let mut defaults = vec![0; colors.len()];
+    defaults[0] = total;
+    let ranges = vec![(0, total); colors.len()];
+    let labels: Vec<String> = colors.iter().map(|c| mana_color_label(*c)).collect();
+    multi_amount_labeled(
+        game,
+        d,
+        seat,
+        defaults,
+        ranges,
+        (total, total),
+        labels,
+        "Add mana",
+        "Distribute mana among colors",
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn multi_amount_with(
+    game: &mut Game,
+    d: &mut dyn Decider,
+    seat: Seat,
+    defaults: Vec<i32>,
+    ranges: Vec<(i32, i32)>,
     (min, max): (i32, i32),
     about: (Option<ObjId>, Vec<ObjId>),
+    labels: Vec<String>,
+    title: Option<String>,
+    header: Option<String>,
 ) -> Option<Vec<i32>> {
     let n = defaults.len();
     if n == 0 || (n == 1 && min == max) || ranges.iter().all(|(lo, hi)| lo == hi) {
         return Some(defaults);
     }
     let (source, items) = about;
-    let q = Query::MultiAmount { defaults, ranges: ranges.clone(), min, max, source, items };
+    let q = Query::MultiAmount { defaults, ranges: ranges.clone(), min, max, source, items, labels, title, header };
     loop {
         match ask(game, d, seat, &q) {
             Answer::Text(s) => {
@@ -66172,5 +66251,49 @@ mod tests {
                 assert!(can_attack(&game, 0, goblin));
             }
         }
+    }
+
+    #[test]
+    fn rivaz_of_the_claw_mana_prompt_labels_colors() {
+        struct CaptureMulti {
+            seen_labels: Vec<String>,
+            seen_title: Option<String>,
+            seen_header: Option<String>,
+        }
+        impl Decider for CaptureMulti {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::MultiAmount { labels, title, header, .. } => {
+                        self.seen_labels = labels.clone();
+                        self.seen_title = title.clone();
+                        self.seen_header = header.clone();
+                        // Pick 1 White and 1 Blue
+                        Answer::Text("1 1 0 0 0".into())
+                    }
+                    _ => Passer.answer(game, seat, query),
+                }
+            }
+        }
+
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Mountain", 10)]);
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+        let rivaz = game.create_obj(db.get("Rivaz of the Claw").unwrap(), 0, Zone::Hand);
+        game.move_to(rivaz, Zone::Battlefield);
+        game.obj_mut(rivaz).sick = false;
+
+        let mut d = CaptureMulti { seen_labels: Vec::new(), seen_title: None, seen_header: None };
+        play(&mut game, &mut d, 0, rivaz);
+
+        assert_eq!(
+            d.seen_labels,
+            vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]
+        );
+        assert_eq!(d.seen_title.as_deref(), Some("Add mana"));
+        assert_eq!(d.seen_header.as_deref(), Some("Distribute mana among colors"));
+        assert_eq!(game.player(0).conditional_pool.len(), 1);
+        assert_eq!(game.player(0).conditional_pool[0].0.colored, [1, 1, 0, 0, 0]);
     }
 }

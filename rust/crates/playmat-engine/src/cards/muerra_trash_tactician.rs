@@ -28,10 +28,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if n == 0 || colors.is_empty() {
         return Some(());
     }
-    let mut defaults = vec![0; colors.len()];
-    defaults[0] = n;
-    let ranges = vec![(0, n); colors.len()];
-    let values = multi_amount(game, d, cx.controller(), defaults, ranges, (n, n), (None, Vec::new()))?;
+    let values = multi_amount_mana(game, d, cx.controller(), &colors, n)?;
     let pool = &mut game.player_mut(cx.controller()).mana_pool;
     for (c, v) in colors.iter().zip(values) {
         pool.colored[c.index()] += v.max(0) as u32;

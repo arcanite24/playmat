@@ -20,9 +20,10 @@ pub enum Query {
     BlockTarget { attackers: Vec<ObjId> },
     /// PICK_TARGET for a discard to hand size, or another choice of cards
     Cards { objs: Vec<ObjId>, required: bool },
-    /// MULTI_AMOUNT: one amount per item (combat damage among blockers), each within its range, summing to between
-    /// `min` and `max`; answered as a string of space-separated numbers. For combat damage, `source` is the creature
-    /// dealing it and `items` the creatures it's divided among, one per amount; otherwise both are empty.
+    /// MULTI_AMOUNT: one amount per item (combat damage among blockers, mana colors, counters), each within its range,
+    /// summing to between `min` and `max`; answered as a string of space-separated numbers. For combat damage,
+    /// `source` is the creature dealing it and `items` the creatures it's divided among, one per amount; otherwise
+    /// `labels` names each row (e.g., mana colors or counter types), with optional `title` and `header`.
     MultiAmount {
         defaults: Vec<i32>,
         ranges: Vec<(i32, i32)>,
@@ -30,6 +31,9 @@ pub enum Query {
         max: i32,
         source: Option<ObjId>,
         items: Vec<ObjId>,
+        labels: Vec<String>,
+        title: Option<String>,
+        header: Option<String>,
     },
     /// CHOOSE_ABILITY: which of a permanent's abilities (by index) to activate
     ChooseAbility { source: ObjId, abilities: Vec<usize> },
