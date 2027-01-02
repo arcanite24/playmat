@@ -1,25 +1,25 @@
 NAME:Esper Blink Control
-4 [H2R:3] Solitude
-4 [MAR:44] Ephemerate
+4 [MH2:32] Solitude
+4 [MH1:7] Ephemerate
 4 [AER:57] Fatal Push
-4 [CON:15] Path to Exile
-3 [SOA:7] Prismatic Ending
-4 [TLE:13] Force of Negation
+4 [ACR:178] Path to Exile
+3 [MH2:25] Prismatic Ending
+4 [MH1:52] Force of Negation
 2 [WAR:193] Dovin's Veto
 3 [WAR:221*] Teferi, Time Raveler
 3 [RTR:201] Supreme Verdict
 3 [MID:337] Memory Deluge
 2 [IKO:319] Shark Typhoon
-4 [TRK:286] Hallowed Fountain
-4 [TRK:306] Watery Grave
-4 [TRK:285] Godless Shrine
+4 [DIS:174] Hallowed Fountain
+4 [EOE:261] Watery Grave
+4 [EOE:254] Godless Shrine
 4 [DSK:259] Floodfarm Verge
 4 [DSK:260] Gloomlake Verge
 2 [FDN:275] Island
 1 [FDN:273] Plains
 1 [FDN:277] Swamp
 SB: 2 [WAR:193] Dovin's Veto
-SB: 3 [BIG:34] Rest in Peace
-SB: 3 [THS:107] Thoughtseize
+SB: 3 [ACR:156] Rest in Peace
+SB: 3 [LRW:145] Thoughtseize
 SB: 3 [ELD:58] Mystical Dispute
 SB: 4 [DGM:135] Wear // Tear

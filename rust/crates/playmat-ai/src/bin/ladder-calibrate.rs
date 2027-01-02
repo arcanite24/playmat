@@ -1,10 +1,10 @@
-//! Calibrates the ladder's bots (#430): plays them against each other on the Rust engine and fits Bradley–Terry
-//! ratings, one scale per format, anchored so the format's starter at skill 1 is 1000. A bot is a school deck at the
-//! AI skill the Rust host plays (`entrants::skill`), listed in `Mage.Server/src/main/resources/ladder/bots.json`
-//! (made by `Mage.Server/ladder-src/roster.py`).
+//! Calibrates the ladder's bots (#430): plays them against each other on the Rust engine and fits Bradley-Terry
+//! ratings, one scale per format, anchored so the format's starter at skill 1 is 1000. Reads canonical
+//! `data/ladder/bots.json` by default (`--ladder-dir` / `--roster`).
 //!
-//! cargo run --release -p playmat-ai --bin ladder-calibrate -- [--format standard|pioneer|modern|all] [--rounds 2]
-//!     [--near 6] [--far 2] [--deals 2] [--jobs 3] [--fit-only] [--fixed] [--log FILE]
+//! cargo run --release -p playmat-ai --bin ladder-calibrate -- [--format standard,modern,pioneer,pauper,commander|all]
+//!     [--ladder-dir DIR] [--roster FILE] [--rounds 2] [--near 6] [--far 2] [--deals 2] [--jobs 3]
+//!     [--prior-games 0.5] [--game-timeout-secs 25] [--fit-only] [--fixed] [--log FILE]
 //!
 //! A bot plays its pinned search settings (`ai` in bots.json, `entrants::pinned`) when it has them, else its skill as
 //! this build plays it. `--fixed` (#435, for a new AI generation) keeps every calibrated bot's rating as it is and
@@ -17,20 +17,23 @@
 //! build plays (`entrants::label`), so a change to the search makes the old games stale. After each round the fit
 //! is written back into bots.json: `rating`, `rd` (the fit's standard error), games and results.
 
-use playmat_ai::duel::{new_duel, Deck};
+use playmat_ai::duel::Deck;
 use playmat_ai::entrants::{label, pinned, skill};
 use playmat_ai::eval;
 use playmat_ai::mulligan;
 use playmat_ai::search::{Config, Table};
 use playmat_engine::card::CardDb;
+use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
+use playmat_engine::state::{CommanderRules, Game as EngineGame, Step, Zone};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
 use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
-use std::time::Instant;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// the game is a draw when this turn would begin (Archbench's cap)
 const TURN_CAP: u32 = 30;
@@ -43,6 +46,7 @@ struct Bot {
     skill: u32,
     prior: f64,
     deck: Deck,
+    commanders: Vec<String>,
     config: Option<Config>,
     /// what the bot's AI plays like in this build
     ai: String,
@@ -59,21 +63,78 @@ struct Game {
     winner: Option<usize>,
 }
 
+fn resolve_deck_path(repo: &str, ladder_dir: &str, file: &str) -> String {
+    let candidates = if file.starts_with("brews/") {
+        vec![format!("{ladder_dir}/{file}")]
+    } else if let Some(rest) = file.strip_prefix("ladder/") {
+        vec![format!("{ladder_dir}/decks/{rest}"), format!("{repo}/Mage.Server/src/main/resources/ladder/decks/{rest}")]
+    } else {
+        vec![
+            format!("{ladder_dir}/decks/{file}"),
+            format!("{repo}/Mage.Server/src/main/resources/career/campaigns/decks/{file}"),
+        ]
+    };
+    candidates.iter().find(|p| Path::new(p).exists()).cloned().unwrap_or_else(|| candidates[0].clone())
+}
+
+fn parse_commanders(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut in_sb = false;
+    for line in text.lines().map(str::trim) {
+        if line.eq_ignore_ascii_case("sideboard") {
+            in_sb = true;
+            continue;
+        }
+        let body = if let Some(rest) = line.strip_prefix("SB:") {
+            rest.trim()
+        } else if in_sb && !line.is_empty() && !line.starts_with('#') {
+            line
+        } else {
+            continue;
+        };
+        let Some((count, card)) = body.split_once(' ') else { continue };
+        let Ok(count) = count.trim_end_matches('x').parse::<usize>() else { continue };
+        let card = card.trim();
+        let card = match card.strip_prefix('[').and_then(|c| c.split_once("] ")) {
+            Some((_, rest)) => rest.trim(),
+            None => card,
+        };
+        for _ in 0..count {
+            out.push(card.to_string());
+        }
+    }
+    out
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let opt = |name: &str| args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).cloned();
     let num = |name: &str, d: usize| opt(name).and_then(|v| v.parse().ok()).unwrap_or(d);
+    let fnum = |name: &str, d: f64| opt(name).and_then(|v| v.parse().ok()).unwrap_or(d);
     let repo = env!("CARGO_MANIFEST_DIR").to_string() + "/../../..";
-    let roster_path = format!("{repo}/Mage.Server/src/main/resources/ladder/bots.json");
-    let decks_dir = format!("{repo}/Mage.Server/src/main/resources/career/campaigns/decks");
-    let ladder_decks_dir = format!("{repo}/Mage.Server/src/main/resources/ladder/decks");
+    let ladder_dir = opt("--ladder-dir").unwrap_or_else(|| {
+        let canonical = format!("{repo}/data/ladder");
+        if Path::new(&canonical).join("bots.json").exists() {
+            canonical
+        } else {
+            format!("{repo}/Mage.Server/src/main/resources/ladder")
+        }
+    });
+    let roster_path = opt("--roster").unwrap_or_else(|| format!("{ladder_dir}/bots.json"));
     let log_path = opt("--log").unwrap_or_else(|| format!("{repo}/Mage.Server/ladder-src/calibration/games.jsonl"));
     let only = opt("--format").unwrap_or_else(|| "all".into());
+    let only_set: HashSet<String> = if only == "all" {
+        HashSet::new()
+    } else {
+        only.split(',').map(|s| s.trim().to_ascii_lowercase()).filter(|s| !s.is_empty()).collect()
+    };
     let rounds = num("--rounds", 2);
     let near = num("--near", 6);
     let far = num("--far", 2);
     let deals = num("--deals", 2);
     let jobs = num("--jobs", 3).max(1);
+    let prior_games = fnum("--prior-games", 0.5).max(0.05);
+    let game_timeout_secs = num("--game-timeout-secs", 120) as u64;
     let fit_only = args.iter().any(|a| a == "--fit-only");
     let fixed = args.iter().any(|a| a == "--fixed");
 
@@ -83,19 +144,22 @@ fn main() {
     let mut bots: Vec<Bot> = Vec::new();
     for b in roster["bots"].as_array().expect("bots") {
         let format = b["format"].as_str().unwrap().to_string();
-        if only != "all" && only != format {
+        if !only_set.is_empty() && !only_set.contains(&format.to_ascii_lowercase()) {
             continue;
         }
         let file = b["deck"].as_str().unwrap();
-        let deck_path = if let Some(rest) = file.strip_prefix("ladder/") {
-            format!("{ladder_decks_dir}/{rest}")
-        } else {
-            format!("{decks_dir}/{file}")
-        };
+        let deck_path = resolve_deck_path(&repo, &ladder_dir, file);
         let text = std::fs::read_to_string(&deck_path).unwrap_or_else(|_| panic!("deck {file} ({deck_path})"));
         let deck = Deck::parse(file, &text);
+        let commanders =
+            if matches!(format.as_str(), "commander" | "brawl") { parse_commanders(&text) } else { Vec::new() };
         let id = b["id"].as_str().unwrap().to_string();
-        let missing = deck.missing(&db);
+        let mut missing = deck.missing(&db);
+        for c in &commanders {
+            if db.get(c).is_none() && !missing.contains(c) {
+                missing.push(c.clone());
+            }
+        }
         if !missing.is_empty() {
             println!("LADDER {id}: left out, the engine lacks {}", missing.join(", "));
             continue;
@@ -116,15 +180,29 @@ fn main() {
         let ai = config.as_ref().map(label).unwrap_or_else(|| "quick".into());
         let calibrated = b["games"].as_u64().unwrap_or(0) > 0;
         let fixed = if fixed && calibrated { b["rating"].as_f64() } else { None };
-        bots.push(Bot { id, format, skill: s, prior: b["prior"].as_f64().unwrap_or(1000.0), deck, config, ai, fixed });
+        bots.push(Bot {
+            id,
+            format,
+            skill: s,
+            prior: b["prior"].as_f64().unwrap_or(1000.0),
+            deck,
+            commanders,
+            config,
+            ai,
+            fixed,
+        });
     }
     let anchors: HashMap<String, String> = roster["anchors"]
         .as_object()
         .map(|m| m.iter().map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string())).collect())
         .unwrap_or_default();
     let formats: Vec<String> = {
-        let mut f: Vec<String> = bots.iter().map(|b| b.format.clone()).collect();
-        f.dedup();
+        let mut f: Vec<String> = Vec::new();
+        for b in &bots {
+            if !f.contains(&b.format) {
+                f.push(b.format.clone());
+            }
+        }
         f
     };
 
@@ -133,7 +211,7 @@ fn main() {
     for round in 0..if fit_only { 0 } else { rounds } {
         for format in &formats {
             let members: Vec<usize> = (0..bots.len()).filter(|i| bots[*i].format == *format).collect();
-            let fit = fit_format(&bots, &members, &log, anchors.get(format));
+            let fit = fit_format_with_prior(&bots, &members, &log, anchors.get(format), prior_games);
             let pairs: Vec<(usize, usize)> = schedule(&bots, &members, &fit, near, far)
                 .into_iter()
                 .filter(|(x, y)| bots[*x].fixed.is_none() || bots[*y].fixed.is_none())
@@ -162,7 +240,7 @@ fn main() {
                 pairs.len(),
                 todo.len()
             );
-            let played = play_all(&db, &bots, &todo, jobs, &log_path);
+            let played = play_all(&db, &bots, &todo, jobs, &log_path, game_timeout_secs);
             log.extend(played);
             println!("LADDER round {} {format} done, {:.0} s so far", round + 1, start.elapsed().as_secs_f64());
         }
@@ -172,13 +250,13 @@ fn main() {
     let mut fitted: HashMap<String, Fit> = HashMap::new();
     for format in &formats {
         let members: Vec<usize> = (0..bots.len()).filter(|i| bots[*i].format == *format).collect();
-        let fit = fit_format(&bots, &members, &log, anchors.get(format));
+        let fit = fit_format_with_prior(&bots, &members, &log, anchors.get(format), prior_games);
         let mut order = members.clone();
         order.sort_by(|a, b| fit[b].rating.total_cmp(&fit[a].rating));
         for &i in &order {
             let f = &fit[&i];
             println!(
-                "LADDER {:<44} skill {}  rating {:>5.0} ± {:>3.0}  {:>3}-{:>2}-{:<3}",
+                "LADDER {:<44} skill {}  rating {:>5.0} +/- {:>3.0}  {:>3}-{:>2}-{:<3}",
                 bots[i].id, bots[i].skill, f.rating, f.rd, f.won, f.drew, f.lost
             );
             fitted.insert(bots[i].id.clone(), f.clone());
@@ -205,11 +283,15 @@ fn main() {
         .ok()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
         .unwrap_or_default();
-    // what this build plays at each skill; a pinned bot's own settings are its `ai`
-    let mut skills = BTreeMap::new();
+    // preserve canonical per-skill pins from roster when present, filling missing skills from this build
+    let mut skills: BTreeMap<String, String> = roster["calibration"]["skills"]
+        .as_object()
+        .map(|m| m.iter().filter_map(|(k, v)| Some((k.clone(), v.as_str()?.to_string()))).collect())
+        .unwrap_or_default();
     for b in &bots {
-        let now = skill(Some(b.skill)).map(|c| label(&c)).unwrap_or_else(|| "quick".into());
-        skills.insert(b.skill.to_string(), now);
+        skills
+            .entry(b.skill.to_string())
+            .or_insert_with(|| skill(Some(b.skill)).map(|c| label(&c)).unwrap_or_else(|| "quick".into()));
     }
     let mut runs: Vec<Value> = roster["calibration"]["runs"].as_array().cloned().unwrap_or_default();
     if !fit_only {
@@ -309,10 +391,21 @@ impl Fit {
     }
 }
 
-/// Bradley–Terry over a format's logged games (a draw is half a win each way, and half a game of prior against the
-/// bot's prior keeps an unbeaten bot finite), on the Elo scale with the anchor at 1000. Bots without games keep their
-/// prior.
+/// Bradley-Terry over a format's logged games (a draw is half a win each way, and `prior_games` of prior against
+/// the bot's prior keeps an unbeaten bot finite), on the Elo scale with the anchor at 1000. Bots without games keep
+/// their prior.
+#[cfg(test)]
 fn fit_format(bots: &[Bot], members: &[usize], log: &[Game], anchor: Option<&String>) -> HashMap<usize, Fit> {
+    fit_format_with_prior(bots, members, log, anchor, 0.5)
+}
+
+fn fit_format_with_prior(
+    bots: &[Bot],
+    members: &[usize],
+    log: &[Game],
+    anchor: Option<&String>,
+    prior_games: f64,
+) -> HashMap<usize, Fit> {
     let index: HashMap<&str, usize> = members.iter().map(|i| (bots[*i].id.as_str(), *i)).collect();
     // (x, y) -> x's score against y and the games between them
     let mut score: HashMap<(usize, usize), (f64, f64)> = HashMap::new();
@@ -357,9 +450,9 @@ fn fit_format(bots: &[Bot], members: &[usize], log: &[Game], anchor: Option<&Str
             if bots[x].fixed.is_some() {
                 continue;
             }
-            // half a game against a phantom at the bot's own prior
-            let mut wins = 0.25;
-            let mut denom = 0.5 / (p[&x] + prior_p[&x]);
+            // `prior_games` phantom games (split 50/50) against a phantom at the bot's own prior
+            let mut wins = 0.5 * prior_games;
+            let mut denom = prior_games / (p[&x] + prior_p[&x]);
             for &y in &played {
                 if let Some(&(s, n)) = score.get(&(x, y)) {
                     wins += s;
@@ -404,7 +497,14 @@ fn deal_seed(a: &str, b: &str, deal: usize) -> i64 {
 }
 
 /// Plays the games on `jobs` threads, appending each to the log as it finishes
-fn play_all(db: &CardDb, bots: &[Bot], todo: &[(usize, usize, i64, bool)], jobs: usize, log_path: &str) -> Vec<Game> {
+fn play_all(
+    db: &CardDb,
+    bots: &[Bot],
+    todo: &[(usize, usize, i64, bool)],
+    jobs: usize,
+    log_path: &str,
+    game_timeout_secs: u64,
+) -> Vec<Game> {
     if let Some(dir) = std::path::Path::new(log_path).parent() {
         let _ = std::fs::create_dir_all(dir);
     }
@@ -419,7 +519,7 @@ fn play_all(db: &CardDb, bots: &[Bot], todo: &[(usize, usize, i64, bool)], jobs:
                 let g = next.fetch_add(1, Ordering::Relaxed);
                 let Some(&(x, y, seed, swapped)) = todo.get(g) else { break };
                 let (a, b) = if swapped { (y, x) } else { (x, y) };
-                let Some(winner) = play(db, [&bots[a], &bots[b]], seed) else {
+                let Some(winner) = play(db, [&bots[a], &bots[b]], seed, game_timeout_secs) else {
                     println!("LADDER {} vs {} seed {seed}: failed", bots[a].id, bots[b].id);
                     continue;
                 };
@@ -437,7 +537,7 @@ fn play_all(db: &CardDb, bots: &[Bot], todo: &[(usize, usize, i64, bool)], jobs:
                 if n.is_multiple_of(50) || n == todo.len() {
                     let secs = start.elapsed().as_secs_f64();
                     println!(
-                        "LADDER {n}/{} games, {:.1} s a game, about {:.0} min left",
+                        "LADDER {n}/{} games, {:.2} s a game, about {:.1} min left",
                         todo.len(),
                         secs / n as f64,
                         secs / n as f64 * (todo.len() - n) as f64 / 60.0
@@ -449,19 +549,57 @@ fn play_all(db: &CardDb, bots: &[Bot], todo: &[(usize, usize, i64, bool)], jobs:
     out.into_inner().unwrap()
 }
 
+fn new_bot_game(db: &CardDb, bots: [&Bot; 2], seed: i64) -> Result<(EngineGame, usize), String> {
+    let fmt = bots[0].format.as_str();
+    let (starting_life, free_mulligans, cmdr_rules) = match fmt {
+        "commander" => (40, 1usize, CommanderRules::from_game_type("Commander Two Player Duel")),
+        "brawl" => (25, 1usize, CommanderRules::from_game_type("Brawl Two Player Duel")),
+        _ => (20, 0usize, CommanderRules::default()),
+    };
+    let mut game = EngineGame::new(2, JavaRandom::new(seed).state());
+    game.starting_life = starting_life;
+    game.commander_rules = cmdr_rules;
+    for (seat, bot) in bots.iter().enumerate() {
+        game.player_mut(seat).life = starting_life;
+        let mut library = Vec::new();
+        for name in &bot.deck.cards {
+            let def = db.get(name).ok_or_else(|| format!("card not in the engine: {name}"))?;
+            library.push(game.create_obj(Arc::clone(&def), seat, Zone::Library));
+        }
+        game.rng.shuffle(&mut library);
+        game.player_mut(seat).library = library;
+        for name in &bot.commanders {
+            let def = db.get(name).ok_or_else(|| format!("commander not in the engine: {name}"))?;
+            let id = game.create_obj(Arc::clone(&def), seat, Zone::Command);
+            game.register_commander(seat, id, false);
+        }
+    }
+    for seat in 0..2 {
+        rules::draw(&mut game, seat, 7);
+    }
+    game.turn = 1;
+    game.active = Some(0);
+    game.priority = Some(0);
+    game.step = Some(Step::Upkeep);
+    Ok((game, free_mulligans))
+}
+
 /// One game, seat 0 starting: the winning seat (`None` for a draw), or `None` overall when it failed
-fn play(db: &CardDb, bots: [&Bot; 2], seed: i64) -> Option<Option<usize>> {
-    let mut game = new_duel(db, [&bots[0].deck, &bots[1].deck], seed, 0).ok()?;
+fn play(db: &CardDb, bots: [&Bot; 2], seed: i64, game_timeout_secs: u64) -> Option<Option<usize>> {
+    let (mut game, free_mulligans) = new_bot_game(db, bots, seed).ok()?;
     let configs = [bots[0].config.clone(), bots[1].config.clone()];
     let run = catch_unwind(AssertUnwindSafe(|| {
         mulligan::london(
             &mut game,
             0,
-            0,
+            free_mulligans,
             &mut |g, seat, taken| mulligan::wants(g, seat, taken, configs[seat].as_ref()),
             &mut |g, seat| mulligan::bottom(g, seat, configs[seat].as_ref()),
         );
         let mut table = Table::new(configs.to_vec());
+        if game_timeout_secs > 0 {
+            table.deadline = Some(Instant::now() + Duration::from_secs(game_timeout_secs));
+        }
         rules::play_from_priority(&mut game, &mut table, TURN_CAP);
         table
     }));
@@ -507,6 +645,7 @@ mod tests {
             skill: 7,
             prior,
             deck: Deck::parse(id, ""),
+            commanders: Vec::new(),
             config: None,
             ai: "quick".into(),
             fixed,
@@ -573,5 +712,33 @@ mod tests {
             checked += 1;
         }
         assert!(checked > 0);
+    }
+
+    #[test]
+    fn resolves_canonical_data_ladder_paths_and_commanders() {
+        let repo = env!("CARGO_MANIFEST_DIR").to_string() + "/../../..";
+        let ladder_dir = format!("{repo}/data/ladder");
+        let roster_path = format!("{ladder_dir}/bots.json");
+        let roster: Value = serde_json::from_str(&std::fs::read_to_string(&roster_path).unwrap()).unwrap();
+        let bots = roster["bots"].as_array().unwrap();
+        assert!(!bots.is_empty());
+        let mut cmdr_checked = 0;
+        let mut brew_checked = 0;
+        for b in bots {
+            let file = b["deck"].as_str().unwrap();
+            let resolved = resolve_deck_path(&repo, &ladder_dir, file);
+            assert!(Path::new(&resolved).exists(), "missing deck path for {file}: {resolved}");
+            if file.starts_with("brews/") {
+                brew_checked += 1;
+            }
+            if b["format"].as_str() == Some("commander") && cmdr_checked < 3 {
+                let text = std::fs::read_to_string(&resolved).unwrap();
+                let cmds = parse_commanders(&text);
+                assert!(!cmds.is_empty(), "commander deck {file} should parse at least one SB commander");
+                cmdr_checked += 1;
+            }
+        }
+        assert!(brew_checked > 0, "expected brews/ decks in data/ladder/bots.json");
+        assert_eq!(cmdr_checked, 3);
     }
 }

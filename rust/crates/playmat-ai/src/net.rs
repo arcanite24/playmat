@@ -2266,10 +2266,22 @@ pub fn load(path: &str) -> Result<Arc<Net>, String> {
 /// The network this build ships (`rust/rl` writes it): what `net=builtin` and an unset `Config::net` load
 pub const BUILTIN: &[u8] = include_bytes!("net.pmnet");
 
-/// The net a config names (`Config::net`, else the built-in one)
+/// The net a config names (`Config::net`, else the built-in one); falls back gracefully to the built-in
+/// network if an optional external weight path is absent or unreadable.
 pub fn of(net: &Option<String>) -> Arc<Net> {
     let path = net.as_deref().unwrap_or("builtin");
-    load(path).unwrap_or_else(|e| panic!("AI network: {e}"))
+    match load(path) {
+        Ok(n) => n,
+        Err(e) if path != "builtin" => {
+            static WARNED: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+            let mut warned = WARNED.get_or_init(|| Mutex::new(std::collections::HashSet::new())).lock().unwrap();
+            if warned.insert(path.to_string()) {
+                eprintln!("AI network {path:?} unavailable ({e}); falling back to builtin");
+            }
+            load("builtin").unwrap_or_else(|be| panic!("AI builtin network: {be}"))
+        }
+        Err(e) => panic!("AI network: {e}"),
+    }
 }
 
 /// The value head as a score on the fitted score's scale (a logit times 1000), `WIN`/`LOSE` for a finished game

@@ -3987,10 +3987,15 @@
           "name": "queue",
           "tsType": "string",
           "optional": true
+        },
+        {
+          "name": "options",
+          "tsType": "LadderPlayOptions",
+          "optional": true
         }
       ],
       "result": "LadderMatch",
-      "description": "Start a ranked game in the format with a deck legal there, against the picked bot. Queue: open (Bo1, the default) or bo3 (best of three; the sideboard comes into play between games). No hints, take-backs, practice tools or saves; conceding or leaving is a loss."
+      "description": "Start a ranked game in the format with a deck legal there, against a matched opponent. Queue: open (Bo1, the default), bo3 (best of three; the sideboard comes into play between games), or pod (4-player Commander). No hints, take-backs, practice tools or saves; conceding or leaving is a loss."
     },
     {
       "name": "leaguePlay",
@@ -4012,10 +4017,15 @@
           "name": "pod",
           "tsType": "boolean",
           "optional": true
+        },
+        {
+          "name": "options",
+          "tsType": "LadderPlayOptions",
+          "optional": true
         }
       ],
       "result": "LadderMatch",
-      "description": "Start a League game in the format with one of your League decks (by id), against the League's picked bot (or a 4-player pod when format is commander and pod is true). The deck must be legal there and every card in it owned."
+      "description": "Start a League game in the format with one of your League decks (by id), against a matched League opponent (or a 4-player pod when format is commander and pod is true). The deck must be legal there and every card in it owned."
     },
     {
       "name": "ladderResult",
@@ -4042,10 +4052,15 @@
           "name": "gameId",
           "tsType": "string",
           "optional": false
+        },
+        {
+          "name": "seat",
+          "tsType": "number | string",
+          "optional": true
         }
       ],
       "result": "LadderOpponentDeck",
-      "description": "Inspect the opponent's full 60+15 decklist for one of your finished ranked games. Returns null while the game is still being played or for another player's game."
+      "description": "Inspect the opponent's full 60+15 decklist (or all 3 Commander Pod opponent decks in podDecks) for one of your finished ranked games. Returns null while the game is still being played or for another player's game."
     },
     {
       "name": "ladderMythicStandings",
@@ -4071,6 +4086,69 @@
       ],
       "result": "LadderMythicRow[]",
       "description": "Living Mythic Standings for a format and queue: ranks Mythic human players alongside the top calibrated ladder bots by live Glicko-2 rating (set includeBots=false for humans only)."
+    },
+    {
+      "name": "ladderPrefsGet",
+      "group": "Ladder",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [],
+      "result": "LadderPrefs",
+      "description": "Get your Career Ranked matchmaking preferences (preferHumans, fastPacing, shareRankedGhosts)."
+    },
+    {
+      "name": "ladderPrefsSet",
+      "group": "Ladder",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "prefs",
+          "tsType": "LadderPrefs",
+          "optional": false
+        }
+      ],
+      "result": "LadderPrefs",
+      "description": "Update your Career Ranked matchmaking preferences (preferHumans, fastPacing, shareRankedGhosts) and return the saved settings."
+    },
+    {
+      "name": "ladderQueueJoin",
+      "group": "Ladder",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [
+        {
+          "name": "format",
+          "tsType": "string",
+          "optional": false
+        },
+        {
+          "name": "deckOrDeckId",
+          "tsType": "DeckCardLists | string",
+          "optional": false
+        },
+        {
+          "name": "queue",
+          "tsType": "string",
+          "optional": true
+        },
+        {
+          "name": "options",
+          "tsType": "LadderPlayOptions",
+          "optional": true
+        }
+      ],
+      "result": "LadderQueueJoinResult",
+      "description": "Join the Career Ranked or League matchmaking queue. Pairs with a human within the wait window when preferHumans is enabled, otherwise backfills seamlessly with a matched bot or community ghost."
+    },
+    {
+      "name": "ladderQueueCancel",
+      "group": "Ladder",
+      "access": "session",
+      "sessionParam": -1,
+      "params": [],
+      "result": "boolean",
+      "description": "Cancel your active Ranked matchmaking queue search."
     },
     {
       "name": "leagueState",
@@ -5566,6 +5644,16 @@
       "name": "CAREER_PROGRESS",
       "data": "string",
       "delivery": "MESSAGE"
+    },
+    {
+      "name": "LADDER_QUEUE_STATUS",
+      "data": "LadderQueueStatus",
+      "delivery": "MESSAGE"
+    },
+    {
+      "name": "LADDER_MATCH_FOUND",
+      "data": "LadderMatchFound",
+      "delivery": "TABLE_CHANGE"
     },
     {
       "name": "GAME_EMOTE",

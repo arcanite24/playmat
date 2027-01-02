@@ -1,5 +1,6 @@
-import { Crown, Eye, Flame, Shield, Swords, Trophy } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { Crown, Eye, Flame, Loader2, Shield, Swords, Trophy, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { LadderDeckStat, LadderOpponent, LadderResult, LadderState } from '../../protocol/generated/views';
 import { toWire } from '../decks/deckModel';
@@ -15,22 +16,39 @@ import { useCareerState } from './careerData';
 import { CareerAvatar } from './CareerScreen';
 import { DeckInspectView } from './DeckInspectView';
 import { Pips } from './Portraits';
-import { climb, formatKey, movement, pickFormat, pipRow, rankAt, rankKey, record, titleWords, type PipState } from './rankedModel';
 import {
+  climb,
+  formatElapsed,
+  formatKey,
+  movement,
+  normalizeOpponentKind,
+  pickFormat,
+  pipRow,
+  podSeatsOf,
+  rankAt,
+  rankKey,
+  record,
+  titleWords,
+  type PipState,
+  type ResolvedLadderPrefs,
+} from './rankedModel';
+import {
+  cancelLadderQueue,
   concedeRankedGame,
   findActiveRankedGameId,
-  playRanked,
+  joinRankedQueue,
   rankedPath,
   resumeRankedGame,
+  useLadderPrefs,
+  useLadderQueue,
   useLegalRankedDecks,
   useMythicStandings,
   useRankedGameDeck,
-  useRankedOpponent,
   useRankedResult,
   useRankedState,
   useSeasonEnd,
 } from './rankedData';
-import { rewardsPath } from './progressModel';
+import { describePay, rewardsPath } from './progressModel';
 import { RankedDeckPicker } from './RankedDeckPicker';
 import { RankedIntro } from './RankedIntro';
 import { SeasonBoards } from './SeasonBoards';
@@ -53,14 +71,46 @@ const ARCHETYPES = new Set([
   'tribal',
 ]);
 
+const KNOWN_CONTRACTS = new Set([
+  'versatile',
+  'field-tested',
+  'streak-master',
+  'rival-avenged',
+  'bo3-comeback',
+]);
+
 function archetypeKey(arch: string | undefined): MessageKey {
   const k = (arch ?? '').toLowerCase();
   return (ARCHETYPES.has(k) ? `career.ranked.arch.${k}` : 'career.ranked.arch.midrange') as MessageKey;
 }
 
+function opponentOriginLabel(
+  t: ReturnType<typeof useT>,
+  kind: string | null | undefined,
+  ghostOwner?: string | null,
+): string | null {
+  const origin = normalizeOpponentKind(kind);
+  if (!origin) return null;
+  if (origin === 'human') return t('career.ranked.origin.human');
+  if (origin === 'ghost') {
+    return ghostOwner
+      ? t('career.ranked.origin.ghostBy', { owner: ghostOwner })
+      : t('career.ranked.origin.ghost');
+  }
+  return t('career.ranked.origin.pilot');
+}
+
+export function OpponentOriginBadge({ kind, ghostOwner }: { kind?: string | null; ghostOwner?: string | null }) {
+  const t = useT();
+  const origin = normalizeOpponentKind(kind);
+  const label = opponentOriginLabel(t, kind, ghostOwner);
+  if (!origin || !label) return null;
+  return <span className={[styles.badge, styles[`origin_${origin}`]].join(' ')}>{label}</span>;
+}
+
 /**
  * Ranked (#431 + Playbooks & Rotation overhaul): one ladder a format, Bronze to Mythic, against a wide
- * pool of format-legal AI decks near your hidden rating. Losing always rotates to a different deck.
+ * pool of format-legal opponents near your hidden rating. Losing always rotates to a different deck.
  */
 export function CareerRankedScreen() {
   const t = useT();
@@ -86,13 +136,19 @@ export function CareerRankedScreen() {
   const state = useRankedState(format, !!career.data?.enabled, queue);
   const [intro, setIntro] = useState(false);
   const [inspectGameId, setInspectGameId] = useState<string | null>(null);
-  const [versus, setVersus] = useState(false);
+  const launchRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     if (!first.data?.formats) return;
     write(LAST_FORMAT, format);
     write(LAST_QUEUE, queue);
   }, [first.data?.formats, format, queue]);
+
+  useEffect(() => () => {
+    if (useLadderQueue.getState().phase === 'searching') {
+      void cancelLadderQueue();
+    }
+  }, []);
 
   const go = (next: { format?: string; queue?: 'open' | 'bo3' | 'pod' }) => {
     const nextFormat = next.format ?? format;
@@ -185,7 +241,7 @@ export function CareerRankedScreen() {
           <GameResult
             tableId={tableId}
             onInspect={() => setInspectGameId(tableId)}
-            onNextMatch={() => setVersus(true)}
+            onNextMatch={isLimited ? undefined : () => launchRef.current?.()}
           />
         )}
         {!state.data && state.isPending && <p className={modes.note}>{t('career.loading')}</p>}
@@ -229,13 +285,12 @@ export function CareerRankedScreen() {
                 format={format}
                 queue={queue}
                 state={state.data}
-                refreshing={refreshing}
-                versus={versus}
-                setVersus={setVersus}
+                registerLaunch={(fn) => { launchRef.current = fn; }}
               />
             )}
           </div>
         )}
+        <LadderQueueOverlay />
         <OpponentDeckDialog gameId={inspectGameId} onClose={() => setInspectGameId(null)} />
       </div>
     </div>
@@ -270,6 +325,21 @@ export function Standing({ state }: { state: LadderState }) {
   const games = record(state);
   useSeasonEnd(state);
   const stamps = (state.seasons ?? []).slice(0, 4);
+
+  const nextRewardParts = [
+    (state.nextRewardCoins ?? 0) > 0 ? t('career.coins', { count: state.nextRewardCoins ?? 0 }) : null,
+    (state.nextRewardPacks ?? 0) > 0 ? t('career.ranked.packs', { count: state.nextRewardPacks ?? 0 }) : null,
+    state.nextRewardToken ? t('career.ranked.tokens', { count: 1 }) : null,
+  ].filter(Boolean);
+
+  const seasonPreview = state.seasonEndPreview;
+  const seasonPreviewParts = seasonPreview ? [
+    (seasonPreview.coins ?? 0) > 0 ? t('career.coins', { count: seasonPreview.coins ?? 0 }) : null,
+    (seasonPreview.tokens ?? 0) > 0 ? t('career.ranked.tokens', { count: seasonPreview.tokens ?? 0 }) : null,
+    (seasonPreview.packs ?? 0) > 0 ? t('career.ranked.packs', { count: seasonPreview.packs ?? 0 }) : null,
+    (seasonPreview.mythicWildcards ?? 0) > 0 ? t('career.season.mythic', { count: seasonPreview.mythicWildcards ?? 0 }) : null,
+  ].filter(Boolean) : [];
+
   return (
     <section className={[styles.card, styles[`rank_${at.rank}`]].join(' ')} aria-labelledby="ranked-standing">
       <Emblem rank={state.rank} />
@@ -299,7 +369,14 @@ export function Standing({ state }: { state: LadderState }) {
         )}
         {state.nextRewardRank && (
           <p className={modes.small}>
-            {t(state.nextRewardToken ? 'career.ranked.nextRewardToken' : 'career.ranked.nextReward', { rank: t(rankKey(state.nextRewardRank)) })}
+            {nextRewardParts.length > 0 && ((state.nextRewardCoins ?? 0) > 0 || (state.nextRewardPacks ?? 0) > 0)
+              ? t('career.ranked.nextRewardSummary', { rank: t(rankKey(state.nextRewardRank)), rewards: nextRewardParts.join(' · ') })
+              : t(state.nextRewardToken ? 'career.ranked.nextRewardToken' : 'career.ranked.nextReward', { rank: t(rankKey(state.nextRewardRank)) })}
+          </p>
+        )}
+        {seasonPreviewParts.length > 0 && (
+          <p className={styles.seasonRewardNote}>
+            {t('career.ranked.seasonEndPreview', { rewards: seasonPreviewParts.join(' · ') })}
           </p>
         )}
         {state.seasonEnds ? (
@@ -323,6 +400,7 @@ export function OpponentCard({ opponent }: { opponent: LadderOpponent }) {
       <CareerAvatar id={opponent.avatar} name={opponent.name ?? ''} size={64} />
       <div>
         <b className={styles.opponentName}>{opponent.name}</b>
+        <OpponentOriginBadge kind={opponent.opponentKind} ghostOwner={opponent.ghostOwner} />
         {opponent.title && <small className={modes.small}>{titleWords(opponent.title)}</small>}
         <p className={modes.small}>
           {opponent.deckHidden || !opponent.deckName ? (
@@ -341,24 +419,182 @@ export function OpponentCard({ opponent }: { opponent: LadderOpponent }) {
   );
 }
 
-function Queue({ format, queue, state, refreshing, versus, setVersus }: {
+export function LadderPrefsPanel({
+  prefs,
+  onChange,
+  pod = false,
+  disabled = false,
+}: {
+  prefs: ResolvedLadderPrefs;
+  onChange(patch: Partial<ResolvedLadderPrefs>): void;
+  pod?: boolean;
+  disabled?: boolean;
+}) {
+  const t = useT();
+  return (
+    <div className={styles.prefsPanel} aria-label={t('career.ranked.prefs.title')}>
+      <h3 className={modes.subhead}>{t('career.ranked.prefs.title')}</h3>
+      {!pod && (
+        <>
+          <div className={styles.prefsMode} role="radiogroup" aria-label={t('career.ranked.prefs.matchmaking')}>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={prefs.preferHumans}
+              className={prefs.preferHumans ? styles.prefsModeOn : undefined}
+              disabled={disabled}
+              onClick={() => onChange({ preferHumans: true })}
+            >
+              {t('career.ranked.prefs.humansFirst')}
+            </button>
+            <button
+              type="button"
+              role="radio"
+              aria-checked={!prefs.preferHumans}
+              className={!prefs.preferHumans ? styles.prefsModeOn : undefined}
+              disabled={disabled}
+              onClick={() => onChange({ preferHumans: false })}
+            >
+              {t('career.ranked.prefs.instantBot')}
+            </button>
+          </div>
+          <p className={modes.small}>
+            {t(prefs.preferHumans ? 'career.ranked.prefs.humansHint' : 'career.ranked.prefs.instantHint')}
+          </p>
+        </>
+      )}
+      <label className={styles.prefToggle}>
+        <input
+          type="checkbox"
+          checked={prefs.fastPacing}
+          disabled={disabled}
+          onChange={(event) => onChange({ fastPacing: event.target.checked })}
+        />
+        <span className={styles.prefToggleText}>
+          <b>{t('career.ranked.prefs.fastPacing')}</b>
+          <small>{t('career.ranked.prefs.fastPacingHint')}</small>
+        </span>
+      </label>
+      <label className={styles.prefToggle}>
+        <input
+          type="checkbox"
+          checked={prefs.shareRankedGhosts}
+          disabled={disabled}
+          onChange={(event) => onChange({ shareRankedGhosts: event.target.checked })}
+        />
+        <span className={styles.prefToggleText}>
+          <b>{t('career.ranked.prefs.shareGhosts')}</b>
+          <small>{t('career.ranked.prefs.shareGhostsHint')}</small>
+        </span>
+      </label>
+    </div>
+  );
+}
+
+export function LadderQueueOverlay() {
+  const t = useT();
+  const queueState = useLadderQueue();
+  const [tickNow, setTickNow] = useState(0);
+
+  useEffect(() => {
+    if (queueState.phase !== 'searching') return;
+    const id = window.setInterval(() => setTickNow(Date.now()), 500);
+    return () => window.clearInterval(id);
+  }, [queueState.phase, queueState.startedAt]);
+
+  useEffect(() => {
+    if (queueState.phase !== 'searching') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        void cancelLadderQueue();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [queueState.phase]);
+
+  if (queueState.phase === 'searching') {
+    const localElapsed = queueState.startedAt && tickNow > queueState.startedAt
+      ? Math.floor((tickNow - queueState.startedAt) / 1000)
+      : 0;
+    const elapsed = Math.max(queueState.elapsedSecs, localElapsed);
+    const wait = Math.max(1, queueState.waitSecs || 10);
+    const pct = Math.min(100, Math.round((elapsed / wait) * 100));
+    const formatLabel = t(formatKey(queueState.format ?? 'standard'));
+    return createPortal(
+      <div className={styles.queueScrim} role="dialog" aria-modal="true" aria-labelledby="ladder-queue-title">
+        <div className={styles.queueModal}>
+          <div className={styles.queuePulse} aria-hidden="true">
+            <Loader2 size={30} className={styles.queueSpinner} />
+          </div>
+          {queueState.kicker && <p className={modes.small}>{queueState.kicker}</p>}
+          <h2 id="ladder-queue-title" className={styles.queueTitle}>{t('career.ranked.queue.searchingTitle')}</h2>
+          <p className={modes.small}>{t('career.ranked.queue.searchingDetail', { format: formatLabel, wait })}</p>
+          <p className={styles.queueTimer} aria-live="polite">{t('career.ranked.queue.elapsed', { time: formatElapsed(elapsed) })}</p>
+          <div className={styles.queueProgress} aria-hidden="true">
+            <span style={{ width: `${pct}%` }} />
+          </div>
+          <Button variant="quiet" size="lg" icon={<X size={16} />} onClick={() => void cancelLadderQueue()}>
+            {t('career.ranked.queue.cancel')}
+          </Button>
+        </div>
+      </div>,
+      document.body,
+    );
+  }
+
+  if (queueState.phase === 'matched' && queueState.matched && queueState.deck) {
+    const matched = queueState.matched;
+    const opp = matched.opponent;
+    const podList = matched.podOpponents ?? [];
+    const isPod = queueState.pod || queueState.queue === 'pod' || podList.length > 0;
+    const leadName = opp?.name || podList[0]?.name || '';
+    const originKind = matched.opponentKind ?? opp?.opponentKind;
+    const ghostOwner = matched.ghostOwner ?? opp?.ghostOwner;
+    const badge = opponentOriginLabel(t, originKind, ghostOwner) ?? undefined;
+    return (
+      <Versus
+        kicker={queueState.kicker}
+        opponent={{
+          name: isPod ? t('career.ranked.podTableTitle', { lead: leadName }) : leadName,
+          avatar: opp?.avatar ?? podList[0]?.avatar,
+          tagline: opp?.title ? titleWords(opp.title) : opp?.tagline,
+          badge,
+          colors: opp?.colors,
+        }}
+        deck={queueState.deck}
+        stakes={queueState.stakes}
+        launching
+        statusText={t('career.ranked.queue.entering')}
+        onClose={() => queueState.reset()}
+      />
+    );
+  }
+
+  return null;
+}
+
+function Queue({ format, queue, state, registerLaunch }: {
   format: string;
   queue: 'open' | 'bo3' | 'pod';
   state: LadderState;
-  refreshing: boolean;
-  versus: boolean;
-  setVersus: (open: boolean) => void;
+  registerLaunch: (fn: (() => void) | null) => void;
 }) {
   const t = useT();
-  const opponent = useRankedOpponent(format, true, queue);
   const choices = useDeckRoster();
   const loaded = useDecks((decks) => decks.loaded);
   const refresh = useDecks((decks) => decks.refresh);
   const loadList = useDecks((decks) => decks.loadList);
   const busy = usePlay((play) => play.phase !== 'idle');
+  const queuePhase = useLadderQueue((q) => q.phase);
+  const { prefs, update: updatePrefs } = useLadderPrefs(state.prefs);
   const deckKey = `playmat.rankedDeck.${format}`;
   const [pickedDeck, setPickedDeck] = useState<{ format: string; id: string | null }>(() => ({ format, id: read(deckKey) }));
   const deckId = pickedDeck.format === format ? pickedDeck.id : read(deckKey);
+  const [launching, setLaunching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loaded) void refresh();
@@ -377,7 +613,6 @@ function Queue({ format, queue, state, refreshing, versus, setVersus }: {
   }, [state.deckStats]);
 
   const deck = decks.find((item) => item.id === deckId) ?? decks[0] ?? null;
-  const them = opponent.data;
   const formatLabel = t(formatKey(format));
 
   // Warm the selected Ranked deck's normal art while idle so clicking Play starts with decoded images.
@@ -392,21 +627,53 @@ function Queue({ format, queue, state, refreshing, versus, setVersus }: {
       .catch(() => undefined);
   }, [selectedDeckId, loadList]);
 
-  function choose(id: string) {
+  const choose = useCallback((id: string) => {
     setPickedDeck({ format, id });
     write(deckKey, id);
-  }
+  }, [deckKey, format]);
 
   const field = state.fieldMeta ?? [];
   const isPod = queue === 'pod';
   const bracketProtected = format === 'commander' && (state.step ?? 0) < 32;
-  const stakes = [
+  const stakes = useMemo(() => [
     ...(state.promotionNext && state.promotionTarget
       ? [t('career.ranked.promotionStake', { rank: t(rankKey(state.promotionTarget)) })]
       : []),
     t(isPod ? 'career.ranked.stakePod' : 'career.ranked.stakeWin'),
     t(state.step && state.step >= 16 ? 'career.ranked.stakeLoss' : 'career.ranked.stakeBronze'),
-  ];
+  ], [isPod, state.promotionNext, state.promotionTarget, state.step, t]);
+
+  const kicker = `${state.promotionNext && state.promotionTarget ? `${t('career.ranked.promotion', { rank: t(rankKey(state.promotionTarget)) })} · ` : ''}${t('career.ranked.title')}${queue === 'bo3' ? ` · ${t('career.ranked.queue.bo3')}` : queue === 'pod' ? ` · ${t('career.ranked.queue.pod')}` : ''} · ${state.label ?? ''}`;
+
+  const startMatch = useCallback(async () => {
+    if (!deck || busy || launching || queuePhase !== 'idle' || state.playing) return;
+    setLaunching(true);
+    setError(null);
+    choose(deck.id);
+    try {
+      const list = await loadList(deck.id);
+      await joinRankedQueue({
+        format,
+        queue,
+        deck: toWire(list),
+        deckInfo: { name: deck.name, art: deck.cover, colors: deck.colors.join('') },
+        stakes,
+        kicker,
+        prefs,
+      });
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : String(caught));
+    } finally {
+      setLaunching(false);
+    }
+  }, [busy, choose, deck, format, kicker, launching, loadList, prefs, queue, queuePhase, stakes, state.playing]);
+
+  useEffect(() => {
+    registerLaunch(() => { void startMatch(); });
+    return () => registerLaunch(null);
+  }, [registerLaunch, startMatch]);
+
+  const controlsBusy = busy || launching || queuePhase !== 'idle';
 
   return (
     <aside className={styles.queue} aria-labelledby="ranked-next">
@@ -422,6 +689,8 @@ function Queue({ format, queue, state, refreshing, versus, setVersus }: {
         />
       </div>
 
+      {error && <p className={modes.error} role="alert">{error}</p>}
+
       {state.playing ? (
         <ActiveRankedControls
           state={state}
@@ -429,11 +698,26 @@ function Queue({ format, queue, state, refreshing, versus, setVersus }: {
         />
       ) : (
         <div className={modes.actions}>
-          <Button variant="decision" size="lg" icon={<Swords size={18} />} disabled={!deck || !them || busy || refreshing} onClick={() => setVersus(true)} data-nav>
-            {t('career.ranked.play')}
+          <Button
+            variant="decision"
+            size="lg"
+            icon={<Swords size={18} />}
+            busy={launching}
+            disabled={!deck || controlsBusy}
+            onClick={() => void startMatch()}
+            data-nav
+          >
+            {launching ? t('career.ranked.queue.pairing') : t('career.ranked.play')}
           </Button>
         </div>
       )}
+
+      <LadderPrefsPanel
+        prefs={prefs}
+        pod={isPod}
+        disabled={controlsBusy}
+        onChange={(patch) => void updatePrefs(patch)}
+      />
 
       {field.length > 0 && (
         <div className={styles.fieldSection}>
@@ -462,30 +746,11 @@ function Queue({ format, queue, state, refreshing, versus, setVersus }: {
         <li>{t('career.ranked.ruleNoAssists')}</li>
         <li>{t('career.ranked.ruleLeave')}</li>
       </ul>
-      {versus && them && deck && (
-        <Versus
-          kicker={`${state.promotionNext && state.promotionTarget ? `${t('career.ranked.promotion', { rank: t(rankKey(state.promotionTarget)) })} · ` : ''}${t('career.ranked.title')}${queue === 'bo3' ? ` · ${t('career.ranked.queue.bo3')}` : queue === 'pod' ? ` · ${t('career.ranked.queue.pod')}` : ''} · ${state.label ?? ''}`}
-          opponent={{
-            name: isPod ? t('career.ranked.podTableTitle', { lead: them.name ?? '' }) : (them.name ?? ''),
-            avatar: them.avatar,
-            tagline: them.title ? titleWords(them.title) : undefined,
-            deckHidden: !!them.deckHidden,
-            record: them.vsWon || them.vsLost ? { won: them.vsWon ?? 0, lost: them.vsLost ?? 0 } : undefined,
-          }}
-          deck={{ name: deck.name, art: deck.cover, colors: deck.colors.join('') }}
-          stakes={stakes}
-          onFight={async () => {
-            choose(deck.id);
-            await playRanked(format, toWire(await loadList(deck.id)), queue);
-          }}
-          onClose={() => setVersus(false)}
-        />
-      )}
     </aside>
   );
 }
 
-function Analytics({ state }: { state: LadderState }) {
+export function Analytics({ state }: { state: LadderState }) {
   const t = useT();
   const [tab, setTab] = useState<'decks' | 'matchups' | 'contracts'>('decks');
   const decks = state.deckStats ?? [];
@@ -553,11 +818,28 @@ function Analytics({ state }: { state: LadderState }) {
         <ul className={styles.statList}>
           {contracts.map((c) => {
             const pct = c.target ? Math.min(100, Math.round(((c.progress ?? 0) * 100) / c.target)) : 0;
+            const id = c.id ?? '';
+            const label = KNOWN_CONTRACTS.has(id)
+              ? t(`career.ranked.contract.${id}` as MessageKey)
+              : titleWords(id);
+            const rewardParts = [
+              describePay(t, c.coins, c.xp),
+              (c.tokens ?? 0) > 0 ? t('career.ranked.tokens', { count: c.tokens ?? 0 }) : '',
+            ].filter(Boolean).join(' · ');
             return (
               <li key={c.id} className={styles.statRow}>
-                <span>{t(`career.ranked.contract.${c.id}` as MessageKey)}</span>
+                <span>{label}</span>
                 <span className={styles.badge}>{c.progress ?? 0} / {c.target ?? 1}</span>
-                <span />
+                {c.claimed || c.done ? (
+                  <span className={[styles.badge, styles.contractDoneBadge].join(' ')}>
+                    {t(c.claimed ? 'career.ranked.contractClaimed' : 'career.ranked.contractDone')}
+                  </span>
+                ) : <span />}
+                {rewardParts && (
+                  <div className={styles.contractMeta}>
+                    <span className={styles.contractReward}>{rewardParts}</span>
+                  </div>
+                )}
                 <div className={styles.contractBar} aria-hidden="true"><span style={{ width: `${pct}%` }} /></div>
               </li>
             );
@@ -719,6 +1001,10 @@ export function Recent({ state, onInspect, onContinue }: {
       <ul className={styles.recent}>
         {games.map((game) => {
           const isPlaying = (game.status ?? 'playing') === 'playing';
+          const podNames = (game.podOpponents ?? []).map((item) => item.name).filter(Boolean).join(', ');
+          const opponentText = podNames || game.opponent?.name || '';
+          const originKind = game.opponentKind ?? game.opponent?.opponentKind;
+          const ghostOwner = game.ghostOwner ?? game.opponent?.ghostOwner;
           return (
             <li key={game.id} className={[styles.recentRow, styles[`game_${game.status ?? 'playing'}`]].join(' ')}>
               <b>
@@ -726,7 +1012,8 @@ export function Recent({ state, onInspect, onContinue }: {
                 {game.gameScore ? ` ${game.gameScore}` : ''}
               </b>
               <span className={styles.recentOpp}>
-                <span>{game.opponent?.name ?? ''}</span>
+                <span>{opponentText}</span>
+                <OpponentOriginBadge kind={originKind} ghostOwner={ghostOwner} />
                 {game.botArchetype && <span className={styles.archTag}>{t(archetypeKey(game.botArchetype))}</span>}
                 {game.turns ? <small className={modes.small}>{t('career.ranked.turns', { count: game.turns })}</small> : null}
               </span>
@@ -748,21 +1035,27 @@ export function Recent({ state, onInspect, onContinue }: {
   );
 }
 
-function OpponentDeckDialog({ gameId, onClose }: { gameId: string | null; onClose(): void }) {
+export function OpponentDeckDialog({ gameId, onClose }: { gameId: string | null; onClose(): void }) {
   const t = useT();
   const deck = useRankedGameDeck(gameId);
-  const main = useMemo(
-    () => (deck.data?.main ?? []).map((c) => ({ cardName: c.name ?? '', setCode: '', cardNumber: '', amount: c.amount ?? 1 })),
-    [deck.data?.main],
-  );
-  const sideboard = useMemo(
-    () => (deck.data?.sideboard ?? []).map((c) => ({ cardName: c.name ?? '', setCode: '', cardNumber: '', amount: c.amount ?? 1 })),
-    [deck.data?.sideboard],
-  );
+  const [pickedSeat, setPickedSeat] = useState<{ gameId: string | null; index: number }>({ gameId, index: 0 });
+  const seatIndex = pickedSeat.gameId === gameId ? pickedSeat.index : 0;
+
+  const { seats, active, main, sideboard } = useMemo(() => {
+    const list = podSeatsOf(deck.data);
+    const selected = list[Math.min(seatIndex, Math.max(0, list.length - 1))] ?? deck.data ?? null;
+    return {
+      seats: list,
+      active: selected,
+      main: (selected?.main ?? []).map((c) => ({ cardName: c.name ?? '', setCode: '', cardNumber: '', amount: c.amount ?? 1 })),
+      sideboard: (selected?.sideboard ?? []).map((c) => ({ cardName: c.name ?? '', setCode: '', cardNumber: '', amount: c.amount ?? 1 })),
+    };
+  }, [deck.data, seatIndex]);
   if (!gameId) return null;
-  const title = deck.data
-    ? (deck.data.deckName || deck.data.opponentName || t('career.ranked.inspectDeck'))
+  const title = active
+    ? (active.deckName || active.opponentName || t('career.ranked.inspectDeck'))
     : t('career.ranked.inspectDeck');
+
   return (
     <Dialog
       open
@@ -772,16 +1065,37 @@ function OpponentDeckDialog({ gameId, onClose }: { gameId: string | null; onClos
     >
       {deck.isPending && <p className={modes.note}>{t('career.loading')}</p>}
       {deck.isError && <p className={modes.error}>{t('career.failed')}</p>}
-      {deck.data && (
-        <DeckInspectView
-          deckName={deck.data.deckName ?? title}
-          opponentName={deck.data.opponentName}
-          archetype={deck.data.archetype ? t(archetypeKey(deck.data.archetype)) : undefined}
-          colors={deck.data.colors}
-          tagline={deck.data.tagline}
-          main={main}
-          sideboard={sideboard}
-        />
+      {seats.length > 1 && (
+        <div className={styles.podTabs} role="tablist" aria-label={t('career.ranked.queue.pod')}>
+          {seats.map((seat, idx) => (
+            <button
+              key={`${seat.botId ?? idx}-${seat.opponentName ?? idx}`}
+              type="button"
+              role="tab"
+              aria-selected={idx === seatIndex}
+              className={[styles.podTab, idx === seatIndex ? styles.podTabOn : ''].join(' ')}
+              onClick={() => setPickedSeat({ gameId, index: idx })}
+            >
+              {t('career.ranked.podSeat', { seat: idx + 1, name: seat.opponentName ?? '' })}
+            </button>
+          ))}
+        </div>
+      )}
+      {active && (
+        <>
+          <p className={modes.small}>
+            <OpponentOriginBadge kind={active.opponentKind} ghostOwner={active.ghostOwner} />
+          </p>
+          <DeckInspectView
+            deckName={active.deckName ?? title}
+            opponentName={active.opponentName}
+            archetype={active.archetype ? t(archetypeKey(active.archetype)) : undefined}
+            colors={active.colors}
+            tagline={active.tagline}
+            main={main}
+            sideboard={sideboard}
+          />
+        </>
       )}
     </Dialog>
   );
@@ -813,6 +1127,26 @@ export function ResultCard({ result, onInspect, onNextMatch }: {
   const placementLabel = placement && placement >= 1 && placement <= 4
     ? t(`career.ranked.placement.${placement}` as MessageKey)
     : null;
+  const originKind = result.opponentKind ?? result.opponent?.opponentKind;
+  const ghostOwner = result.ghostOwner ?? result.opponent?.ghostOwner;
+  const canInspect = Boolean(
+    result.opponent?.botId
+    || (result.podOpponents?.length ?? 0) > 0
+    || originKind === 'ghost'
+    || originKind === 'pilot',
+  );
+  const rewardLine = [
+    (result.coins ?? 0) > 0 ? t('career.coins', { count: result.coins ?? 0 }) : null,
+    (result.cosmetics ?? []).length > 0 ? t('career.ranked.cosmetics', { count: (result.cosmetics ?? []).length }) : null,
+    (result.tokens ?? 0) > 0 ? t('career.ranked.tokens', { count: result.tokens ?? 0 }) : null,
+    (result.packs ?? 0) > 0 ? t('career.ranked.packs', { count: result.packs ?? 0 }) : null,
+    ...Object.entries(result.wildcards ?? {}).filter(([, count]) => count > 0)
+      .map(([rarity, count]) => t('career.ranked.wildcard', { count, rarity: t(wildcardKey(rarity)) })),
+    (result.contractsCompleted ?? []).length > 0
+      ? t('career.ranked.contractsCompleted', { count: (result.contractsCompleted ?? []).length })
+      : null,
+  ].filter(Boolean).join(' · ');
+
   return (
     <section className={[styles.result, styles[`result_${result.status ?? 'drew'}`]].join(' ')} role="status" aria-label={t('career.ranked.lastGame')}>
       <Emblem rank={after.rank} size="sm" />
@@ -821,7 +1155,10 @@ export function ResultCard({ result, onInspect, onNextMatch }: {
           {placementLabel ?? t(`career.ranked.status.${(['won', 'lost', 'drew'] as const).find((s) => s === result.status) ?? 'drew'}`)}
           {podNames ? ` · ${podNames}` : result.opponent?.name ? ` · ${result.opponent.name}` : ''}
         </h2>
-        <PipRow pips={pipRow(result.stepAfter ?? 0, result.stepBefore ?? 0)} label={result.labelAfter ?? ''} />
+        <div className={styles.metaRow}>
+          <PipRow pips={pipRow(result.stepAfter ?? 0, result.stepBefore ?? 0)} label={result.labelAfter ?? ''} />
+          <OpponentOriginBadge kind={originKind} ghostOwner={ghostOwner} />
+        </div>
         <p className={modes.small}>
           {t(`career.ranked.moved.${moved}`, { from: result.labelBefore ?? '', to: result.labelAfter ?? '' })}
           {result.bonus ? ` · ${t('career.ranked.bonus')}` : ''}
@@ -829,17 +1166,7 @@ export function ResultCard({ result, onInspect, onNextMatch }: {
         {reached.map((rank) => (
           <p key={rank} className={styles.reached}><Trophy size={14} aria-hidden="true" /> {t('career.ranked.reached', { rank: t(rankKey(rank)) })}</p>
         ))}
-        {((result.cosmetics ?? []).length > 0 || (result.tokens ?? 0) > 0 || (result.packs ?? 0) > 0 || Object.keys(result.wildcards ?? {}).length > 0) && (
-          <p className={modes.small}>
-            {[
-              (result.cosmetics ?? []).length > 0 ? t('career.ranked.cosmetics', { count: (result.cosmetics ?? []).length }) : null,
-              (result.tokens ?? 0) > 0 ? t('career.ranked.tokens', { count: result.tokens ?? 0 }) : null,
-              (result.packs ?? 0) > 0 ? t('career.ranked.packs', { count: result.packs ?? 0 }) : null,
-              ...Object.entries(result.wildcards ?? {}).filter(([, count]) => count > 0)
-                .map(([rarity, count]) => t('career.ranked.wildcard', { count, rarity: t(wildcardKey(rarity)) })),
-            ].filter(Boolean).join(' · ')}
-          </p>
-        )}
+        {rewardLine && <p className={modes.small}>{rewardLine}</p>}
         {(onInspect || onNextMatch) && (
           <div className={styles.resultActions}>
             {onNextMatch && (
@@ -847,7 +1174,7 @@ export function ResultCard({ result, onInspect, onNextMatch }: {
                 {t('career.ranked.nextMatch')}
               </Button>
             )}
-            {onInspect && result.opponent?.botId && (
+            {onInspect && canInspect && (
               <Button variant="quiet" size="sm" icon={<Eye size={14} />} onClick={onInspect}>
                 {t('career.ranked.inspectDeck')}
               </Button>

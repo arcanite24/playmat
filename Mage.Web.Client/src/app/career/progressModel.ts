@@ -300,7 +300,7 @@ function sleep(ms: number): Promise<void> {
 
 /** Whether a game's result has anything worth a screen. */
 export function resultIsEmpty(result: CareerGameResult): boolean {
-  return !result.career && !result.coins && !result.xp && !(result.quests?.length) && !(result.achievements?.length)
+  return !result.career && !result.ranked && !result.coins && !result.xp && !(result.quests?.length) && !(result.achievements?.length)
     && !(result.levelRewards?.length) && !result.packs;
 }
 

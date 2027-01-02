@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { climb, isRankedCandidate, movement, MYTHIC_STEP, pickFormat, pipRow, rankAt, rankedDeckType, rankKey, record } from './rankedModel';
+import {
+  climb,
+  formatElapsed,
+  isRankedCandidate,
+  movement,
+  MYTHIC_STEP,
+  normalizeLadderPrefs,
+  normalizeOpponentKind,
+  pickFormat,
+  pipRow,
+  podSeatsOf,
+  rankAt,
+  rankedDeckType,
+  rankKey,
+  record,
+} from './rankedModel';
 
 describe('ranked steps', () => {
   it('read as rank, tier and pips the way the server counts them', () => {
@@ -54,5 +69,40 @@ describe('ranked steps', () => {
     expect(isRankedCandidate({ cardCount: 60, format: 'Constructed - Standard' }, 'commander')).toBe(false);
     expect(isRankedCandidate({ cardCount: 59, format: 'Variant Magic - Brawl' }, 'brawl')).toBe(true);
     expect(isRankedCandidate({ cardCount: 60, format: 'Constructed - Pauper' }, 'pauper')).toBe(true);
+  });
+
+  it('normalizes opponent origins, ladder prefs, timers, and pod seat lists', () => {
+    expect(normalizeOpponentKind('human')).toBe('human');
+    expect(normalizeOpponentKind('ghost')).toBe('ghost');
+    expect(normalizeOpponentKind('pilot')).toBe('pilot');
+    expect(normalizeOpponentKind('unknown')).toBeNull();
+    expect(normalizeOpponentKind(undefined)).toBeNull();
+
+    expect(normalizeLadderPrefs(undefined)).toEqual({
+      preferHumans: true,
+      fastPacing: false,
+      shareRankedGhosts: false,
+    });
+    expect(normalizeLadderPrefs({ preferHumans: false, shareRankedGhosts: true })).toEqual({
+      preferHumans: false,
+      fastPacing: false,
+      shareRankedGhosts: true,
+    });
+
+    expect(formatElapsed(0)).toBe('0:00');
+    expect(formatElapsed(7)).toBe('0:07');
+    expect(formatElapsed(65)).toBe('1:05');
+
+    expect(podSeatsOf(null)).toEqual([]);
+    expect(podSeatsOf({ opponentName: 'Solo', deckName: 'Burn' })).toEqual([{ opponentName: 'Solo', deckName: 'Burn' }]);
+    const pod = {
+      opponentName: 'Seat 1',
+      podDecks: [
+        { opponentName: 'Seat 1', deckName: 'Deck A' },
+        { opponentName: 'Seat 2', deckName: 'Deck B' },
+        { opponentName: 'Seat 3', deckName: 'Deck C' },
+      ],
+    };
+    expect(podSeatsOf(pod)).toHaveLength(3);
   });
 });

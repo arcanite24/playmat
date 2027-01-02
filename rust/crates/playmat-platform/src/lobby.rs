@@ -209,6 +209,8 @@ pub struct TableSeat {
     pub player_type: String,
     pub skill: i64,
     pub deck: Option<Value>,
+    /// Immutable Game 1 base deck snapshot (used to reset AI seats cleanly before Bo3 sideboarding).
+    pub base_deck: Option<Value>,
     pub player_id: Option<String>,
     pub wins: usize,
     pub time_left_secs: Option<u32>,
@@ -593,6 +595,39 @@ impl LobbyManager {
         Some(removed)
     }
 
+    /// Resets every AI seat on `table_id` to its immutable Game 1 `base_deck` snapshot and passes
+    /// `(seat_index, base_deck, table_options)` to `f` so callers (such as `LadderManager`) can
+    /// apply Bo3 sideboarding cleanly before Game 2 and Game 3 without compounding previous swaps.
+    /// Returns the number of AI seats whose deck was updated.
+    pub fn reset_and_update_ai_decks<F>(&self, table_id: &str, mut f: F) -> usize
+    where
+        F: FnMut(usize, &Value, &Value) -> Option<Value>,
+    {
+        let mut st = self.state.lock().unwrap();
+        let Some(table) = st.tables.get_mut(table_id) else {
+            return 0;
+        };
+        let options = &table.options;
+        let mut updated = 0usize;
+        for seat in &mut table.seats {
+            if !is_ai_player_type(&seat.player_type) {
+                continue;
+            }
+            if seat.base_deck.is_none() {
+                seat.base_deck = seat.deck.clone();
+            }
+            if let Some(base) = seat.base_deck.as_ref() {
+                // Always reset back to the clean Game 1 base deck first.
+                seat.deck = Some(base.clone());
+                if let Some(boarded) = f(seat.index, base, options) {
+                    seat.deck = Some(boarded);
+                    updated += 1;
+                }
+            }
+        }
+        updated
+    }
+
     /// Creates a real lobby table with pre-seated players and immediately launches the match,
     /// emitting `HOST_GAME` and `START_GAME` to every human seat. Returns `(table_id, game_id)`.
     pub fn create_and_start_match(
@@ -629,6 +664,7 @@ impl LobbyManager {
                     player_name: Some(s.name),
                     player_type: pt,
                     skill: s.skill.clamp(1, 10),
+                    base_deck: Some(s.deck.clone()),
                     deck: Some(s.deck),
                     player_id: None,
                     wins: 0,
@@ -1312,6 +1348,7 @@ impl LobbyManager {
                 player_type: player_types.get(i).cloned().unwrap_or_else(|| "HUMAN".into()),
                 skill: 6,
                 deck: None,
+                base_deck: None,
                 player_id: None,
                 wins: 0,
                 time_left_secs: None,
@@ -1402,6 +1439,7 @@ impl LobbyManager {
         seat.player_name = Some(name.clone());
         seat.player_type = player_type;
         seat.skill = skill;
+        seat.base_deck = Some(deck.clone());
         seat.deck = Some(deck);
         if table.seats.iter().all(|s| s.player_name.is_some()) {
             table.state = "READY_TO_START".into();
@@ -1480,6 +1518,7 @@ impl LobbyManager {
                         if s.player_name.as_deref().is_some_and(|n| n.eq_ignore_ascii_case(user)) {
                             s.player_name = None;
                             s.deck = None;
+                            s.base_deck = None;
                         }
                     }
                     if table.state == "READY_TO_START" {
@@ -1602,7 +1641,11 @@ impl LobbyManager {
             let mut humans = Vec::new();
             let mut ai_skill: Option<i64> = None;
             let commander_format = is_commander_game_type(&table.game_type);
+            let bot_looks = table.options.get("botLooks").cloned();
             for seat in &mut table.seats {
+                if seat.base_deck.is_none() && seat.deck.is_some() {
+                    seat.base_deck = seat.deck.clone();
+                }
                 let pname = seat.player_name.clone().unwrap_or_else(|| format!("Seat {}", seat.index + 1));
                 let pid = seat.player_id.get_or_insert_with(|| uuid::Uuid::new_v4().to_string()).clone();
                 let is_ai = is_ai_player_type(&seat.player_type);
@@ -1646,6 +1689,14 @@ impl LobbyManager {
                 }
                 if !is_ai {
                     seat_obj["userData"] = self.sessions.user_data_of(&pname);
+                } else if let Some(looks) = bot_looks.as_ref() {
+                    let bot_ud = looks
+                        .as_object()
+                        .and_then(|m| m.get(&pname))
+                        .or_else(|| looks.as_array().and_then(|a| a.get(seat.index)));
+                    if let Some(ud) = bot_ud.filter(|v| v.is_object()) {
+                        seat_obj["userData"] = ud.clone();
+                    }
                 }
                 seats_json.push(seat_obj);
             }
@@ -1751,7 +1802,7 @@ impl LobbyManager {
             if let Some(ally_teams) = opts.get("allyTeams").filter(|v| v.is_array()) {
                 host_data["allyTeams"] = ally_teams.clone();
             }
-            for key in ["aiPin", "aiPlaybook"] {
+            for key in ["aiPin", "aiPlaybook", "botPacing"] {
                 if let Some(val) = opts.get(key).and_then(Value::as_str).filter(|s| !s.is_empty()) {
                     host_data[key] = json!(val);
                 }
@@ -1766,6 +1817,11 @@ impl LobbyManager {
                     } else if val.as_bool() == Some(true) {
                         host_data[key] = json!(default_reason);
                     }
+                }
+            }
+            for key in ["smartConcede", "botEmotes"] {
+                if let Some(flag) = opts.get(key).and_then(Value::as_bool) {
+                    host_data[key] = json!(flag);
                 }
             }
             if let Some(hints_left) = opts.get("hintsLeft").and_then(Value::as_u64) {
@@ -3506,5 +3562,84 @@ mod tests {
         assert_eq!(warm[0], json!({"name": "Lightning Bolt", "setCode": "STA", "cardNumber": "42"}));
         assert_eq!(warm[1], json!({"name": "Mountain"}));
         assert_eq!(warm[2], json!({"name": "Smash to Smithereens", "setCode": "ORI", "cardNumber": "163"}));
+    }
+
+    #[tokio::test]
+    async fn bot_looks_pacing_and_base_deck_reset_on_ai_seats() {
+        let sessions = SessionManager::in_memory(ServerConfig::default()).await.unwrap();
+        let lobby = LobbyManager::in_memory(sessions.clone(), EventManager::new()).await.unwrap();
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        sessions.register_connection(1, "127.0.0.1", tx);
+        let alice = Caller { user: Some("Alice".into()), ip: "127.0.0.1".into(), connection: 1, ..Caller::default() };
+        sessions.call(&alice, &req("connectUser", vec![json!("Alice"), json!(""), json!("s1")])).await;
+
+        let human_deck = json!({"cards": [{"name": "Mountain", "count": 60}], "sideboard": []});
+        let bot_base =
+            json!({"cards": [{"name": "Island", "count": 60}], "sideboard": [{"name": "Negate", "count": 4}]});
+        let options = json!({
+            "winsNeeded": 2,
+            "botPacing": "fast",
+            "smartConcede": true,
+            "botEmotes": true,
+            "aiPlaybook": "uw-control",
+            "botLooks": {
+                "BotPilot": {
+                    "avatarId": 0,
+                    "avatar": "jace",
+                    "sleeve": "azure",
+                    "playmat": "island",
+                    "cloth": "slate",
+                    "frame": "gold",
+                    "title": "Archmage",
+                    "level": 24,
+                }
+            }
+        });
+        let (tid, gid) = lobby
+            .create_and_start_match(
+                "Alice",
+                "Ranked Bo3",
+                "Two Player Duel",
+                "Constructed - Standard",
+                options,
+                vec![
+                    SeatLaunch { name: "Alice".into(), player_type: "HUMAN".into(), skill: 6, deck: human_deck },
+                    SeatLaunch {
+                        name: "BotPilot".into(),
+                        player_type: "COMPUTER_MAD".into(),
+                        skill: 5,
+                        deck: bot_base.clone(),
+                    },
+                ],
+            )
+            .expect("launch");
+
+        let mut evts = Vec::new();
+        while let Ok(ev) = rx.try_recv() {
+            if let crate::session::PushEvent::Event(v) = ev {
+                evts.push(v);
+            }
+        }
+        let host = evts.iter().find(|e| e["method"] == "HOST_GAME").expect("HOST_GAME");
+        assert_eq!(host["objectId"], gid);
+        assert_eq!(host["data"]["botPacing"], "fast");
+        assert_eq!(host["data"]["smartConcede"], true);
+        assert_eq!(host["data"]["botEmotes"], true);
+        assert_eq!(host["data"]["aiPlaybook"], "uw-control");
+        assert_eq!(host["data"]["seats"][1]["userData"]["avatar"], "jace");
+        assert_eq!(host["data"]["seats"][1]["userData"]["level"], 24);
+
+        // Mutate AI deck once, then reset again: callback must always receive original immutable base_deck
+        let mutated = json!({"cards": [{"name": "Island", "count": 56}, {"name": "Negate", "count": 4}], "sideboard": [{"name": "Island", "count": 4}]});
+        let n1 = lobby.reset_and_update_ai_decks(&tid, |_idx, base, _opts| {
+            assert_eq!(base, &bot_base);
+            Some(mutated.clone())
+        });
+        assert_eq!(n1, 1);
+        let n2 = lobby.reset_and_update_ai_decks(&tid, |_idx, base, _opts| {
+            assert_eq!(base, &bot_base, "Game 3 must still see immutable Game 1 base_deck");
+            Some(base.clone())
+        });
+        assert_eq!(n2, 1);
     }
 }

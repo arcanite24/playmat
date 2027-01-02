@@ -2,7 +2,7 @@
 // Regenerate: mvn -pl Mage.Server test -Dtest=WebClientApiDocsTest -Dxmage.updateWebApiDocs=true
 
 import type { RpcMethodName, RpcMethods, UUID } from './protocol';
-import type { CardCriteria, ClientError, DeckCardInfo, DeckCardLists, JobSpec, ManaType, PlayerAction, PlayerLook, Puzzle, StartOptions, UserData } from './views';
+import type { CardCriteria, ClientError, DeckCardInfo, DeckCardLists, JobSpec, LadderPlayOptions, LadderPrefs, ManaType, PlayerAction, PlayerLook, Puzzle, StartOptions, UserData } from './views';
 import type { WebCardFilters, WebMatchOptions, WebTournamentOptions } from '../options';
 
 export interface RpcCaller {
@@ -427,16 +427,24 @@ export function createApi(rpc: RpcCaller) {
       rpc.call('ladderState', format, queue),
     ladderOpponent: (format: string, queue?: string | null) =>
       rpc.call('ladderOpponent', format, queue),
-    ladderPlay: (format: string, deck: DeckCardLists, queue?: string | null) =>
-      rpc.call('ladderPlay', format, deck, queue),
-    leaguePlay: (format: string, deckId: string, pod?: boolean | null) =>
-      rpc.call('leaguePlay', format, deckId, pod),
+    ladderPlay: (format: string, deck: DeckCardLists, queue?: string | null, options?: LadderPlayOptions | null) =>
+      rpc.call('ladderPlay', format, deck, queue, options),
+    leaguePlay: (format: string, deckId: string, pod?: boolean | null, options?: LadderPlayOptions | null) =>
+      rpc.call('leaguePlay', format, deckId, pod, options),
     ladderResult: (tableId: string) =>
       rpc.call('ladderResult', tableId),
-    ladderGameDeck: (gameId: string) =>
-      rpc.call('ladderGameDeck', gameId),
+    ladderGameDeck: (gameId: string, seat?: number | string | null) =>
+      rpc.call('ladderGameDeck', gameId, seat),
     ladderMythicStandings: (format: string, queue?: string | null, includeBots?: boolean | null) =>
       rpc.call('ladderMythicStandings', format, queue, includeBots),
+    ladderPrefsGet: () =>
+      rpc.call('ladderPrefsGet'),
+    ladderPrefsSet: (prefs: LadderPrefs) =>
+      rpc.call('ladderPrefsSet', prefs),
+    ladderQueueJoin: (format: string, deckOrDeckId: DeckCardLists | string, queue?: string | null, options?: LadderPlayOptions | null) =>
+      rpc.call('ladderQueueJoin', format, deckOrDeckId, queue, options),
+    ladderQueueCancel: () =>
+      rpc.call('ladderQueueCancel'),
     leagueState: () =>
       rpc.call('leagueState'),
     leagueStart: (format: string, starters: string[]) =>

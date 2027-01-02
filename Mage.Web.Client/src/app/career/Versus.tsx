@@ -18,6 +18,8 @@ export interface VersusOpponent {
   name: string;
   avatar?: string | null;
   tagline?: string;
+  /** origin or role badge shown near the opponent name (e.g. Challenger, Community Ghost, Pilot) */
+  badge?: string;
   colors?: string;
   cover?: ArtCard | null;
   boss?: boolean;
@@ -81,14 +83,18 @@ function VersusBackdrop({
  * The beat before a Career game: you on the left, the opponent on the right, a forged brass seam and VS medallion
  * between you, stakes along a grounded command dock, and one decision to start. It stays up while the table is set.
  */
-export function Versus({ opponent, deck, stakes, kicker, onFight, onClose }: {
+export function Versus({ opponent, deck, stakes, kicker, launching = false, statusText, onFight, onClose }: {
   opponent: VersusOpponent;
   deck: { name: string; art?: ArtCard | null; colors?: string };
   /** what the game pays or decides, one short line each */
   stakes: readonly string[];
   /** the mode or tier above the duel */
   kicker?: string;
-  onFight(): Promise<void>;
+  /** true when matchmaking already locked in the match and the table is starting automatically */
+  launching?: boolean;
+  /** status text shown in launching mode */
+  statusText?: string;
+  onFight?: () => Promise<void>;
   onClose(): void;
 }) {
   const t = useT();
@@ -98,15 +104,16 @@ export function Versus({ opponent, deck, stakes, kicker, onFight, onClose }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fight = useRef<HTMLButtonElement>(null);
+  const activeBusy = launching || busy;
 
   useEffect(() => {
     playCareerCue('versus');
-    fight.current?.focus();
-  }, []);
+    if (!launching) fight.current?.focus();
+  }, [launching]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !busy) {
+      if (event.key === 'Escape' && !activeBusy) {
         event.preventDefault();
         event.stopPropagation();
         onClose();
@@ -114,9 +121,10 @@ export function Versus({ opponent, deck, stakes, kicker, onFight, onClose }: {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [busy, onClose]);
+  }, [activeBusy, onClose]);
 
   async function start() {
+    if (!onFight) return;
     setBusy(true);
     setError(null);
     playCareerCue('tap');
@@ -181,6 +189,7 @@ export function Versus({ opponent, deck, stakes, kicker, onFight, onClose }: {
           <div className={[styles.identityRow, styles.identityRowRight].join(' ')}>
             <div className={styles.identityCopy}>
               <b className={styles.sideName}>{opponent.name}</b>
+              {opponent.badge && <span className={styles.sideBadge}>{opponent.badge}</span>}
               {opponent.tagline && <small className={styles.sideNote}>{opponent.tagline}</small>}
               {hasTheirMeta && (
                 <div className={[styles.metaRow, styles.metaRowRight].join(' ')}>
@@ -236,10 +245,18 @@ export function Versus({ opponent, deck, stakes, kicker, onFight, onClose }: {
         )}
         {error && <p className={styles.error} role="alert">{t('career.playFailed')}: {error}</p>}
         <div className={styles.actions}>
-          <Button variant="quiet" icon={<ArrowLeft size={16} />} disabled={busy} onClick={onClose}>{t('career.versus.back')}</Button>
-          <Button ref={fight} variant="decision" size="xl" icon={<Swords size={22} />} busy={busy} onClick={() => void start()}>
-            {busy ? t('career.versus.setting') : t('career.versus.fight')}
-          </Button>
+          {launching ? (
+            <Button variant="decision" size="xl" icon={<Swords size={22} />} busy disabled>
+              {statusText ?? t('career.versus.setting')}
+            </Button>
+          ) : (
+            <>
+              <Button variant="quiet" icon={<ArrowLeft size={16} />} disabled={activeBusy} onClick={onClose}>{t('career.versus.back')}</Button>
+              <Button ref={fight} variant="decision" size="xl" icon={<Swords size={22} />} busy={activeBusy} onClick={() => void start()}>
+                {activeBusy ? t('career.versus.setting') : t('career.versus.fight')}
+              </Button>
+            </>
+          )}
         </div>
       </footer>
     </div>,

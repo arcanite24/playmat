@@ -11,12 +11,12 @@ NAME:Five-Color Niv-to-Light
 4 [RNA:178] Growth Spiral
 2 [NEO:141] Fable of the Mirror-Breaker
 4 [BLB:252] Fabled Passage
-3 [TRK:286] Hallowed Fountain
-3 [TRK:306] Watery Grave
-3 [TRK:278] Blood Crypt
-3 [TRK:299] Stomping Ground
-3 [TRK:301] Temple Garden
-2 [TRK:279] Breeding Pool
+3 [ECL:347b] Hallowed Fountain
+3 [EOE:261] Watery Grave
+3 [ECL:349b] Blood Crypt
+3 [EOE:258] Stomping Ground
+3 [GRN:258] Temple Garden
+2 [EOE:251] Breeding Pool
 1 [FDN:273] Plains
 1 [FDN:275] Island
 1 [FDN:277] Swamp
@@ -24,6 +24,6 @@ NAME:Five-Color Niv-to-Light
 1 [FDN:281] Forest
 SB: 3 [THS:107] Thoughtseize
 SB: 3 [WAR:193] Dovin's Veto
-SB: 3 [BIG:34] Rest in Peace
+SB: 3 [RTR:18] Rest in Peace
 SB: 3 [GRN:183] Knight of Autumn
 SB: 3 [SNC:246] Unlicensed Hearse

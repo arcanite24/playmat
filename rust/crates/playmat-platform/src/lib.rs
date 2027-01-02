@@ -22,7 +22,6 @@ pub mod game_api;
 pub mod gauntlet;
 pub mod image_warmer;
 pub mod ladder;
-pub mod ladder_roster;
 pub mod limited;
 pub mod lobby;
 pub mod payouts;
@@ -146,7 +145,7 @@ impl Platform {
         }
         if let (Some(lad), Some(sess)) = (&ladder, &sessions) {
             let roster = lad.roster();
-            sess.set_bot_persona_lookup(Arc::new(move |name| roster.persona_look_by_name(name)));
+            sess.set_bot_persona_lookup(Arc::new(move |name| roster.read().unwrap().persona_look_by_name(name)));
         }
         if let Some(s) = &solo {
             let packs_dir = s.packs_dir().to_path_buf();
@@ -337,6 +336,20 @@ impl Platform {
         turns: u32,
         summary: &Value,
     ) -> bool {
+        self.record_standalone_career_payout_with_ranked(game_id, outcome, reason, turns, summary, &[]).await
+    }
+
+    /// Pays a finished standalone match, using dedicated Ranked/League payouts with opponent persona
+    /// and rank movement when `ranked_summaries` are provided.
+    pub async fn record_standalone_career_payout_with_ranked(
+        &self,
+        game_id: &str,
+        outcome: &lobby::MatchEndOutcome,
+        reason: &str,
+        turns: u32,
+        summary: &Value,
+        ranked_summaries: &[ladder::RankedMatchSummary],
+    ) -> bool {
         if self.sessions.as_ref().is_some_and(|s| s.config.career_env_off) {
             return false;
         }
@@ -441,6 +454,52 @@ impl Platform {
                 .or_else(|| (all_humans.len() == 1).then(|| summary.get("tally")).flatten())
                 .filter(|v| v.is_object())
         };
+
+        if !ranked_summaries.is_empty() {
+            let mut any_paid = false;
+            for r_summary in ranked_summaries {
+                let (counters, moments) = extract_tally(seat_report(&r_summary.user), r_summary.won);
+                let input = payouts::RankedPayoutInput {
+                    user: r_summary.user.clone(),
+                    table_id: r_summary.table_id.clone(),
+                    game_id: r_summary.game_id.clone(),
+                    at: now,
+                    day: day.clone(),
+                    kind: if r_summary.queue == "league" { "league".into() } else { "ladder".into() },
+                    won: r_summary.won,
+                    turns: i64::from(turns),
+                    bo3: r_summary.bo3,
+                    pvp: r_summary.pvp,
+                    format: r_summary.format.clone(),
+                    queue: r_summary.queue.clone(),
+                    opponent_id: r_summary.opponent_id.clone(),
+                    opponent_name: r_summary.opponent_name.clone(),
+                    opponent_avatar: r_summary.opponent_avatar.clone(),
+                    opponent_colors: r_summary.opponent_colors.clone(),
+                    opponent_title: r_summary.opponent_title.clone(),
+                    opponent_cover: r_summary.opponent_cover.clone(),
+                    opponent_kind: r_summary.opponent_kind.clone(),
+                    ghost_owner: r_summary.ghost_owner.clone(),
+                    ranked_result: Some(r_summary.ladder_result.clone()),
+                    counters,
+                    moments,
+                };
+                if let Some(admin) = &self.admin {
+                    if let Some(paid) = admin.pay_ranked_standalone(&input).await {
+                        if paid {
+                            any_paid = true;
+                        }
+                        continue;
+                    }
+                }
+                if let Some(cm_mgr) = &self.career_modes {
+                    if payouts::pay_ranked_standalone_fallback(cm_mgr.pool(), &input).await {
+                        any_paid = true;
+                    }
+                }
+            }
+            return any_paid;
+        }
 
         if let Some(admin) = &self.admin {
             let event = if let Some(raw_payout) = outcome.options.get("payout").filter(|v| v.is_object()) {
@@ -1164,7 +1223,7 @@ mod coverage_tests {
             playmat_protocol::methods().len(),
             missing
         );
-        assert_eq!(playmat_protocol::methods().len(), 308);
+        assert_eq!(playmat_protocol::methods().len(), 312);
     }
 
     #[tokio::test]

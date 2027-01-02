@@ -23,7 +23,7 @@
 2 Golgari Rot Farm
 2 Bojuka Bog
 1 Haunted Mire
-9 Swamp
+8 Swamp
 SB: 1 Snuff Out
 SB: 4 Weather the Storm
 SB: 2 Troublemaker Ouphe
