@@ -13,7 +13,7 @@ use playmat_engine::decide::{Answer, Decider, Query};
 use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
-use playmat_engine::view::game_view;
+use playmat_engine::view::{game_view, only_payment_objects};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -213,7 +213,8 @@ impl LocalSoloSession {
     fn render_view(&mut self, game: &Game, include_events: bool) -> Value {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
         self.open_ids.clear();
-        let v = game_view(game, self.human_seat, &names);
+        let mut v = game_view(game, self.human_seat, &names);
+        only_payment_objects(game, &mut v);
         let mut v = self.open_ids.map(game, v);
         v["engine"] = json!("rust-browser-offline");
         if let Some(Value::Object(stack)) = v.get_mut("stack") {

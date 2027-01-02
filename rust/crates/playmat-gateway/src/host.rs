@@ -842,6 +842,16 @@ impl Hosts {
         self.games.lock().unwrap().get(game_id).cloned()
     }
 
+    /// A player changed their settings (`connectSetUserData`): their games under way follow
+    pub fn change_settings(&self, user: &str, user_data: &Value) {
+        let games: Vec<Arc<Hosted>> = self.games.lock().unwrap().values().cloned().collect();
+        for hosted in games {
+            if let Some(seat) = hosted.seat_of(Some(user)) {
+                hosted.call(seat, Call::Settings(user_data.clone(), None));
+            }
+        }
+    }
+
     pub fn game_of_chat(&self, chat_id: &str) -> Option<String> {
         self.chats.lock().unwrap().get(chat_id).cloned()
     }
@@ -1628,6 +1638,20 @@ mod tests {
         assert!(out.contains("playmat_gateway_host_games_ended_total{how=\"error\"} 1"));
         assert!(out.contains("playmat_gateway_host_games_ended_total{how=\"panic\"} 0"));
         assert!(out.contains("playmat_gateway_host_games_open 0"));
+    }
+
+    #[test]
+    fn changed_settings_go_to_the_players_own_games() {
+        let hosts = Hosts::new(false);
+        let seat = |name: &str, human: bool| SeatInfo { player_id: name.into(), name: name.into(), human };
+        let (_a, mine) =
+            insert_test_hosted(&hosts, "g1", "c1", vec![seat("Bea", true), seat("Ann", true)], false, true);
+        let (_b, other) =
+            insert_test_hosted(&hosts, "g2", "c2", vec![seat("Cat", true), seat("Ann", false)], false, true);
+        hosts.change_settings("ann", &json!({"passPriorityCast": true}));
+        let call = mine.try_recv().expect("their game");
+        assert!(matches!(call, (1, Call::Settings(s, None)) if s["passPriorityCast"] == true));
+        assert!(mine.try_recv().is_err() && other.try_recv().is_err());
     }
 
     #[test]

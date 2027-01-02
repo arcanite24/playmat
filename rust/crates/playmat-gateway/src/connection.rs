@@ -1170,6 +1170,11 @@ async fn answer(
                 }
                 return;
             }
+            if request.method == "connectSetUserData" && outcome == Outcome::Result(Value::Bool(true)) {
+                if let (Some(user), Some(data)) = (caller.user.as_deref(), request.params.get(2)) {
+                    app.hosts.change_settings(user, data);
+                }
+            }
             // When login succeeded in Rust, synchronize connection Caller & reset state diff cache
             let mut logged_in_user: Option<String> = None;
             if matches!(request.method.as_str(), "connectUser" | "connectAdmin")

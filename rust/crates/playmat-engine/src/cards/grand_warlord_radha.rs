@@ -20,7 +20,7 @@ fn apply(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
     if n < 1 {
         return Some(());
     }
-    let values = multi_amount(game, d, you, vec![n, 0], vec![(0, n); 2], (n, n), (None, Vec::new()))?;
+    let values = multi_amount_mana(game, d, you, &[Color::R, Color::G], n)?;
     let mut colored = [0u32; 5];
     colored[3] = values[0].max(0) as u32;
     colored[4] = values.get(1).copied().unwrap_or(0).max(0) as u32;

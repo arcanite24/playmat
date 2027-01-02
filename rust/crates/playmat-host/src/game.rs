@@ -12,7 +12,7 @@ use playmat_engine::decide::{Answer, Decider, Query};
 use playmat_engine::rng::JavaRandom;
 use playmat_engine::rules;
 use playmat_engine::state::{EventKind, Game, ObjId, Seat, Step, Target, Zone};
-use playmat_engine::view::game_view;
+use playmat_engine::view::{game_view, only_payment_objects};
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -1218,6 +1218,9 @@ pub enum Call {
     ManaType(String),
     /// `sendPlayerAction`: the action and its data
     Action(String, Option<Value>),
+    /// `connectSetUserData` during the game: the player's settings now. In a game's line, one that applied at a
+    /// priority before the player was asked says which (`Host::priorities`), so it applies there again.
+    Settings(Value, Option<u32>),
     /// `gameResync`: the open question again
     Resync,
     /// `matchQuit`
@@ -1491,6 +1494,10 @@ fn live_ai_max_turn_ms(n_seats: usize) -> u64 {
     default_ms.min(live_ai_max_stretch_ms())
 }
 
+/// While a run of identical triggers resolves by itself the board is sent at most this often, not several times a copy:
+/// each is the whole board, which grows with every token the run makes.
+const RUN_UPDATE_GAP: Duration = Duration::from_millis(150);
+
 /// A prelude being played: its calls left, and the turn the game goes live at
 struct Replaying {
     calls: std::collections::VecDeque<(Seat, Call)>,
@@ -1508,6 +1515,8 @@ struct Host {
     drop_stale: bool,
     /// the calls other than answers that came in before a question, played at its start (`drop_stale`)
     held: std::collections::VecDeque<(Seat, Call)>,
+    /// how many times a human had priority, asked or not: where in the game changed settings apply
+    priorities: u32,
     game_id: String,
     chat_id: String,
     names: Vec<String>,
@@ -1565,6 +1574,11 @@ struct Host {
     ai_stretch_started: Option<Instant>,
     ai_turn_started: Option<(u32, Instant)>,
     ai_last_update: Option<Instant>,
+    /// runs of identical triggers the live AI has thought about and passed on
+    ai_runs: crate::ai_runs::AiRuns,
+    /// when the board was last sent, and whether it has changed since (`RUN_UPDATE_GAP`)
+    updated_at: Option<Instant>,
+    update_due: bool,
     /// the AI's personality: the seed of its dice (the first game's, so a carried-on game rolls them again the same),
     /// the turn it last leaned on, and the answers it gives in the AI's place
     lean_seed: i64,
@@ -1804,6 +1818,7 @@ impl Host {
             log_to: start.log_to.clone(),
             drop_stale: start.drop_stale && replaying.is_none(),
             held: Default::default(),
+            priorities: 0,
             game_id: start.game_id.clone(),
             chat_id,
             names: start.seats.iter().map(|s| s.name.clone()).collect(),
@@ -1843,6 +1858,9 @@ impl Host {
             ai_stretch_started: None,
             ai_turn_started: None,
             ai_last_update: None,
+            ai_runs: Default::default(),
+            updated_at: None,
+            update_due: false,
             lean_seed: first.seed,
             leaned_turn: 0,
             lean_queue: std::collections::VecDeque::new(),
@@ -1888,7 +1906,8 @@ impl Host {
 
     fn view(&mut self, seat: Seat) -> Value {
         let names: Vec<&str> = self.names.iter().map(String::as_str).collect();
-        let v = game_view(&self.game, seat, &names);
+        let mut v = game_view(&self.game, seat, &names);
+        only_payment_objects(&self.game, &mut v);
         let mut v = self.seats[seat].ids.map(&self.game, v);
         // which engine plays the game (Java's views have none): the client shows that the Rust engine does
         v["engine"] = json!("rust");
@@ -2090,6 +2109,16 @@ impl Host {
     /// `GAME_UPDATE` to each player whose board is out of date
     fn update(&mut self) {
         self.update_except(None);
+        self.updated_at = Some(Instant::now());
+        self.update_due = false;
+    }
+
+    /// Whether the board can wait for the next update: a run of identical triggers is resolving by itself
+    fn update_can_wait(&self) -> bool {
+        self.drop_stale
+            && !self.game.over
+            && self.updated_at.is_some_and(|t| t.elapsed() < RUN_UPDATE_GAP)
+            && self.seats.iter().enumerate().any(|(s, p)| p.human && p.passing.resolving_run(&self.game, s))
     }
 
     /// The same, but for the seat about to be asked (its question carries its board)
@@ -2178,9 +2207,14 @@ impl Host {
 
     /// A call taken: into the record, and into the game's line
     fn took(&mut self, from: Seat, call: &Call) {
-        if self.replaying.is_some() {
+        // (`change_settings` records the ones that change something)
+        if self.replaying.is_some() || matches!(call, Call::Settings(..)) {
             return;
         }
+        self.record_call(from, call);
+    }
+
+    fn record_call(&mut self, from: Seat, call: &Call) {
         if matches!(call, Call::Join | Call::Resync | Call::Advise(..) | Call::ExportPuzzle { .. }) {
             if let Some(r) = self.record.as_mut() {
                 r.call(from, call, self.game.turn, None);
@@ -2196,6 +2230,42 @@ impl Host {
         }
         if self.line_start.is_some() {
             self.line_calls.push((from, rename(call, &self.players, &self.line_players)));
+        }
+    }
+
+    /// A player changed their settings during the game: the steps they stop in and what passes for them, from now on.
+    /// `at`: the priority it applies before, when the player isn't being asked.
+    fn change_settings(&mut self, from: Seat, user_data: Value, at: Option<u32>) {
+        if !self.seats[from].human || !self.seats[from].settings.change(&user_data) {
+            return;
+        }
+        if self.replaying.is_none() {
+            self.record_call(from, &Call::Settings(user_data, at));
+        }
+    }
+
+    /// Settings changed since the last question (during the opponent's turn, say) count at this priority already; a
+    /// game played again from its line or its record applies them at the same one
+    fn settle_settings(&mut self) {
+        self.priorities += 1;
+        let now = self.priorities;
+        if self.replaying.is_none() {
+            if self.drop_stale {
+                self.drop_stale_answers(Some(now));
+                return;
+            }
+            while let Ok(c) = self.calls.try_recv() {
+                self.held.push_back(c);
+            }
+        }
+        loop {
+            let calls = self.replaying.as_mut().map_or(&mut self.held, |r| &mut r.calls);
+            if !matches!(calls.front(), Some((_, Call::Settings(_, Some(at)))) if *at == now) {
+                return;
+            }
+            if let Some((from, Call::Settings(user_data, at))) = calls.pop_front() {
+                self.change_settings(from, user_data, at);
+            }
         }
     }
 
@@ -2258,7 +2328,7 @@ impl Host {
         }
         let event = Event { method, object_id: self.game_id.clone(), data, to: Some(seat) };
         if self.drop_stale {
-            self.drop_stale_answers();
+            self.drop_stale_answers(None);
         }
         self.seats[seat].open = Some(event.clone());
         if self.replaying.is_none() {
@@ -2272,7 +2342,8 @@ impl Host {
 
     /// The answers already sent, before the question about to be asked: for an earlier one, so dropped (Java's
     /// `HumanPlayer` drops a response nobody waits for). The other calls wait for the question.
-    fn drop_stale_answers(&mut self) {
+    /// Changed settings apply at once (`at`: see `change_settings`).
+    fn drop_stale_answers(&mut self, at: Option<u32>) {
         while let Ok((from, call)) = self.calls.try_recv() {
             match call {
                 Call::Uuid(_) | Call::Bool(_) | Call::Int(_) | Call::Str(_) | Call::ManaType(_) => {
@@ -2280,6 +2351,7 @@ impl Host {
                         eprintln!("host {} dropped a late answer {:?} from seat {from}", self.game_id, call);
                     }
                 }
+                Call::Settings(user_data, _) => self.change_settings(from, user_data, at),
                 other => self.held.push_back((from, other)),
             }
         }
@@ -2294,6 +2366,7 @@ impl Host {
         match call {
             Call::Join => self.join(from),
             Call::Resync => self.send_open(from),
+            Call::Settings(user_data, _) => self.change_settings(from, user_data, None),
             Call::Quit => {
                 self.conceded = Some(from);
                 self.quit = true;
@@ -2429,6 +2502,10 @@ impl Host {
                 }
                 Call::Resync => {
                     self.send_open(seat);
+                    continue;
+                }
+                Call::Settings(user_data, _) => {
+                    self.change_settings(seat, user_data.clone(), None);
                     continue;
                 }
                 Call::Quit => {
@@ -3102,6 +3179,9 @@ impl Host {
             let mut d = HostDecider { host: self };
             // the opening hands' actions (Devourer of Destiny's reveal, Gemstone Caverns), then the first turn
             if rules::opening_hand_actions(&mut game, &mut d, first) {
+                if !is_puzzle {
+                    game.step = Some(Step::Untap);
+                }
                 game.priority = Some(first);
                 rules::play_from_priority(&mut game, &mut d, 0);
             }
@@ -3116,6 +3196,7 @@ impl Host {
             // the turn gone back to leans again
             self.leaned_turn = 0;
             self.lean_queue.clear();
+            self.ai_runs = Default::default();
             let practice = std::mem::take(&mut self.practice);
             if !practice.is_empty() {
                 let mut d = HostDecider { host: self };
@@ -3249,6 +3330,18 @@ impl Host {
             self.table.turn_deadline = None;
             return self.table.answer(game, seat, q);
         }
+        if let Query::Priority { playable } = q {
+            if self.ai_runs.passes(game, seat, playable) {
+                let pass = Answer::Bool(false);
+                self.table.record(game, q, &pass);
+                return pass;
+            }
+        }
+        // the players see the board it thinks about
+        if self.update_due {
+            self.game = game.clone();
+            self.update();
+        }
         let now = Instant::now();
         let stretch_start = *self.ai_stretch_started.get_or_insert(now);
         let turn_start = match self.ai_turn_started {
@@ -3264,6 +3357,9 @@ impl Host {
         self.table.turn_deadline = Some(deadline);
         let ans =
             if now >= deadline { self.table.answer_quick(game, seat, q) } else { self.table.answer(game, seat, q) };
+        if let (Query::Priority { playable }, Answer::Bool(false)) = (q, &ans) {
+            self.ai_runs.arm(game, seat, playable);
+        }
         if self.ai_last_update.is_none_or(|t| t.elapsed() >= Duration::from_secs(2)) {
             self.ai_last_update = Some(Instant::now());
             self.game = game.clone();
@@ -3277,6 +3373,10 @@ impl Host {
         // a game that ended in its prelude (the saved game was over): its players see the end
         if self.replaying.is_some() {
             self.go_live();
+        }
+        // the last hits of a run that ended the game, before the board that ends it
+        if self.update_due {
+            self.update();
         }
         let summary = self.summary();
         self.log();
@@ -4017,6 +4117,7 @@ impl Decider for HostDecider<'_> {
         // the host's game is the engine's game while it asks
         h.game = game.clone();
         if let Query::Priority { .. } = q {
+            h.settle_settings();
             // a practice tool waits for the player's priority: the game plays on from it
             if !h.practice.is_empty() && h.replaying.is_none() {
                 h.restart = Some(game.clone());
@@ -4144,7 +4245,13 @@ impl Decider for HostDecider<'_> {
         // the AI's plays and what resolves show as they happen
         let h = &mut *self.host;
         h.game = game.clone();
-        h.update();
+        if h.update_can_wait() {
+            h.update_due = true;
+            // (its lines point at cards by where they are now)
+            h.log();
+        } else {
+            h.update();
+        }
     }
 
     fn stopped(&self) -> bool {
@@ -4517,6 +4624,189 @@ mod tests {
         assert!(host.seats[0].order_last.is_empty());
     }
 
+    /// A live (or not) host against a quick AI, and a game with `n` identical triggers of the human's on the stack
+    fn run_of_triggers(live: bool, n: usize) -> (super::Host, Game) {
+        use super::{Host, SeatStart, Start};
+        use playmat_ai::duel::{new_duel, Deck};
+        use playmat_engine::state::{StackItem, Step};
+        let seat = |human: bool| SeatStart {
+            player_id: format!("00000000-0000-0000-0000-00000000000{}", u8::from(!human)),
+            name: if human { "Me" } else { "Computer" }.into(),
+            human,
+            deck: vec!["Forest".to_string(); 20],
+            ..SeatStart::default()
+        };
+        let start = Start {
+            game_id: "7r1663r0-0000-0000-0000-000000000001".into(),
+            seed: 5,
+            seats: vec![seat(true), seat(false)],
+            rules: TableRules { ai_skill: Some(0), ..TableRules::default() },
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale: live,
+            prelude: None,
+            lines: false,
+            allow_unverified: false,
+        };
+        let db = playmat_engine::cards();
+        let (_, calls) = std::sync::mpsc::channel();
+        let (events, _) = std::sync::mpsc::channel();
+        let host = Host::new(start, &db, "chat".into(), calls, events, Default::default());
+        let deck = Deck::parse("d", "20 Forest\n40 Llanowar Elves");
+        let mut game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+        (game.turn, game.step, game.active) = (3, Some(Step::PrecombatMain), Some(0));
+        let elves = *game.players[0].library.iter().find(|id| game.obj(**id).name() == "Llanowar Elves").unwrap();
+        game.move_to(elves, Zone::Battlefield);
+        for _ in 0..n {
+            Arc::make_mut(&mut game.stack).push(StackItem { ability: Some((0, 0)), ..StackItem::spell(elves, 0) });
+        }
+        (host, game)
+    }
+
+    #[test]
+    fn the_live_ai_passes_a_run_without_a_think_for_each_copy() {
+        use playmat_engine::decide::Answer;
+        for (live, thinks) in [(true, 5), (false, 24)] {
+            let (mut host, mut game) = run_of_triggers(live, 24);
+            let priority = Query::Priority { playable: Vec::new() };
+            let before = host.table.answers;
+            while !game.stack.is_empty() {
+                assert_eq!(host.ai_answer(&game, 1, &priority), Answer::Bool(false));
+                Arc::make_mut(&mut game.stack).pop();
+            }
+            // (`Table::answer` counts; a copy passed without it doesn't)
+            assert_eq!(host.table.answers - before, thinks, "live: {live}");
+        }
+    }
+
+    /// each copy may ask the AI the same thing ("you may draw a card"): it's a new question each time, not one it
+    /// answered in vain (`Repeats`)
+    #[test]
+    fn the_ai_answers_every_copy_of_a_run_the_same() {
+        let (mut host, mut game) = run_of_triggers(true, 24);
+        let priority = Query::Priority { playable: Vec::new() };
+        let draw = Query::YesNo { message: "Draw a card?".into() };
+        let mut answers = Vec::new();
+        while !game.stack.is_empty() {
+            host.ai_answer(&game, 1, &priority);
+            Arc::make_mut(&mut game.stack).pop();
+            answers.push(host.ai_answer(&game, 1, &draw));
+        }
+        assert!(answers.iter().all(|a| *a == answers[0]), "{answers:?}");
+    }
+
+    #[test]
+    fn the_board_waits_only_while_a_run_resolves() {
+        use playmat_engine::decide::Decider;
+        use std::time::Instant;
+        let run = |live: bool| {
+            let (mut host, game) = run_of_triggers(live, 4);
+            let p = &mut host.seats[0];
+            p.passing.arm_same_effect_run(&game, &p.settings);
+            host.game = game.clone();
+            host.update();
+            (host, game)
+        };
+        let traced = |host: &mut super::Host, game: &Game| {
+            // (the test may be slow)
+            host.updated_at = host.updated_at.map(|_| Instant::now());
+            super::HostDecider { host }.traced(game);
+            host.update_due
+        };
+        let (mut host, mut game) = run(true);
+        Arc::make_mut(&mut game.stack).pop();
+        assert!(traced(&mut host, &game), "the next copy's board waits");
+        // the AI thinks about the board the players see
+        // (not only because it's a while since its last progress update)
+        host.ai_last_update = Some(Instant::now());
+        host.ai_answer(&game, 1, &Query::Priority { playable: Vec::new() });
+        assert!(!host.update_due);
+        // long enough after the last one
+        host.updated_at = Instant::now().checked_sub(super::RUN_UPDATE_GAP);
+        super::HostDecider { host: &mut host }.traced(&game);
+        assert!(!host.update_due);
+        // the game or the run over
+        let mut over = game.clone();
+        over.over = true;
+        assert!(!traced(&mut host, &over));
+        Arc::make_mut(&mut game.stack).clear();
+        assert!(!traced(&mut host, &game));
+        // a record's replay sends every one
+        let (mut host, game) = run(false);
+        assert!(!traced(&mut host, &game));
+    }
+
+    /// Settings changed during the game count from the next priority on, and a game's line has them where they applied
+    #[test]
+    fn changed_settings_reach_the_game() {
+        use super::{Call, Host, Replaying, SeatStart, Start};
+        use serde_json::Value;
+        use std::sync::mpsc::channel;
+        let start = |drop_stale: bool| Start {
+            game_id: "57095000-0000-0000-0000-000000000000".into(),
+            seed: 5,
+            seats: [true, false]
+                .map(|human| SeatStart {
+                    player_id: format!("00000000-0000-0000-0000-00000000000{}", u8::from(!human)),
+                    name: if human { "Me" } else { "Computer" }.into(),
+                    human,
+                    deck: vec!["Forest".to_string(); 20],
+                    ..SeatStart::default()
+                })
+                .to_vec(),
+            rules: TableRules::default(),
+            timer: crate::Timer::default(),
+            chooser: None,
+            record: None,
+            replay: None,
+            log_to: None,
+            drop_stale,
+            prelude: None,
+            lines: true,
+            allow_unverified: false,
+        };
+        let db = playmat_engine::cards();
+        let host = |drop_stale: bool| {
+            let (calls, calls_in) = channel();
+            // (the events' receiver may be gone: nobody reads them here)
+            (Host::new(start(drop_stale), &db, "chat".into(), calls_in, channel().0, Default::default()), calls)
+        };
+        let fast = |on: bool| json!({"passPriorityCast": on});
+        let set = |h: &Host| h.seats[0].settings.pass_after_cast;
+        let lines = |h: &Host| -> Vec<Value> { h.line_calls.iter().map(|c| crate::record::call_json(&c.1)).collect() };
+
+        // nobody is being asked: it applies at the next priority, and the line says which
+        let (mut h, calls) = host(true);
+        h.settle_settings();
+        calls.send((0, Call::Settings(fast(true), None))).unwrap();
+        // settings that change nothing in the game leave no trace, nor does an AI's seat
+        calls.send((0, Call::Settings(fast(true), None))).unwrap();
+        calls.send((1, Call::Settings(fast(true), None))).unwrap();
+        calls.send((0, Call::Resync)).unwrap();
+        h.settle_settings();
+        assert!(set(&h));
+        assert!(!h.seats[1].settings.pass_after_cast);
+        assert_eq!(lines(&h), [json!({"settings": fast(true), "at": 2})]);
+        assert_eq!(h.held.len(), 1, "the other calls wait for the question");
+
+        // played again, from a line or from a record: the same priority, not before
+        let line = h.line_calls.clone();
+        let (mut again, _calls) = host(true);
+        let live = Box::new(start(true));
+        again.replaying = Some(Replaying { calls: line.clone().into(), ai_answers: Default::default(), turn: 9, live });
+        let (record, calls) = host(false);
+        line.into_iter().for_each(|c| calls.send(c).unwrap());
+        for mut h in [again, record] {
+            h.settle_settings();
+            assert!(!set(&h));
+            h.settle_settings();
+            assert!(set(&h));
+        }
+    }
+
     #[test]
     fn owed_replacement_choice_is_not_shown() {
         let owed = Query::Choice { message: "Choose a replacement effect to apply first".into(), choices: Vec::new() };
@@ -4593,6 +4883,7 @@ mod tests {
             game.player_mut(1).hand.push(spell);
             creature(&mut game, &db, "Temple Garden", 1);
             creature(&mut game, &db, "Forest", 1);
+            creature(&mut game, &db, "Misty Rainforest", 1);
             game.turn = 2;
             game.active = Some(1);
             game.priority = Some(1);
@@ -4637,10 +4928,17 @@ mod tests {
                     assert!(v["myHand"].as_object().unwrap().is_empty(), "the controller's own hand is theirs");
                     let playable = &v["canPlayObjects"]["objects"][&id]["basicCastAbilities"][0]["value"];
                     assert_eq!(playable, "Cast Call of the Conclave", "{}", v["canPlayObjects"]);
+                    let fetch = land("Misty Rainforest").unwrap().0;
+                    assert!(v["canPlayObjects"]["objects"].get(&fetch).is_some(), "{}", v["canPlayObjects"]);
                     cast = Some(id.clone());
                     calls.send((0, Call::Uuid(Some(id)))).unwrap();
                 }
                 "GAME_PLAY_MANA" => {
+                    // only what can pay is offered: the lands still untapped, not the fetch land
+                    let offered = v["canPlayObjects"]["objects"].as_object().unwrap();
+                    let fetch = land("Misty Rainforest").unwrap().0;
+                    assert!(!offered.contains_key(&fetch), "{}", v["canPlayObjects"]);
+                    assert!(offered.contains_key(&land("Forest").unwrap().0), "{}", v["canPlayObjects"]);
                     let (garden, tapped) = land("Temple Garden").unwrap();
                     let next = if tapped { land("Forest").unwrap().0 } else { garden };
                     calls.send((0, Call::Uuid(Some(next)))).unwrap();

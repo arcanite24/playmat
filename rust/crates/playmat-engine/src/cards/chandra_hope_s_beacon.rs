@@ -21,9 +21,7 @@ fn add_mana(game: &mut Game, d: &mut dyn Decider, cx: &EffectCx) -> Option<()> {
         return Some(());
     }
     let you = cx.controller();
-    let mut defaults = vec![0; 5];
-    defaults[0] = n;
-    let values = multi_amount(game, d, you, defaults, vec![(0, n); 5], (n, n), (None, Vec::new()))?;
+    let values = multi_amount_mana(game, d, you, &Color::ALL, n)?;
     let mut colored = [0u32; 5];
     for (k, v) in values.into_iter().enumerate().take(5) {
         colored[k] = v.max(0) as u32;

@@ -21,10 +21,16 @@ const PERMANENT_SCORE: i64 = 300;
 pub fn terminal_outcome(game: &Game, seat: Seat) -> Option<bool> {
     if game.players.len() > 2 {
         let me = game.player(seat);
-        if me.lost || me.life <= 0 || game.players.iter().enumerate().any(|(s, p)| s != seat && p.won) {
+        if game.players.iter().enumerate().any(|(s, p)| !game.is_ally(seat, s) && p.won) {
             return Some(false);
         }
-        if me.won || game.players.iter().enumerate().all(|(s, p)| s == seat || p.lost || p.life <= 0) {
+        if game.players.iter().enumerate().any(|(s, p)| game.is_ally(seat, s) && p.won) {
+            return Some(true);
+        }
+        if me.lost || me.life <= 0 {
+            return Some(false);
+        }
+        if game.players.iter().enumerate().all(|(s, p)| game.is_ally(seat, s) || p.lost || p.life <= 0) {
             return Some(true);
         }
         return None;
@@ -53,21 +59,28 @@ pub fn evaluate(game: &Game, seat: Seat) -> i64 {
         return if won { WIN } else { LOSE };
     }
     if game.players.len() > 2 {
-        let me = game.player(seat);
+        let mut allies = Vec::new();
         let mut opps = Vec::new();
         let mut eliminated = 0i64;
         for s in 0..game.players.len() {
-            if s == seat {
-                continue;
-            }
             let p = game.player(s);
-            if p.lost || p.life <= 0 {
-                eliminated += 1;
-            } else {
+            let alive = !p.lost && p.life > 0;
+            if game.is_ally(seat, s) {
+                if alive {
+                    allies.push(s);
+                } else if s != seat {
+                    eliminated -= 1;
+                }
+            } else if alive {
                 opps.push(s);
+            } else {
+                eliminated += 1;
             }
         }
-        let n = opps.len().max(1) as i64;
+        let na = allies.len().max(1) as i64;
+        let no = opps.len().max(1) as i64;
+        let ally_life_sum: i64 = allies.iter().map(|&s| life_score(game.player(s).life)).sum();
+        let ally_hand_sum: i64 = allies.iter().map(|&s| game.player(s).hand.len() as i64).sum();
         let opp_life_sum: i64 = opps.iter().map(|&s| life_score(game.player(s).life)).sum();
         let opp_hand_sum: i64 = opps.iter().map(|&s| game.player(s).hand.len() as i64).sum();
         let mut my_perms = 0i64;
@@ -75,15 +88,15 @@ pub fn evaluate(game: &Game, seat: Seat) -> i64 {
         for id in game.battlefield.iter() {
             let o = game.obj(*id);
             let v = permanent_score(game, *id);
-            if o.controller == seat {
+            if allies.contains(&o.controller) {
                 my_perms += v;
             } else if opps.contains(&o.controller) {
                 opp_perms += v;
             }
         }
-        return (life_score(me.life) - opp_life_sum / n)
-            + (my_perms - opp_perms / n)
-            + (me.hand.len() as i64 - opp_hand_sum / n) * HAND_CARD_SCORE
+        return (ally_life_sum / na - opp_life_sum / no)
+            + (my_perms / na - opp_perms / no)
+            + (ally_hand_sum / na - opp_hand_sum / no) * HAND_CARD_SCORE
             + eliminated * 5_000;
     }
     let opp = game.opponent(seat);

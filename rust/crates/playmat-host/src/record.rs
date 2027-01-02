@@ -211,6 +211,7 @@ pub fn call_json(c: &Call) -> Value {
         Call::Str(s) => json!({"str": s}),
         Call::ManaType(m) => json!({"manaType": m}),
         Call::Action(a, d) => json!({"action": a, "data": d}),
+        Call::Settings(s, at) => json!({"settings": s, "at": at}),
         Call::Resync => json!({"resync": true}),
         Call::Quit => json!({"quit": true}),
         Call::Advise(skill, _) => json!({"advise": skill}),
@@ -237,6 +238,8 @@ pub fn call_of(v: &Value) -> Option<Call> {
         Call::ManaType(m.as_str()?.to_string())
     } else if let Some(a) = o.get("action") {
         Call::Action(a.as_str()?.to_string(), o.get("data").filter(|d| !d.is_null()).cloned())
+    } else if let Some(s) = o.get("settings") {
+        Call::Settings(s.clone(), o.get("at").and_then(Value::as_u64).and_then(|n| u32::try_from(n).ok()))
     } else if o.contains_key("resync") {
         Call::Resync
     } else if o.contains_key("quit") {
@@ -364,6 +367,8 @@ mod tests {
             Call::Str("hello".into()),
             Call::ManaType("GREEN".into()),
             Call::Action("PASS".into(), Some(json!({"x": 1}))),
+            Call::Settings(json!({"passPriorityCast": true}), Some(12)),
+            Call::Settings(json!({}), None),
             Call::Resync,
             Call::Quit,
             Call::Advise(5, tx),
@@ -389,6 +394,7 @@ mod tests {
                     assert_eq!(*a, b);
                     assert_eq!(*da, db);
                 }
+                (Call::Settings(a, at), Call::Settings(b, bt)) => assert_eq!((a, at), (&b, &bt)),
                 (Call::Advise(a, _), Call::Advise(b, _)) => assert_eq!(*a, b),
                 (Call::Practice(ta, ca, na, _), Call::Practice(tb, cb, nb, _)) => {
                     assert_eq!(*ta, tb);

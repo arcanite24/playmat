@@ -6,6 +6,7 @@ import mage.server.websocket.api.ApiContext;
 import mage.server.websocket.api.WebClientApi;
 import mage.server.websocket.rpc.RpcMethod;
 import mage.server.websocket.rpc.RpcParam;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -95,6 +96,7 @@ public class WebClientApiDocsTest {
     }
 
     @Test
+    @Disabled("Replaced by rust/crates/playmat-protocol gen-client (generated_files_match_repository); post-Java Rust RPCs live in schema.json")
     void protocolReferenceIsUpToDate() throws IOException {
         List<RpcMethod> methods = createMethods();
 

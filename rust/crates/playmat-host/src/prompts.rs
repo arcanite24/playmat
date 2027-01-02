@@ -693,7 +693,7 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 "message": format!("Announce the value for X{}", about(game)), "flag": false, "min": min, "max": max,
                 "options": options}})
         }
-        Query::MultiAmount { defaults, ranges, min, max, source, items } => {
+        Query::MultiAmount { defaults, ranges, min, max, source, items, labels, title, header } => {
             // `CombatGroup.assignDamageToBlockers`: each row names its creature, the header the attacker
             let creature = |o: ObjId| {
                 let (p, t) = game.power_toughness(o);
@@ -703,13 +703,17 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 .iter()
                 .enumerate()
                 .map(|(i, (lo, hi))| {
-                    let text = items.get(i).map(|o| creature(*o)).unwrap_or_else(|| format!("Amount {}", i + 1));
+                    let text = labels
+                        .get(i)
+                        .cloned()
+                        .or_else(|| items.get(i).map(|o| creature(*o)))
+                        .unwrap_or_else(|| format!("Amount {}", i + 1));
                     json!({"message": text, "min": lo, "max": hi,
                            "defaultValue": defaults.get(i).copied().unwrap_or(*lo)})
                 })
                 .collect();
             let trample = min < max;
-            let (title, header) = match source {
+            let (default_title, default_header) = match source {
                 Some(a) => {
                     let header = format!("Assign combat damage among creatures blocking {}", creature(*a));
                     if trample {
@@ -723,6 +727,8 @@ pub fn prompt(game: &Game, seat: Seat, q: &Query) -> Value {
                 }
                 None => ("Divide the amount", String::new()),
             };
+            let title = title.as_deref().unwrap_or(default_title);
+            let header = header.as_deref().unwrap_or(&default_header);
             json!({"method": "GAME_GET_MULTI_AMOUNT", "data": {"messages": messages, "min": min, "max": max,
                 "options": {"title": title, "header": header, "canCancel": false,
                             "queryType": "MULTI_AMOUNT"}}})
@@ -1203,5 +1209,35 @@ mod tests {
         let list = p["data"]["choice"]["choices"].as_array().unwrap();
         assert!(list.iter().any(|v| v == "Jace"));
         assert!(list.iter().any(|v| v == "Chandra"));
+    }
+
+    #[test]
+    fn multi_amount_mana_prompt_uses_color_labels_not_amount_numbers() {
+        let db = playmat_engine::cards();
+        let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
+        let game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
+
+        let labels: Vec<String> = ["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        let q = Query::MultiAmount {
+            defaults: vec![2, 0, 0, 0, 0],
+            ranges: vec![(0, 2); 5],
+            min: 2,
+            max: 2,
+            source: None,
+            items: Vec::new(),
+            labels,
+            title: Some("Add mana".into()),
+            header: Some("Distribute mana among colors".into()),
+        };
+        let p = prompt(&game, 0, &q);
+        assert_eq!(p["method"], "GAME_GET_MULTI_AMOUNT");
+        assert_eq!(p["data"]["options"]["title"], "Add mana");
+        assert_eq!(p["data"]["options"]["header"], "Distribute mana among colors");
+        let msgs: Vec<&str> =
+            p["data"]["messages"].as_array().unwrap().iter().map(|m| m["message"].as_str().unwrap()).collect();
+        assert_eq!(msgs, vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]);
     }
 }

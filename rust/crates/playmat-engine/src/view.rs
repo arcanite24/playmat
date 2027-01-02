@@ -383,9 +383,25 @@ fn face_down_exiles(game: &Game, seat: Seat, names: &[&str], v: &mut Value) {
 /// What the priority player can play now, per object: each ability's reference and its text, in the client's groups
 /// (`PlayerImpl.getPlayableObjects`, `PlayableObjectStats`)
 fn can_play_objects(game: &Game, seat: Seat) -> Value {
+    play_objects(game, crate::rules::playable_abilities(game, seat))
+}
+
+/// While the priority player pays mana, leaves only their mana abilities in a `game_view`'s `canPlayObjects`: the
+/// client highlights what's listed, and a payment ignores a click on anything else. The hosts call it, since Java
+/// lists everything playable then and `game_view` is compared with Java's.
+pub fn only_payment_objects(game: &Game, v: &mut Value) {
+    if let Some(g) = as_java(game) {
+        return only_payment_objects(&g, v);
+    }
+    if let (true, Some(p), true) = (game.paying_mana, game.priority, v.get("canPlayObjects").is_some()) {
+        v["canPlayObjects"] = play_objects(game, crate::rules::payment_abilities(game, p));
+    }
+}
+
+fn play_objects(game: &Game, abilities: Vec<(ObjId, usize, crate::rules::PlayKind, Option<u8>)>) -> Value {
     use crate::rules::PlayKind;
     let mut objects = Map::new();
-    for (id, k, kind, face) in crate::rules::playable_abilities(game, seat) {
+    for (id, k, kind, face) in abilities {
         let o = game.obj(id);
         let r = reference(game, id);
         // its card's text at its index, unless effects changed its abilities: then its own
@@ -720,6 +736,10 @@ fn player_view(game: &Game, p: Seat, viewer: Seat, names: &[&str], attachments: 
         "monarch": game.monarch == Some(p),
         "initiative": game.initiative == Some(p),
     });
+    if let Some(&team) = game.ally_teams.get(p) {
+        player["team"] = json!(team);
+        player["isAlly"] = json!(p != viewer && game.is_ally(viewer, p));
+    }
     if p == viewer {
         let mut counts: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
         for &id in &pl.library {
@@ -2391,6 +2411,21 @@ fn command_view(game: &Game, p: Seat, names: &[&str]) -> Vec<Value> {
                     "playableStats": {"basicManaAbilities": [], "basicPlayAbilities": [], "basicCastAbilities": [], "other": []},
                 });
             }
+            if o.mode_banner {
+                return json!({
+                    "id": format!("M{}", i),
+                    "name": o.def.name,
+                    "mageObjectType": "MODE_BANNER",
+                    "isModeBanner": true,
+                    "cardNumber": "",
+                    "imageFileName": "",
+                    "imageNumber": 0,
+                    "usesVariousArt": false,
+                    "expansionSetCode": "",
+                    "rules": rules,
+                    "playableStats": {"basicManaAbilities": [], "basicPlayAbilities": [], "basicCastAbilities": [], "other": []},
+                });
+            }
             json!({
                 "id": format!("M{}", i),
                 "name": o.def.name,
@@ -3540,5 +3575,79 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn command_view_marks_mode_banners_and_player_view_emits_thg_team_fields() {
+        let db = crate::cards();
+        let anthem = db.get("Glorious Anthem").expect("Glorious Anthem");
+
+        // 1. Archenemy banner marked as MODE_BANNER, while real EmblemOfCard is not.
+        let mut ag = Game::new(4, 5);
+        crate::career::apply_archenemy(
+            &mut ag,
+            0,
+            &crate::career::ArchenemySpec {
+                name: Some("Hunt the Dread Tyrant".into()),
+                player_is_archenemy: false,
+                archenemy_life: 60,
+                challenger_life: 20,
+                schemes: vec![crate::career::SchemeSpec {
+                    name: "All Shall Smolder".into(),
+                    text: "Deal 3 damage.".into(),
+                    damage_opponents: 3,
+                    ..Default::default()
+                }],
+            },
+        );
+        crate::career::emblem_of_card(&mut ag, 1, &anthem);
+        let av = game_view(&ag, 0, &["Hero", "The Dread Tyrant", "Ally1", "Ally2"]);
+        let by_name = |v: &Value, name: &str| {
+            v["players"].as_array().unwrap().iter().find(|p| p["name"] == name).expect("player present").clone()
+        };
+        let boss = by_name(&av, "The Dread Tyrant");
+        let boss_cmd = boss["commandList"].as_array().unwrap();
+        assert_eq!(boss_cmd[0]["name"], "Hunt the Dread Tyrant");
+        assert_eq!(boss_cmd[0]["mageObjectType"], "MODE_BANNER");
+        assert_eq!(boss_cmd[0]["isModeBanner"], true);
+        assert_eq!(boss_cmd[0]["cardNumber"], "");
+        assert_eq!(boss_cmd[1]["name"], "Glorious Anthem");
+        assert!(boss_cmd[1].get("isModeBanner").is_none());
+        // Non-team games omit team/isAlly
+        let hero_ae = by_name(&av, "Hero");
+        assert!(hero_ae.get("team").is_none());
+        assert!(hero_ae.get("isAlly").is_none());
+
+        // 2. THG banner marked as MODE_BANNER, and PlayerView emits team + isAlly.
+        let mut tg = Game::new(4, 7);
+        let names = vec!["Hero".into(), "Boros Vanguard".into(), "Foe1".into(), "Foe2".into()];
+        crate::career::apply_thg(
+            &mut tg,
+            0,
+            &names,
+            &crate::career::ThgSpec {
+                name: Some("The Guild Clash".into()),
+                partner_name: Some("Boros Vanguard".into()),
+                team_life: 30,
+                commander: false,
+            },
+        );
+        let tv = game_view(&tg, 0, &["Hero", "Boros Vanguard", "Foe1", "Foe2"]);
+        let hero = by_name(&tv, "Hero");
+        let partner = by_name(&tv, "Boros Vanguard");
+        let foe1 = by_name(&tv, "Foe1");
+        let foe2 = by_name(&tv, "Foe2");
+        let human_cmd = hero["commandList"].as_array().unwrap();
+        assert_eq!(human_cmd[0]["name"], "Two-Headed Giant (Boros Vanguard)");
+        assert_eq!(human_cmd[0]["mageObjectType"], "MODE_BANNER");
+        assert_eq!(human_cmd[0]["isModeBanner"], true);
+        assert_eq!(hero["team"], 0);
+        assert_eq!(hero["isAlly"], false);
+        assert_eq!(partner["team"], 0);
+        assert_eq!(partner["isAlly"], true);
+        assert_eq!(foe1["team"], 1);
+        assert_eq!(foe1["isAlly"], false);
+        assert_eq!(foe2["team"], 1);
+        assert_eq!(foe2["isAlly"], false);
     }
 }

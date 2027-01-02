@@ -253,6 +253,12 @@ Built in `playmat-host` (the game) and `playmat-gateway` (`host.rs`, `connection
     tap" (`UNDO`, the game before the mana made since the last action); `ROLLBACK_TURNS` to a turn's first priority
     (the last five kept); the mana payment modes and `USE_FIRST_MANA_ABILITY_*` (a shared `pool_modes` the
     engine's game reads while paying).
+  - *Runs of identical triggers* (a big Scute Swarm landfall; live games only). Once the AI passes on the first copy,
+    it passes the next ones without a search (`ai_runs.rs`) and searches again each time the run has halved, at the
+    last copy, before a copy with other numbers (more damage), or as soon as the cards it can play, a player's life or
+    counters change, it loses a permanent or a creature of its own is worn down. While the human's fast resolve passes
+    the run, the board is sent at most every 150 ms (`RUN_UPDATE_GAP`), and always before the AI searches, before a
+    question and when the run ends. The log isn't held back.
   - *Calls.* Answers sent before a question is asked (a double click) are dropped, not given to the next question
     (`Start.drop_stale`; off for a record's replay). A host panic sends `GAME_ERROR` before the draw's `GAME_OVER`.
     Chat lines are echoed as Java's (`TALK`, escaped); `gameEmote` goes to Java, which checks the emote and sends
@@ -280,10 +286,12 @@ answers in one turn). 150 games across seeds 2, 3 and 11 finished with none lock
 
 Each hosted game leaves a record, so a game a player reports can be played again exactly
 (`playmat-host/src/record.rs`). The record is one JSON object a line: the start (seed, seats, decks, the player's
-settings, the timer), every call the player's client sent, in the order the host took them, the game log, and the
-end. The engine is deterministic and the AI's search is bounded by answers, not time. The client's ids are made from
-the game id and the engine's objects. So the start and the calls play the same game again. Timers are left out of a
-replay (they only end games): a game that timed out replays to its last answer, then ends as a player who left.
+settings, the timer), every call the player's client sent, in the order the host took them, the game log, and the end.
+Stops and passing settings a player changes during the game reach the running game (`Hosts::change_settings`) and are
+recorded with the priority they took effect at. The engine is deterministic and the AI's search is bounded by answers,
+not time. The client's ids are made from the game id and the engine's objects. So the start and the calls play the
+same game again. Timers are left out of a replay (they only end games): a game that timed out replays to its last
+answer, then ends as a player who left.
 
 The gateway writes records to `XMAGE_RUST_HOST_RECORDS` (in the image, `saved/host-games` on the `xmage-saved`
 volume) and keeps the newest `XMAGE_RUST_HOST_RECORDS_KEEP` (500). Records are only written for Rust-hosted games. To

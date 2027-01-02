@@ -43,25 +43,31 @@ const HARMFUL_PERM_COUNTERS: [&str; 17] = [
 
 const HARMFUL_PLAYER_COUNTERS: [&str; 2] = ["poison", "rad"];
 
-/// Living opponents of `seat` (excluding eliminated players).
+/// Living opponents of `seat` (excluding eliminated players and allies).
 pub fn living_opponents(game: &Game, seat: Seat) -> Vec<Seat> {
-    (0..game.players.len()).filter(|&s| s != seat && !game.player(s).lost && game.player(s).life > 0).collect()
+    (0..game.players.len())
+        .filter(|&s| !game.is_ally(seat, s) && !game.player(s).lost && game.player(s).life > 0)
+        .collect()
 }
 
 /// Best opponent to attack or target among `players`: fewest untapped blockers, then lowest life, then most permanents.
 pub fn best_attack_target(game: &Game, seat: Seat, players: &[Seat]) -> Option<Seat> {
-    players.iter().copied().filter(|&p| p != seat && !game.player(p).lost && game.player(p).life > 0).max_by_key(|&p| {
-        let blockers = game
-            .battlefield
-            .iter()
-            .filter(|&&id| {
-                let o = game.obj(id);
-                o.controller == p && !o.tapped && game.has_type(id, CardType::Creature)
-            })
-            .count();
-        let perms = game.battlefield.iter().filter(|&&id| game.obj(id).controller == p).count();
-        (std::cmp::Reverse(blockers), std::cmp::Reverse(game.player(p).life), perms)
-    })
+    players
+        .iter()
+        .copied()
+        .filter(|&p| !game.is_ally(seat, p) && !game.player(p).lost && game.player(p).life > 0)
+        .max_by_key(|&p| {
+            let blockers = game
+                .battlefield
+                .iter()
+                .filter(|&&id| {
+                    let o = game.obj(id);
+                    o.controller == p && !o.tapped && game.has_type(id, CardType::Creature)
+                })
+                .count();
+            let perms = game.battlefield.iter().filter(|&&id| game.obj(id).controller == p).count();
+            (std::cmp::Reverse(blockers), std::cmp::Reverse(game.player(p).life), perms)
+        })
 }
 
 fn effects_have_proliferate(effects: &[EffectDef]) -> bool {
@@ -105,7 +111,7 @@ pub fn proliferate_score(game: &Game, seat: Seat, target: Target) -> i64 {
     match target {
         Target::Obj(id) => {
             let o = game.obj(id);
-            let mine = o.controller == seat;
+            let mine = game.is_ally(seat, o.controller);
             let is_creature = game.has_type(id, CardType::Creature);
             let toughness = if is_creature { game.power_toughness(id).1 } else { 0 };
             let mut total = 0i64;
@@ -126,7 +132,7 @@ pub fn proliferate_score(game: &Game, seat: Seat, target: Target) -> i64 {
             total
         }
         Target::Player(p) => {
-            let mine = p == seat;
+            let mine = game.is_ally(seat, p);
             let mut total = 0i64;
             for (kind, count) in &game.player(p).counters {
                 if *count <= 0 {
@@ -673,31 +679,41 @@ impl Policy {
             }
         };
         let whose = |id: &ObjId| game.obj(*id).controller;
-        let opp_players: Vec<Seat> = players.iter().copied().filter(|&p| p != seat).collect();
+        let opp_players: Vec<Seat> = players.iter().copied().filter(|&p| !game.is_ally(seat, p)).collect();
         if harmful {
-            if let Some(best) = objs.iter().filter(|o| whose(o) != seat).max_by_key(|o| value(o)) {
+            if let Some(best) = objs.iter().filter(|o| !game.is_ally(seat, whose(o))).max_by_key(|o| value(o)) {
                 return Answer::Obj(*best);
             }
             if let Some(opp) = best_attack_target(game, seat, &opp_players).or_else(|| opp_players.first().copied()) {
                 return Answer::Player(opp);
             }
+            if !required {
+                return Answer::Bool(false);
+            }
         } else {
             if let Some(best) = objs.iter().filter(|o| whose(o) == seat).max_by_key(|o| value(o)) {
+                return Answer::Obj(*best);
+            }
+            if let Some(best) = objs.iter().filter(|o| game.is_ally(seat, whose(o))).max_by_key(|o| value(o)) {
                 return Answer::Obj(*best);
             }
             if players.contains(&seat) {
                 return Answer::Player(seat);
             }
+            if let Some(&ally) = players.iter().find(|&&p| game.is_ally(seat, p)) {
+                return Answer::Player(ally);
+            }
             if !required {
                 return Answer::Bool(false);
             }
         }
-        let _ = required;
         // only the wrong side (the AI picks whenever it can: a done means different things to Java's dialogs): the least the choice costs
         if harmful {
             objs.iter().min_by_key(|o| value(o)).map(|o| Answer::Obj(*o))
         } else {
-            objs.iter().max_by_key(|o| if whose(o) == seat { value(o) } else { -value(o) }).map(|o| Answer::Obj(*o))
+            objs.iter()
+                .max_by_key(|o| if game.is_ally(seat, whose(o)) { value(o) } else { -value(o) })
+                .map(|o| Answer::Obj(*o))
         }
         .or_else(|| players.first().map(|p| Answer::Player(*p)))
         .unwrap_or(Answer::Stop)
@@ -1366,9 +1382,13 @@ fn choice(game: &Game, seat: Seat, message: &str, choices: &[String]) -> Answer 
 fn card_name(game: &Game, seat: Seat, message: &str) -> Option<String> {
     game.objs.first()?.def.fits_name_question(message)?;
     let fits = |o: &Obj| o.def.fits_name_question(message) == Some(true);
-    let mine: Vec<&str> =
-        game.objs.iter().filter(|o| o.owner == seat && o.zone != Zone::Library).map(|o| o.def.name.as_str()).collect();
-    let theirs = |o: &&Arc<Obj>| o.owner != seat && fits(o) && !mine.contains(&o.def.name.as_str());
+    let mine: Vec<&str> = game
+        .objs
+        .iter()
+        .filter(|o| game.is_ally(seat, o.owner) && o.zone != Zone::Library)
+        .map(|o| o.def.name.as_str())
+        .collect();
+    let theirs = |o: &&Arc<Obj>| !game.is_ally(seat, o.owner) && fits(o) && !mine.contains(&o.def.name.as_str());
     let mut scores: HashMap<&str, usize> = HashMap::new();
     for o in game.objs.iter().filter(theirs) {
         if !matches!(o.zone, Zone::Battlefield | Zone::Graveyard | Zone::Exile) {
@@ -1414,10 +1434,15 @@ impl Repeats {
         self.asked.iter().any(|(s, l, _)| *s == seat && l == q)
     }
 
+    /// A priority question: the ones after it are asked for the first time
+    pub fn clear(&mut self) {
+        self.asked.clear();
+    }
+
     pub fn guard(&mut self, seat: Seat, q: &Query, proposed: Answer, options: &[Answer]) -> Answer {
         // a priority question coming back is normal (each play comes back to it): the policy's own check handles it
         if matches!(q, Query::Priority { .. }) {
-            self.asked.clear();
+            self.clear();
             return proposed;
         }
         let Some(i) = self.asked.iter().position(|(s, l, _)| *s == seat && l == q) else {
@@ -1641,7 +1666,7 @@ impl Policy {
         let opp_creatures_total = game
             .battlefield
             .iter()
-            .filter(|&&id| game.obj(id).controller != seat && game.has_type(id, CardType::Creature))
+            .filter(|&&id| !game.is_ally(seat, game.obj(id).controller) && game.has_type(id, CardType::Creature))
             .count();
 
         let pb = self.playbook.as_deref();
@@ -1649,7 +1674,7 @@ impl Policy {
 
         // the stack: answer an opponent's spell or ability, or let it resolve
         if let Some(top) = game.stack.last() {
-            if top.controller != seat {
+            if !game.is_ally(seat, top.controller) {
                 let spell = &game.obj(top.card).def;
                 let top_kind = match top.ability {
                     Some((i, _)) => ability_kind(spell, i),
@@ -1690,7 +1715,8 @@ impl Policy {
         let combat = matches!(step, Some(Step::DeclareAttackers) | Some(Step::DeclareBlockers));
         if combat {
             let attackers = rules::attackers(game);
-            if !mine && !attackers.is_empty() {
+            let opp_attackers = attackers.iter().any(|&a| !game.is_ally(seat, game.obj(a).controller));
+            if !mine && opp_attackers {
                 // instant-speed cards scripted for opponent's attackers (e.g. The Wandering Emperor) or removal
                 if let Some(c) = castable.iter().copied().find(|c| {
                     let name = game.obj(*c).def.name.as_str();
@@ -1708,7 +1734,7 @@ impl Policy {
             if step == Some(Step::DeclareBlockers) {
                 let fighting = attackers.iter().any(|a| {
                     let o = game.obj(*a);
-                    (mine && o.blocked) || (!mine && !o.blocked_by.is_empty())
+                    (mine && o.blocked) || (!mine && o.blocked_by.iter().any(|&b| game.obj(b).controller == seat))
                 });
                 let has_unblocked = mine && attackers.iter().any(|a| !game.obj(*a).blocked);
                 let unblocked_dmg: i32 =
@@ -1947,8 +1973,9 @@ impl Policy {
             Some((i, _)) => ability_kind(def, i),
             None => spell_kind(def),
         };
-        let opp_players: Vec<Seat> = players.iter().copied().filter(|&p| p != seat).collect();
-        let theirs: Vec<ObjId> = objs.iter().copied().filter(|o| game.obj(*o).controller != seat).collect();
+        let opp_players: Vec<Seat> = players.iter().copied().filter(|&p| !game.is_ally(seat, p)).collect();
+        let theirs: Vec<ObjId> =
+            objs.iter().copied().filter(|o| !game.is_ally(seat, game.obj(*o).controller)).collect();
         if harmful {
             if let Some(n) = k.damage {
                 if let Some(lethal_opp) = opp_players.iter().copied().find(|&p| n >= game.player(p).life) {
@@ -2034,8 +2061,10 @@ fn loyalty_ability(game: &Game, seat: Seat, source: ObjId, abilities: &[usize]) 
             _ => None,
         }
     };
-    let opp_creatures =
-        game.battlefield.iter().any(|id| game.obj(*id).controller != seat && game.has_type(*id, CardType::Creature));
+    let opp_creatures = game
+        .battlefield
+        .iter()
+        .any(|id| !game.is_ally(seat, game.obj(*id).controller) && game.has_type(*id, CardType::Creature));
     let minus = abilities
         .iter()
         .copied()
@@ -2051,7 +2080,7 @@ fn loyalty_ability(game: &Game, seat: Seat, source: ObjId, abilities: &[usize]) 
 fn has_opponent_creature_entry_destroy(game: &Game, seat: Seat) -> bool {
     game.battlefield.iter().copied().any(|id| {
         let o = game.obj(id);
-        o.controller != seat && is_creature_entry_destroy(&o.def)
+        !game.is_ally(seat, o.controller) && is_creature_entry_destroy(&o.def)
     })
 }
 
@@ -2089,7 +2118,7 @@ fn opponent_creature_hate_to_destroy(game: &Game, seat: Seat, playable: &[ObjId]
         .battlefield
         .iter()
         .copied()
-        .filter(|&id| game.obj(id).controller != seat && game.has_type(id, CardType::Creature))
+        .filter(|&id| !game.is_ally(seat, game.obj(id).controller) && game.has_type(id, CardType::Creature))
         .map(|id| game.power_toughness(id).0.max(0))
         .sum();
     if opp_power >= game.player(seat).life {
@@ -2098,7 +2127,7 @@ fn opponent_creature_hate_to_destroy(game: &Game, seat: Seat, playable: &[ObjId]
     playable.iter().copied().find(|&id| {
         let o = game.obj(id);
         o.zone == Zone::Battlefield
-            && o.controller != seat
+            && !game.is_ally(seat, o.controller)
             && is_creature_entry_destroy(&o.def)
             && o.def.abilities.iter().any(|a| {
                 a.may_activate().is_some_and(|m| m.eq_ignore_ascii_case("ANY"))
@@ -2487,5 +2516,70 @@ mod tests {
         game.step = Some(Step::PrecombatMain);
         let ans = Policy::version(2).answer(&game, 1, &Query::Priority { playable: vec![vapors, bears] });
         assert_eq!(ans, Answer::Obj(vapors), "AI must destroy Lethal Vapors before casting creatures into it");
+    }
+
+    #[test]
+    fn thg_ai_partner_never_targets_or_penalizes_teammate() {
+        use playmat_engine::state::StackItem;
+        let db = playmat_engine::cards();
+        let mut game = Game::new(4, 53);
+        // Team 0: human (seat 0) + AI partner (seat 1). Team 1: opponents (seats 2, 3).
+        game.ally_teams = vec![0, 0, 1, 1];
+        let bear = db.get("Grizzly Bears").expect("Grizzly Bears");
+        let ally_creature = game.create_obj(bear.clone(), 0, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(ally_creature);
+
+        // AI partner (seat 1) has Stomp (2 damage to any target) on the stack; teammate has a 2/2, opponents have no creatures.
+        let bcg = db.get("Bonecrusher Giant").expect("Bonecrusher Giant");
+        let stomp_def = bcg.adventure.clone().expect("Stomp adventure face");
+        let stomp = game.create_obj(stomp_def, 1, Zone::Stack);
+        std::sync::Arc::make_mut(&mut game.stack).push(StackItem::spell(stomp, 1));
+
+        let q = Query::Target { players: vec![0, 1, 2, 3], objs: vec![ally_creature], required: true };
+        let ans_v1 = Policy::version(1).answer(&game, 1, &q);
+        let ans_v2 = Policy::version(2).answer(&game, 1, &q);
+        assert!(
+            matches!(ans_v1, Answer::Player(2) | Answer::Player(3)),
+            "v1 Stomp must target opponent, not teammate creature: {ans_v1:?}"
+        );
+        assert!(
+            matches!(ans_v2, Answer::Player(2) | Answer::Player(3)),
+            "v2 Stomp must target opponent, not teammate creature: {ans_v2:?}"
+        );
+
+        // Even when an opponent has a creature alongside the teammate's creature, target the opponent's creature.
+        let opp_creature = game.create_obj(bear, 2, Zone::Battlefield);
+        std::sync::Arc::make_mut(&mut game.battlefield).push(opp_creature);
+        let q2 = Query::Target { players: vec![0, 1, 2, 3], objs: vec![ally_creature, opp_creature], required: true };
+        assert_eq!(Policy::version(1).answer(&game, 1, &q2), Answer::Obj(opp_creature));
+        assert_eq!(Policy::version(2).answer(&game, 1, &q2), Answer::Obj(opp_creature));
+
+        // Teammate's creature must increase eval and fitted scores for the AI partner, never hurt them.
+        let mut without_ally = game.clone();
+        std::sync::Arc::make_mut(&mut without_ally.battlefield).retain(|&id| id != ally_creature);
+        assert!(
+            eval::evaluate(&game, 1) > eval::evaluate(&without_ally, 1),
+            "eval::evaluate must value teammate creatures positively in 2HG"
+        );
+        assert!(
+            crate::fitted::evaluate(&game, 1) > crate::fitted::evaluate(&without_ally, 1),
+            "fitted::evaluate must value teammate creatures positively in 2HG"
+        );
+
+        // Teammate attacking must NOT trigger AI partner to cast instant-speed removal during teammate's combat.
+        std::sync::Arc::make_mut(&mut game.stack).clear();
+        std::sync::Arc::make_mut(&mut game.battlefield).retain(|&id| id != opp_creature);
+        game.obj_mut(ally_creature).attacking = Some(2);
+        let bolt = game.create_obj(db.get("Lightning Bolt").expect("Lightning Bolt"), 1, Zone::Hand);
+        game.player_mut(1).hand.push(bolt);
+        game.turn = 3;
+        game.active = Some(0);
+        game.priority = Some(1);
+        game.step = Some(Step::DeclareAttackers);
+        assert_eq!(
+            Policy::version(2).answer(&game, 1, &Query::Priority { playable: vec![bolt] }),
+            Answer::Bool(false),
+            "AI partner must not fire combat removal against teammate's attack"
+        );
     }
 }

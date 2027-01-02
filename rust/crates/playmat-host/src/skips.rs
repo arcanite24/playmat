@@ -5,7 +5,7 @@ use playmat_engine::state::{Game, Seat, Step};
 use serde_json::Value;
 
 /// `SkipPrioritySteps`: the steps a player stops in, on one side of the turns
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Stops {
     upkeep: bool,
     draw: bool,
@@ -62,7 +62,7 @@ impl Stops {
 }
 
 /// The parts of a player's `UserData` the host uses
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     your_turn: Stops,
     opponent_turn: Stops,
@@ -99,6 +99,27 @@ impl Settings {
         true
     }
 
+    /// The player changed their settings during the game: the stops and what passes by itself follow; false when
+    /// those stay the same. The mana pool has its own actions (`press`), and the rest waits for the next game.
+    pub fn change(&mut self, user_data: &Value) -> bool {
+        let new = Settings::parse(Some(user_data));
+        let changed = Settings {
+            your_turn: new.your_turn,
+            opponent_turn: new.opponent_turn,
+            stop_on_all_end_phases: new.stop_on_all_end_phases,
+            stop_on_stack_new_objects: new.stop_on_stack_new_objects,
+            stop_on_blockers_any: new.stop_on_blockers_any,
+            stop_on_blockers_zero: new.stop_on_blockers_zero,
+            pass_after_cast: new.pass_after_cast,
+            pass_after_activation: new.pass_after_activation,
+            fast_resolve_stack: new.fast_resolve_stack,
+            ..self.clone()
+        };
+        let differs = changed != *self;
+        *self = changed;
+        differs
+    }
+
     pub fn parse(user_data: Option<&Value>) -> Settings {
         let u = user_data.cloned().unwrap_or(Value::Null);
         let skips = u.get("userSkipPrioritySteps");
@@ -123,7 +144,7 @@ impl Settings {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-struct StackEffectKey {
+pub(crate) struct StackEffectKey {
     controller: Seat,
     name: String,
     ability_idx: Option<usize>,
@@ -137,9 +158,10 @@ struct SameEffectRun {
     key: StackEffectKey,
     seen_len: usize,
     run_bottom: usize,
+    turn: u32,
 }
 
-fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackItem) -> StackEffectKey {
+pub(crate) fn stack_effect_key(game: &Game, item: &playmat_engine::state::StackItem) -> StackEffectKey {
     let from_delayed = item.delayed.is_some() || item.from_delayed.is_some();
     StackEffectKey {
         controller: item.controller,
@@ -188,8 +210,19 @@ impl Passing {
         let run_len = game.stack.iter().rev().take_while(|item| stack_effect_key(game, item) == key).count();
         if run_len >= 2 {
             let len = game.stack.len();
-            self.same_effect_run = Some(SameEffectRun { key, seen_len: len, run_bottom: len - run_len });
+            self.same_effect_run =
+                Some(SameEffectRun { key, seen_len: len, run_bottom: len - run_len, turn: game.turn });
         }
+    }
+
+    /// Whether the next copy of a run the player passed on is on top of the stack (it will be passed for them)
+    pub fn resolving_run(&self, game: &Game, seat: Seat) -> bool {
+        !game.player(seat).lost
+            && self.same_effect_run.as_ref().is_some_and(|run| {
+                game.turn == run.turn
+                    && game.stack.len() > run.run_bottom
+                    && game.stack.last().is_some_and(|top| stack_effect_key(game, top) == run.key)
+            })
     }
 
     fn take_same_effect_pass(&mut self, game: &Game, settings: &Settings) -> bool {
@@ -511,7 +544,16 @@ mod tests {
         }
 
         let mut passing = Passing::default();
+        assert!(!passing.resolving_run(&game, 1));
         passing.arm_same_effect_run(&game, &settings);
+        assert!(passing.resolving_run(&game, 1));
+        // not with something else on top, nor for a player who's out
+        let mut other = game.clone();
+        Arc::make_mut(&mut other.stack).push(StackItem::spell(attacker, 0));
+        assert!(!passing.resolving_run(&other, 1));
+        let mut out = game.clone();
+        out.player_mut(1).lost = true;
+        assert!(!passing.resolving_run(&out, 1));
 
         // First trigger resolves -> remaining 3 auto-pass one by one.
         Arc::make_mut(&mut game.stack).pop();
@@ -523,6 +565,7 @@ mod tests {
 
         // After the 4th trigger resolves, only the different spell remains -> stops and disarms.
         Arc::make_mut(&mut game.stack).pop();
+        assert!(!passing.resolving_run(&game, 1), "the board shows at once when the run is over");
         assert!(!passing.passes(&game, 1, &settings));
         assert!(passing.same_effect_run.is_none());
 
