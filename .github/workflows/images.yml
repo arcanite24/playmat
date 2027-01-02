@@ -362,7 +362,7 @@ jobs:
         env:
           CARGO_TARGET_DIR: /runner-toolcache/wasm-target
           CARGO_HOME: /runner-toolcache/cargo
-          CARGO_BUILD_JOBS: 8
+          CARGO_BUILD_JOBS: 4
           CARGO_INCREMENTAL: 0
           RUSTFLAGS: "-C target-feature=+simd128"
         run: cargo build --release --locked -p playmat-browser-ai-wasm --target wasm32-unknown-unknown
@@ -460,14 +460,14 @@ jobs:
 
   build-server:
     name: server (${{ matrix.arch }})
-    needs: [ meta, catalog ]
-    if: needs.meta.outputs.build_server == 'true'
+    needs: [ meta, catalog, wasm-ai ]
+    if: ${{ !cancelled() && needs.meta.outputs.build_server == 'true' && needs.catalog.result == 'success' && (needs.wasm-ai.result == 'success' || needs.wasm-ai.result == 'skipped') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     strategy:
       fail-fast: true
       matrix:
-        include: ${{ fromJson((needs.meta.outputs.release == 'true' || github.event_name == 'workflow_dispatch') && '[{"arch":"amd64","runner":["self-hosted","linux","x64","multivac"],"is_self_hosted":true,"jobs":8},{"arch":"arm64","runner":"ubuntu-24.04-arm","is_self_hosted":false,"jobs":4}]' || '[{"arch":"amd64","runner":["self-hosted","linux","x64","multivac"],"is_self_hosted":true,"jobs":8}]') }}
+        include: ${{ fromJson((needs.meta.outputs.release == 'true' || github.event_name == 'workflow_dispatch') && '[{"arch":"amd64","runner":["self-hosted","linux","x64","multivac"],"is_self_hosted":true,"jobs":4},{"arch":"arm64","runner":"ubuntu-24.04-arm","is_self_hosted":false,"jobs":4}]' || '[{"arch":"amd64","runner":["self-hosted","linux","x64","multivac"],"is_self_hosted":true,"jobs":4}]') }}
     steps:
       - uses: actions/checkout@v5
         with:
