@@ -241,7 +241,8 @@ import { gzipSync } from 'node:zlib';
 // within budget; measured app 1143.6 kB).
 const BUDGET_KB = {
   entry: 99,
-  initial: 236,
+  // Raised from 236 for LoginScreen inner sheet wrapper (#668: +0.03 kB, measured initial 236.01 kB).
+  initial: 237,
   // Raised for Challenges 2HG/Archenemy/History Log/Avatar fixes (#701: 1142.7 kB) combined with
   // web-errors-ux (measured app 1144.8 kB, entry 98.9 kB, initial 236.0 kB).
   // Raised from 1145 for token/land piles (#699: measured app 1145.6 kB) plus headroom for web layout PRs.
