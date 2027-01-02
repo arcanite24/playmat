@@ -18319,7 +18319,9 @@ fn pay_cost_att(
         CostDef::BaronHelmutZemoBoastCost => {
             let cands: Vec<ObjId> =
                 game.player(seat).graveyard.iter().copied().filter(|&c| game.colors(c).contains(&Color::B)).collect();
-            let Some(chosen) = choose_cards(
+            let prev_prompt = game.card_prompt.take();
+            game.set_card_prompt("Exile black cards from your graveyard with 15+ black mana symbols", &cands);
+            let chosen = choose_cards(
                 game,
                 d,
                 seat,
@@ -18328,7 +18330,9 @@ fn pay_cost_att(
                 1,
                 cands.len(),
                 "black cards from your graveyard with 15+ black mana symbols",
-            ) else {
+            );
+            game.card_prompt = prev_prompt;
+            let Some(chosen) = chosen else {
                 return false;
             };
             let total: u32 = chosen.iter().map(|&c| black_mana_symbols(&game.obj(c).def.cost)).sum();
@@ -45877,20 +45881,29 @@ fn apply_each_effect(
                     if game.obj(c).zone == Zone::Exile {
                         let def = game.obj(c).def.clone();
                         let copy = game.create_obj(def, controller, Zone::Exile);
+                        Arc::make_mut(&mut game.exile).push(copy);
                         game.obj_mut(copy).token = true;
                         copies.push(copy);
                     }
                 }
-                for _ in 0..3 {
+                let mut cast_count = 0usize;
+                let mut skipped: Vec<ObjId> = Vec::new();
+                while cast_count < 3 {
                     let rem: Vec<ObjId> = copies
                         .iter()
                         .copied()
-                        .filter(|&c| game.obj(c).zone == Zone::Exile && !game.obj(c).def.is(CardType::Land))
+                        .filter(|&c| {
+                            game.obj(c).zone == Zone::Exile
+                                && !game.obj(c).def.is(CardType::Land)
+                                && !skipped.contains(&c)
+                        })
                         .collect();
                     if rem.is_empty() {
                         break;
                     }
-                    let Some(chosen) = choose_cards(
+                    let prev_prompt = game.card_prompt.take();
+                    game.set_card_prompt("Choose a copy to cast without paying its mana cost", &rem);
+                    let chosen = choose_cards(
                         game,
                         d,
                         controller,
@@ -45899,11 +45912,28 @@ fn apply_each_effect(
                         0,
                         1,
                         "copy to cast without paying its mana cost",
-                    ) else {
-                        return;
+                    );
+                    game.card_prompt = prev_prompt;
+                    let Some(chosen) = chosen else {
+                        break;
                     };
                     let Some(&card) = chosen.first() else { break };
-                    cast_free(game, d, controller, card);
+                    if cast_free(game, d, controller, card) {
+                        cast_count += 1;
+                    } else if d.stopped() {
+                        break;
+                    } else {
+                        skipped.push(card);
+                    }
+                }
+                for copy in copies {
+                    if game.obj(copy).zone == Zone::Exile {
+                        game.remove_from_zone(copy);
+                        game.obj_mut(copy).zone = Zone::Outside;
+                    }
+                }
+                if d.stopped() {
+                    return;
                 }
             }
             EffectDef::DualNatureCreateTokenEffect => {
@@ -67013,5 +67043,90 @@ mod tests {
             .position(|l| l.contains("loses 4 life") && l.contains("Riddle of Lightning"))
             .unwrap_or_else(|| panic!("expected life loss log line, got: {logs:?}"));
         assert!(reveal_idx < dmg_idx, "reveal log must appear before damage log: {logs:?}");
+    }
+
+    #[test]
+    fn baron_helmut_zemo_boast_copies_are_selectable_in_exile_and_enter_as_tokens() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Swamp", 10)]);
+        game.turn = 4;
+        game.active = Some(0);
+        game.step = Some(Step::PostcombatMain);
+
+        let zemo = game.create_obj(db.get("Baron Helmut Zemo").unwrap(), 0, Zone::Hand);
+        game.move_to(zemo, Zone::Battlefield);
+        let turn = game.turn;
+        game.obj_mut(zemo).sick = false;
+        game.obj_mut(zemo).marks.push(format!("attacked{turn}"));
+
+        // 5 Geralf's Messenger ({B}{B}{B} each = 15 black mana symbols) in graveyard.
+        let mut gy_cards = Vec::new();
+        for _ in 0..5 {
+            let c = game.create_obj(db.get("Geralf's Messenger").unwrap(), 0, Zone::Graveyard);
+            game.player_mut(0).graveyard.push(c);
+            gy_cards.push(c);
+        }
+
+        let boast_idx = game
+            .obj(zemo)
+            .def
+            .abilities
+            .iter()
+            .position(|a| {
+                a.activated().is_some_and(|(_, _, _, costs, _)| {
+                    costs.iter().any(|c| matches!(c, CostDef::BaronHelmutZemoBoastCost))
+                })
+            })
+            .expect("Baron Helmut Zemo boast ability");
+
+        struct BoastDecider {
+            phase: &'static str,
+            resolved_refs_checked: usize,
+        }
+        impl Decider for BoastDecider {
+            fn answer(&mut self, game: &Game, _seat: Seat, query: &Query) -> Answer {
+                match query {
+                    Query::Cards { objs, .. } => {
+                        if self.phase == "copy" {
+                            for &o in objs {
+                                let r = crate::replay::reference(game, o);
+                                assert!(r.starts_with('E'), "copy in exile must have an E<n> reference, got {r}");
+                                assert_eq!(
+                                    crate::replay::resolve(game, &r),
+                                    Some(Answer::Obj(o)),
+                                    "copy reference {r} must round-trip through replay::resolve"
+                                );
+                                self.resolved_refs_checked += 1;
+                            }
+                        }
+                        objs.first().copied().map(Answer::Obj).unwrap_or(Answer::Bool(false))
+                    }
+                    _ => Answer::Bool(false),
+                }
+            }
+        }
+
+        let mut d = BoastDecider { phase: "cost", resolved_refs_checked: 0 };
+        assert!(activate(&mut game, &mut d, 0, zemo, boast_idx), "Boast ability should activate");
+        assert_eq!(game.exile.len(), 5, "all 5 graveyard cards must be exiled for the Boast cost");
+        assert_eq!(game.stack.len(), 1);
+        assert_eq!(game.stack[0].cost_exiled.len(), 5);
+
+        d.phase = "copy";
+        resolve_top(&mut game, &mut d);
+        assert!(d.resolved_refs_checked >= 3, "must have verified resolvable E<n> refs for the copies");
+        assert_eq!(game.stack.len(), 3, "up to 3 free copies should be cast onto the stack");
+        assert_eq!(game.exile.len(), 5, "uncast copies must be cleaned up from exile, leaving only the 5 exiled cards");
+
+        while !game.stack.is_empty() {
+            resolve_top(&mut game, &mut Passer);
+        }
+        let tokens: Vec<ObjId> = game
+            .battlefield
+            .iter()
+            .copied()
+            .filter(|&b| game.obj(b).token && game.obj(b).def.name == "Geralf's Messenger")
+            .collect();
+        assert_eq!(tokens.len(), 3, "3 token copies of Geralf's Messenger must enter the battlefield");
     }
 }
