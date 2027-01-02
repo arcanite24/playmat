@@ -48515,6 +48515,19 @@ fn explore_once(game: &mut Game, d: &mut dyn Decider, seat: Seat, explorer: ObjI
         }
         return true;
     };
+    let zcc = game.obj(explorer).zcc;
+    game.revealed.push(crate::state::Revealed {
+        source: explorer,
+        zcc,
+        paren: false,
+        cards: vec![(card, Zone::Library)],
+    });
+    if log::kept(game) {
+        log::inform(
+            game,
+            format!("{} reveals {} ({})", log::player(seat), log::object(game, card), log::object(game, explorer)),
+        );
+    }
     if game.obj(card).is(CardType::Land) {
         game.move_to(card, Zone::Hand);
         return true;
@@ -48522,11 +48535,18 @@ fn explore_once(game: &mut Game, d: &mut dyn Decider, seat: Seat, explorer: ObjI
     if on_battlefield(game) {
         add_counters_by(game, explorer, "+1/+1", 1, Some(seat));
     }
-    let message = format!("Put {} in your graveyard?", game.obj(card).name());
+    let message = format!("Put {} in your graveyard?", log::object(game, card));
     match ask(game, d, seat, &Query::YesNo { message }) {
         Answer::Bool(true) => game.move_to(card, Zone::Graveyard),
         Answer::Stop => return false,
-        _ => {}
+        _ => {
+            if log::kept(game) {
+                log::inform(
+                    game,
+                    format!("{} leaves {} on top of their library.", log::player(seat), log::object(game, card)),
+                );
+            }
+        }
     }
     true
 }
@@ -66585,5 +66605,87 @@ mod tests {
         check_state_and_triggered(&mut game, &mut Passer);
         assert!(game.stack.is_empty());
         assert_eq!(game.obj(hydra).counter("+1/+1"), 7);
+    }
+
+    #[test]
+    fn explore_reveals_top_card_in_view_prompt_and_log() {
+        let db = crate::cards();
+        let mut game = game_with(&db, &[("Forest", 10)]);
+        game.log = Some(Vec::new());
+        game.turn = 3;
+        game.active = Some(0);
+        game.step = Some(Step::PrecombatMain);
+
+        // Top of library: Grizzly Bears (nonland), followed by Island (land).
+        let bear = game.create_obj(db.get("Grizzly Bears").unwrap(), 0, Zone::Library);
+        let island = game.create_obj(db.get("Island").unwrap(), 0, Zone::Library);
+        game.player_mut(0).library.insert(0, island);
+        game.player_mut(0).library.insert(0, bear);
+
+        let ranger = game.create_obj(db.get("Jadelight Ranger").unwrap(), 0, Zone::Hand);
+        enter_battlefield(&mut game, &mut Passer, ranger, 0, false);
+        check_state_and_triggered(&mut game, &mut Passer);
+        assert_eq!(game.stack.len(), 1);
+
+        struct ExploreSpy {
+            ask_messages: Vec<String>,
+            revealed_ids: Vec<Vec<String>>,
+            prompt_messages: Vec<String>,
+            answer: bool,
+        }
+        impl Decider for ExploreSpy {
+            fn answer(&mut self, game: &Game, seat: Seat, query: &Query) -> Answer {
+                if let Query::YesNo { message } = query {
+                    self.ask_messages.push(message.clone());
+                    let v = crate::view::game_view(game, seat, &["Alice", "Bob"]);
+                    let ids: Vec<String> = v["revealed"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .flat_map(|g| g["cards"].as_object().into_iter().flat_map(|m| m.keys().cloned()))
+                        .collect();
+                    self.revealed_ids.push(ids);
+                    let pv = crate::prompt::prompt_view(game, seat, query).expect("YesNo prompt_view");
+                    self.prompt_messages.push(pv["data"]["message"].as_str().unwrap_or("").to_string());
+                    return Answer::Bool(self.answer);
+                }
+                Answer::Bool(false)
+            }
+        }
+
+        // Put Grizzly Bears into graveyard on first explore, then reveal Island and put it into hand on second explore.
+        let mut spy = ExploreSpy {
+            ask_messages: Vec::new(),
+            revealed_ids: Vec::new(),
+            prompt_messages: Vec::new(),
+            answer: true,
+        };
+        resolve_top(&mut game, &mut spy);
+
+        assert_eq!(spy.ask_messages.len(), 1, "should prompt once for nonland Grizzly Bears");
+        assert!(
+            spy.ask_messages[0].contains("object_id='L0.0'") && spy.ask_messages[0].contains("Grizzly Bears"),
+            "explore prompt must carry object_id for the explored card: {}",
+            spy.ask_messages[0]
+        );
+        assert_eq!(spy.prompt_messages[0], spy.ask_messages[0]);
+        assert!(
+            spy.revealed_ids[0].iter().any(|r| r == "L0.0"),
+            "GameView.revealed must contain explored card ref L0.0 during YesNo prompt: {:?}",
+            spy.revealed_ids[0]
+        );
+        assert_eq!(game.obj(bear).zone, Zone::Graveyard);
+        assert_eq!(game.obj(island).zone, Zone::Hand);
+        assert_eq!(game.obj(ranger).counter("+1/+1"), 1);
+
+        let logs = game.log.as_ref().unwrap();
+        assert!(
+            logs.iter().any(|l| l.contains("reveals") && l.contains("Grizzly Bears")),
+            "log must record nonland explore reveal: {logs:?}"
+        );
+        assert!(
+            logs.iter().any(|l| l.contains("reveals") && l.contains("Island")),
+            "log must record land explore reveal: {logs:?}"
+        );
     }
 }
