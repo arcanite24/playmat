@@ -1,0 +1,290 @@
+/* Dedicated Combat Attackers strip during declareBlockers / blocker target selection (Zombirk / 4-player Commander). */
+.strip {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--seam, 540px) - 10px);
+  z-index: var(--z-controls);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(1160px, calc(100% - 520px));
+  padding: 10px 14px 12px;
+  border-radius: var(--radius-zone);
+  background: rgb(var(--mat-rgb) / 0.94);
+  box-shadow: inset 0 0 0 1.5px var(--ink-faint), var(--shadow-held);
+  transform: translate(-50%, -100%);
+  animation: stripSettle var(--dur-place) var(--ease-place);
+}
+
+.stripChoosing {
+  box-shadow: inset 0 0 0 2px var(--decision), var(--shadow-held);
+}
+
+.stripCollapsed {
+  padding: 6px 12px;
+  max-width: none;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--font-print);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-print);
+  text-transform: uppercase;
+  color: var(--ink-strong);
+  white-space: nowrap;
+}
+
+.titleChoosing {
+  color: var(--decision);
+}
+
+.hint {
+  margin-left: auto;
+  font-size: 16px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: rgb(var(--ink-rgb) / 0.08);
+  color: var(--ink);
+  font-family: var(--font-print);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: var(--tracking-print);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.toggle:hover,
+.toggle:focus-visible {
+  background: rgb(var(--ink-rgb) / 0.16);
+  color: var(--ink-strong);
+  outline: 2px solid var(--ink-strong);
+  outline-offset: 2px;
+}
+
+.list {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 10px;
+  margin: 0;
+  padding: 2px 2px 4px;
+  list-style: none;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-gutter: stable;
+}
+
+.item {
+  flex: 0 0 auto;
+  display: flex;
+}
+
+.card,
+.cardButton {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 248px;
+  min-height: 112px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: rgb(var(--ink-rgb) / 0.06);
+  box-shadow: inset 0 0 0 1.5px var(--ink-ghost);
+  color: var(--ink-strong);
+  text-align: left;
+  transition: transform var(--dur-quick) var(--ease-place), background-color var(--dur-quick) linear, box-shadow var(--dur-quick) linear;
+}
+
+.cardButton {
+  cursor: pointer;
+}
+
+.cardButton:hover:not(:disabled),
+.cardButton:focus-visible {
+  transform: translateY(-2px);
+  background: rgb(var(--decision-rgb) / 0.16);
+  box-shadow: inset 0 0 0 2.5px var(--decision-strong);
+  outline: none;
+}
+
+.cardButton:focus-visible {
+  outline: 2px solid var(--ink-strong);
+  outline-offset: 2px;
+}
+
+.cardTarget {
+  box-shadow: inset 0 0 0 2.5px var(--decision);
+  background: rgb(var(--decision-rgb) / 0.1);
+}
+
+.cardBlocked {
+  box-shadow: inset 0 0 0 2px var(--sage);
+}
+
+.cardDisabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.art {
+  flex: none;
+  width: 68px;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.nameRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink-strong);
+}
+
+.pt {
+  flex: none;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: rgb(var(--mat-rgb) / 0.9);
+  box-shadow: inset 0 0 0 1px var(--ink-faint);
+  font-family: var(--font-print);
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-strong);
+}
+
+.targetTag {
+  font-size: 13px;
+  color: var(--ink-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.keywords {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.keyword {
+  padding: 1px 6px;
+  border-radius: var(--radius-chip);
+  background: rgb(var(--ink-rgb) / 0.12);
+  font-family: var(--font-print);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.blockers {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.blockersOk {
+  color: var(--sage);
+}
+
+.blockersWarn {
+  color: var(--danger-text);
+}
+
+@keyframes stripSettle {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% + 10px));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip {
+    animation: none;
+  }
+  .card,
+  .cardButton {
+    transition: none;
+  }
+  .cardButton:hover:not(:disabled) {
+    transform: none;
+  }
+}
+
+:global([data-layout='tall']) .strip {
+  left: 16px;
+  right: 16px;
+  max-width: none;
+  transform: translateY(-100%);
+}
+
+:global([data-layout='tall']) .card,
+:global([data-layout='tall']) .cardButton {
+  width: 224px;
+  min-height: 100px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global([data-layout='tall']) .strip {
+    animation-name: stripSettleTall;
+  }
+}
+
+@keyframes stripSettleTall {
+  from {
+    opacity: 0;
+    transform: translateY(calc(-100% + 10px));
+  }
+}

@@ -1,3 +1,19 @@
+const SINGLE_MANA_SYMBOLS = new Set([
+  'W', 'U', 'B', 'R', 'G', 'C', 'S', 'X', 'Y', 'Z', 'T', 'Q', 'E', 'P', 'A', 'H', 'D',
+  'CHAOS', 'PW', 'TK', '∞',
+]);
+
+/** True only for real Magic mana/card symbols that exist in mana-font (not placeholders like `{this}`). */
+export function isManaSymbol(symbol: string): boolean {
+  const upper = symbol.trim().toUpperCase();
+  if (!upper) return false;
+  if (SINGLE_MANA_SYMBOLS.has(upper)) return true;
+  if (/^\d+$/.test(upper)) return true;
+  if (/^[WUBRGCSX2](?:\/[WUBRGCP])+$/.test(upper)) return true;
+  if (/^H[WUBRG]$/.test(upper)) return true;
+  return false;
+}
+
 /** Mana symbol helpers for XMage cost strings. */
 export function parseSymbols(cost: string | string[] | undefined): string[] {
   if (!cost) return [];

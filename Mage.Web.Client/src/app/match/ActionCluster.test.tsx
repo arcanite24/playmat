@@ -261,4 +261,30 @@ describe('ActionCluster shortcuts', () => {
     fireEvent.keyDown(window, { key: 'F3', code: 'F3' });
     expect(onCancelSkip).toHaveBeenCalledTimes(3);
   });
+
+  test('displays explored card visually inside GAME_ASK decision corner (#715) and shows scheme sourceLabel (#716)', () => {
+    render(
+      <ActionCluster
+        awaiting={false}
+        status={null}
+        canAct
+        special={false}
+        holdingPriority={false}
+        interaction={interaction({
+          mode: 'question',
+          headline: 'Put Ravenous Chupacabra in your graveyard?',
+          sourceLabel: 'Scheme: Feed the Machine',
+          mainButton: { label: 'No', command: { type: 'boolean', value: false }, tone: 'secondary' },
+          secondaryButtons: [{ label: 'Yes', command: { type: 'boolean', value: true }, tone: 'primary' }],
+        })}
+        cards={[{ id: 'e2', name: 'Ravenous Chupacabra', expansionSetCode: 'RIX', cardNumber: '82' }]}
+        onCommand={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText('Scheme: Feed the Machine')).toBeTruthy();
+    const cardButton = screen.getByRole('button', { name: /card you are looking at/i });
+    expect(cardButton.querySelector('[data-card-id="e2"]')).toBeTruthy();
+    expect(cardButton.textContent).toContain('Ravenous Chupacabra');
+  });
 });

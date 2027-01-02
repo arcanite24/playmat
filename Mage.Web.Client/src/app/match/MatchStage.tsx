@@ -63,6 +63,7 @@ import { CardDetail } from './CardDetail';
 import { Coach } from './Coach';
 import { LessonCoach } from './LessonCoach';
 import { CardZoom } from './CardZoom';
+import { CombatAttackersBar } from './CombatAttackersBar';
 import { CombatPreview } from './CombatPreview';
 import { DamageAssigner } from './DamageAssigner';
 import { damageCorner, useDamageSplit } from './useDamageSplit';
@@ -291,7 +292,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
   useEffect(() => setCardMotion(animations), [animations]);
   // a new game starts with a clean table
-  useEffect(() => () => useMatchUi.setState({ zoom: null, dragging: null, viewer: null, logOpen: false, logScope: 'all', detail: null, sourceHover: null, promptSource: null, hoveredDefender: null, hoveredStackId: null, dieRoll: null }), []);
+  useEffect(() => () => useMatchUi.setState({ zoom: null, dragging: null, viewer: null, logOpen: false, logScope: 'all', detail: null, sourceHover: null, promptSource: null, hoveredDefender: null, hoveredStackId: null, dieRoll: null, activeScheme: null }), []);
 
   // while mapping blockers, unstack front-row creature tokens (or fan large stacks wider) so every blocker/attacker is easy to click or drag (#599)
   const mappingBlockers = interaction.mode === 'declareBlockers'
@@ -640,6 +641,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
   }, [choosingTargets, interaction.selected, activeStackItem]);
 
   const prompt = interaction.prompt;
+  const activeScheme = useMatchUi((state) => state.activeScheme);
   // the permanent a question is asked for stays marked while it's open (#227)
   const promptSource = useMemo(() => (awaitingServer ? null : promptSourceId(prompt)), [awaitingServer, prompt]);
   useEffect(() => useMatchUi.setState({ promptSource }), [promptSource]);
@@ -671,10 +673,20 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
     if (interaction.mode === 'priority' && interaction.mainButton?.label === 'Resolve' && fastResolveStack && !fullControl && !holding && topStrictRun && topStrictRun.count >= FAST_RESOLVE_THRESHOLD) {
       return { ...interaction, mainButton: { ...interaction.mainButton, label: `Resolve ×${topStrictRun.count}` } };
     }
-    if (interaction.mode !== 'target' || !/attacker to block/i.test(prompt?.text ?? '') || !lastBlocker) return interaction;
+    const viewScheme = (view as (GameView & { activeScheme?: { name?: string; text?: string } | null }) | null | undefined)?.activeScheme;
+    const promptScheme = (prompt?.options?.scheme && typeof prompt.options.scheme === 'object')
+      ? (prompt.options.scheme as { name?: string; text?: string })
+      : null;
+    const schemeName = promptScheme?.name?.trim() || viewScheme?.name?.trim() || activeScheme?.name?.trim() || null;
+    if (interaction.mode !== 'target' || !/attacker to block/i.test(prompt?.text ?? '') || !lastBlocker) {
+      if (schemeName && !interaction.sourceLabel && !interaction.headline.toLowerCase().includes(schemeName.toLowerCase()) && (interaction.mode === 'target' || interaction.mode === 'question' || interaction.mode === 'panel')) {
+        return { ...interaction, sourceLabel: `Scheme: ${schemeName}` };
+      }
+      return interaction;
+    }
     const blocker = board.me?.front.flatMap((group) => group.members).find((card) => card.id === lastBlocker);
     return blocker ? { ...interaction, headline: `Which attacker does ${blocker.name} block?` } : interaction;
-  }, [interaction, prompt, board.me, lastBlocker, damageSplit, payment, automation.attackPlayerByDefault, attackDrop.targets, view?.stack, fastResolveStack, fullControl, holding, topStrictRun]);
+  }, [interaction, prompt, board.me, lastBlocker, damageSplit, payment, automation.attackPlayerByDefault, attackDrop.targets, view, fastResolveStack, fullControl, holding, topStrictRun, activeScheme]);
   const pregame = !view?.step;
   const handIds = useMemo(() => new Set(hand.map((card) => card.id!)), [hand]);
   // the server names the pre-game choices (who starts, the London mulligan's bottom cards); older servers are recognized
@@ -1097,6 +1109,17 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
 
             {damageSplit && canAct && !awaitingServer && <DamageAssigner split={damageSplit} />}
             {canAct && <CombatPreview view={view} mode={interaction.mode} defenderColors={defenderColors} />}
+            {canAct && !awaitingServer && !overlayOpen && (
+              <CombatAttackersBar
+                view={view}
+                myId={myId}
+                interaction={interaction}
+                clickable={clickable}
+                blockerName={lastBlocker ? board.me?.front.flatMap((group) => group.members).find((card) => card.id === lastBlocker)?.name ?? null : null}
+                sleeveOf={sleeveOf}
+                onPick={onTableClick}
+              />
+            )}
             {canAct && interaction.mode === 'declareAttackers' && !overlayOpen && (
               <AttackGroups
                 groups={attackMany.groups}
@@ -1120,7 +1143,7 @@ export function MatchStage({ session, state, replayLog, onLeave }: MatchStagePro
             <CommanderCastOverlay view={view} myPlayerId={myId} lookOf={lookOf} />
             <Arrows sourceId={arrowSource} targetIds={arrowTargets} live={choosingTargets} attacks={attacks} leads={leads} tints={arrowTint} defenderColors={defenderColors} />
             <PlaneBanner view={view} playable={clickable} canAct={canAct && !awaitingServer} onRoll={onClick} />
-            <SchemeBanner />
+            <SchemeBanner view={view} />
             <DieRollBanner />
             <EmoteBubbles view={view} gameId={state.gameId} />
             {mode === 'play' && <Coach view={view ?? null} mode={choosingStarter ? 'panel' : interaction.mode} awaiting={awaitingServer} gameOver={!!state.gameOver} />}

@@ -17,6 +17,7 @@ import { warmDeck } from '../ui/imageCache';
 import { Zone } from '../ui/Zone';
 import { formatMenu, formatRules, gameTypesFor, isCommanderFormat, isVariantFormat } from '../../core/decks/formats';
 import { DEFAULT_ADVANCED, matchOptions, type TableAdvanced } from '../../core/game/tableSetup';
+import { isTableAlreadyActiveError, isTableAlreadyStartedError } from '../../core/rpc/tableRace';
 import { DEFAULT_BROWSER_MODELS, findModel, type ModelQuant } from '../../core/ai/catalog';
 import { useBrowserAi } from '../../core/ai/browserAiManager';
 import { BrowserAiPicker } from './BrowserAiPicker';
@@ -228,10 +229,28 @@ function MyTable({ table }: { table: TableView }) {
               size="sm"
               variant="quiet"
               onClick={() => roomId && table.tableId && void api.tableRemove(roomId, table.tableId)
-                .catch((caught) => notify('Could not close table', caught instanceof Error ? caught.message : String(caught), 'error'))
+                .catch((caught) => {
+                  if (isTableAlreadyActiveError(caught)) {
+                    notify('Table already active', 'This match has already started.', 'info');
+                    return;
+                  }
+                  notify('Could not close table', caught instanceof Error ? caught.message : String(caught), 'error');
+                })
                 .finally(refreshTables)}
             >Close</Button>
-            <Button size="sm" variant={ready ? 'decision' : 'print'} disabled={!ready} onClick={() => roomId && table.tableId && void api.matchStart(roomId, table.tableId)}>
+            <Button
+              size="sm"
+              variant={ready ? 'decision' : 'print'}
+              disabled={!ready}
+              onClick={() => roomId && table.tableId && void api.matchStart(roomId, table.tableId)
+                .catch((caught) => {
+                  if (isTableAlreadyStartedError(caught)) {
+                    refreshTables();
+                    return;
+                  }
+                  notify('Could not start table', caught instanceof Error ? caught.message : String(caught), 'error');
+                })}
+            >
               Start
             </Button>
           </>

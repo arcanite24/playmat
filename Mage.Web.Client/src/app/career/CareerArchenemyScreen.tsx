@@ -129,6 +129,14 @@ function EncounterDetail({ encounter }: { encounter: CareerArchenemyEncounter })
     ? personalDecks.find((d) => `deck:${d.id}` === activeSel)?.name ?? ''
     : metaFormats.flatMap((f) => f.decks ?? []).find((d) => `meta:${d.file}` === activeSel)?.name ?? '';
 
+  const opponents = (encounter.opponents ?? []).map((name) => name.trim()).filter(Boolean);
+  const seatsLine = opponents.length > 0
+    ? t('career.archenemy.rivals', { names: opponents.join(' · ') })
+    : encounter.mode === 'become'
+      ? t('career.archenemy.seatsBecome')
+      : t('career.archenemy.seatsHunt', { name: encounter.name || t('career.archenemy.title') });
+  const versusTagline = opponents.length > 0 ? opponents.join(' · ') : seatsLine;
+
   useSceneArt(encounter.cover);
 
   return (
@@ -147,7 +155,7 @@ function EncounterDetail({ encounter }: { encounter: CareerArchenemyEncounter })
             <Crown size={14} aria-hidden="true" />{' '}
             {t('career.archenemy.lifeRule', { archenemy: encounter.archenemyLife ?? 60, challengers: encounter.challengerLife ?? 20 })}
           </li>
-          <li>{t('career.archenemy.rivals', { names: (encounter.opponents ?? []).join(' · ') })}</li>
+          <li>{seatsLine}</li>
           {planeChase && <li><Sparkles size={14} aria-hidden="true" /> {t('career.planechase.active')}</li>}
         </ul>
         <label className={styles.field}>
@@ -178,7 +186,7 @@ function EncounterDetail({ encounter }: { encounter: CareerArchenemyEncounter })
       {versus && (
         <Versus
           kicker={t('career.archenemy.title')}
-          opponent={{ name: encounter.name ?? '', tagline: (encounter.opponents ?? []).join(' · '), cover: encounter.cover, boss: true }}
+          opponent={{ name: encounter.name ?? '', tagline: versusTagline, cover: encounter.cover, boss: true }}
           deck={{ name: deckName }}
           stakes={[
             t('career.archenemy.lifeRule', { archenemy: encounter.archenemyLife ?? 60, challengers: encounter.challengerLife ?? 20 }),

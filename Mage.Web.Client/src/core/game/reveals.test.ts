@@ -101,6 +101,25 @@ describe('askedAboutCards', () => {
     expect(askedAboutCards(byName, groups, exploredView)?.cards.map((c) => c.name)).toEqual(['Rubblebelt Maverick']);
   });
 
+  test('resolves second distinct explored card on multi-explore (Jadelight Ranger, #715)', () => {
+    const firstView = {
+      turn: 4,
+      revealed: [{ name: 'Jadelight Ranger', cards: { e1: { id: 'e1', name: 'Llanowar Elves', expansionSetCode: 'DOM', cardNumber: '168' } } }],
+    } as unknown as GameView;
+    const secondView = {
+      turn: 4,
+      revealed: [{ name: 'Jadelight Ranger', cards: { e2: { id: 'e2', name: 'Ravenous Chupacabra', expansionSetCode: 'RIX', cardNumber: '82' } } }],
+    } as unknown as GameView;
+    const memory = rememberReveals(rememberReveals(NO_REVEALS, firstView), secondView);
+    const secondPrompt = {
+      kind: 'ask',
+      message: "Put <font color='#696969' object_id='e2'>Ravenous Chupacabra</font> [e2] in your graveyard?",
+      text: 'Put Ravenous Chupacabra [e2] in your graveyard?',
+      options: {},
+    };
+    expect(askedAboutCards(secondPrompt, memory.groups, secondView)?.cards.map((c) => c.name)).toEqual(['Ravenous Chupacabra']);
+  });
+
   test('finds cascaded exiled card via object_id in exile (#569)', () => {
     const cascadeView = {
       exiles: [{ c1: { id: 'c1', name: 'Lightning Bolt', expansionSetCode: 'M11', cardNumber: '149' } }],

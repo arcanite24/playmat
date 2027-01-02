@@ -3,6 +3,7 @@ import { ChevronRight, Eye, Layers, Package, Shuffle, Swords, Trophy } from 'luc
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { eliminationRounds, fitPlayers, isCubeFromDeck, maxPoolSets, PACK_SOURCES, planEvent, playerCounts, TIMINGS, type EventChoice, type EventKind, type PackSource } from '../../core/events/eventPlan';
+import { isTableAlreadyActiveError } from '../../core/rpc/tableRace';
 import type { ExpansionSetInfo, PlayerType, TableView, TimingOption } from '../../protocol/generated/views';
 import type { WebTournamentOptions } from '../../protocol/options';
 import { api } from '../connection';
@@ -186,7 +187,13 @@ export function EventsScreen() {
                       size="sm"
                       variant="quiet"
                       onClick={() => roomId && table.tableId && void api.tableRemove(roomId, table.tableId)
-                        .catch((caught) => notify(t('tables.closeFailed'), caught instanceof Error ? caught.message : String(caught), 'error'))
+                        .catch((caught) => {
+                          if (isTableAlreadyActiveError(caught)) {
+                            notify(t('events.startNow'), 'This table has already started.', 'info');
+                            return;
+                          }
+                          notify(t('tables.closeFailed'), caught instanceof Error ? caught.message : String(caught), 'error');
+                        })
                         .finally(refreshTables)}
                     >
                       {t('events.close')}

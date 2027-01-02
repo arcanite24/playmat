@@ -28,6 +28,9 @@ describe('serverReporter', () => {
   test('filters browser/extension noise from server reports', () => {
     expect(isIgnoredClientError('Script error.')).toBe(true);
     expect(isIgnoredClientError("undefined is not an object (evaluating 'window.__firefox__.playlistLongPressed_123')")).toBe(true);
+    expect(isIgnoredClientError('Failed to connect to MetaMask')).toBe(true);
+    expect(isIgnoredClientError('Cannot set properties of undefined (setting window.ethereum)')).toBe(true);
+    expect(isIgnoredClientError('Error in chrome-extension://abc123/content.js')).toBe(true);
     expect(isIgnoredClientError('ResizeObserver loop completed with undelivered notifications.')).toBe(true);
     expect(isIgnoredClientError('ResizeObserver loop limit exceeded')).toBe(true);
     expect(isIgnoredClientError('TypeError: Cannot read properties of undefined')).toBe(false);
@@ -36,6 +39,9 @@ describe('serverReporter', () => {
     const report = serverReporter(send, { path: () => '/' });
     report({ time: 0, source: 'error', message: 'Script error.' });
     report({ time: 0, source: 'error', message: "undefined is not an object (evaluating 'window.__firefox__.foo')" });
+    report({ time: 0, source: 'error', message: 'Failed to connect to MetaMask' });
+    report({ time: 0, source: 'error', message: 'Cannot redefine property: window.ethereum' });
+    report({ time: 0, source: 'error', message: 'at chrome-extension://abcdef/inject.js:1:1' });
     report({ time: 0, source: 'error', message: 'ResizeObserver loop completed with undelivered notifications.' });
     expect(send).not.toHaveBeenCalled();
   });
@@ -43,6 +49,9 @@ describe('serverReporter', () => {
   test('recovers once from stale-chunk dynamic import failures with sessionStorage loop guard', () => {
     expect(isStaleChunkError('Importing a module script failed.')).toBe(true);
     expect(isStaleChunkError('Failed to fetch dynamically imported module: https://playmat.deimos.studio/assets/TablesScreen.js')).toBe(true);
+    expect(isStaleChunkError('error loading dynamically imported module: https://playmat.deimos.studio/assets/MatchStage.js')).toBe(true);
+    expect(isStaleChunkError("Failed to load module script: Expected a JavaScript module script but the server responded with a MIME type of 'text/html' is not a valid JavaScript MIME type for module script.")).toBe(true);
+    expect(isStaleChunkError('Unable to preload CSS for /assets/MatchStage-abc123.css')).toBe(true);
     expect(isStaleChunkError('Regular error')).toBe(false);
 
     const store = new Map<string, string>();

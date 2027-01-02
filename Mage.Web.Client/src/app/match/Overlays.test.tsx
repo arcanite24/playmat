@@ -493,6 +493,27 @@ describe('GameOverOverlay', () => {
     expect(screen.getByText('You lost the game.')).toBeTruthy();
   });
 
+  test('shows Challenge Victory when Hordes survival objective was met even if player died (#712)', () => {
+    render(
+      <GameOverOverlay
+        message="You lost the game"
+        endInfo={{
+          won: true,
+          challengeWon: true,
+          hordeTurns: 8,
+          hordeGoal: 7,
+          playerDied: true,
+          gameInfo: "Challenge Victory! You survived 8 of the horde's turns (goal: 7).",
+          matchInfo: 'Challenge Victory!',
+        } as never}
+        myName="me"
+        onLeave={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Challenge Victory' })).toBeTruthy();
+    expect(screen.getByText("Challenge Victory! You survived 8 of the horde's turns (goal: 7).")).toBeTruthy();
+  });
+
   test('renders start errors instead of Draw when a game cannot start', () => {
     render(
       <GameOverOverlay
