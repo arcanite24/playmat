@@ -2,20 +2,26 @@
 .mat {
   position: fixed;
   inset: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
-  grid-template-rows: 1fr;
-  /* safe: a seat taller than the screen starts at the top, where it can still be scrolled to */
-  align-items: safe center;
-  gap: var(--space-8);
-  padding: clamp(var(--space-5), 8vh, var(--space-8)) clamp(var(--space-6), 7vw, 140px);
   background:
     radial-gradient(80% 90% at 28% 45%, var(--mat-600), transparent 70%),
     radial-gradient(140% 120% at 70% 30%, var(--mat-700), var(--mat-950) 78%);
   overflow: hidden auto;
 }
 
-.mat::before {
+/* what scrolls: as tall as its content, so the edge and the grain go around all of it on a short screen */
+.sheet {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 440px);
+  grid-template-rows: 1fr;
+  /* safe: a seat taller than the screen starts at the top, where it can still be scrolled to */
+  align-items: safe center;
+  gap: var(--space-8);
+  min-height: 100%;
+  padding: clamp(var(--space-5), 8vh, var(--space-8)) clamp(var(--space-6), 7vw, 140px);
+}
+
+.sheet::before {
   content: '';
   position: absolute;
   inset: 0;
@@ -470,7 +476,7 @@
 }
 
 @media (max-width: 860px) {
-  .mat {
+  .sheet {
     /* minmax(0, …): the seat's widest line can't push the column past the screen */
     grid-template-columns: minmax(0, 1fr);
     align-content: safe center;
@@ -501,7 +507,7 @@
 }
 
 @media (max-height: 760px) and (max-width: 860px) {
-  .mat {
+  .sheet {
     gap: var(--space-4);
   }
 
