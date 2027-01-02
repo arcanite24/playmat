@@ -43,6 +43,8 @@ export interface MatchLayout {
   hiddenHandX: (index: number, count: number) => number;
   /** where a resolving stack object bursts (the top of the stack) */
   stackPoint: { x: number; y: number };
+  /** tall: the stack while you choose targets, between the battlefields instead of over the opponent's creatures */
+  stackAside: { top: number; width: number } | null;
   /**
    * a phone held upright: the height of a row of its own for the decision buttons, between your seat and your hand; 0
    * where they fit beside your seat
@@ -134,6 +136,12 @@ const TALL_EXTRA_BACK = 0.09;
 const TALL_EXTRA_HAND = 0.4;
 const TALL_MAX_HAND_RAISE = 110;
 const CARD_RATIO = 88 / 63;
+/** the stack's card between the battlefields: as big as fits, but still a card on the shortest phone */
+const STACK_ASIDE_MIN = 100;
+const STACK_ASIDE_MAX = 170;
+/** it stands just under the opponent's creatures, clear of the frame and glow above yours */
+const STACK_ASIDE_ABOVE = 6;
+const STACK_ASIDE_BELOW = 28;
 /**
  * A phone held upright shows the tall stage at a third of its size, where a finger's button (44 window pixels) is over
  * 120 stage pixels: beside your seat it would cover your piles, so the decision buttons get a row of their own. The
@@ -223,6 +231,7 @@ function computeLayout(stage: StageSize, sizeScale: number, actionRow: number): 
     theirPiles: { left: 24, top: 140 },
     hiddenHandX: (index, count) => FIELD_LEFT + (index + 0.5) * (fieldWidth / count),
     stackPoint: { x: stage.width - 341, y: 470 + half },
+    stackAside: null,
     actionRow: 0,
     handRaise: 0,
     handClearRight: WIDE_CORNER,
@@ -248,6 +257,9 @@ function tallLayout(width: number, height: number, actionRow: number): MatchLayo
   const theirBack = phone ? PHONE_TOP_BAND : TALL_TOP_BAND;
   const theirFront = theirBack + backHeight + TALL_ROW_GAP;
   const seam = Math.round((theirFront + frontHeight + myFront) / 2);
+  const gap = myFront - theirFront - frontHeight;
+  const asideWidth = Math.round(Math.max(STACK_ASIDE_MIN, Math.min(STACK_ASIDE_MAX, (gap - STACK_ASIDE_ABOVE - STACK_ASIDE_BELOW) / CARD_RATIO)));
+  const asideTop = Math.min(theirFront + frontHeight + STACK_ASIDE_ABOVE, seam - (asideWidth * CARD_RATIO) / 2);
   const column = (index: number, count: number) => fieldWidth / count * index;
   return {
     tall: true,
@@ -270,6 +282,7 @@ function tallLayout(width: number, height: number, actionRow: number): MatchLayo
     theirPiles: { left: 290, top: 52 },
     hiddenHandX: (index, count) => (count === 1 ? (phone ? PHONE_HIDDEN_HAND_X : width - 330) : fieldLeft + column(index + 1, count) - 120),
     stackPoint: { x: TALL_MARGIN + 95, y: seam - 180 },
+    stackAside: { top: Math.round(asideTop), width: asideWidth },
     actionRow,
     handRaise,
     handClearRight: 0,

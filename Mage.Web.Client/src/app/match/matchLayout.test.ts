@@ -126,6 +126,23 @@ describe('matchLayout', () => {
     },
   );
 
+  test('the stack makes room between the battlefields while you choose targets', () => {
+    // a phone's button is over 90 stage pixels: scale 0.36 gives it the row of its own
+    for (const [height, scale] of [[1440, 0.7], [1920, 0.9], [1811, 0.364], [1920, 0.364]] as const) {
+      const { me, them, stackAside } = matchLayout({ layout: 'tall', width: 1080, height, scale });
+      const theirs = them(0, 1);
+      expect(stackAside!.top).toBeGreaterThanOrEqual(theirs.frontTop + theirs.frontIdeal * CARD_RATIO);
+      expect(stackAside!.top + stackAside!.width * CARD_RATIO).toBeLessThanOrEqual(me.frontTop);
+    }
+    // with room to spare it stands clear of your creatures' frame
+    const { me, stackAside } = matchLayout({ layout: 'tall', width: 1080, height: 1920, scale: 0.364 });
+    expect(me.frontTop - stackAside!.top - stackAside!.width * CARD_RATIO).toBeGreaterThan(25);
+    // the shortest phone has no such gap: a small card, still big enough to know
+    expect(matchLayout({ layout: 'tall', width: 1080, height: 1593, scale: 0.347 }).stackAside!.width).toBe(100);
+    // wide, the stack covers nothing
+    expect(matchLayout({ layout: 'wide', width: 1920, height: 1080 }).stackAside).toBeNull();
+  });
+
   test('match size leaves the tall layout as it is', () => {
     const fit = matchLayout({ layout: 'tall', width: 1080, height: 1554 });
     const largest = matchLayout({ layout: 'tall', width: 1080, height: 1554 }, 'largest');
