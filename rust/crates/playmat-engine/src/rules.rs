@@ -66730,4 +66730,125 @@ mod tests {
             "Torpor Orb must not suppress Celebrate the Mountain-king's own two ETB triggers"
         );
     }
+
+    #[test]
+    fn troop_of_ponies_is_castable_with_two_colorless_mana() {
+        let db = crate::cards();
+        let ponies_def = db.get("Troop of Ponies").unwrap();
+        assert_eq!(ponies_def.cost.generic, 2);
+        assert_eq!(ponies_def.cost.colorless, 0);
+        assert_eq!(ponies_def.cost.colored, [0; 5]);
+
+        struct ClickSeq(Vec<Answer>);
+        impl Decider for ClickSeq {
+            fn answer(&mut self, _game: &Game, _seat: Seat, _query: &Query) -> Answer {
+                if !self.0.is_empty() {
+                    self.0.remove(0)
+                } else {
+                    Answer::Bool(false)
+                }
+            }
+        }
+
+        // 1. Two Wastes ({T}: Add {C} each)
+        {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let w1 = game.create_obj(db.get("Wastes").unwrap(), 0, Zone::Hand);
+            let w2 = game.create_obj(db.get("Wastes").unwrap(), 0, Zone::Hand);
+            game.move_to(w1, Zone::Battlefield);
+            game.move_to(w2, Zone::Battlefield);
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with 2 Wastes");
+            let mut d = ClickSeq(vec![Answer::Obj(w1), Answer::Obj(w2)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with 2 Wastes");
+        }
+
+        // 2. One Sol Ring ({T}: Add {C}{C})
+        {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let ring = game.create_obj(db.get("Sol Ring").unwrap(), 0, Zone::Hand);
+            game.move_to(ring, Zone::Battlefield);
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with Sol Ring");
+            let mut d = ClickSeq(vec![Answer::Obj(ring)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with Sol Ring");
+        }
+
+        // 3. Two floating colorless mana in restricted, manual, and unrestricted pool modes
+        for (manual, unrestricted) in [(false, false), (true, false), (false, true)] {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.set_pool_mode(0, manual, unrestricted);
+            game.turn = 2;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            game.player_mut(0).add_pool_mana(Mana { colorless: 2, ..Mana::default() }, false, false);
+            game.player_mut(0).mana_stock = game.player(0).mana_pool;
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with floating {{C}}{{C}}");
+            let mut d = ClickSeq(vec![Answer::ManaType("COLORLESS".into()), Answer::ManaType("COLORLESS".into())]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(
+                game.stack.iter().any(|i| i.card == ponies),
+                "cast with floating {{C}}{{C}} (manual={manual}, unrestricted={unrestricted})"
+            );
+            assert_eq!(game.player(0).mana_pool.colorless, 0);
+        }
+
+        // 4. Dynamic colorless mana ability (The Notary Hobbits with 2 Halflings)
+        {
+            let mut game = game_with(&db, &[("Forest", 10)]);
+            game.turn = 5;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let hobbits = game.create_obj(db.get("The Notary Hobbits").unwrap(), 0, Zone::Hand);
+            let halfling2 = game.create_obj(db.get("The Notary Hobbits").unwrap(), 0, Zone::Hand);
+            game.move_to(hobbits, Zone::Battlefield);
+            game.move_to(halfling2, Zone::Battlefield);
+            game.obj_mut(hobbits).sick = false;
+            game.obj_mut(halfling2).sick = false;
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with The Notary Hobbits (2 Halflings)");
+            let mut d = ClickSeq(vec![Answer::Obj(hobbits)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with The Notary Hobbits");
+        }
+
+        // 5. Conditional colorless mana ability (Shrine of the Forsaken Gods with 7 lands)
+        {
+            let mut game = game_with(&db, &[("Wastes", 10)]);
+            game.turn = 7;
+            game.active = Some(0);
+            game.step = Some(Step::PrecombatMain);
+            let shrine = game.create_obj(db.get("Shrine of the Forsaken Gods").unwrap(), 0, Zone::Hand);
+            game.move_to(shrine, Zone::Battlefield);
+            for _ in 0..6 {
+                let w = game.create_obj(db.get("Wastes").unwrap(), 0, Zone::Hand);
+                game.move_to(w, Zone::Battlefield);
+                game.obj_mut(w).tapped = true;
+            }
+            let ponies = game.create_obj(ponies_def.clone(), 0, Zone::Hand);
+            game.player_mut(0).hand.push(ponies);
+
+            assert!(playable(&game, 0).contains(&ponies), "playable with Shrine of the Forsaken Gods");
+            let mut d = ClickSeq(vec![Answer::Obj(shrine), Answer::Ability(shrine, 2)]);
+            play(&mut game, &mut d, 0, ponies);
+            assert!(game.stack.iter().any(|i| i.card == ponies), "cast with Shrine of the Forsaken Gods");
+        }
+    }
 }
