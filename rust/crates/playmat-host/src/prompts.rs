@@ -1217,11 +1217,10 @@ mod tests {
         let deck = Deck::parse("d", "20 Plains\n20 Llanowar Elves");
         let game = new_duel(&db, [&deck, &deck], 1, 0).unwrap();
 
-        let labels: Vec<String> =
-            ["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]
-                .into_iter()
-                .map(str::to_string)
-                .collect();
+        let labels: Vec<String> = ["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
         let q = Query::MultiAmount {
             defaults: vec![2, 0, 0, 0, 0],
             ranges: vec![(0, 2); 5],
@@ -1237,12 +1236,8 @@ mod tests {
         assert_eq!(p["method"], "GAME_GET_MULTI_AMOUNT");
         assert_eq!(p["data"]["options"]["title"], "Add mana");
         assert_eq!(p["data"]["options"]["header"], "Distribute mana among colors");
-        let msgs: Vec<&str> = p["data"]["messages"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|m| m["message"].as_str().unwrap())
-            .collect();
+        let msgs: Vec<&str> =
+            p["data"]["messages"].as_array().unwrap().iter().map(|m| m["message"].as_str().unwrap()).collect();
         assert_eq!(msgs, vec!["White ({W})", "Blue ({U})", "Black ({B})", "Red ({R})", "Green ({G})"]);
     }
 }
