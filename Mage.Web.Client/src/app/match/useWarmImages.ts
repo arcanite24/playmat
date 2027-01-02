@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { CardImageRef } from '../../core/images/imageLinks';
+import { isModeBanner, type CardImageRef } from '../../core/images/imageLinks';
 import { imageResolver } from '../../core/images/useCardImage';
 import type { CardView, GameView } from '../../protocol/generated/views';
 import { isStackAbility } from '../../core/game/cards';
@@ -47,7 +47,7 @@ export function criticalCardsIn(view: GameView): CardView[] {
     );
   }
   for (const zone of view.revealed ?? []) cards.push(...Object.values(zone.cards ?? {}));
-  return cards.filter((card) => !isStackAbility(card));
+  return cards.filter((card) => !isStackAbility(card) && !isModeBanner(card));
 }
 
 /**
@@ -164,7 +164,7 @@ export function useWarmImages(view: GameView | null, options?: WarmImagesOptions
     const fresh: CardView[] = [];
     const toPredict: CardView[] = [];
     const consider = (raw: CardView) => {
-      if (isStackAbility(raw)) return;
+      if (isStackAbility(raw) || isModeBanner(raw)) return;
       const styled = applyPlayerStyles(raw, landStyleOf, tokenArtOf);
       const key = refKey(styled);
       if (seen.current.has(key)) return;

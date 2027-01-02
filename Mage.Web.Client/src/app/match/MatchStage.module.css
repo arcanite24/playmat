@@ -421,6 +421,11 @@
     0 0 14px rgb(var(--decision-rgb) / 0.35);
 }
 
+.seatNamePartner {
+  color: var(--sage);
+  box-shadow: inset 0 0 0 1.5px var(--sage);
+}
+
 /* watching with a broadcast delay: the board stays empty until the first delayed view */
 .delayNote {
   position: absolute;

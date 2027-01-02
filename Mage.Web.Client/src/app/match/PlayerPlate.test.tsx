@@ -129,6 +129,16 @@ describe('player plate hud', () => {
     render(<PlayerPlate {...props} isMe deciding={false} player={{ name: 'Me', life: 20, manaPool: { green: 1 }, battlefield: { a: { id: 'a', name: 'Forest', cardTypes: ['LAND'], subTypes: ['FOREST'], controlled: true } } }} />);
     expect(screen.getByText('2 mana available')).toBeTruthy();
   });
+
+  it('highlights a 2HG teammate with a Partner badge and aria label (#688)', () => {
+    const { container } = render(
+      <PlayerPlate {...props} isMe={false} deciding={false} isPartner player={{ playerId: 'p2', name: 'Boros Vanguard', life: 30, isHuman: false }} />,
+    );
+    expect(screen.getByText('Partner')).toBeTruthy();
+    const plate = container.querySelector('[data-partner]');
+    expect(plate).not.toBeNull();
+    expect(plate?.getAttribute('aria-label')).toContain('your partner');
+  });
 });
 
 describe('player plate commander damage toggle', () => {

@@ -14,7 +14,8 @@ import { achievementMoment, useCeremonies } from './ceremonies';
 import { achievementFact, markSeen } from './hubModel';
 import { useSceneArt } from './careerScene';
 import { playCareerCue } from './careerSound';
-import { DoneMark, ProgressBar, WeeklyGoal } from './CareerScreen';
+import { useLook } from '../support/supportData';
+import { DoneMark, CareerAvatar, ProgressBar, WeeklyGoal } from './CareerScreen';
 import { Art } from './Art';
 import { dealStyle, useCountUp, useSequence, useStill } from './motion';
 import { PortraitCard, type ArtCard } from './Portraits';
@@ -78,7 +79,7 @@ function ContinueButton({ back }: { back: string }) {
 }
 
 /** Who the game was against, as a face and their last word: a campaign duel, roster opponent, or ranked/league bot. */
-function useFoe(result: CareerGameResult, back: string): { name: string; colors?: string; cover?: ArtCard | null; line?: string } | null {
+function useFoe(result: CareerGameResult, back: string): { name: string; avatar?: string | null; colors?: string; cover?: ArtCard | null; line?: string } | null {
   const roster = useCareerOpponents(!!result.career && !!result.opponent);
   const commanderRoster = useCareerCommanderOpponents(!!result.career && !!result.opponent);
   const campaign = result.mode?.kind === 'campaign';
@@ -92,6 +93,7 @@ function useFoe(result: CareerGameResult, back: string): { name: string; colors?
     staleTime: Infinity,
     retry: false,
   });
+  const ladderLook = useLook(ladder.data?.opponent?.name);
   return useMemo(() => {
     if (campaign && result.mode?.ref) {
       const [campaignId, nodeId] = result.mode.ref.split('/');
@@ -111,15 +113,18 @@ function useFoe(result: CareerGameResult, back: string): { name: string; colors?
     if (ladderOpp) {
       const name = formatLadderOpponent(ladderOpp);
       if (name) {
+        // Keep the same avatar shown on Versus and the in-game PlayerPlate (#676).
+        const avatar = ladderOpp.avatar ?? ladderLook?.avatar ?? null;
         return {
           name,
+          avatar,
           colors: ladderOpp.colors,
-          cover: ladderOpp.keyCards?.[0] ? { name: ladderOpp.keyCards[0] } : undefined,
+          cover: avatar ? null : (ladderOpp.keyCards?.[0] ? { name: ladderOpp.keyCards[0] } : undefined),
         };
       }
     }
     return null;
-  }, [campaign, campaigns.data, commanderRoster.data, ladder.data, roster.data, result]);
+  }, [campaign, campaigns.data, commanderRoster.data, ladder.data, ladderLook?.avatar, roster.data, result]);
 }
 
 // how long each beat holds before the next one deals in: verdict, coins, XP, quests, rewards
@@ -199,9 +204,13 @@ function Results({ result, back }: { result: CareerGameResult; back: string }) {
   return (
     <section className={[styles.results, still ? motion.still : ''].join(' ')} aria-labelledby="career-results-title">
       <header className={[styles.banner, won ? styles.won : styles.lost].join(' ')}>
-        {foe && (
+        {foe && (foe.avatar ? (
+          <div className={[styles.foe, styles.foeAvatar, won ? styles.foeBeaten : ''].join(' ')}>
+            <CareerAvatar id={foe.avatar} name={foe.name} size={132} />
+          </div>
+        ) : (
           <PortraitCard name={foe.name} colors={foe.colors} cover={foe.cover} size="sm" className={[styles.foe, won ? styles.foeBeaten : ''].join(' ')} />
-        )}
+        ))}
         <div className={styles.verdict}>
           <h1 id="career-results-title" className={[styles.stamp, motion.stamp].join(' ')}>{t(won ? 'career.results.victory' : 'career.results.defeat')}</h1>
           <p className={styles.headline}>{headline}</p>

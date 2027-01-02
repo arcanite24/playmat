@@ -58,6 +58,11 @@
   --portrait-w: 150px;
 }
 
+.foeAvatar {
+  display: grid;
+  place-items: center;
+}
+
 /* a beaten opponent's frame dims and tilts, like a card turned aside */
 .foeBeaten {
   filter: saturate(0.55) brightness(0.8);

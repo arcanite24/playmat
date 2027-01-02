@@ -53,4 +53,26 @@ describe('GameLogDialog (#483)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Copy log' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('--- Turn 1 · Alice ---\nAlice casts Lightning Bolt'));
   });
+
+  test('shows a timeout message and retries on demand (#695)', async () => {
+    loadTimeline
+      .mockRejectedValueOnce(new Error('Request timed out while loading the replay.'))
+      .mockResolvedValueOnce({
+        frames: [],
+        read: 1,
+        logs: [msg('TURN 1 for Alice', 'T1.U'), msg('Alice plays Plains', 'T1.M1')],
+      });
+
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <GameLogDialog gameId="g-timeout" onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Loading the game log timed out. Try again.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText(/Alice plays Plains/)).toBeTruthy();
+    expect(loadTimeline).toHaveBeenCalledTimes(2);
+    expect(loadTimeline.mock.calls[0]?.[1]).toMatchObject({ logsOnly: true, timeoutMs: 25_000 });
+  });
 });
